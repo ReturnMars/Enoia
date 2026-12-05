@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "bin": {
+    "orbyt-runtime-daemon": "./dist/cli.js"
+  },
   "exports": {
     "types": "./src/index.ts",
     "default": "./dist/index.js"
@@ -13,6 +16,10 @@
     "test": "node --test test/*.test.ts"
   },
   "dependencies": {
-    "@orbyt/protocol": "workspace:*"
+    "@orbyt/protocol": "workspace:*",
+    "ws": "8.21.3"
+  },
+  "devDependencies": {
+    "@types/ws": "8.18.2"
   }
 }

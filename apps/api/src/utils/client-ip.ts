@@ -5,7 +5,7 @@ import type { MiddlewareHandler } from "hono";
 const CLIENT_IP_HEADER = "x-kaneo-client-ip";
 const DEFAULT_TRUSTED_PROXIES = "127.0.0.0/8,::1/128";
 
-export function createClientIpResolver(config = process.env.TRUSTED_PROXIES) {
+export function createTrustedProxyMatcher(config = process.env.TRUSTED_PROXIES) {
   const trusted = new BlockList();
   const raw = config?.trim() || DEFAULT_TRUSTED_PROXIES;
   for (const entry of raw === "none" ? [] : raw.split(",")) {
@@ -31,9 +31,12 @@ export function createClientIpResolver(config = process.env.TRUSTED_PROXIES) {
         family === 4 ? "ipv4" : "ipv6",
       );
   }
-  const isTrusted = (address: string) =>
+  return (address: string) =>
     trusted.check(address, isIP(address) === 4 ? "ipv4" : "ipv6");
+}
 
+export function createClientIpResolver(config?: string) {
+  const isTrusted = createTrustedProxyMatcher(config);
   return (
     peer: string | undefined,
     forwarded: string | undefined,

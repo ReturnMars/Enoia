@@ -35,8 +35,11 @@ import user from "./user";
 import workflowRule from "./workflow-rule";
 import workspace from "./workspace";
 import { requireIntegrationProviderEnabled } from "./instance-settings/require-integration-provider-enabled";
+import { createOrbytRoutes } from "./orbyt/routes";
+import type { OrbytService } from "./orbyt/service";
 
-export function registerAuthenticatedRoutes(api: OpenAPIHono<ApiEnvironment>) {
+export function registerAuthenticatedRoutes(api: OpenAPIHono<ApiEnvironment>, orbyt: OrbytService) {
+  const orbytApi = api.route("/orbyt", createOrbytRoutes(orbyt));
   const oauthApi = api.route("/oauth", oauth);
 
   const billingApi = api.route("/billing", billing);
@@ -110,6 +113,7 @@ export function registerAuthenticatedRoutes(api: OpenAPIHono<ApiEnvironment>) {
   api.all("/plugins/:pluginId/*", dispatchPluginRoute);
 
   return {
+    orbytApi,
     oauthApi,
     billingApi,
     projectApi,

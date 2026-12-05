@@ -4,7 +4,7 @@ import { withLockedTask } from "./with-locked-task";
 import { taskTable } from "../../database/schema";
 import { publishEvent } from "../../events";
 import { publishTaskMutation } from "./task-mutation-effects";
-import { resolveTaskStatusColumn } from "./resolve-task-status-column";
+import { assertTaskTransitionAllowedByOrbytBinding, resolveTaskStatusColumn } from "./resolve-task-status-column";
 
 async function updateTaskStatus({
   id,
@@ -25,6 +25,8 @@ async function updateTaskStatus({
       existingTask.projectId,
       status,
     );
+    if (columnId !== existingTask.columnId || status !== existingTask.status)
+      await assertTaskTransitionAllowedByOrbytBinding(tx, id, existingTask.projectId, columnId);
 
     const [updatedTask] = await tx
       .update(taskTable)

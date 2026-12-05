@@ -3,6 +3,7 @@ import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { projectTable, assetTable } from "../../database/schema";
 import { publishEvent } from "../../events";
+import { assertProjectHasNoUnreleasedRuns } from "../../orbyt/guards";
 import { queueStorageCleanup } from "../../storage/cleanup-queue";
 import { getProjectSubtaskParentProjects } from "../../task/get-subtask-parent-projects";
 import getProject from "./get-project";
@@ -23,6 +24,7 @@ async function deleteProject(id: string, workspaceId: string) {
       .for("update");
     if (!project)
       throw new HTTPException(404, { message: "Project not found" });
+    await assertProjectHasNoUnreleasedRuns(tx, id);
     const assets = await tx
       .select({ objectKey: assetTable.objectKey })
       .from(assetTable)

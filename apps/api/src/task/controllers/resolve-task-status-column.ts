@@ -7,6 +7,8 @@ import {
   VIRTUAL_STATUSES,
 } from "../validate-task-fields";
 
+export { assertTaskTransitionAllowedByOrbytBinding } from "../../orbyt/guards";
+
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export async function resolveTaskStatusColumn(

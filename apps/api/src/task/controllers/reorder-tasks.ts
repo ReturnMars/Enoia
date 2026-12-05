@@ -3,7 +3,7 @@ import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { projectTable, taskTable } from "../../database/schema";
 import { publishEvent } from "../../events";
-import { resolveTaskStatusColumn } from "./resolve-task-status-column";
+import { assertTaskTransitionAllowedByOrbytBinding, resolveTaskStatusColumn } from "./resolve-task-status-column";
 import { assertTaskPosition } from "./next-task-position";
 import { publishTaskMutation } from "./task-mutation-effects";
 
@@ -42,6 +42,7 @@ export default async function reorderTasks(
         id: taskTable.id,
         status: taskTable.status,
         position: taskTable.position,
+        columnId: taskTable.columnId,
       })
       .from(taskTable)
       .where(
@@ -85,6 +86,14 @@ export default async function reorderTasks(
       throw new HTTPException(404, {
         message: "Tasks must belong to the requested project",
       });
+    const existingById = new Map(before.map((task) => [task.id, task]));
+    for (const task of tasks) {
+      if (!task.status) continue;
+      const prior = existingById.get(task.id)!;
+      const columnId = columns.get(task.status) ?? null;
+      if (prior.status !== task.status || prior.columnId !== columnId)
+        await assertTaskTransitionAllowedByOrbytBinding(tx, task.id, projectId, columnId);
+    }
     const values = tasks.map((task) => ({
       id: task.id,
       position: task.position,

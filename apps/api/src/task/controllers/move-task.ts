@@ -1,5 +1,6 @@
 import { and, asc, eq, isNotNull, notInArray } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
+import { assertTasksHaveNoUnreleasedRuns } from "../../orbyt/guards";
 import createActivities from "../../activity/controllers/create-activities";
 import db from "../../database";
 import {
@@ -16,6 +17,7 @@ import { assertProjectAccess } from "../../project-access/assert-project-access"
 import { filterUsersWithProjectAccess } from "../../project-access/filter-users-with-project-access";
 import { claimTaskNumber } from "./claim-task-numbers";
 import { nextTaskPosition } from "./next-task-position";
+import { assertTaskTransitionAllowedByOrbytBinding } from "./resolve-task-status-column";
 
 function isSameProjectMove(
   sourceProjectId: string,
@@ -145,6 +147,10 @@ async function moveTask({
       resolvedColumn.id,
     );
 
+    await tx.select({ id: taskTable.id }).from(taskTable)
+      .where(eq(taskTable.id, taskId)).for("update");
+    await assertTasksHaveNoUnreleasedRuns(tx, [taskId]);
+
     const [updatedTask] = await tx
       .update(taskTable)
       .set({
@@ -167,6 +173,7 @@ async function moveTask({
         message: "Task was moved concurrently, please try again",
       });
     }
+    await assertTaskTransitionAllowedByOrbytBinding(tx, taskId, destinationProjectId, resolvedColumn.id);
 
     let movedTask = updatedTask;
     const assigneeId = updatedTask.userId;

@@ -309,6 +309,12 @@ importers:
       '@octokit/webhooks':
         specifier: ^14.2.0
         version: 14.2.0
+      '@orbyt/protocol':
+        specifier: workspace:*
+        version: link:../../packages/protocol
+      '@orbyt/runtime-scheduler':
+        specifier: workspace:*
+        version: link:../../packages/runtime-scheduler
       '@oslojs/encoding':
         specifier: ^1.1.0
         version: 1.1.0
@@ -1017,6 +1023,13 @@ importers:
       '@orbyt/protocol':
         specifier: workspace:*
         version: link:../protocol
+      ws:
+        specifier: '>=8.20.1'
+        version: 8.21.3
+    devDependencies:
+      '@types/ws':
+        specifier: 8.18.2
+        version: 8.18.2
 
   packages/runtime-scheduler:
     dependencies:

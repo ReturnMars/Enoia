@@ -12,7 +12,7 @@ import {
   getProjectWorkspaceId,
 } from "../../utils/assert-assignable-user";
 import { boardDescription, descriptionDeferred } from "../description-pages";
-import { resolveTaskStatusColumn } from "./resolve-task-status-column";
+import { assertTaskTransitionAllowedByOrbytBinding, resolveTaskStatusColumn } from "./resolve-task-status-column";
 import { assertTaskPosition } from "./next-task-position";
 
 async function updateTask(
@@ -106,6 +106,8 @@ async function updateTask(
         message: "Task order changed; refresh before updating",
       });
     existingTask = locked;
+    if (columnId !== locked.columnId || status !== locked.status)
+      await assertTaskTransitionAllowedByOrbytBinding(tx, id, projectId, columnId);
 
     const [task] = await tx
       .update(taskTable)

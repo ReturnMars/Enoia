@@ -61,6 +61,8 @@ import { registerPublicAssetRoutes } from "./public-asset-routes";
 import { registerPublicRoutes } from "./public-routes";
 import { authenticatedApiMiddleware } from "./utils/authenticated-api-middleware";
 import { registerWebSocketRoutes } from "./ws/routes";
+import { createOrbytService } from "./orbyt/service";
+import { registerRuntimeWebSocket } from "./orbyt/ws-gateway";
 
 export function createApp() {
   const app = new Hono<AppEnvironment>();
@@ -98,12 +100,10 @@ export function createApp() {
   });
 
   const nodeWs = createNodeWebSocket({ app });
-  // node-ws exposes its ws server, but does not accept constructor options.
-  // Set the receiver limit before any connection can upgrade, including
-  // fragmented messages, before node-ws converts text buffers to strings.
-  nodeWs.wss.options.maxPayload = MAX_WEBSOCKET_MESSAGE_BYTES;
-  nodeWs.wss.options.perMessageDeflate = false;
-  const { upgradeWebSocket, injectWebSocket } = nodeWs;
+  const { upgradeWebSocket } = nodeWs;
+  const orbyt = createOrbytService();
+  const { injectWebSocket, close } = registerRuntimeWebSocket(app, orbyt.scheduler, nodeWs, MAX_WEBSOCKET_MESSAGE_BYTES);
+  const stopOrbyt = async () => { close(); await orbyt.stop(); };
   const corsOriginSource = [
     process.env.CORS_ORIGINS,
     process.env.KANEO_CLIENT_URL,
@@ -371,7 +371,7 @@ export function createApp() {
 
   api.use("*", authenticatedApiMiddleware);
 
-  const authenticatedRoutes = registerAuthenticatedRoutes(api);
+  const authenticatedRoutes = registerAuthenticatedRoutes(api, orbyt);
 
   app.route(
     "/",
@@ -391,6 +391,8 @@ export function createApp() {
     app,
     api,
     injectWebSocket,
+    startOrbyt: orbyt.start,
+    stopOrbyt,
     configApi,
     invitationPublicApi,
     publicProjectApi,
@@ -469,6 +471,7 @@ export async function startServer(
   );
 
   injectWebSocket(server);
+  startOrbyt();
   const stopWebhookWorker = startWebhookWorker();
 
   const gracefulShutdown = async () => {
@@ -480,6 +483,7 @@ export async function startServer(
     const requestLeasesStopped = stopActiveRequestLeases();
     shutdownScheduler();
     stopPluginJobs();
+    await stopOrbyt();
     await stopWebhookWorker();
     await shutdownWebSocketAdapter();
     const [, signInEmailsDrained, , requestLeasesReleased] = await Promise.all([
@@ -508,7 +512,7 @@ export async function startServer(
   });
 }
 
-const { app, injectWebSocket } = createApp();
+const { app, injectWebSocket, startOrbyt, stopOrbyt } = createApp();
 
 const entrypoint = process.argv[1];
 const isMainModule =
@@ -522,7 +526,7 @@ if (isMainModule) {
 
 type ClientRoutes = Omit<
   ReturnType<typeof createApp>,
-  "app" | "api" | "injectWebSocket"
+  "app" | "api" | "injectWebSocket" | "startOrbyt" | "stopOrbyt"
 >;
 
 export type AppType = ClientRoutes[keyof ClientRoutes];

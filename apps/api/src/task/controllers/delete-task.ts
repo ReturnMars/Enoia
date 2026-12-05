@@ -7,6 +7,7 @@ import {
   taskTable,
 } from "../../database/schema";
 import { publishEvent } from "../../events";
+import { assertTasksHaveNoUnreleasedRuns } from "../../orbyt/guards";
 import { queueStorageCleanup } from "../../storage/cleanup-queue";
 import getTask from "./get-task";
 
@@ -36,6 +37,7 @@ async function deleteTask(taskId: string, currentUserId: string) {
       throw new HTTPException(409, {
         message: "Task changed projects; retry the operation",
       });
+    await assertTasksHaveNoUnreleasedRuns(tx, [taskId]);
     const assets = await tx
       .select({ objectKey: assetTable.objectKey })
       .from(assetTable)

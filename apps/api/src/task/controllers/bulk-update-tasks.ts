@@ -1,5 +1,6 @@
-import { resolveTaskStatusColumn } from "./resolve-task-status-column";
+import { assertTaskTransitionAllowedByOrbytBinding, resolveTaskStatusColumn } from "./resolve-task-status-column";
 import { queueStorageCleanup } from "../../storage/cleanup-queue";
+import { assertTasksHaveNoUnreleasedRuns } from "../../orbyt/guards";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
@@ -119,7 +120,7 @@ async function bulkUpdateTasks({
           );
         }
         const before = await tx
-          .select({ id: taskTable.id, status: taskTable.status })
+          .select({ id: taskTable.id, status: taskTable.status, columnId: taskTable.columnId })
           .from(taskTable)
           .where(inArray(taskTable.id, foundIds))
           .orderBy(asc(taskTable.id))
@@ -136,11 +137,17 @@ async function bulkUpdateTasks({
           const projectTaskIds = tasks
             .filter((task) => task.projectId === projectId)
             .map((task) => task.id);
+          const columnId = destinations.get(projectId) ?? null;
+          for (const id of projectTaskIds) {
+            const prior = beforeById.get(id);
+            if (prior?.status !== value || prior.columnId !== columnId)
+              await assertTaskTransitionAllowedByOrbytBinding(tx, id, projectId, columnId);
+          }
           const changed = await tx
             .update(taskTable)
             .set({
               status: value,
-              columnId: destinations.get(projectId) ?? null,
+              columnId,
             })
             .where(
               and(
@@ -327,6 +334,7 @@ async function bulkUpdateTasks({
           throw new HTTPException(409, {
             message: "Tasks changed projects; retry the operation",
           });
+        await assertTasksHaveNoUnreleasedRuns(tx, foundIds);
         const assets = await tx
           .select({ objectKey: assetTable.objectKey })
           .from(assetTable)

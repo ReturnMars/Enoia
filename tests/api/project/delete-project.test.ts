@@ -26,7 +26,7 @@ vi.mock("../../../apps/api/src/task/get-subtask-parent-projects", () => ({
   getProjectSubtaskParentProjects: mocks.getProjectSubtaskParentProjects,
 }));
 import deleteProject from "../../../apps/api/src/project/controllers/delete-project";
-function seed(backgroundObjectKey: string | null, assets: string[] = []) {
+function seed(backgroundObjectKey: string | null, assets: string[] = [], unreleasedRunIds: string[] = []) {
   const project = {
     id: "project-1",
     workspaceId: "workspace-1",
@@ -35,6 +35,9 @@ function seed(backgroundObjectKey: string | null, assets: string[] = []) {
   mocks.select
     .mockReturnValueOnce({
       from: () => ({ where: () => ({ for: async () => [project] }) }),
+    })
+    .mockReturnValueOnce({
+      from: () => ({ where: () => ({ limit: async () => unreleasedRunIds.map(runId => ({ runId })) }) }),
     })
     .mockReturnValueOnce({
       from: () => ({
@@ -48,6 +51,7 @@ function seed(backgroundObjectKey: string | null, assets: string[] = []) {
 describe("deleteProject", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.select.mockReset();
     mocks.findFirst.mockResolvedValue({
       id: "project-1",
       workspaceId: "workspace-1",
@@ -81,5 +85,15 @@ describe("deleteProject", () => {
     await expect(
       deleteProject("project-1", "workspace-1"),
     ).resolves.toMatchObject({ id: "project-1" });
+  });
+  it("blocks the cascade and skips storage cleanup while a runtime execution is unreleased", async () => {
+    seed("background", ["attachment"], ["run-1"]);
+    await expect(deleteProject("project-1", "workspace-1")).rejects.toMatchObject({
+      status: 409,
+      message: "Cannot delete or move tasks with active or unreleased runtime executions",
+    });
+    expect(mocks.queueStorageCleanup).not.toHaveBeenCalled();
+    expect(mocks.delete).not.toHaveBeenCalled();
+    expect(mocks.publishEvent).not.toHaveBeenCalled();
   });
 });

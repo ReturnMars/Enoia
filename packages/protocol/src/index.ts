@@ -1,63 +1,164 @@
+import { createHash } from "node:crypto";
 import { z } from "zod";
 
-const id = z.string().min(1).refine((value) => value === value.trim(), "Unexpected whitespace in identifier");
-const positiveInteger = z.int().positive();
-const nonnegativeInteger = z.int().nonnegative();
-const role = z.enum(["architect", "developer", "reviewer", "qa"]);
-const run = z.object({ runId: id, fence: positiveInteger });
-const start = run.extend({
-  repoId: id,
-  baseCommit: id,
-  role,
-  promptBundle: z.string().min(1),
-  allowedPathsHint: z.array(id),
-  timeoutSec: positiveInteger,
+export const MAX_FRAME_BYTES = 262_144;
+export const MAX_EVENT_DATA_BYTES = MAX_FRAME_BYTES - 4096;
+export const MAX_PROTOCOL_INTEGER = 2_147_483_647;
+export const PROTOCOL_VERSION = 1;
+export const DEFAULT_HEARTBEAT_INTERVAL_MS = 15_000;
+export const DEFAULT_OFFLINE_TIMEOUT_MS = 45_000;
+export const DEFAULT_RECONNECT_MAX_DELAY_MS = 5_000;
+
+const id = z.string().min(1).refine(value => value === value.trim(), "Unexpected whitespace in identifier");
+const int4 = z.int().max(MAX_PROTOCOL_INTEGER);
+const positive = int4.positive();
+const nonnegative = int4.nonnegative();
+export const runtimeRoleSchema = z.enum(["architect", "developer", "reviewer", "qa"]);
+export const processExitTimestampSchema = z.iso.datetime({ offset: true })
+  .refine(value => Number.isFinite(Date.parse(value)));
+export const terminalOutcomeSchema = z.enum(["succeeded", "failed", "cancelled", "timed_out", "reconcile_required"]);
+export const rejectReasonSchema = z.enum([
+  "SLOTS_FULL", "REPO_NOT_MAPPED", "DRAINING", "AGENT_UNAVAILABLE", "RECONCILING", "DUPLICATE_RUN", "INTERNAL_ERROR",
+]);
+export const cancelReasonSchema = z.enum(["user", "timeout", "revoked", "reconcile"]);
+const run = z.strictObject({ runId: id });
+const fenced = run.extend({ fence: positive });
+const offer = run.extend({ taskId: id, role: runtimeRoleSchema, repoId: id, agent: id.optional(), timeoutSec: positive.max(86_400) });
+export const runSnapshotSchema = offer.extend({
+  fence: positive, projectId: id, baseCommit: id, promptBundle: z.string().min(1),
+  allowedPathsHint: z.array(id), skillVersion: id.optional(),
 });
-const envelope = z.strictObject({
-  v: z.literal(1),
-  messageId: id,
-  traceId: id,
-  sessionEpoch: nonnegativeInteger,
+export const resumeRunSchema = fenced.extend({
+  localExecId: id.nullable(), lastSeq: nonnegative, processAlive: z.boolean(),
+  state: z.enum(["running", "stopped", "reconcile_required"]), processTreeExitedAt: processExitTimestampSchema.nullable(),
+});
+export const terminalDataSchema = z.looseObject({
+  outcome: terminalOutcomeSchema, processTreeExitedAt: processExitTimestampSchema.nullable().optional(),
+});
+type JsonValue = z.infer<ReturnType<typeof z.json>>;
+function isJsonValue(value: unknown): boolean {
+  if (value === null || typeof value === "string" || typeof value === "boolean") return true;
+  if (typeof value === "number") return Number.isFinite(value);
+  if (Array.isArray(value)) return Array.from(value).every(isJsonValue);
+  return isJsonRecord(value);
+}
+
+function isJsonRecord(value: unknown): boolean {
+  return typeof value === "object" && value !== null && [Object.prototype, null].includes(Object.getPrototypeOf(value))
+    && Object.values(value).every(isJsonValue);
+}
+
+export const runEventSchema = run.extend({
+  fence: nonnegative, seq: positive,
+  kind: z.enum(["phase", "log", "diff", "test_result", "usage", "terminal"]),
+  data: z.custom<Record<string, JsonValue>>(isJsonRecord), truncated: z.boolean().optional(),
+}).superRefine((event, context) => {
+  if (event.kind === "terminal" && !terminalDataSchema.safeParse(event.data).success) {
+    context.addIssue({ code: "custom", path: ["data"], message: "Invalid terminal outcome or exit timestamp" });
+  }
+  if (Buffer.byteLength(JSON.stringify(event.data), "utf8") > MAX_EVENT_DATA_BYTES) {
+    context.addIssue({ code: "custom", path: ["data"], message: "Event data exceeds byte limit" });
+  }
+});
+
+export const envelopeSchema = z.strictObject({
+  v: z.literal(PROTOCOL_VERSION), messageId: id, traceId: id, sessionEpoch: positive,
 });
 
 export const messageSchema = z.discriminatedUnion("type", [
-  envelope.extend({ type: z.literal("HELLO"), payload: z.object({
-    os: id, arch: id, agents: z.array(id), maxConcurrency: positiveInteger, repoIds: z.array(id),
+  envelopeSchema.extend({ type: z.literal("WELCOME"), payload: z.strictObject({
+    nodeId: id, sessionEpoch: positive, heartbeatIntervalMs: positive, offlineTimeoutMs: positive,
   }) }),
-  envelope.extend({ type: z.literal("RESUME"), payload: z.object({
-    runs: z.array(run.extend({ localExecId: id, lastSeq: nonnegativeInteger, processAlive: z.boolean() })),
+  envelopeSchema.extend({ type: z.literal("HELLO"), payload: z.strictObject({
+    os: id, arch: id, agents: z.array(id), maxConcurrency: positive, repoIds: z.array(id),
   }) }),
-  envelope.extend({ type: z.literal("HEARTBEAT"), payload: z.object({
-    activeRuns: z.array(run), occupiedSlots: nonnegativeInteger,
+  envelopeSchema.extend({ type: z.literal("RESUME"), payload: z.strictObject({ runs: z.array(resumeRunSchema) }) }),
+  envelopeSchema.extend({ type: z.literal("RESUME_ACK"), payload: z.strictObject({ resolvedRunIds: z.array(id) }) }),
+  envelopeSchema.extend({ type: z.literal("HEARTBEAT"), payload: z.strictObject({
+    activeRunIds: z.array(id), usedSlots: nonnegative, maxConcurrency: positive,
   }) }),
-  envelope.extend({ type: z.literal("WELCOME"), payload: z.object({
-    heartbeatIntervalSec: positiveInteger, offlineTimeoutSec: positiveInteger,
+  envelopeSchema.extend({ type: z.literal("RUN_OFFER"), payload: offer }),
+  envelopeSchema.extend({ type: z.literal("RUN_ACCEPT"), payload: run }),
+  envelopeSchema.extend({ type: z.literal("RUN_REJECT"), payload: run.extend({
+    reasonCode: rejectReasonSchema, detail: z.string().optional(),
   }) }),
-  envelope.extend({ type: z.literal("RUN_OFFER"), payload: z.object({ runId: id, repoId: id }) }),
-  envelope.extend({ type: z.literal("RUN_ACCEPT"), payload: z.object({ runId: id }) }),
-  envelope.extend({ type: z.literal("RUN_REJECT"), payload: z.object({ runId: id, reasonCode: id }) }),
-  envelope.extend({ type: z.literal("RUN_START"), payload: start }),
-  envelope.extend({ type: z.literal("RUN_CANCEL"), payload: run }),
-  envelope.extend({ type: z.literal("RUN_EVENT"), payload: run.extend({
-    seq: positiveInteger,
-    kind: z.enum(["phase", "log", "diff", "test_result", "usage", "terminal"]),
-    data: z.record(z.string(), z.json()),
+  envelopeSchema.extend({ type: z.literal("RUN_START"), payload: fenced.extend({ snapshot: runSnapshotSchema }) }),
+  envelopeSchema.extend({ type: z.literal("RUN_CANCEL"), payload: run.extend({
+    fence: nonnegative, reason: cancelReasonSchema,
   }) }),
-  envelope.extend({ type: z.literal("EVENT_ACK"), payload: run.extend({ ackedSeq: nonnegativeInteger }) }),
-]);
+  envelopeSchema.extend({ type: z.literal("RUN_EVENT"), payload: runEventSchema }),
+  envelopeSchema.extend({ type: z.literal("EVENT_ACK"), payload: run.extend({ ackedSeq: nonnegative }) }),
+]).superRefine((frame, context) => {
+  if ((frame.type === "WELCOME" && frame.sessionEpoch !== frame.payload.sessionEpoch)
+    || (frame.type === "RUN_START" && (frame.payload.runId !== frame.payload.snapshot.runId
+      || frame.payload.fence !== frame.payload.snapshot.fence))) {
+    context.addIssue({ code: "custom", path: ["payload"], message: "Inconsistent frame identity" });
+  }
+});
 
 export type RuntimeMessage = z.infer<typeof messageSchema>;
-export type RunSnapshot = Readonly<Omit<z.infer<typeof start>, "allowedPathsHint">> & {
+export type RunSnapshot = Readonly<Omit<z.infer<typeof runSnapshotSchema>, "allowedPathsHint">> & {
   readonly allowedPathsHint: readonly string[];
 };
-export type RuntimeRole = z.infer<typeof role>;
+export type RuntimeRole = z.infer<typeof runtimeRoleSchema>;
+export type ResumeRun = z.infer<typeof resumeRunSchema>;
+export type RunEvent = z.infer<typeof runEventSchema>;
+export type TerminalOutcome = z.infer<typeof terminalOutcomeSchema>;
+export type CancelReason = z.infer<typeof cancelReasonSchema>;
+export type RejectReason = z.infer<typeof rejectReasonSchema>;
 
-export function parseRuntimeFrame(frame: string, maxFrameBytes: number): RuntimeMessage {
-  if (!Number.isSafeInteger(maxFrameBytes) || maxFrameBytes <= 0) {
-    throw new RangeError("maxFrameBytes must be a positive safe integer");
+export class ProtocolFrameError extends Error {
+  readonly code: "FRAME_TOO_LARGE" | "INVALID_JSON" | "INVALID_FRAME";
+  constructor(code: ProtocolFrameError["code"]) {
+    super(code);
+    this.code = code;
+    this.name = "ProtocolFrameError";
   }
-  if (Buffer.byteLength(frame, "utf8") > maxFrameBytes) {
-    throw new RangeError("Runtime frame exceeds byte limit");
+}
+
+function validateFrame(value: unknown): RuntimeMessage {
+  try {
+    const result = messageSchema.safeParse(value);
+    if (result.success) return result.data;
+  } catch {
+    throw new ProtocolFrameError("INVALID_FRAME");
   }
-  return messageSchema.parse(JSON.parse(frame));
+  throw new ProtocolFrameError("INVALID_FRAME");
+}
+
+export function parseRuntimeFrame(raw: string | Uint8Array, maxFrameBytes = MAX_FRAME_BYTES): RuntimeMessage {
+  if (!Number.isSafeInteger(maxFrameBytes) || maxFrameBytes < 1) throw new RangeError("Invalid runtime frame byte limit");
+  if ((typeof raw === "string" ? Buffer.byteLength(raw, "utf8") : raw.byteLength) > Math.min(MAX_FRAME_BYTES, maxFrameBytes)) {
+    throw new ProtocolFrameError("FRAME_TOO_LARGE");
+  }
+  let value: unknown;
+  try {
+    value = JSON.parse(typeof raw === "string" ? raw : new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(raw));
+  } catch {
+    throw new ProtocolFrameError("INVALID_JSON");
+  }
+  return validateFrame(value);
+}
+
+export function serializeRuntimeFrame(message: unknown): string {
+  const json = JSON.stringify(validateFrame(message));
+  if (Buffer.byteLength(json, "utf8") > MAX_FRAME_BYTES) throw new ProtocolFrameError("FRAME_TOO_LARGE");
+  return json;
+}
+
+export function canonicalJson(value: unknown): string {
+  if (value === null || typeof value === "boolean" || typeof value === "string"
+    || (typeof value === "number" && Number.isFinite(value))) return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${Array.from(value, canonicalJson).join(",")}]`;
+  if (typeof value !== "object" || value === null
+    || ![Object.prototype, null].includes(Object.getPrototypeOf(value))) {
+    throw new TypeError("Expected a JSON value");
+  }
+  const entries = Object.entries(value).filter(([, entry]) => entry !== undefined)
+    .sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0);
+  return `{${entries.map(([key, entry]) => `${JSON.stringify(key)}:${canonicalJson(entry)}`).join(",")}}`;
+}
+
+export function hashEventPayload(payload: unknown): string {
+  return createHash("sha256").update(canonicalJson(payload)).digest("hex");
 }

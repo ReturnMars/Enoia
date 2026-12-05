@@ -11,7 +11,7 @@ import {
 } from "../../utils/validate-dates";
 import type { z } from "../../openapi";
 import type { patchTaskBody } from "../schema";
-import { resolveTaskStatusColumn } from "./resolve-task-status-column";
+import { assertTaskTransitionAllowedByOrbytBinding, resolveTaskStatusColumn } from "./resolve-task-status-column";
 import {
   publishTaskMutation,
   recordTaskMutation,
@@ -77,6 +77,8 @@ export async function patchTask(
         project.id,
         changes.status,
       );
+      if (changes.columnId !== before.columnId || changes.status !== before.status)
+        await assertTaskTransitionAllowedByOrbytBinding(tx, id, project.id, changes.columnId);
     }
     if (changes.userId && changes.userId !== before.userId) {
       await assertAssignableUser(changes.userId, workspaceId, project.id, tx);
