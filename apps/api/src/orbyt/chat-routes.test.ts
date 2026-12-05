@@ -6,18 +6,31 @@ import { join } from "node:path";
 import { Hono } from "hono";
 import { afterEach, beforeEach, expect, it, vi } from "vite-plus/test";
 import type { ApiEnvironment } from "../api-environment";
+import {
+  chatModelConfigsTable,
+  type ChatModelConfig,
+} from "../database/orbyt-schema";
+import { workspaceTable } from "../database/schema";
 import { chatContext } from "./chat-context";
-import { OpenAICompatibleAdapter } from "./chat-core";
+import {
+  decryptApiKey,
+  encryptApiKey,
+  OpenAICompatibleAdapter,
+} from "./chat-core";
 import * as chatMessages from "./chat-messages";
 import { repositoryEntries } from "./chat-repository";
 import { createOrbytRoutes } from "./routes";
 import { createOrbytService } from "./service";
 
-const { select, update } = vi.hoisted(() => ({
+const { select, transaction, update } = vi.hoisted(() => ({
   select: vi.fn(),
+  transaction: vi.fn(),
   update: vi.fn(),
 }));
-vi.mock("../database", () => ({ default: { select, update }, schema: {} }));
+vi.mock("../database", () => ({
+  default: { select, transaction, update },
+  schema: {},
+}));
 const { streamKeyRedactor } = chatMessages;
 
 const prefix = "/workspaces/workspace-test/chat";
@@ -60,6 +73,7 @@ function request(
 
 beforeEach(() => {
   select.mockReset();
+  transaction.mockReset();
   update.mockReset();
   select.mockReturnValue({
     from: () => ({
@@ -139,6 +153,132 @@ it("rejects NUL in model configs before inserting", async () => {
   expect(response.status).toBe(400);
   expect(await response.json()).toMatchObject({ code: "BAD_REQUEST" });
   expect(select).toHaveBeenCalledTimes(1);
+});
+
+const configPath = "/model-configs/team-test";
+const modelBaseUrl = "http://127.0.0.1/v1";
+const otherModelBaseUrl = "http://127.0.0.1:8080/v1";
+
+function mockModelConfig(unlockedFields: Partial<ChatModelConfig> = {}) {
+  const masterKey = randomBytes(32);
+  vi.stubEnv("ORBYT_CHAT_MASTER_KEY", masterKey.toString("hex"));
+  vi.stubEnv("ORBYT_MODEL_SSRF_ALLOWLIST", "127.0.0.1/32");
+  const binding = {
+    masterKey,
+    workspaceId: member.workspace.id,
+    ownerUserId: null,
+    recordId: "team-test",
+  };
+  const encrypted = encryptApiKey({
+    ...binding,
+    plaintextApiKey: "sk-fixture-original",
+  });
+  const original: ChatModelConfig = {
+    id: binding.recordId,
+    workspaceId: binding.workspaceId,
+    ownerUserId: binding.ownerUserId,
+    provider: "openai_compatible",
+    baseUrl: modelBaseUrl,
+    scene: "default",
+    model: "fixture-model",
+    enabled: true,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    ...encrypted,
+  };
+  const modelSelect = (row: ChatModelConfig) => ({
+    from: (table: unknown) => {
+      if (table === chatModelConfigsTable) return { where: async () => [row] };
+      if (table === workspaceTable)
+        return { where: () => ({ for: async () => [member.workspace] }) };
+      return {
+        innerJoin: () => ({
+          innerJoin: () => ({
+            where: async () => [{ ...member, role: "owner" }],
+          }),
+        }),
+      };
+    },
+  });
+  select.mockImplementation(() =>
+    modelSelect({ ...original, ...unlockedFields }),
+  );
+  transaction.mockImplementation((callback) =>
+    callback({ select: () => modelSelect(original), update }),
+  );
+  let row = original;
+  const set = vi.fn((fields: Partial<ChatModelConfig>) => ({
+    where: () => ({
+      returning: async () => {
+        row = { ...row, ...fields };
+        return [row];
+      },
+    }),
+  }));
+  update.mockReturnValue({ set });
+  return { binding, encrypted, saved: () => row };
+}
+
+function patchModel(body: object) {
+  return request(configPath, "session", {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+it.each([
+  { field: "baseUrl", value: otherModelBaseUrl },
+  { field: "provider", value: "anthropic" },
+])(
+  "rejects changing $field without a replacement key before writing",
+  async ({ field, value }) => {
+    const { saved } = mockModelConfig();
+    const original = saved();
+    const response = await patchModel({ [field]: value });
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: "BAD_REQUEST" });
+    expect(update).not.toHaveBeenCalled();
+    expect(saved()).toEqual(original);
+  },
+);
+
+it("checks a destination against the config read under the write lock", async () => {
+  mockModelConfig({ baseUrl: otherModelBaseUrl });
+  const response = await patchModel({ baseUrl: otherModelBaseUrl });
+
+  expect(response.status).toBe(400);
+  expect(await response.json()).toMatchObject({ code: "BAD_REQUEST" });
+  expect(transaction).toHaveBeenCalledOnce();
+  expect(update).not.toHaveBeenCalled();
+});
+
+it("accepts a destination change with a newly encrypted key", async () => {
+  const { binding, encrypted, saved } = mockModelConfig();
+  const apiKey = "sk-fixture-replacement";
+  const response = await patchModel({ baseUrl: otherModelBaseUrl, apiKey });
+
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({
+    config: { baseUrl: otherModelBaseUrl, keyMask: "sk-****ment" },
+  });
+  expect(saved().ciphertext).not.toBe(encrypted.ciphertext);
+  expect(decryptApiKey({ ...saved(), ...binding })).toBe(apiKey);
+});
+
+it.each([
+  { model: "new-model", scene: "review", enabled: false },
+  { baseUrl: "HTTP://127.0.0.1:80/v1/", provider: "openai_compatible" },
+])("preserves the encrypted key for a safe PATCH: %j", async (body) => {
+  const { encrypted, saved } = mockModelConfig();
+  const response = await patchModel(body);
+
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({
+    config: { ...body, keyMask: encrypted.keyMask },
+  });
+  expect(saved()).toMatchObject({ ...body, ...encrypted });
 });
 
 it.each([

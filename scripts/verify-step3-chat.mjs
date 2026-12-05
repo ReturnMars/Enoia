@@ -203,7 +203,7 @@ await runSafely(async (signal) => {
   );
   const keys = Array.from(
     { length: 3 },
-    () => `sk-chat-fixture-${randomBytes(24).toString("hex")}`,
+    (_, index) => `sk-chat-fixture-${randomBytes(24).toString("hex")}${index}`,
   );
   const master = randomBytes(32).toString("hex");
   const secrets = [...keys, master];
@@ -509,6 +509,75 @@ await runSafely(async (signal) => {
     pass(
       "4. Public-only SSRF baseline passed; allowlisted redirect was not followed.",
     );
+
+    stage = "model config changes and credential replacement";
+    const patchFixture = await createModel({
+      ...teamInput(teamUrl),
+      scene: "credential-replacement",
+    });
+    const patchModel = (body, status = 200) =>
+      chat(`${configs}/${patchFixture.configId}`, {
+        user: owner,
+        method: "PATCH",
+        body,
+        status,
+      });
+    const readPatchFixture = async () =>
+      (
+        await query("select * from chat_model_configs where id=$1", [
+          patchFixture.configId,
+        ])
+      )[0];
+    const beforePatch = await readPatchFixture();
+    for (const body of [{ baseUrl: personalUrl }, { provider: "anthropic" }]) {
+      check(
+        (await patchModel(body, 400)).code === "BAD_REQUEST",
+        "A destination change without a replacement key did not return BAD_REQUEST",
+      );
+      check(
+        JSON.stringify(await readPatchFixture()) ===
+          JSON.stringify(beforePatch),
+        "Rejected PATCH changed the stored model config",
+      );
+    }
+    const { config: edited } = await patchModel({
+      model: "updated-fixture-model",
+      enabled: false,
+    });
+    const afterEdit = await readPatchFixture();
+    check(
+      edited.model === "updated-fixture-model" &&
+        edited.enabled === false &&
+        edited.keyMask === patchFixture.keyMask &&
+        afterEdit.model === edited.model &&
+        afterEdit.enabled === edited.enabled &&
+        ["key_id", "nonce", "tag", "ciphertext", "key_mask"].every(
+          (field) => afterEdit[field] === beforePatch[field],
+        ),
+      "Model or enabled edit failed to preserve the stored key envelope",
+    );
+    const { config: replaced } = await patchModel({
+      baseUrl: personalUrl,
+      apiKey: keys[1],
+    });
+    const afterReplace = await readPatchFixture();
+    check(
+      replaced.baseUrl === personalUrl &&
+        replaced.keyMask === `sk-****${keys[1].slice(-4)}` &&
+        replaced.keyMask !== patchFixture.keyMask &&
+        afterReplace.base_url === personalUrl &&
+        afterReplace.key_mask === replaced.keyMask &&
+        afterReplace.ciphertext !== beforePatch.ciphertext &&
+        afterReplace.nonce !== beforePatch.nonce &&
+        secretFree(JSON.stringify(afterReplace)),
+      "Destination change did not store the rotated key and mask",
+    );
+    check(
+      (await testModel(patchFixture.configId)).ok === true &&
+        personal.requests.at(-1)?.authenticated === true,
+      "The replacement destination did not authenticate with the new key",
+    );
+    pass("Model config destination guard and key replacement passed.");
 
     stage = "team encryption, chat and SSE idempotency";
     const globalSession = await session();

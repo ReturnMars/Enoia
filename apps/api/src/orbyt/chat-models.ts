@@ -19,6 +19,7 @@ import { workspaceTable as workspaces } from "../database/schema";
 import { isWorkspaceManager } from "./access";
 import {
   assertChatWorkspace,
+  ChatRouteError,
   forbidden,
   notFound,
   type ChatActor,
@@ -226,6 +227,28 @@ export async function createConfig(
   });
 }
 
+function normalizedBaseUrl(baseUrl: string) {
+  return URL.parse(baseUrl)?.href.replace(/\/+$/, "") ?? baseUrl;
+}
+
+function requireReplacementKey(
+  row: ChatModelConfig,
+  { apiKey, baseUrl, provider }: z.output<typeof patchConfig>,
+) {
+  if (
+    apiKey === undefined &&
+    ((provider !== undefined && provider !== row.provider) ||
+      (baseUrl !== undefined &&
+        normalizedBaseUrl(baseUrl) !== normalizedBaseUrl(row.baseUrl)))
+  ) {
+    throw new ChatRouteError(
+      400,
+      "BAD_REQUEST",
+      "API key must be provided when changing provider or baseUrl",
+    );
+  }
+}
+
 export async function updateConfig(
   actor: ChatActor,
   id: string,
@@ -234,12 +257,14 @@ export async function updateConfig(
 ) {
   const current = await getConfig(actor, id);
   await assertConfigWrite(actor, current.ownerUserId);
+  requireReplacementKey(current, input);
   const { apiKey, ...fields } = input;
   if (fields.baseUrl !== undefined) await validateModelBaseUrl(fields.baseUrl);
   return db.transaction(async (tx) => {
     await lockConfigWrites(tx, actor);
     const row = await getConfig(actor, id, tx);
     await assertConfigWrite(actor, row.ownerUserId, tx);
+    requireReplacementKey(row, input);
     if (fields.enabled ?? row.enabled)
       await disableOthers(
         tx,
