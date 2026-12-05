@@ -5,7 +5,7 @@ date: 2026-12-05
 
 # Orbyt 融合底座与 Phase 1 实施方案
 
-> **方案状态说明**：本方案已获用户授权执行（2026-12-05），基于已确认决策 [ADR 0002](../decisions/0002-采用状态机中枢替代多Agent点对点互聊.md)–[ADR 0007](../decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md) 与 [PRD R-01–R-06](../product/prd.md) 推进。当前 **Step 1 主体已落地并经独立只读审阅签字通过**（macOS 进程树监督与环境隔离探针、Kaneo 端到端回归、无 Rust TS 门禁均已实测通过；Linux 容器探针因本机 8 GiB Docker VM 编译 OOM 记入 [backlog V-03](../backlog.md#待验证已落地但缺完整验证证据)，**在 Linux 端复跑通过前仍严禁开放自动接单重试或自动改派**）。
+> **方案状态说明**：本方案已获用户授权执行（2026-12-05），基于已确认决策 [ADR 0002](../decisions/0002-采用状态机中枢替代多Agent点对点互聊.md)–[ADR 0007](../decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md) 与 [PRD R-01–R-06](../product/prd.md) 推进。当前 **Step 1（`R-01`）已全部完成验收并经独立只读审阅签字通过**（无 Rust TS 门禁、Kaneo 端到端回归、以及 macOS arm64 + Linux arm64 容器双平台进程树监督与控制环境变量隔离探针均实测退出 `0`，详见 [UPSTREAM.md](../../UPSTREAM.md)），现可直接启动 **Step 2**（注：Step 4 接入真实编码 Agent 后仍须用同等探针实测通过，方可开放无人值守自动重试或改派）。
 
 ---
 
@@ -27,8 +27,8 @@ date: 2026-12-05
 | 原 `D-03` | **已拍板** | 首期内置 **OpenAI-Compatible + Anthropic 原生**双通道模型适配器；成员/项目级每日 Token 限额维持归属 Phase 3（`R-10`） | Step 3 |
 
 **就绪度判定**：
-- **Step 1 主体已落地**：Git 主仓、双底座锁定导入、`packages/*` 与 `skills/` 契约、`packages/runtime-daemon` 进程组监督与账本、`verify:kaneo` 及 macOS `probe:runtime-core` 均已通过实测与独立审阅（详情见 [UPSTREAM.md](../../UPSTREAM.md)）。
-- **待补项**：Linux 容器探针 `V-03`（`./scripts/run-linux-runtime-probe.sh`）待在 ≥12–16 GiB 内存的 Linux/Docker 环境补跑闭环；不阻塞按计划启动 **Step 2（多机出站 WSS 协议、5 张增量表与 Runtimes 视图）**（但自动重试与自动改派须待 `V-03` 闭环后方可开启）。
+- **Step 1（`R-01`）已全量闭环**：Git 主仓、双底座锁定导入、`packages/*` 与 `skills/` 静态契约、`packages/runtime-daemon` 进程组监督与持久化账本、`apps/runtime-core` 控制环境变量剥离安全补丁、`verify:kaneo` 以及 **macOS + Linux 容器双平台 `probe:runtime-core`** 均已通过实测与独立审阅（详情见 [UPSTREAM.md](../../UPSTREAM.md)）。
+- **下一阶段直接启动 Step 2**：落地 5 张 Drizzle 增量表、`packages/protocol` v1 帧校验、`packages/runtime-scheduler` 出站 WSS 网关与 `sessionEpoch`/`fence` 防重、`packages/runtime-daemon` 出站 WSS 反连与对账，以及由 UI 子代理实现「Runtimes」管理视图。
 
 ---
 
@@ -36,7 +36,7 @@ date: 2026-12-05
 
 按照 [Antigravity 三方协作规范](../engineering/collaboration-and-workflow.md)，每一步由主代理统筹拆解，**Codex CLI（`gpt-6.2-sol` / `xhigh`）先落地逻辑、Schema、协议与自动化测试 → 主代理核验契约 → UI 子代理实现对应界面与 UX**。
 
-### Step 1：Monorepo 建库与双底座无头验证（对应 `R-01`，**主体已落地，余 Linux 探针 `V-03`**）
+### Step 1：Monorepo 建库与双底座无头验证（对应 `R-01`，**已完成全量验收**）
 - **实施内容**：
   1. 在仓库根目录初始化 Git（主分支 `main`、关联远端 `https://github.com/ReturnMars/Orbyt.git`）并创建 `pnpm-workspace.yaml` / `turbo.json`；
   2. 锁定上游 commit 引入 Kaneo（`apps/api`、`apps/web`、原生 `packages/*`）与 Codeg 无头 Rust 源码（`apps/runtime-core`，剥离 Tauri 与 Codeg Next.js 前端），完整保留原始 `LICENSE` 与 `NOTICE`；

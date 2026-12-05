@@ -60,4 +60,18 @@ PID 顺序为 Agent／孙进程。是否退出以 `kill(pid, 0)` 返回 `ESRCH` 
 
 ### 2026-12-05 审阅修复复验（macOS arm64）
 
-四项无 Rust 的 TS 命令、`runtime:check` / `runtime:build` / `runtime:test`（25 项测试）、`verify:kaneo` 与 `probe:runtime-core` 均退出 `0`。探针 14 次采样中 Agent 和孙进程均未继承任何被检查的控制环境变量；全部 50 个已记录 PID 与 15 个 PGID 在结束后均不存在。正常取消和 daemon 暂停期间触发的硬超时正确结算为 `stopped`；guardian 暂停或被外部 `SIGKILL` 时实际回收进程组并保留 `reconcile_required`。本次未重跑 Linux 容器验证。
+四项无 Rust 的 TS 命令、`runtime:check` / `runtime:build` / `runtime:test`（25 项测试）、`verify:kaneo` 与 `probe:runtime-core` 均退出 `0`。探针 14 次采样中 Agent 和孙进程均未继承任何被检查的控制环境变量；全部 50 个已记录 PID 与 15 个 PGID 在结束后均不存在。正常取消和 daemon 暂停期间触发的硬超时正确结算为 `stopped`；guardian 暂停或被外部 `SIGKILL` 时实际回收进程组并保留 `reconcile_required`。
+
+### 2026-12-05 Linux 容器复验（`linux/arm64`，16 GiB Docker VM）
+
+将本机 Docker Desktop VM 内存调至 16 GiB（`MemoryMiB: 16384`）后，直接运行 `./scripts/run-linux-runtime-probe.sh`（独立 PID 命名空间、`--init`、`--network none`、`--rm`）编译并执行全量 17 项场景，纯退出码为 `0`（已移除临时镜像 `orbyt-runtime-probe:local`）：
+
+| 场景 | 原始 Codeg（Linux） | 加监督层（Linux `ManagedCodegAdapter`） |
+| --- | --- | --- |
+| 启动 / 查询 | `running`，2 条事件，`47/56` 存活，raw stderr 检出 token | `running`，2 条事件，`380/389` 存活，清理后 `stopped` 且 `groupPresent=false` |
+| 取消 / 超时 | 均 `settled`，但孙进程 `102` / `148` 仍存活 | 取消（`452/461`）与超时（`524/533`）均 `stopped`，Agent/孙进程/PGID 全部退出 |
+| daemon 崩溃 | `before-start` 仍 `reserved`；`after-start` 残留 `236/245` | `before-reserve` / `before-start` / `during-start`（`702/711`）/ `after-start`（`775/784`）均 `reconcile_required` 且进程组退出 |
+| Codeg 崩溃 / 重启 | `get` 返 `404`，残留 `282/291` | `get` 返 `404`，`846/855` 与进程组退出，保持 `reconcile_required` |
+| guardian 暂停 / 被杀 | — | `guardian-paused`（`944/953`）与 `guardian-crash`（`1016/1025`）均回收进程组并保持 `reconcile_required` |
+
+全部托管采样中 `forwardedOutputBytes=0`、`agentControlKeys=[]`、`descendantControlKeys=[]`、`agentInheritedDiscovery=false`、`descendantInheritedDiscovery=false`。Step 1 的 Mock Agent 跨平台（macOS + Linux）进程树与崩溃对账门禁已闭环；真实编码 Agent（Codex/Claude Code/OpenCode）在 Step 4 接入前仍须经同等探针验证后方可开放无人值守自动重试/改派。

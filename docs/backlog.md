@@ -26,7 +26,6 @@ verified: 2026-12-05
 | --- | --- | --- | --- |
 | V-01 | `https://kaneo.sneezio.com` 业务注册、建项目、Webhook 与 `/api/mcp` 端到端手测 | 已实测容器健康检查与 HTTPS `200`（2026-12-04）；尚未完成登录注册、看板流转、本机 Codex 连 `/api/mcp` 的完整实测 | [development.md](development.md#二当前验证环境已部署并实测) |
 | V-02 | `https://orbyt.sneezio.com/main/`（NocoBase Studio CE 参考环境）接入本机 Runtime 体验观察 | 已实测 `/main/api/healthz` 返回 `200` 且已开启 `STUDIO_MY_AGENT_ENABLED=true`；尚未完成修改初始密码及挂载本机 Claude Code / Codex 体验 | [development.md](development.md#二当前验证环境已部署并实测) |
-| V-03 | Linux 环境下运行 `./scripts/run-linux-runtime-probe.sh` 完成跨平台无头内核进程树与崩溃对账门禁实测 | macOS arm64 全部 4 组基线/监督场景、guardian 故障与 14 次环境变量隔离采样均已实测通过；本地 8 GiB Docker VM 编译 `codeg_lib` 时触发 `rustc` OOM（exit `102`），尚未实跑 Linux 容器场景。须在 ≥12–16 GiB 内存的 Docker VM 或 Linux 宿主机/CI 补跑通过，**通过前严禁开放自动接单重试或自动改派** | [UPSTREAM.md](../UPSTREAM.md)、[PRD R-01](product/prd.md#r-01-统一-pnpm-monorepo-与双底座源码整合) |
 
 ---
 
@@ -34,8 +33,7 @@ verified: 2026-12-05
 
 | 编号 | 事项 | 阶段与说明 | 依据 |
 | --- | --- | --- | --- |
-| R-01 | 初始化 Orbyt `pnpm` Monorepo（引入 Kaneo 控制面源码 + 剥离后的 Codeg Rust 无头内核 + `skills/` 4 角色静态契约） | Phase 1 起点；**主体已落地并通过本机验收**（Monorepo、双底座源码整合、4 个 `@orbyt/*` 包与 `runtime-daemon` 监督账本、`skills/` 契约、无 Rust TS 门禁、Kaneo 端到端回归与 macOS 进程树探针均通过），仅余 Linux 端探针 `V-03` 待在内存充足 Linux 环境闭环 | [PRD](product/prd.md#r-01-统一-pnpm-monorepo-与双底座源码整合)、[UPSTREAM.md](../UPSTREAM.md) |
-| R-02 | Runtime 节点出站 WebSocket 反连协议、心跳注册与在线状态监控 | Phase 1 核心；一步到位支持服务端托管与成员本机接入 | [PRD](product/prd.md#r-02-一步到位多机-runtime-出站反连与状态管理)、[runtime-and-protocol.md](architecture/runtime-and-protocol.md) |
+| R-02 | Runtime 节点出站 WebSocket 反连协议、心跳注册与在线状态监控 | Phase 1 核心（Step 2 起点）；一步到位支持服务端托管与成员本机接入 | [PRD](product/prd.md#r-02-一步到位多机-runtime-出站反连与状态管理)、[runtime-and-protocol.md](architecture/runtime-and-protocol.md) |
 | R-03 | 三侧上下文装配器（控制面 + 执行面 + 仓库规范）与统一界面内嵌对话 AI 面板 | Phase 1 核心；支持自然语言查进展、拆单与提案卡片确认 | [PRD](product/prd.md#r-03-内嵌对话-ai-面板与三侧上下文装配) |
 | R-04 | 对话 AI 双层模型配置（团队默认 + 个人自配加密存储） | Phase 1 核心；首期内置 OpenAI-Compatible + Anthropic 原生双适配器（[ADR 0007](decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md)） | [PRD](product/prd.md#r-04-双层模型配置团队统一与成员自配) |
 | R-05 | 对话写操作「提案 → 人工确认 → 落库/下发」安全门控机制 | Phase 1 核心；防止对话 AI 未经授权批量改单或触发花钱执行 | [PRD](product/prd.md#r-05-对话写操作提案确认机制ask--allow) |

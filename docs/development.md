@@ -20,7 +20,7 @@ verified: 2026-12-05
 
 ### 主开发机当前实测环境（2026-12-05 核验）
 - **主机**：MacBook Pro（Apple Silicon 15 核 · 48 GB RAM · 511 GB 可用 SSD）
-- **工具链实测**：Docker Desktop `29.9.3`（Compose `v5.7.1`，VM 内存 7.75 GiB）、`Node v26.14.0`、`pnpm 12.18.0`、`cargo 1.96.0`、`Python 3.14.6`、`codex-cli 0.173.0`（`~/.local/bin/codex`）、`claude`（`~/.local/bin/claude`）、`frpc 0.72.0`（LaunchAgent `com.orbyt.frpc`）。
+- **工具链实测**：Docker Desktop `29.9.3`（Compose `v5.7.1`，VM 内存已调至 `16 GiB`）、`Node v26.14.0`、`pnpm 12.18.0`、`cargo 1.96.0`、`Python 3.14.6`、`codex-cli 0.173.0`（`~/.local/bin/codex`）、`claude`（`~/.local/bin/claude`）、`frpc 0.72.0`（LaunchAgent `com.orbyt.frpc`）。
 - **Git 状态**：已初始化主分支 `main` 并关联远端 `https://github.com/ReturnMars/Orbyt.git`（[ADR 0007](decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md)），`check_docs.py` 运行在 `git` 追踪模式。
 
 ---
@@ -72,7 +72,7 @@ pnpm run runtime:build
 pnpm run runtime:test
 pnpm run probe:runtime-core
 
-# 5. Linux 容器探针（需 ≥12–16 GiB Docker VM 或 Linux 宿主机内存，见 backlog V-03）
+# 5. Linux 容器探针（需 ≥12–16 GiB Docker VM 或 Linux 宿主机内存；已于 16 GiB Docker VM 实测通过）
 ./scripts/run-linux-runtime-probe.sh
 ```
 

@@ -42,7 +42,7 @@ verified: 2026-12-05
 
 | 方案 | 状态 | 说明 |
 | --- | --- | --- |
-| [Orbyt 融合底座与 Phase 1 实施方案](proposals/2026-12-05-Orbyt融合底座与Phase1实施方案.md) | `accepted` | 基于 7 项已确认 ADR 的 Phase 1 实施路线；Step 1 主体已落地并通过 macOS/Kaneo/TS/Rust 验证，仅余 Linux 探针 `V-03` 待内存充足 Linux 环境闭环 |
+| [Orbyt 融合底座与 Phase 1 实施方案](proposals/2026-12-05-Orbyt融合底座与Phase1实施方案.md) | `accepted` | 基于 7 项已确认 ADR 的 Phase 1 实施路线；Step 1 已完成 macOS/Linux 双平台验收，下一阶段推进 Step 2 |
 
 ---
 

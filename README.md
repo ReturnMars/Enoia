@@ -8,12 +8,12 @@
 
 ## 当前状态（2026-12-05 实况）
 
-- **代码阶段（已确认事实）**：已初始化 Git 主仓（`main`，`https://github.com/ReturnMars/Orbyt.git`）并完成 **Phase 1 Step 1** 主体建库：导入锁定版本的 Kaneo 控制面/Web（`apps/api`、`apps/web`）与剥离 Tauri/Next.js 后的 Codeg 无头内核（`apps/runtime-core`），建立 4 个 `@orbyt/*` 增量包（其中 `packages/runtime-daemon` 已落地进程组监督、`reconcile_required` 持久化账本与环境隔离回归）及 `skills/` 四角色静态契约。溯源与最小补丁见 [UPSTREAM.md](UPSTREAM.md)，许可原文见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
-- **已通过的本机实测（2026-12-05）**：无 Rust 工具链下纯 TS 校验/构建/单测（4,920+ 项）、Rust 无头编译与 25 项测试、独立 dev PG（`127.0.0.1:15432`）上的 Kaneo 端到端回归（含看板 `task/reorder` 与 MCP 42 工具）、以及 macOS arm64 进程树取消/崩溃对账与控制环境变量零泄漏探针均通过；**尚未关闭项**：Linux 端容器探针（`V-03`）受本机 8 GiB Docker VM 编译峰值内存限制尚未实跑，须在内存充足的 Linux 宿主机补跑后再关闭跨平台上线门禁。
+- **代码阶段（已确认事实）**：已初始化 Git 主仓（`main`，`https://github.com/ReturnMars/Orbyt.git`）并完成 **Phase 1 Step 1（`R-01`）全量验收**：导入锁定版本的 Kaneo 控制面/Web（`apps/api`、`apps/web`）与剥离 Tauri/Next.js 后的 Codeg 无头内核（`apps/runtime-core`），建立 4 个 `@orbyt/*` 增量包（其中 `packages/runtime-daemon` 已落地进程组监督、`reconcile_required` 持久化账本与环境隔离回归）及 `skills/` 四角色静态契约。溯源与最小补丁见 [UPSTREAM.md](UPSTREAM.md)，许可原文见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+- **已通过的实测（2026-12-05）**：无 Rust 工具链下纯 TS 校验/构建/单测（4,920+ 项）、Rust 无头编译与 25 项测试、独立 dev PG（`127.0.0.1:15432`）上的 Kaneo 端到端回归（含看板 `task/reorder` 与 MCP 42 工具），以及 **macOS arm64 + Linux arm64 容器（16 GiB Docker VM）双平台进程树取消/崩溃对账与控制环境变量零泄漏探针**均退出 `0` 并经独立只读审阅签字通过。
 - **运行中的独立评估容器（已确认事实）**：
   - [kaneo/](kaneo/README.md)：Kaneo 控制面评估实例（本机 `127.0.0.1:14000`，经团队中转主机穿透至 `https://kaneo.sneezio.com`），用于体验看板与 MCP/Webhook 能力；
   - [nocobase/](nocobase/README.md)：NocoBase 3 Studio CE 参考实例（本机 `127.0.0.1:13000`，经团队中转主机穿透至 `https://orbyt.sneezio.com/main/`），**仅作 AI Runtime 与验收交互参考样板，不作技术底座**。
-- **已知限制**：两套穿透验证容器运行在个人开发机，非 7×24 生产环境；Step 2（多机出站 WSS 协议、5 张增量表与 Runtimes 视图）及 Linux 探针 `V-03` 待后续推进（见 [docs/backlog.md](docs/backlog.md)）。
+- **已知限制**：两套穿透验证容器运行在个人开发机，非 7×24 生产环境；下一阶段直接进入 **Phase 1 Step 2**（多机出站 WSS 协议、5 张增量表与 Runtimes 视图，详见 [docs/backlog.md](docs/backlog.md)）。
 
 ---
 

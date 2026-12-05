@@ -60,7 +60,7 @@ verified: 2026-12-05
 ## 四、现实约束、关键假设与主要风险
 
 ### 现实约束（已确认事实）
-- 仓库已完成 Git 主仓建库与 Phase 1 Step 1 双底座整合，但 Step 2–4 业务能力尚未上线，且 Linux 端无头内核探针尚未在内存充足环境实跑（见 [backlog V-03](../backlog.md#待验证已落地但缺完整验证证据)）。
+- 仓库已完成 Git 主仓建库与 Phase 1 Step 1 全量验收（含 macOS 与 Linux 双平台无头进程树及环境隔离探针），Step 2–4 业务能力尚未上线（剩余事项见 [backlog.md](../backlog.md)）。
 - 当前两套线上验证站点（`kaneo.sneezio.com`、`orbyt.sneezio.com`）运行于个人开发机 + 公网中转主机 FRP 穿透，非 7×24 生产环境（见 [backlog Q-02](../backlog.md)）。
 - 融合底座横跨 **TypeScript（Hono/React）+ Rust（Codeg 内核）** 双技术栈，必须通过薄封装边界控制 Rust 维护成本（见 [backlog Q-04](../backlog.md)）。
 
