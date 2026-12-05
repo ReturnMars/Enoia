@@ -1,0 +1,43 @@
+networks:
+  nocobase:
+    driver: bridge
+
+services:
+  studio:
+    image: registry.cn-shanghai.aliyuncs.com/nocobase/studio-ce:latest
+    container_name: orbyt-nocobase-studio
+    restart: unless-stopped
+    init: true
+    networks:
+      - nocobase
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      - TZ=Asia/Shanghai
+      - STUDIO_MY_AGENT_ENABLED=true
+    volumes:
+      - ./config.yml:/app/config.yml:ro
+      - ./storage:/app/storage
+    ports:
+      - "127.0.0.1:13000:13000"
+
+  postgres:
+    image: registry.cn-shanghai.aliyuncs.com/nocobase/postgres:16
+    container_name: orbyt-nocobase-postgres
+    restart: unless-stopped
+    command: postgres -c wal_level=logical -c jit=off
+    environment:
+      - TZ=Asia/Shanghai
+      - POSTGRES_DB=nocobase_studio
+      - POSTGRES_USER=nocobase
+      - POSTGRES_PASSWORD=${DB_PASSWORD}
+    volumes:
+      - ./storage/db/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nocobase -d nocobase_studio"]
+      interval: 5s
+      timeout: 5s
+      retries: 15
+    networks:
+      - nocobase

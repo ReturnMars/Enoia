@@ -1,0 +1,16 @@
+---
+verified: 2026-12-05
+---
+
+# 方案
+
+本目录存放正在讨论或准备进入开发的实施方案。**这里的内容只是提议或未结案计划，不代表已实现的现状，也不单独构成编码授权。**
+
+- 文件名：`YYYY-MM-DD-标题.md`，文件头写 `status`（`discussing` / `accepted` / `rejected`）和 `date`。
+- 结案时：已落地结论写入现行文档，新拍板的决策单写 ADR 至 [decisions/](../decisions/README.md)，剩余待办同步进 [backlog.md](../backlog.md)，原方案文件原名移入 [records/](../records/README.md) 并冻结。
+
+详细规则见[维护规则](../maintenance.md#3-方案docsproposals)。
+
+| 方案 | 状态 | 发起日期 | 概要 |
+| --- | --- | --- | --- |
+| [Orbyt 融合底座与 Phase 1 实施方案](2026-12-05-Orbyt融合底座与Phase1实施方案.md) | `discussing` | 2026-12-05 | 统一 pnpm Monorepo 建库、Kaneo/Codeg 源码纳入边界、增量 Schema、多机反连协议与 Phase 1 实施路线 |

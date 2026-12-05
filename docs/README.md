@@ -1,0 +1,53 @@
+---
+verified: 2026-12-05
+---
+
+# 文档地图
+
+## 怎么读
+
+本仓库文档按目录分为五类。**判断一份文档能不能当现状，只看它在哪个目录**（完整规则见 [maintenance.md](maintenance.md)）：
+
+| 目录 / 文件 | 是什么 | 能不能当现状 |
+| --- | --- | --- |
+| 下表「现行文档」列出的 | 项目现在的实况、已确认目标、架构设计、工程规范与环境说明 | **能**；与源码或运行配置冲突时以源码/实际配置为准，并同步修文档 |
+| [decisions/](decisions/README.md) | 正式决定（ADR）：为什么这样做，只增不改 | 解释原因；现状以现行文档为准 |
+| [backlog.md](backlog.md) | 唯一未关闭事项总表：待决定、待验证、待办、已知问题 | 是“还没决定/还没做完什么”的唯一清单 |
+| [proposals/](proposals/README.md) | 讨论中或待实施的方案 | **不能**，只是提议或未结案计划 |
+| [records/](records/README.md) | 时间点冻结记录：前期调研、会议纪要、历史选型说明与已演进初稿 | **不能**，停留在写作当时 |
+| [external/](external/README.md) | 外部一手来源、协议核验与参考标准索引 | **不能**，仅作外部来源引用 |
+
+---
+
+## 现行文档
+
+| 主题 | 文档 |
+| --- | --- |
+| 项目定位、当前状态与总入口（无 YAML 文件头） | [根 README](../README.md) |
+| AI 代理启动规则与三方协作分工（无 YAML 文件头） | [AGENTS.md](../AGENTS.md) |
+| 唯一未关闭事项总表（待决定 / 待验证 / 待办 / 已知约束） | [未关闭事项（Backlog）](backlog.md) |
+| 目标用户、核心价值、非目标与指标口径 | [产品愿景](product/vision.md) |
+| Phase 1–3 功能需求、角色流与验收标准 | [产品需求文档（PRD）](product/prd.md) |
+| 融合架构总览（当前实况 vs 目标架构、三侧上下文、安全边界） | [架构概览](architecture/README.md) |
+| 一步到位多机 AI Runtime 与出站 WS 通信协议 | [Runtime 与通信协议](architecture/runtime-and-protocol.md) |
+| 0→1 / 1→100 自定义工作流、4 角色契约与对话提案确认机制 | [工作流与对话编排](architecture/workflow-and-orchestration.md) |
+| 工程规范、外部参考标准与安全/质量红线 | [工程规范总入口](engineering/README.md) |
+| Antigravity Desktop 三方协作执行细则（主代理 / Codex CLI / UI 子代理） | [协作分工规范](engineering/collaboration-and-workflow.md) |
+| 本机工具链、验证环境（Kaneo / NocoBase / FRP / Certbot）与运维命令 | [开发与运行环境](development.md) |
+| 文档分类、证据性质规则、更新触发与校验脚本 | [文档维护规则](maintenance.md) |
+
+---
+
+## 进行中的方案
+
+| 方案 | 状态 | 说明 |
+| --- | --- | --- |
+| [Orbyt 融合底座与 Phase 1 实施方案](proposals/2026-12-05-Orbyt融合底座与Phase1实施方案.md) | `discussing` | 基于 7 项已确认 ADR 整理的 Monorepo 初始化、Kaneo/Codeg 源码整合边界、增量数据模型与 Phase 1 实施顺序；前置决策已全部清零，待授权进入编码 |
+
+---
+
+## 给 AI 的提示
+
+- 开始任务前先读 [AGENTS.md](../AGENTS.md)、本页与 [backlog.md](backlog.md)，再读对应主题的现行文档。
+- `records/`、`proposals/`、`external/` 不代表现状；引用时必须标明写作日期，并与现行文档或源码核对。
+- 修改代码、接口、表结构、配置或规则时，在同一批次更新对应现行文档、按需新增决定并更新 `backlog.md`，最后运行 `python3 docs/_tools/check_docs.py`。

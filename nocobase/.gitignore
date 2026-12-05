@@ -1,0 +1,7 @@
+.env
+config.yml
+storage/
+frp/frpc.toml
+frp/*.log
+frp/*.plist
+*.sql

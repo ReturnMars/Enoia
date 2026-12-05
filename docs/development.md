@@ -1,0 +1,70 @@
+---
+verified: 2026-12-05
+---
+
+# 开发与运行环境说明
+
+本文档记录**团队通用最低工具链要求**、**主开发机实测规格**以及**当前已落地的验证环境现状（已确认事实）**。真实中转主机 IP、隧道隐蔽路径、凭据与私钥均保存在被 `.gitignore` 忽略的本地配置中，严禁写入本文档。
+
+---
+
+## 一、开发工具链要求与主开发机实测
+
+### 团队通用最低环境要求（Phase 1 Monorepo 建库后适用）
+| 组件 | 最低要求 | 适用角色 |
+| --- | --- | --- |
+| **Node.js / pnpm** | Node.js `>= 24`、`pnpm >= 10` | 全部开发者（控制面 `apps/api`、`apps/web` 与 `packages/*`） |
+| **Docker** | Docker + Docker Compose v2 | 运行本地 PostgreSQL 与验证容器 |
+| **Python** | Python `>= 3.10`（标准库） | 运行 `docs/_tools/check_docs.py` |
+| **Rust / Cargo** | Rust `>= 1.85`（2021 edition） | 仅需本地编译 `apps/runtime-core`（Codeg 无头内核）的开发者；纯控制面 TS 开发与 CI 不强制要求 |
+
+### 主开发机当前实测环境（2026-12-05 核验）
+- **主机**：MacBook Pro（Apple Silicon 15 核 · 48 GB RAM · 511 GB 可用 SSD）
+- **工具链实测**：Docker Desktop `29.9.3`（Compose `v5.7.1`）、`Node v26.14.0`、`pnpm 11.20.0`、`cargo 1.96.0`、`Python 3.14.6`、`codex-cli 0.173.0`（`~/.local/bin/codex`）、`claude`（`~/.local/bin/claude`）、`frpc 0.72.0`（LaunchAgent `com.orbyt.frpc`）。
+- **Git 状态**：**当前尚未初始化 `.git`**（主仓已定为 `https://github.com/ReturnMars/Orbyt.git` / `main`，见 [ADR 0007](decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md) 与 [backlog Q-01](backlog.md#已知问题与现实约束)，待授权启动 Phase 1 Step 1 建库）。
+
+---
+
+## 二、当前验证环境（已部署并实测）
+
+当前仓库内运行两套相互独立的本地评估/参考实例，均通过本机 `frpc` 经加密 WSS 隧道穿透至团队公网中转主机的 Nginx 443 入口（真实中转主机地址与隧道路径存于本地被忽略的 `nocobase/frp/frpc.toml`）：
+
+| 实例 | 角色定位 | 公网 HTTPS 入口 | 本机回环端口 | 目录与编排 | 最近核验结果（2026-12-04） |
+| --- | --- | --- | --- | --- | --- |
+| **Kaneo（MIT）** | **已确认控制面底座（验证实例）** | `https://kaneo.sneezio.com` <br>（MCP：`https://kaneo.sneezio.com/api/mcp`） | `127.0.0.1:14000`（容器内 `5173`，已释放 `5173` 给 Vite 开发） | [kaneo/docker-compose.yml](../kaneo/docker-compose.yml) · [kaneo/README.md](../kaneo/README.md) · [kaneo/.env.example](../kaneo/.env.example) | `GET /api/health` 返回 `HTTP/2 200`（`{"status":"ok"}`），已开 `KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS=true` |
+| **NocoBase 3 Studio CE** | AI Runtime 与验收交互参考样板（**非底座**） | `https://orbyt.sneezio.com/main/` | `127.0.0.1:13000` | [nocobase/docker-compose.yml](../nocobase/docker-compose.yml) · [nocobase/README.md](../nocobase/README.md) · [nocobase/config.example.yml](../nocobase/config.example.yml) | `GET /main/api/healthz` 返回 `HTTP/2 200`（`{"ok":true}`），已开 `STUDIO_MY_AGENT_ENABLED=true` |
+
+### 公网中转入口现状
+- **角色与规格**：低配 Linux 云机（2C 2G 标称 / 实测 1.8 GiB 物理内存），仅作轻量 Nginx HTTPS 与 `frps` 转发，不部署业务数据库或编码沙箱。
+- **隧道安全边界**：`frps v0.72.0` 以 systemd 常驻，仅绑定回环控制端口及 `127.0.0.1:13000`、`127.0.0.1:14000`，**零额外公网端口暴露**。
+- **HTTPS 证书**：`sneezio.com`（含 `www.sneezio.com`）、`orbyt.sneezio.com`、`kaneo.sneezio.com` 三张 Let's Encrypt 证书均已托管至 `certbot-renew.timer` 自动续签并配好 Nginx 重载钩子，三张证书均已于 2026-12-04 通过 `certbot renew --dry-run` 演练（当前有效期至 `2027-03-04`）。
+
+---
+
+## 三、常用运维与校验命令（从仓库根目录执行）
+
+### 文档校验（纯文档变更必跑）
+```bash
+python3 docs/_tools/check_docs.py --self-test
+python3 docs/_tools/check_docs.py
+```
+
+### 验证环境启停
+```bash
+# Kaneo 验证环境（端口 14000；首次运行前先按 kaneo/.env.example 准备 .env）
+cd kaneo && docker compose up -d
+
+# NocoBase Studio 参考环境（端口 13000；首次运行前先按 nocobase/config.example.yml 准备 config.yml 与 .env）
+cd nocobase && docker compose up -d
+
+# 查看本机 FRP 隧道日志
+tail -f nocobase/frp/frpc.log
+```
+
+---
+
+## 四、已知环境约束
+
+1. **非 7×24 生产环境**：两套验证实例运行在个人 MacBook Pro 本机；本机合盖休眠、关机或断网时公网域名会暂时返回 `502`，恢复联网后 `frpc` 自动重连。
+2. **公网访问安全项**：NocoBase Studio CE 参考实例对外暴露前须完成强密码与访问控制加固（[backlog Q-03](backlog.md#已知问题与现实约束)）；Kaneo 完成管理员注册后视需要开启 `DISABLE_REGISTRATION=true`（[backlog D-06](backlog.md#待决定阻塞或影响后续范围设计)）。
+3. **正式部署节点待定**：现有公网中转云机内存仅 2G，另一台现有 2C 8G 云机混跑其他生产业务服务；Orbyt 自研版本正式上线需独立干净节点（见 [backlog D-05](backlog.md#待决定阻塞或影响后续范围设计)）。

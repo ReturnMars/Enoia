@@ -1,0 +1,16 @@
+.DS_Store
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.sql
+node_modules/
+dist/
+target/
+.next/
+.turbo/
+coverage/
+*.tsbuildinfo
+storage/
+__pycache__/

@@ -1,0 +1,42 @@
+# Copy to config.yml (ignored by Git) and replace all placeholders before starting.
+app:
+  publicOrigin: http://localhost:13000
+
+i18n:
+  defaultLocale: zh-CN
+
+client:
+  app:
+    title: NocoBase Studio
+
+users:
+  initialAdmin:
+    username: admin
+    email: admin@example.com
+    password: replace-with-strong-password
+
+secrets:
+  keys:
+    - version: 1
+      key: replace-with-openssl-rand-hex-32
+
+database:
+  default: main
+  connections:
+    main:
+      dialect: postgres
+      host: postgres
+      port: 5432
+      database: nocobase_studio
+      username: nocobase
+      password: replace-with-db-password
+      ssl: false
+      schemaManagement: managed
+      migrations:
+        autoRun: true
+      seeds:
+        autoRun: true
+
+studio:
+  myAgent:
+    enabled: true
