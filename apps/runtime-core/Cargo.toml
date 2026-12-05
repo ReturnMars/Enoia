@@ -1,0 +1,227 @@
+[package]
+name = "codeg"
+version = "0.51.1"
+description = "Agent Code Generation App"
+authors = ["feitao"]
+edition = "2021"
+default-run = "codeg-server"
+autobins = false
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(feature, values("tauri-runtime", "browser-child", "browser-smoke"))'] }
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[lib]
+# Only an rlib, which is all the bins and integration tests link. Tauri's
+# template adds a `staticlib` and a `cdylib` for its iOS and Android shells,
+# which Codeg does not have, yet every build of a bin or integration test paid
+# for both: an archive of the whole dependency graph (about 1.4 GB in a debug
+# build on macOS) and a second full link, a DLL on Windows. The template's
+# `_lib` suffix kept that DLL's PDB from colliding with the `codeg` bin's
+# (rust-lang/cargo#8519); the name stays because every bin and integration
+# test imports the crate by it.
+name = "codeg_lib"
+crate-type = ["rlib"]
+
+[features]
+default = ["server-bin", "mcp-bin", "cli-bin"]
+server-bin = []
+mcp-bin = []
+cli-bin = ["dep:clap"]
+computer-helper = ["dep:x11rb"]
+test-utils = ["computer-helper", "server-bin", "mcp-bin", "cli-bin"]
+
+[[bin]]
+name = "codeg-server"
+path = "src/bin/codeg_server.rs"
+required-features = ["server-bin"]
+
+[[bin]]
+name = "codeg-mcp"
+path = "src/bin/codeg_mcp.rs"
+required-features = ["mcp-bin"]
+
+# The command-line client: a thin HTTP client of a running desktop app or
+# codeg-server. Built only with `cli-bin` (and, for the real thing, without the
+# default features).
+[[bin]]
+name = "codeg-cli"
+path = "src/bin/codeg_cli.rs"
+required-features = ["cli-bin"]
+
+# The computer-use executor: holds the OS permissions (macOS TCC) in place of
+# codeg, and runs the pinned cua-driver as its child. No Tauri: it is launched
+# by the desktop app and serves only it. Built only with `computer-helper`.
+[[bin]]
+name = "codeg-computer-helper"
+path = "src/bin/codeg_computer_helper.rs"
+required-features = ["computer-helper"]
+
+# Runs the `codeg-server` binary, so only where that is built.
+[[test]]
+name = "credential_helper_subprocess"
+path = "tests/credential_helper_subprocess.rs"
+required-features = ["server-bin"]
+
+[dependencies]
+async-trait = "0.1"
+# `codeg-cli`'s argument parser (feature `cli-bin`).
+clap = { version = "4.5", features = ["derive", "env"], optional = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The JSON Schema a `codeg-cli --output-schema` run's result is checked against
+# (drafts 4 to 2020-12). Rather than `jsonschema`: it brings three small crates
+# this tree lacks, where `jsonschema` brings a dozen and turns on serde_json's
+# `float_roundtrip` for everything; and its patterns run on the `regex` crate,
+# in linear time.
+boon = "0.6"
+chrono = { version = "0.4", features = ["serde"] }
+chrono-tz = "0.10"
+# Host IANA zone name (e.g. `Asia/Shanghai`) — chrono only exposes the offset.
+# Already in the tree as a chrono/clock dependency; named here so the
+# chat-authoring default timezone can use it directly.
+iana-time-zone = "0.1"
+cron = "0.12"
+thiserror = "2"
+dirs = "6"
+if-addrs = "0.13"
+walkdir = "2"
+ignore = "0.4"
+# The official ACP runtime (the `sacp` crate was upstreamed into it and renamed).
+# Stable protocol v1 only: `unstable_protocol_v2` is deliberately left off, so
+# `initialize` goes out as codeg writes it, at protocol version 1, and the
+# runtime refuses an answer that names any other version. The two unstable
+# features are the surface codeg consumes beyond the stable schema:
+# `session/fork`, and the prompt response's `usage`, which is read only for
+# adapters whose counter contract is known (`acp/reported_usage.rs`); agents
+# with native usage stores keep their own parsers. (The Session Notices and
+# Session Compaction RFDs are stable since schema 1.11.) No default features:
+# codeg runs an agent through its own transport (`acp/agent_process.rs`), not
+# the crate's `process`/`stdio` ones.
+agent-client-protocol = { version = "3.4.0", features = ["unstable_session_fork", "unstable_end_turn_token_usage"] }
+tokio = { version = "1", features = ["process", "io-util", "sync", "macros", "rt", "net", "rt-multi-thread"] }
+uuid = { version = "1", features = ["v4"] }
+# Version-5 UUIDs (browser profile data-store identifiers) by hand: uuid's
+# own `v5` feature would pull a second SHA-1 crate next to this one.
+sha1 = "0.10"
+futures = "0.3"
+futures-lite = "2"
+# gzip/brotli: send Accept-Encoding and transparently decompress on the
+# remote-workspace proxy path, matching the server's CompressionLayer.
+reqwest = { version = "0.12", features = ["stream", "json", "multipart", "gzip", "brotli"] }
+flate2 = "1"
+bzip2 = "0.5"
+# DeepSeek Harness session logs (`~/.dsh/sessions/**/session.jsonl.zstd`) are a
+# sequence of complete Zstandard frames appended per write batch; the parser
+# only decodes (`zstd::stream::decode_all` walks concatenated frames to EOF).
+zstd = "0.13"
+tar = "0.4"
+zip = "2"
+regex = "1"
+portable-pty = "0.8"
+urlencoding = "2"
+# WHATWG URL parsing outside the desktop runtime. `tauri::Url` is this same
+# crate, but tauri is not in the server build and `browser::service_url` is
+# (the terminal that prints a dev server's address exists in both).
+url = "2"
+sea-orm = { version = "1.1", features = ["sqlx-sqlite", "runtime-tokio-rustls", "macros"] }
+sea-orm-migration = { version = "1.1", features = ["sqlx-sqlite", "runtime-tokio-rustls"] }
+# Synchronous read-only access to agent-native SQLite session stores (the
+# Cursor parser reads ~/.cursor/chats/*/store.db from the sync AgentParser
+# trait, where sqlx's async pool doesn't fit). Pinned to the rusqlite line
+# whose libsqlite3-sys (0.30) matches sqlx-sqlite's, so both link the same
+# bundled SQLite.
+# `backup` = the online page-copy API, used to snapshot a third-party agent's
+# session store into a self-contained single file. Pure Rust-side feature; it
+# does not move libsqlite3-sys off the version sqlx-sqlite links.
+rusqlite = { version = "0.32", features = ["backup"] }
+toml = "0.8"
+# Format-preserving TOML editing for surgical scalar merges into user config
+# files (e.g. the Grok settings panel writing [ui]/[models] keys without
+# clobbering comments/layout). Already in the lock tree via `toml` 0.8.
+toml_edit = "0.19"
+serde_yaml = "0.9"
+notify = "6"
+base64 = "0.22"
+kill_tree = { version = "0.2", features = ["tokio"] }
+which = "7"
+axum = { version = "0.8", features = ["ws", "multipart"] }
+async_zip = { version = "0.0.18", features = ["tokio", "deflate"] }
+tower-http = { version = "0.6", features = ["fs", "cors", "compression-gzip", "compression-br"] }
+# Direct deps (already in the graph via axum) so the compression predicate can
+# name the exact types tower-http's `Predicate` trait is defined over.
+http = "1"
+percent-encoding = "2"
+http-body = "1"
+tokio-tungstenite = { version = "0.26", features = ["native-tls"] }
+# Direct deps (already in the graph via reqwest) so a remote workspace's
+# WebSockets dial through the TCP connector its HTTP requests use, Happy
+# Eyeballs included — see `remote_proxy::connect_remote_ws`.
+hyper-util = { version = "0.1", features = ["client-legacy", "tokio"] }
+# Already in the graph via reqwest; named so the Harness catalog client can
+# tell a pooled connection the server closed under a request
+# (`hyper::Error::is_incomplete_message`) from any other failure, and send
+# that idempotent request once more — see `harness::client::connection_dropped`.
+hyper = "1"
+tower-service = "0.3"
+futures-util = "0.3"
+tokio-util = { version = "0.7", features = ["io", "rt", "compat"] }
+prost = "0.13"
+rand = "0.8"
+qrcode = "0.14"
+image = { version = "0.25", default-features = false, features = ["png", "webp", "jpeg", "gif"] }
+include_dir = "0.7"
+sha2 = "0.10"
+# HMAC-SHA256 over a forge webhook's body (GitHub / Gitea signatures) with a
+# constant-time check. Already in the lock tree as a transitive dependency.
+hmac = "0.12"
+# RS256 / ES256 signature checks for the opt-in proxy-JWT authentication
+# (`web/proxy_auth.rs`). Already in the lock tree through rustls.
+ring = "0.17"
+aes-gcm = { version = "0.10", features = ["stream"] }
+argon2 = "0.5"
+tempfile = "3"
+# The line tauri-plugin-updater verifies with, so the server's self-update
+# (`update::verify`) accepts exactly the signatures the desktop updater does —
+# 0.3 rejects a non-canonical Ed25519 `S`.
+minisign-verify = "0.3"
+semver = "1"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json", "fmt", "registry", "std"] }
+tracing-appender = "0.2"
+jsonc-parser = { version = "0.34.0", features = ["cst", "serde"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+mac-notification-sys = "0.6"
+# Built-in browser macOS shim (isolated world, world-scoped eval, snapshots,
+# back/forward). Versions track the ones wry 0.57 uses so the types line up
+# with the handles wry hands out.
+objc2 = "0.6"
+block2 = "0.6"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSString", "NSData", "NSDictionary", "NSError", "NSObject", "NSArray", "NSValue", "NSURLRequest", "NSURL", "NSEnumerator", "NSObjCRuntime", "NSGeometry", "NSRange", "NSThread", "NSDate", "NSSet", "NSProcessInfo", "NSUUID", "NSURLError"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "objc2-core-foundation", "objc2-core-graphics", "NSImage", "NSImageRep", "NSBitmapImageRep", "NSGraphics", "NSGraphicsContext", "NSPasteboard", "NSPasteboardItem", "NSResponder", "NSView", "NSWindow", "NSApplication"] }
+# Computer use: code-signature checks (Security.framework) between codeg, the
+# helper and the driver. Both already in the lock tree via security-framework.
+core-foundation = "0.10"
+core-foundation-sys = "0.8"
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Storage_FileSystem", "Win32_Foundation", "Win32_System_Threading", "Win32_NetworkManagement_IpHelper", "Win32_Networking_WinSock", "Win32_System_DataExchange", "Win32_System_Memory", "Win32_System_Com", "Win32_System_Ole", "Win32_System_StationsAndDesktops", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging", "Win32_Security", "Win32_Security_Authorization", "Win32_System_Console", "Win32_System_Registry", "Win32_System_Power"] }
+junction = "1"
+[target.'cfg(target_os = "linux")'.dependencies]
+# The computer-use helper asks the X11 window manager what the driver's
+# listing leaves unsaid — which windows are minimized, which on another
+# desktop — and which modifier keys are held. The helper's alone, so only
+# with `computer-helper`. Pure Rust; the version the driver itself uses.
+x11rb = { version = "0.13", optional = true }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+tempfile = "3"
+temp-env = { version = "0.3", features = ["async_closure"] }
+tokio = { version = "1", features = ["test-util", "macros", "rt", "sync", "time"] }
+insta = { version = "1", features = ["json", "redactions"] }
+axum-test = { version = "17", features = ["ws"] }

@@ -1,0 +1,30 @@
+{
+  "name": "kaneo",
+  "version": "2.50.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@12.18.0",
+  "engines": {
+    "node": "^24.15.0 || >=26.0.0"
+  },
+  "scripts": {
+    "build:ts": "pnpm -r --filter '@kaneo/*' --filter './packages/*' run build",
+    "typecheck:ts": "pnpm -r --filter '@kaneo/*' --filter './packages/*' run typecheck",
+    "test:ts": "pnpm -r --filter '@kaneo/*' --filter './packages/*' run test",
+    "test:orbyt": "pnpm -r --filter './packages/*' --filter '!@kaneo/*' run test",
+    "runtime:check": "pnpm --filter @orbyt/runtime-core run check",
+    "runtime:build": "pnpm --filter @orbyt/runtime-core run build",
+    "runtime:test": "pnpm --filter @orbyt/runtime-core run test",
+    "dev:deps": "docker compose -f compose.dev.yml up -d --wait"
+  },
+  "dependencies": {
+    "dotenv-mono": "^1.5.1"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "esbuild": "0.28.2",
+    "typescript": "7.0.2",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

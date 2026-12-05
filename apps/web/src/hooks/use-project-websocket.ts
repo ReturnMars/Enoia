@@ -1,0 +1,272 @@
+import { markBoardCacheChanged } from "@/lib/board-cache-version";
+import { windowId, type ProjectBroadcastMessage } from "@kaneo/libs";
+import { useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "@tanstack/react-router";
+import { useEffect } from "react";
+import { getApiUrl } from "@/fetchers/get-api-url";
+import { authClient } from "@/lib/auth-client";
+import { evictProjectCache } from "@/lib/evict-project-cache";
+import { createProjectMessageHandler } from "./project-message-handler";
+
+export function getWsUrl(projectId: string) {
+  const base = getApiUrl("ws");
+  const wsBase = base.replace(/^http/, "ws");
+  return `${wsBase}/${encodeURIComponent(projectId)}?windowId=${encodeURIComponent(windowId)}`;
+}
+
+const MAX_RETRIES = 5;
+const BASE_DELAY = 1000; // 1 second
+
+// Cloudflare closes idle WebSocket connections after 100 seconds of no traffic.
+// We send a lightweight ping every 30 seconds to keep the connection alive.
+const WS_PING_INTERVAL_MS = 30_000;
+
+export function useProjectWebSocket(projectId: string) {
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const { data: session } = authClient.useSession();
+
+  useEffect(() => {
+    if (!projectId || !session?.user?.id) return;
+    const userId = session.user.id;
+
+    // Each effect owns its sockets and timers. Late events from an old project
+    // or session must not alter the next effect's connection or reconnect it.
+    let disposed = false;
+    let needsReconcile = false;
+    let flushQueued = false;
+    let burstReconcileTimer: ReturnType<typeof setTimeout> | null = null;
+    function reconcileBurst() {
+      if (burstReconcileTimer !== null) clearTimeout(burstReconcileTimer);
+      else markBoardCacheChanged(queryClient, projectId);
+      burstReconcileTimer = setTimeout(() => {
+        burstReconcileTimer = null;
+        if (disposed) return;
+        needsReconcile = true;
+        flushPending();
+      }, 200);
+    }
+    let activeSocket: WebSocket | null = null;
+    let retries = 0;
+    let retryTimeout: ReturnType<typeof setTimeout> | null = null;
+    let healthyTimeout: ReturnType<typeof setTimeout> | null = null;
+    let pingInterval: ReturnType<typeof setInterval> | null = null;
+    let fallbackInterval: ReturnType<typeof setInterval> | null = null;
+
+    const messages = createProjectMessageHandler({
+      projectId,
+      queryClient,
+      requestReconcile: () => {
+        needsReconcile = true;
+      },
+      reconcileBurst,
+      isReconcilePending: () => burstReconcileTimer !== null,
+    });
+
+    function clearPing() {
+      if (pingInterval !== null) {
+        clearInterval(pingInterval);
+        pingInterval = null;
+      }
+    }
+
+    function connect() {
+      if (disposed) return;
+      retryTimeout = null;
+      const url = getWsUrl(projectId);
+      const ws = new WebSocket(url);
+      activeSocket = ws;
+
+      ws.onopen = () => {
+        if (disposed || activeSocket !== ws) return;
+        needsReconcile = true;
+        flushPending();
+        if (healthyTimeout !== null) clearTimeout(healthyTimeout);
+        healthyTimeout = setTimeout(() => {
+          healthyTimeout = null;
+          if (disposed || activeSocket !== ws) return;
+          retries = 0;
+          if (fallbackInterval !== null) {
+            clearInterval(fallbackInterval);
+            fallbackInterval = null;
+          }
+        }, WS_PING_INTERVAL_MS);
+        // Start keepalive pings to prevent Cloudflare idle timeout (100s)
+        clearPing();
+        pingInterval = setInterval(() => {
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: "ping" }));
+          }
+        }, WS_PING_INTERVAL_MS);
+      };
+
+      ws.onmessage = (event) => {
+        if (disposed || activeSocket !== ws) return;
+        try {
+          const message: ProjectBroadcastMessage = JSON.parse(event.data);
+          messages.dispatch(message, () => !disposed && activeSocket === ws);
+        } catch {
+          // Ignore malformed messages.
+        }
+      };
+
+      ws.onclose = (event) => {
+        if (disposed || activeSocket !== ws) return;
+        clearPing();
+        if (healthyTimeout !== null) {
+          clearTimeout(healthyTimeout);
+          healthyTimeout = null;
+        }
+        activeSocket = null;
+
+        // The provider ended this socket's session. Reconnect if another tab signed in again.
+        if (event?.code === 4001) {
+          void authClient
+            .getSession()
+            .then(({ data, error }) => {
+              if (disposed) return;
+              if (error && error.status !== 401) throw error;
+              if (data?.user.id === userId) connect();
+              else disposed = true;
+            })
+            .catch(() => {
+              if (!disposed) scheduleReconnect();
+            });
+          return;
+        }
+
+        if (event?.code === 1008 && event.reason === "Workspace archived") {
+          disposed = true;
+          evictProjectCache(queryClient, projectId);
+          void queryClient.invalidateQueries({
+            queryKey: ["workspace-status"],
+          });
+          return;
+        }
+
+        if (
+          event?.code === 1008 &&
+          event.reason === "Workspace access revoked"
+        ) {
+          disposed = true;
+          void queryClient.cancelQueries();
+          queryClient.clear();
+          void navigate({ to: "/dashboard" });
+          return;
+        }
+
+        if (event?.code === 1008 && event.reason === "Project access revoked") {
+          disposed = true;
+          const workspaceId = queryClient
+            .getQueryCache()
+            .findAll({ queryKey: ["projects"] })
+            .find((query) => query.queryKey[2] === projectId)?.queryKey[1];
+          void Promise.resolve(
+            typeof workspaceId === "string"
+              ? navigate({
+                  to: "/dashboard/workspace/$workspaceId",
+                  params: { workspaceId },
+                })
+              : navigate({ to: "/dashboard" }),
+          ).finally(() => {
+            evictProjectCache(queryClient, projectId);
+            void queryClient.invalidateQueries({ queryKey: ["projects"] });
+          });
+          return;
+        }
+
+        scheduleReconnect();
+      };
+    }
+    function scheduleReconnect() {
+      if (retries < MAX_RETRIES) {
+        const delay = BASE_DELAY * 2 ** retries; // 1s, 2s, 4s, 8s, 16s
+        retries += 1;
+        retryTimeout = setTimeout(connect, delay);
+      } else if (fallbackInterval === null) {
+        // Refresh only when realtime delivery could not reconnect.
+        fallbackInterval = setInterval(() => {
+          void queryClient.invalidateQueries({
+            queryKey: ["tasks", projectId],
+          });
+          void queryClient.invalidateQueries({
+            queryKey: ["task-relations", "project", projectId],
+          });
+        }, 30_000);
+        flushPending();
+      }
+    }
+    connect();
+    function flushPending() {
+      if (
+        disposed ||
+        flushQueued ||
+        queryClient.getQueryState(["tasks", projectId])?.fetchStatus ===
+          "fetching"
+      )
+        return;
+      flushQueued = true;
+      queueMicrotask(() => {
+        flushQueued = false;
+        if (
+          disposed ||
+          (!activeSocket && fallbackInterval === null) ||
+          queryClient.getQueryState(["tasks", projectId])?.fetchStatus ===
+            "fetching"
+        )
+          return;
+        if (needsReconcile) {
+          needsReconcile = false;
+          markBoardCacheChanged(queryClient, projectId);
+          void queryClient.invalidateQueries({
+            queryKey: ["tasks", projectId],
+          });
+          // A relation change missed while the socket was down reaches the
+          // list's hierarchy through no message, so it is refetched too.
+          void queryClient.invalidateQueries({
+            queryKey: ["task-relations", "project", projectId],
+          });
+        }
+        const pending = Array.from(messages.pendingMessages.values());
+        messages.pendingMessages.clear();
+        const socket = activeSocket;
+        for (const message of pending) {
+          if (socket)
+            messages.dispatch(
+              message,
+              () => !disposed && activeSocket === socket,
+            );
+          else messages.invalidateDetails(message);
+        }
+      });
+    }
+    const unsubscribe = queryClient.getQueryCache().subscribe(({ query }) => {
+      if (
+        query.queryKey[0] === "tasks" &&
+        query.queryKey[1] === projectId &&
+        query.state.fetchStatus === "idle"
+      )
+        flushPending();
+    });
+
+    return () => {
+      unsubscribe();
+      if (healthyTimeout !== null) clearTimeout(healthyTimeout);
+      messages.pendingMessages.clear();
+      if (burstReconcileTimer !== null) clearTimeout(burstReconcileTimer);
+      disposed = true;
+      clearPing();
+      if (fallbackInterval !== null) clearInterval(fallbackInterval);
+      if (retryTimeout !== null) {
+        clearTimeout(retryTimeout);
+      }
+      activeSocket?.close();
+    };
+  }, [
+    projectId,
+    session?.user?.id,
+    session?.session?.id,
+    queryClient,
+    navigate,
+  ]);
+}

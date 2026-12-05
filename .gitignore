@@ -5,6 +5,7 @@
 *.pem
 *.key
 *.sql
+!/apps/api/drizzle/*.sql
 node_modules/
 dist/
 target/
@@ -13,4 +14,10 @@ target/
 coverage/
 *.tsbuildinfo
 storage/
+!/apps/api/src/storage/
+!/tests/api/storage/
+.cache/
+.vite/
+.vp/
+/.orbyt-dev/
 __pycache__/

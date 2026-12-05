@@ -1,0 +1,10 @@
+{
+  "name": "@orbyt/runtime-core",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "check": "cargo check --locked",
+    "build": "cargo build --locked --bins",
+    "test": "cargo test --locked --features test-utils --test sanity --test cli_run_api --test parsers_snapshot"
+  }
+}
