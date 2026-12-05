@@ -224,6 +224,12 @@ export function RegisterRuntimeDialog({
     dialogSessionIdRef.current = requestSessionId;
     setIsSubmitting(true);
 
+    const isCurrentSession = () =>
+      isMountedRef.current &&
+      isOpenRef.current &&
+      workspaceIdRef.current === requestWorkspaceId &&
+      dialogSessionIdRef.current === requestSessionId;
+
     try {
       await registerRuntime(
         {
@@ -231,30 +237,25 @@ export function RegisterRuntimeDialog({
           visibility,
           deploymentKind,
         },
-        (issuedEvent) => {
-          if (
-            !isMountedRef.current ||
-            !isOpenRef.current ||
-            workspaceIdRef.current !== issuedEvent.workspaceId ||
-            workspaceIdRef.current !== requestWorkspaceId ||
-            dialogSessionIdRef.current !== requestSessionId
-          ) {
-            return;
-          }
+        {
+          isSessionCurrent: isCurrentSession,
+          onTokenIssued: (issuedEvent) => {
+            if (
+              !isCurrentSession() ||
+              workspaceIdRef.current !== issuedEvent.workspaceId
+            ) {
+              return;
+            }
 
-          setIssued({ node: issuedEvent.node, token: issuedEvent.token });
-          setIsTokenVisible(true);
-          setCopiedToken(false);
-          setCopiedSnippet(false);
+            setIssued({ node: issuedEvent.node, token: issuedEvent.token });
+            setIsTokenVisible(true);
+            setCopiedToken(false);
+            setCopiedSnippet(false);
+          },
         },
       );
     } catch (error) {
-      if (
-        !isMountedRef.current ||
-        !isOpenRef.current ||
-        workspaceIdRef.current !== requestWorkspaceId ||
-        dialogSessionIdRef.current !== requestSessionId
-      ) {
+      if (!isCurrentSession()) {
         return;
       }
       setSubmitError(resolveCreateRuntimeErrorMessage(error, t));

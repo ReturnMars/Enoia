@@ -1,3 +1,4 @@
+import { formatRelativeTime } from "@/lib/format";
 import type { RuntimeNodeStatus, RuntimeNodeSummary } from "@/types/runtime";
 
 export type RuntimeStatusFilter = "all" | RuntimeNodeStatus;
@@ -69,6 +70,27 @@ export function formatRuntimePlatform(
     return `${platformOs} / ${platformArch}`;
   }
   return platformOs || platformArch || null;
+}
+
+/**
+ * Formats a historical heartbeat timestamp as relative time.
+ * Always clamps future timestamps (e.g. slight server/client clock skew or a
+ * fresh SSE heartbeat arriving before the local tick advances) to "now" so
+ * last-seen labels never render in future tense ("in 8 seconds" / "8秒钟后").
+ */
+export function formatRuntimeLastSeen(
+  lastSeenAt: string,
+  locale?: string,
+  now = new Date(),
+): string {
+  const targetMs = Date.parse(lastSeenAt);
+  if (!Number.isFinite(targetMs)) {
+    return lastSeenAt;
+  }
+
+  const nowMs = now.getTime();
+  const clampedTargetMs = Math.min(targetMs, nowMs);
+  return formatRelativeTime(new Date(clampedTargetMs), locale, new Date(nowMs));
 }
 
 export function filterRuntimeNodes(

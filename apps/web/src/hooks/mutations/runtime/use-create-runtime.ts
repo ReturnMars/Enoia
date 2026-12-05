@@ -26,6 +26,15 @@ export type IssuedRuntimeTokenEvent = {
 
 export type TokenIssuedCallback = (event: IssuedRuntimeTokenEvent) => void;
 
+export type RegisterRuntimeCallOptions = {
+  onTokenIssued?: TokenIssuedCallback;
+  /**
+   * Optional predicate evaluated when the request fails; returning false
+   * suppresses the global error toast for stale/abandoned dialog sessions.
+   */
+  isSessionCurrent?: () => boolean;
+};
+
 export type UseCreateRuntimeOptions = {
   onTokenIssued?: TokenIssuedCallback;
 };
@@ -36,7 +45,7 @@ export function useCreateRuntime(
 ) {
   const queryClient = useQueryClient();
   const onTokenIssuedRef = useRef(options?.onTokenIssued);
-  const pendingCallbacksRef = useRef<Array<TokenIssuedCallback | undefined>>(
+  const pendingCallsRef = useRef<Array<RegisterRuntimeCallOptions | undefined>>(
     [],
   );
 
@@ -57,19 +66,30 @@ export function useCreateRuntime(
     },
     mutationFn: async (payload: CreateRuntimeRequest) => {
       const requestWorkspaceId = workspaceId;
-      const perCallCallback = pendingCallbacksRef.current.shift();
-      const result = await createRuntime(requestWorkspaceId, payload);
+      const callOptions = pendingCallsRef.current.shift();
 
-      // Hand the one-time plaintext token directly to the ephemeral UI callback
-      // and NEVER return it from mutationFn so TanStack MutationCache never retains it.
-      const callback = perCallCallback ?? onTokenIssuedRef.current;
-      callback?.({
-        node: result.node,
-        token: result.token,
-        workspaceId: requestWorkspaceId,
-      });
+      try {
+        const result = await createRuntime(requestWorkspaceId, payload);
 
-      return { node: result.node };
+        // Hand the one-time plaintext token directly to the ephemeral UI callback
+        // and NEVER return it from mutationFn so TanStack MutationCache never retains it.
+        const callback = callOptions?.onTokenIssued ?? onTokenIssuedRef.current;
+        callback?.({
+          node: result.node,
+          token: result.token,
+          workspaceId: requestWorkspaceId,
+        });
+
+        return { node: result.node };
+      } catch (error) {
+        const shouldNotify = callOptions?.isSessionCurrent
+          ? callOptions.isSessionCurrent()
+          : true;
+        if (shouldNotify) {
+          toast.error(resolveCreateRuntimeErrorMessage(error));
+        }
+        throw error;
+      }
     },
     onSuccess: (data) => {
       const targetWorkspaceId = data.node.workspaceId || workspaceId;
@@ -87,17 +107,18 @@ export function useCreateRuntime(
         { icon: CheckCircle2Icon },
       );
     },
-    onError: (error) => {
-      toast.error(resolveCreateRuntimeErrorMessage(error));
-    },
   });
 
   const registerRuntime = useCallback(
     (
       payload: CreateRuntimeRequest,
-      onTokenIssued?: TokenIssuedCallback,
+      callOptions?: TokenIssuedCallback | RegisterRuntimeCallOptions,
     ): Promise<RuntimeNodeResponse> => {
-      pendingCallbacksRef.current.push(onTokenIssued);
+      const normalized: RegisterRuntimeCallOptions | undefined =
+        typeof callOptions === "function"
+          ? { onTokenIssued: callOptions }
+          : callOptions;
+      pendingCallsRef.current.push(normalized);
       return mutation.mutateAsync(payload);
     },
     [mutation],

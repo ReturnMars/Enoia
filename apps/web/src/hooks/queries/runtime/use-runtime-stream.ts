@@ -57,29 +57,42 @@ export function useRuntimeStream(
         if (disposed || source !== nextSource) return;
         setStreamState("live");
 
-        // Reconcile immediately on open/reconnect. If an older GET is already
-        // in-flight when SSE opens, schedule one follow-up invalidation once it
-        // settles so events missed during connection setup always reconcile.
+        // Reconcile on open/reconnect without duplicating an already in-flight GET.
+        // If a GET is already in-flight on top of existing cached data, let it
+        // finish cleanly; if no GET is currently in-flight, invalidate immediately.
         const existingQuery = queryClient.getQueryCache().find({ queryKey });
-        const inflightPromise =
-          existingQuery?.state.fetchStatus === "fetching"
-            ? existingQuery.promise
-            : undefined;
+        const isAlreadyFetching =
+          existingQuery?.state.fetchStatus === "fetching";
+        const hasCachedData = existingQuery?.state.data !== undefined;
 
-        void queryClient.invalidateQueries({
-          queryKey,
-          refetchType: "active",
-        });
-
-        if (inflightPromise) {
-          void inflightPromise.finally(() => {
-            if (disposed || source !== nextSource) return;
-            void queryClient.invalidateQueries({
-              queryKey,
-              refetchType: "active",
-            });
-          });
+        if (isAlreadyFetching && hasCachedData) {
+          return;
         }
+
+        if (isAlreadyFetching) {
+          void existingQuery.promise?.then(
+            () => {
+              if (disposed || source !== nextSource) return;
+              void queryClient
+                .invalidateQueries({
+                  queryKey,
+                  refetchType: "active",
+                })
+                .catch(() => {});
+            },
+            () => {
+              // Swallow CancelledError or query errors cleanly so no unhandled rejection occurs.
+            },
+          );
+          return;
+        }
+
+        void queryClient
+          .invalidateQueries({
+            queryKey,
+            refetchType: "active",
+          })
+          .catch(() => {});
       };
 
       const handleRuntimeUpdated = (event: Event) => {
@@ -141,10 +154,12 @@ export function useRuntimeStream(
 
     const queryKey = runtimesQueryKey(workspaceId);
     const intervalId = setInterval(() => {
-      void queryClient.invalidateQueries({
-        queryKey,
-        refetchType: "active",
-      });
+      void queryClient
+        .invalidateQueries({
+          queryKey,
+          refetchType: "active",
+        })
+        .catch(() => {});
     }, LIVE_RECONCILE_INTERVAL_MS);
 
     return () => {

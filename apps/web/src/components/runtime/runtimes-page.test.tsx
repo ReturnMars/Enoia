@@ -28,6 +28,7 @@ import {
 } from "@/hooks/queries/runtime/runtime-cache";
 import { HttpError } from "@/lib/http-error";
 import type { RuntimeNodeSummary } from "@/types/runtime";
+import { formatRuntimeLastSeen } from "./runtime-filters";
 import { RuntimesPage } from "./runtimes-page";
 
 function resolveTranslation(
@@ -441,6 +442,11 @@ describe("RuntimesPage", () => {
       name: "Filter runtimes by status",
     });
     expect(screen.queryAllByRole("tab")).toHaveLength(0);
+    // Regression: filter pill group wraps cleanly instead of clipping the 5th ("Revoked") pill
+    expect(filterGroup.className).toContain("flex-wrap");
+    expect(filterGroup.className).not.toContain("overflow-x-auto");
+    expect(filterGroup.className).not.toContain("overflow-hidden");
+    expect(within(filterGroup).getAllByRole("button")).toHaveLength(5);
 
     const allButton = within(filterGroup).getByRole("button", {
       name: /^All/i,
@@ -800,6 +806,47 @@ describe("RuntimesPage", () => {
     );
     expect(screen.queryByText(staleToken)).not.toBeInTheDocument();
     expect(serializeMutationCache(queryClient)).not.toContain(staleToken);
+  });
+
+  it("suppresses global error toast and form alert when a stale POST fails after close-and-reopen", async () => {
+    let rejectFirstCreate: ((error: Error) => void) | null = null;
+    mocks.createRuntime.mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectFirstCreate = reject;
+        }),
+    );
+
+    renderRuntimesPage();
+    await screen.findByTestId("runtime-node-node-online");
+
+    fireEvent.click(screen.getByRole("button", { name: "Register runtime" }));
+    const firstDialog = await screen.findByRole("dialog");
+    fireEvent.change(within(firstDialog).getByLabelText("Runtime name"), {
+      target: { value: "abandoned-node" },
+    });
+    fireEvent.click(
+      within(firstDialog).getByRole("button", { name: "Register runtime" }),
+    );
+    await waitFor(() => expect(rejectFirstCreate).not.toBeNull());
+
+    // Close and immediately reopen on the same workspace
+    fireEvent.keyDown(firstDialog, { key: "Escape", code: "Escape" });
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Register runtime" }));
+    const reopenedDialog = await screen.findByRole("dialog");
+
+    // Stale POST fails -> must NOT fire global toast or show error in reopened dialog
+    await act(async () => {
+      rejectFirstCreate?.(new HttpError(500, "Stale server failure"));
+    });
+
+    expect(mocks.toastError).not.toHaveBeenCalled();
+    expect(
+      within(reopenedDialog).queryByText("Stale server failure"),
+    ).not.toBeInTheDocument();
   });
 
   it("blocks plaintext token issuance over cross-host plain HTTP before calling POST and maps backend HTTPS_REQUIRED", async () => {
@@ -1229,6 +1276,62 @@ describe("RuntimesPage", () => {
         screen.queryByTestId("runtime-node-node-revoked"),
       ).not.toBeInTheDocument(),
     );
+  });
+
+  it("avoids duplicate GET when SSE open fires while a cached query is already fetching", async () => {
+    const { queryClient } = renderRuntimesPage();
+    await screen.findByTestId("runtime-node-node-online");
+
+    const stream = MockEventSource.instances[0];
+    let resolveInFlight: ((nodes: RuntimeNodeSummary[]) => void) | null = null;
+    mocks.getRuntimes.mockImplementationOnce(
+      () =>
+        new Promise<RuntimeNodeSummary[]>((resolve) => {
+          resolveInFlight = resolve;
+        }),
+    );
+
+    // Kick off an active refresh while cached data already exists
+    const callsBeforeRefresh = mocks.getRuntimes.mock.calls.length;
+    void queryClient.invalidateQueries({
+      queryKey: ["runtimes", WORKSPACE_ID],
+      refetchType: "active",
+    });
+    await waitFor(() => expect(resolveInFlight).not.toBeNull());
+    expect(mocks.getRuntimes).toHaveBeenCalledTimes(callsBeforeRefresh + 1);
+
+    // SSE open fires while that refresh is already in-flight -> must NOT fire a duplicate GET
+    act(() => {
+      stream.emitOpen();
+    });
+    expect(mocks.getRuntimes).toHaveBeenCalledTimes(callsBeforeRefresh + 1);
+
+    await act(async () => {
+      resolveInFlight?.(ALL_FIXTURE_NODES);
+    });
+    expect(mocks.getRuntimes).toHaveBeenCalledTimes(callsBeforeRefresh + 1);
+  });
+
+  it("formats past heartbeats in past tense and clamps future clock skew to non-future 'now'", () => {
+    const now = new Date("2026-12-05T10:00:20.000Z");
+    const eightSecondsAgo = "2026-12-05T10:00:12.000Z";
+    const twoSecondsAhead = "2026-12-05T10:00:22.000Z";
+
+    const enPast = formatRuntimeLastSeen(eightSecondsAgo, "en-US", now);
+    expect(enPast).toBe("8 seconds ago");
+    expect(enPast).not.toMatch(/^in\s/i);
+
+    const zhPast = formatRuntimeLastSeen(eightSecondsAgo, "zh-CN", now);
+    expect(zhPast).toBe("8秒钟前");
+    expect(zhPast).not.toContain("后");
+
+    const enSkew = formatRuntimeLastSeen(twoSecondsAhead, "en-US", now);
+    expect(enSkew).toBe("now");
+    expect(enSkew).not.toMatch(/^in\s/i);
+
+    const zhSkew = formatRuntimeLastSeen(twoSecondsAhead, "zh-CN", now);
+    expect(zhSkew).toBe("现在");
+    expect(zhSkew).not.toContain("后");
   });
 
   it("maps generic 403 FORBIDDEN on drain/resume/revoke and preserves descriptive backend 403 details", async () => {

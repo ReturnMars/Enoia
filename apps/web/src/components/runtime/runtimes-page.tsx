@@ -46,6 +46,8 @@ type RuntimesPageProps = {
 
 type NodePendingActionKind = "drain" | "resume" | "revoke";
 
+const EMPTY_RUNTIMES: RuntimeNodeSummary[] = [];
+
 const STATUS_FILTERS: RuntimeStatusFilter[] = [
   "all",
   "online",
@@ -106,7 +108,8 @@ function RuntimesLoadingSkeleton() {
 export function RuntimesPage({ workspaceId }: RuntimesPageProps) {
   const { t } = useTranslation();
   const {
-    data: runtimes = [],
+    data: runtimes = EMPTY_RUNTIMES,
+    dataUpdatedAt,
     isLoading,
     isError,
     refetch,
@@ -140,11 +143,19 @@ export function RuntimesPage({ workspaceId }: RuntimesPageProps) {
     setPendingByNodeId({});
   }, [workspaceId]);
 
-  // Refresh relative "lastSeenAt" labels every 15s while the page is mounted.
+  // Advance reference clock when fresh runtime heartbeats arrive so new
+  // SSE timestamps never race ahead of the local tick.
+  useEffect(() => {
+    if (dataUpdatedAt > 0) {
+      setNow(new Date());
+    }
+  }, [dataUpdatedAt]);
+
+  // Refresh relative "lastSeenAt" labels every 5s while the page is mounted.
   useEffect(() => {
     const timer = setInterval(() => {
       setNow(new Date());
-    }, 15_000);
+    }, 5_000);
     return () => clearInterval(timer);
   }, []);
 
@@ -286,11 +297,11 @@ export function RuntimesPage({ workspaceId }: RuntimesPageProps) {
           <>
             <RuntimeOverviewCards stats={stats} />
 
-            <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div
                 role="group"
                 aria-label={t("workspace:runtimes.filters.statusTablistLabel")}
-                className="inline-flex w-fit max-w-full items-center gap-0.5 overflow-x-auto rounded-lg bg-muted p-0.5"
+                className="inline-flex max-w-full flex-wrap items-center gap-0.5 rounded-lg bg-muted p-0.5"
               >
                 {STATUS_FILTERS.map((statusKey) => {
                   const isActive = statusFilter === statusKey;
@@ -318,7 +329,7 @@ export function RuntimesPage({ workspaceId }: RuntimesPageProps) {
                 })}
               </div>
 
-              <div className="w-full lg:max-w-sm">
+              <div className="w-full min-w-56 flex-1 sm:max-w-xs">
                 <InputGroup>
                   <InputGroupAddon align="inline-start">
                     <SearchIcon

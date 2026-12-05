@@ -21,12 +21,23 @@ async function getRuntimes(workspaceId: string): Promise<RuntimeNodeSummary[]> {
     !("runtimes" in data) ||
     !Array.isArray((data as { runtimes: unknown }).runtimes)
   ) {
-    return [];
+    throw new Error(
+      "Invalid runtimes response payload: expected { runtimes: RuntimeNodeSummary[] }",
+    );
   }
 
-  return (data as { runtimes: unknown[] }).runtimes.filter(
-    isRuntimeNodeSummary,
-  );
+  const rawList = (data as { runtimes: unknown[] }).runtimes;
+  const validated: RuntimeNodeSummary[] = [];
+  for (const item of rawList) {
+    if (!isRuntimeNodeSummary(item)) {
+      throw new Error(
+        "Invalid runtime node summary entry in runtimes response",
+      );
+    }
+    validated.push(item);
+  }
+
+  return validated;
 }
 
 export default getRuntimes;

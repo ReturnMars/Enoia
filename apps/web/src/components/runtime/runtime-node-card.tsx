@@ -16,9 +16,12 @@ import {
   ProgressTrack,
 } from "@/components/ui/progress";
 import { cn } from "@/lib/cn";
-import { formatDateTime, formatRelativeTime } from "@/lib/format";
+import { formatDateTime } from "@/lib/format";
 import type { RuntimeNodeSummary } from "@/types/runtime";
-import { formatRuntimePlatform } from "./runtime-filters";
+import {
+  formatRuntimeLastSeen,
+  formatRuntimePlatform,
+} from "./runtime-filters";
 import { RuntimeStatusBadge } from "./runtime-status-badge";
 
 type RuntimeNodeCardProps = {
@@ -159,7 +162,7 @@ export function RuntimeNodeCard({
                         dateTime={node.lastSeenAt}
                         title={formatDateTime(node.lastSeenAt, i18n.language)}
                       >
-                        {formatRelativeTime(
+                        {formatRuntimeLastSeen(
                           node.lastSeenAt,
                           i18n.language,
                           now,
