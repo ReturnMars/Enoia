@@ -1,5 +1,13 @@
 import { useLocation, useNavigate } from "@tanstack/react-router";
-import { CircleCheck, House, Inbox, Mail, Puzzle, Users } from "lucide-react";
+import {
+  CircleCheck,
+  House,
+  Inbox,
+  Mail,
+  Puzzle,
+  Server,
+  Users,
+} from "lucide-react";
 import type { ComponentType } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -66,6 +74,11 @@ export function NavMain() {
       title: t("navigation:sidebar.members"),
       icon: Users,
       url: `${homeUrl}/members`,
+    },
+    {
+      title: t("navigation:sidebar.runtimes"),
+      icon: Server,
+      url: `${homeUrl}/runtimes`,
     },
     ...(pluginWorkspaceId === workspace.id
       ? selectContributions(plugins, "pages").map(({ scope, item }) => ({

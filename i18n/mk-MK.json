@@ -2961,7 +2961,8 @@
 			"home": "Home",
 			"inbox": "Inbox",
 			"invitePeople": "Invite people",
-			"myTasks": "My tasks"
+			"myTasks": "My tasks",
+			"runtimes": "Runtimes"
 		},
 		"projectList": {
 			"viewProject": "Погледни проект",
@@ -4111,6 +4112,152 @@
 			"manage": "Manage workspaces",
 			"otherWorkspaces": "Go to workspaces",
 			"title": "Workspace archived"
+		},
+		"runtimes": {
+			"pageTitle": "Runtimes",
+			"description": "Manage connected AI runtime nodes, capacity slots, and access tokens for this workspace.",
+			"registerCta": "Register runtime",
+			"stream": {
+				"live": "Live",
+				"connecting": "Connecting",
+				"reconnecting": "Reconnecting",
+				"ariaLabel": "Live runtime stream status: {{status}}"
+			},
+			"kpi": {
+				"onlineNodes": "Online nodes",
+				"onlineSubtext": "of {{total}} registered",
+				"concurrencySlots": "Concurrency slots",
+				"concurrencySubtext": "{{used}} of {{total}} active slots in use",
+				"concurrencyIdle": "No active capacity",
+				"drainingNodes": "Draining nodes",
+				"drainingSubtext": "Finishing active runs",
+				"offlineRevoked": "Offline / Revoked",
+				"offlineRevokedSubtext": "{{offline}} offline, {{revoked}} revoked"
+			},
+			"filters": {
+				"all": "All",
+				"online": "Online",
+				"draining": "Draining",
+				"offline": "Offline",
+				"revoked": "Revoked",
+				"searchLabel": "Filter runtimes",
+				"searchPlaceholder": "Search by name, owner, agent, repo, or platform…",
+				"clearSearch": "Clear search",
+				"clearFilters": "Clear filters",
+				"statusTablistLabel": "Filter runtimes by status"
+			},
+			"status": {
+				"online": "Online",
+				"draining": "Draining",
+				"offline": "Offline",
+				"revoked": "Revoked"
+			},
+			"deployment": {
+				"managed": "Managed",
+				"local": "Local"
+			},
+			"visibility": {
+				"team": "Team",
+				"shared": "Shared",
+				"personal": "Personal"
+			},
+			"node": {
+				"owner": "Owner",
+				"platform": "Platform",
+				"awaitingConnection": "Awaiting connection",
+				"epoch": "epoch #{{epoch}}",
+				"lastSeen": "Last seen",
+				"neverConnected": "Never connected",
+				"concurrency": "Concurrency",
+				"concurrencyProgressLabel": "Concurrency slots for {{name}}: {{active}} of {{max}}",
+				"slotsCount": "{{active}} / {{max}}",
+				"agents": "Agents",
+				"noAgents": "None reported",
+				"repositories": "Repositories",
+				"noRepositories": "No repositories mapped",
+				"revokedNotice": "Token revoked"
+			},
+			"actions": {
+				"pauseAccepting": "Pause accepting",
+				"pauseAcceptingAria": "Pause accepting runs on {{name}}",
+				"resumeAccepting": "Resume accepting",
+				"resumeAcceptingAria": "Resume accepting runs on {{name}}",
+				"revokeToken": "Revoke token",
+				"revokeTokenAria": "Revoke token for {{name}}",
+				"retry": "Try again"
+			},
+			"empty": {
+				"title": "No runtimes registered yet",
+				"description": "Register a local workstation or managed runner to connect AI agents to this workspace.",
+				"filteredTitle": "No matching runtimes",
+				"filteredDescription": "No runtime nodes match the current status filter or search query."
+			},
+			"error": {
+				"title": "Could not load runtimes",
+				"description": "There was a problem loading runtime nodes for this workspace."
+			},
+			"registerDialog": {
+				"title": "Register runtime",
+				"description": "Create a runtime identity and generate a one-time connection token for the daemon.",
+				"nameLabel": "Runtime name",
+				"namePlaceholder": "e.g. mac-studio-dev or ci-runner-01",
+				"nameHint": "Identify this host in dispatch queues and run logs (1–150 characters).",
+				"nameRequired": "Enter a runtime name.",
+				"nameTooLong": "Runtime name must be 150 characters or fewer.",
+				"visibilityLabel": "Visibility",
+				"visibilityPersonal": "Personal",
+				"visibilityPersonalDesc": "Only you can target this node.",
+				"visibilityShared": "Shared",
+				"visibilitySharedDesc": "Shared with workspace members.",
+				"visibilityTeam": "Team",
+				"visibilityTeamDesc": "Workspace-managed team pool.",
+				"deploymentLabel": "Deployment kind",
+				"deploymentLocal": "Local",
+				"deploymentLocalDesc": "Personal workstation or laptop.",
+				"deploymentManaged": "Managed",
+				"deploymentManagedDesc": "Dedicated server or CI runner.",
+				"adminPermissionHint": "Team visibility and Managed deployment require workspace Admin or Owner permissions.",
+				"forbiddenError": "Only workspace admins or owners can register Team visibility or Managed runtimes.",
+				"submit": "Register runtime",
+				"submitting": "Registering…",
+				"tokenTitle": "Save your one-time runtime token",
+				"tokenDescription": "Use this token to connect the daemon for \"{{name}}\".",
+				"tokenWarningTitle": "Shown once — stored as irreversible hash",
+				"tokenWarningBody": "Copy this token before closing. Once dismissed, it cannot be viewed again and you will need to register a new runtime.",
+				"tokenLabel": "Runtime token",
+				"showToken": "Reveal token",
+				"hideToken": "Hide token",
+				"copyToken": "Copy token",
+				"copied": "Copied",
+				"snippetLabel": "Daemon startup snippet",
+				"copySnippet": "Copy snippet",
+				"copyError": "Could not copy to clipboard.",
+				"done": "Done",
+				"tlsNotice": "runtime-daemon strictly requires TLS (wss://). Terminate TLS in front of this API host before connecting.",
+				"httpsRequiredTitle": "HTTPS required across hosts",
+				"httpsRequiredBody": "HTTPS is required to issue plaintext runtime tokens across hosts. Open Orbyt over HTTPS (or use loopback localhost for local development).",
+				"shellHistoryNotice": "Avoid leaving tokens in shell history: store them in a private env file (chmod 600) or clear your shell history after starting the daemon."
+			},
+			"revokeDialog": {
+				"title": "Revoke runtime token?",
+				"description": "Revoking \"{{name}}\" is permanent and cannot be undone.",
+				"consequenceDisconnect": "Any active daemon session for this node will be disconnected immediately.",
+				"consequenceInvalidate": "The runtime token is permanently invalidated and this node cannot be resumed.",
+				"consequenceLocks": "Existing active run locks remain preserved until runs are confirmed exited or released.",
+				"confirm": "Revoke token",
+				"revoking": "Revoking…"
+			},
+			"toasts": {
+				"created": "Registered runtime \"{{name}}\"",
+				"createFailed": "Could not register runtime",
+				"drained": "Paused accepting runs on \"{{name}}\"",
+				"drainFailed": "Could not pause runtime",
+				"resumed": "Resumed accepting runs on \"{{name}}\"",
+				"resumeFailed": "Could not resume runtime",
+				"revoked": "Revoked token for \"{{name}}\"",
+				"revokeFailed": "Could not revoke runtime token",
+				"forbiddenManage": "You do not have permission to manage this runtime node."
+			}
 		}
 	},
 	"team": {

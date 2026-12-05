@@ -2912,7 +2912,8 @@
 			"home": "首頁",
 			"inbox": "收件匣",
 			"myTasks": "我的任務",
-			"invitePeople": "邀請成員"
+			"invitePeople": "邀請成員",
+			"runtimes": "執行節點"
 		},
 		"projectList": {
 			"viewProject": "檢視專案",
@@ -4035,6 +4036,152 @@
 			"manage": "Manage workspaces",
 			"otherWorkspaces": "Go to workspaces",
 			"title": "Workspace archived"
+		},
+		"runtimes": {
+			"pageTitle": "執行節點",
+			"description": "管理此工作區已連線的 AI 執行節點、並行插槽與存取權杖。",
+			"registerCta": "註冊執行節點",
+			"stream": {
+				"live": "即時連線",
+				"connecting": "連線中",
+				"reconnecting": "重新連線中",
+				"ariaLabel": "執行節點即時串流狀態：{{status}}"
+			},
+			"kpi": {
+				"onlineNodes": "線上節點",
+				"onlineSubtext": "共 {{total}} 個已註冊節點",
+				"concurrencySlots": "並行插槽",
+				"concurrencySubtext": "已使用 {{used}} / {{total}} 個活躍插槽",
+				"concurrencyIdle": "尚無可用並行容量",
+				"drainingNodes": "排空中節點",
+				"drainingSubtext": "等待執行中任務完成",
+				"offlineRevoked": "離線 / 已撤銷",
+				"offlineRevokedSubtext": "{{offline}} 個離線，{{revoked}} 個已撤銷"
+			},
+			"filters": {
+				"all": "全部",
+				"online": "線上",
+				"draining": "排空中",
+				"offline": "離線",
+				"revoked": "已撤銷",
+				"searchLabel": "篩選執行節點",
+				"searchPlaceholder": "依名稱、擁有者、Agent、儲存庫 ID 或平台搜尋…",
+				"clearSearch": "清除搜尋",
+				"clearFilters": "清除篩選條件",
+				"statusTablistLabel": "依狀態篩選執行節點"
+			},
+			"status": {
+				"online": "線上",
+				"draining": "排空中",
+				"offline": "離線",
+				"revoked": "已撤銷"
+			},
+			"deployment": {
+				"managed": "託管部署",
+				"local": "本機執行"
+			},
+			"visibility": {
+				"team": "團隊池",
+				"shared": "工作區共享",
+				"personal": "個人專屬"
+			},
+			"node": {
+				"owner": "擁有者",
+				"platform": "執行平台",
+				"awaitingConnection": "等待連線",
+				"epoch": "epoch #{{epoch}}",
+				"lastSeen": "最近心跳",
+				"neverConnected": "尚未連線",
+				"concurrency": "並行插槽",
+				"concurrencyProgressLabel": "{{name}} 的並行插槽：已用 {{active}} / {{max}}",
+				"slotsCount": "{{active}} / {{max}}",
+				"agents": "可用 Agent",
+				"noAgents": "未回報",
+				"repositories": "對應儲存庫",
+				"noRepositories": "尚未對應儲存庫",
+				"revokedNotice": "權杖已撤銷"
+			},
+			"actions": {
+				"pauseAccepting": "暫停接單",
+				"pauseAcceptingAria": "暫停 {{name}} 接收新任務",
+				"resumeAccepting": "恢復接單",
+				"resumeAcceptingAria": "恢復 {{name}} 接收新任務",
+				"revokeToken": "撤銷權杖",
+				"revokeTokenAria": "撤銷 {{name}} 的執行節點權杖",
+				"retry": "重試"
+			},
+			"empty": {
+				"title": "尚未註冊執行節點",
+				"description": "註冊本機工作站或託管執行器，將 AI Agent 連線至此工作區。",
+				"filteredTitle": "沒有符合的執行節點",
+				"filteredDescription": "目前的狀態篩選或搜尋條件下沒有符合的節點。"
+			},
+			"error": {
+				"title": "無法載入執行節點",
+				"description": "載入此工作區的執行節點清單時發生問題。"
+			},
+			"registerDialog": {
+				"title": "註冊執行節點",
+				"description": "建立執行節點識別並為背景程式產生一次性連線權杖。",
+				"nameLabel": "節點名稱",
+				"namePlaceholder": "例如 mac-studio-dev 或 ci-runner-01",
+				"nameHint": "用於在派發佇列與執行紀錄中辨識此主機（1–150 個字元）。",
+				"nameRequired": "請輸入節點名稱。",
+				"nameTooLong": "節點名稱不可超過 150 個字元。",
+				"visibilityLabel": "可見範圍",
+				"visibilityPersonal": "個人專屬",
+				"visibilityPersonalDesc": "僅您自己可指派任務至此節點。",
+				"visibilityShared": "工作區共享",
+				"visibilitySharedDesc": "工作區成員皆可使用。",
+				"visibilityTeam": "團隊池",
+				"visibilityTeamDesc": "由工作區管理的團隊資源池。",
+				"deploymentLabel": "部署類型",
+				"deploymentLocal": "本機執行",
+				"deploymentLocalDesc": "執行於個人電腦或開發工作站。",
+				"deploymentManaged": "託管部署",
+				"deploymentManagedDesc": "執行於專用伺服器或 CI 基礎設施。",
+				"adminPermissionHint": "「團隊池」可見範圍與「託管部署」類型需要工作區管理員或擁有者權限。",
+				"forbiddenError": "僅工作區管理員或擁有者可註冊團隊池或託管部署執行節點。",
+				"submit": "註冊執行節點",
+				"submitting": "註冊中…",
+				"tokenTitle": "保存一次性執行節點權杖",
+				"tokenDescription": "使用此權杖連線「{{name}}」的背景程式。",
+				"tokenWarningTitle": "僅顯示一次 — 伺服器僅儲存不可逆雜湊",
+				"tokenWarningBody": "請在關閉前複製並妥善保存此權杖。關閉後將無法再次檢視，如需重新連線請註冊新的執行節點。",
+				"tokenLabel": "執行節點權杖",
+				"showToken": "顯示權杖",
+				"hideToken": "隱藏權杖",
+				"copyToken": "複製權杖",
+				"copied": "已複製",
+				"snippetLabel": "背景程式啟動指令片段",
+				"copySnippet": "複製指令片段",
+				"copyError": "無法複製到剪貼簿。",
+				"done": "完成",
+				"tlsNotice": "runtime-daemon 強制要求使用 TLS 加密的 wss:// 端點；若目前環境透過 HTTP 連線，請先設定反向代理或本機 TLS 憑證。",
+				"httpsRequiredTitle": "跨主機簽發權杖需要 HTTPS",
+				"httpsRequiredBody": "跨主機簽發明文執行節點權杖必須使用 HTTPS。請透過 HTTPS 開啟 Orbyt（本機開發允許使用本機迴路位址 localhost / 127.0.0.1）。",
+				"shellHistoryNotice": "請避免在終端機指令歷史中留存權杖：建議寫入權限為 600 的私有環境檔，或在啟動背景程式後清除 Shell 歷史紀錄。"
+			},
+			"revokeDialog": {
+				"title": "確定撤銷執行節點權杖？",
+				"description": "撤銷「{{name}}」為永久操作，無法復原。",
+				"consequenceDisconnect": "此節點目前連線中的背景程式工作階段將立即中斷。",
+				"consequenceInvalidate": "權杖將永久失效，且此節點無法再恢復接單。",
+				"consequenceLocks": "執行中的任務鎖定將維持保留，直到確認程序結束或釋放為止。",
+				"confirm": "撤銷權杖",
+				"revoking": "撤銷中…"
+			},
+			"toasts": {
+				"created": "已註冊執行節點「{{name}}」",
+				"createFailed": "註冊執行節點失敗",
+				"drained": "已暫停「{{name}}」接收新任務",
+				"drainFailed": "暫停節點接單失敗",
+				"resumed": "已恢復「{{name}}」接收新任務",
+				"resumeFailed": "恢復節點接單失敗",
+				"revoked": "已撤銷「{{name}}」的執行節點權杖",
+				"revokeFailed": "撤銷執行節點權杖失敗",
+				"forbiddenManage": "您沒有權限管理此執行節點。"
+			}
 		}
 	},
 	"team": {

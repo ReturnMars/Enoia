@@ -2912,7 +2912,8 @@
 			"home": "首页",
 			"inbox": "收件箱",
 			"invitePeople": "邀请成员",
-			"myTasks": "我的任务"
+			"myTasks": "我的任务",
+			"runtimes": "运行时"
 		},
 		"projectList": {
 			"viewProject": "查看项目",
@@ -4035,6 +4036,152 @@
 			"manage": "管理工作区",
 			"otherWorkspaces": "前往工作区",
 			"title": "工作区已归档"
+		},
+		"runtimes": {
+			"pageTitle": "运行时节点",
+			"description": "管理当前工作区已接入的 AI 运行时节点、并发槽位与访问令牌。",
+			"registerCta": "注册运行时",
+			"stream": {
+				"live": "实时连接",
+				"connecting": "正在连接",
+				"reconnecting": "正在重连",
+				"ariaLabel": "运行时实时流状态：{{status}}"
+			},
+			"kpi": {
+				"onlineNodes": "在线节点",
+				"onlineSubtext": "共 {{total}} 个已注册节点",
+				"concurrencySlots": "并发槽位",
+				"concurrencySubtext": "已使用 {{used}} / {{total}} 个活跃槽位",
+				"concurrencyIdle": "暂无可用并发容量",
+				"drainingNodes": "排空中节点",
+				"drainingSubtext": "等待活跃任务完成",
+				"offlineRevoked": "离线 / 已吊销",
+				"offlineRevokedSubtext": "{{offline}} 个离线，{{revoked}} 个已吊销"
+			},
+			"filters": {
+				"all": "全部",
+				"online": "在线",
+				"draining": "排空中",
+				"offline": "离线",
+				"revoked": "已吊销",
+				"searchLabel": "筛选运行时节点",
+				"searchPlaceholder": "按名称、归属人、Agent、仓库 ID 或平台搜索…",
+				"clearSearch": "清除搜索",
+				"clearFilters": "清除筛选条件",
+				"statusTablistLabel": "按状态筛选运行时节点"
+			},
+			"status": {
+				"online": "在线",
+				"draining": "排空中",
+				"offline": "离线",
+				"revoked": "已吊销"
+			},
+			"deployment": {
+				"managed": "托管部署",
+				"local": "本地运行"
+			},
+			"visibility": {
+				"team": "团队池",
+				"shared": "工作区共享",
+				"personal": "个人专属"
+			},
+			"node": {
+				"owner": "归属人",
+				"platform": "运行平台",
+				"awaitingConnection": "等待接入",
+				"epoch": "epoch #{{epoch}}",
+				"lastSeen": "最近心跳",
+				"neverConnected": "尚未连接",
+				"concurrency": "并发槽位",
+				"concurrencyProgressLabel": "{{name}} 的并发槽位：已用 {{active}} / {{max}}",
+				"slotsCount": "{{active}} / {{max}}",
+				"agents": "可用 Agent",
+				"noAgents": "未上报",
+				"repositories": "映射仓库",
+				"noRepositories": "暂未映射仓库",
+				"revokedNotice": "令牌已吊销"
+			},
+			"actions": {
+				"pauseAccepting": "暂停接单",
+				"pauseAcceptingAria": "暂停 {{name}} 接收新任务",
+				"resumeAccepting": "恢复接单",
+				"resumeAcceptingAria": "恢复 {{name}} 接收新任务",
+				"revokeToken": "吊销令牌",
+				"revokeTokenAria": "吊销 {{name}} 的运行时令牌",
+				"retry": "重试"
+			},
+			"empty": {
+				"title": "尚未注册运行时节点",
+				"description": "注册本机开发机或托管执行节点，将 AI Agent 接入当前工作区。",
+				"filteredTitle": "没有匹配的运行时节点",
+				"filteredDescription": "当前状态筛选或搜索词下没有符合条件的节点。"
+			},
+			"error": {
+				"title": "无法加载运行时节点",
+				"description": "加载当前工作区的运行时节点列表时发生错误。"
+			},
+			"registerDialog": {
+				"title": "注册运行时",
+				"description": "创建运行时节点身份，并为守护进程生成一次性接入令牌。",
+				"nameLabel": "节点名称",
+				"namePlaceholder": "例如 mac-studio-dev 或 ci-runner-01",
+				"nameHint": "用于在任务调度与执行日志中区分该主机（1–150 个字符）。",
+				"nameRequired": "请输入节点名称。",
+				"nameTooLong": "节点名称不能超过 150 个字符。",
+				"visibilityLabel": "可见范围",
+				"visibilityPersonal": "个人专属",
+				"visibilityPersonalDesc": "仅你自己可以向该节点派发任务。",
+				"visibilityShared": "工作区共享",
+				"visibilitySharedDesc": "当前工作区成员均可使用。",
+				"visibilityTeam": "团队池",
+				"visibilityTeamDesc": "由工作区统一管理的团队资源池。",
+				"deploymentLabel": "部署类型",
+				"deploymentLocal": "本地运行",
+				"deploymentLocalDesc": "运行在个人电脑或开发工作站。",
+				"deploymentManaged": "托管部署",
+				"deploymentManagedDesc": "运行在专用服务器或 CI 基础设施。",
+				"adminPermissionHint": "选择“团队池”可见范围或“托管部署”类型需要工作区管理员或所有者权限。",
+				"forbiddenError": "仅工作区管理员或所有者可注册团队池或托管部署运行时。",
+				"submit": "注册运行时",
+				"submitting": "正在注册…",
+				"tokenTitle": "保存一次性运行时令牌",
+				"tokenDescription": "使用以下令牌启动并接入“{{name}}”守护进程。",
+				"tokenWarningTitle": "仅展示一次 — 服务端仅保存不可逆哈希",
+				"tokenWarningBody": "请在关闭此窗口前妥善复制并保存令牌。关闭后将无法再次查看，如需重新接入请注册新的运行时节点。",
+				"tokenLabel": "运行时令牌",
+				"showToken": "显示令牌",
+				"hideToken": "隐藏令牌",
+				"copyToken": "复制令牌",
+				"copied": "已复制",
+				"snippetLabel": "守护进程启动片段",
+				"copySnippet": "复制启动片段",
+				"copyError": "无法复制到剪贴板。",
+				"done": "完成",
+				"tlsNotice": "runtime-daemon 强制要求使用 TLS 加密的 wss:// 端点；如当前环境通过 HTTP 访问，请先配置反向代理或本地 TLS 证书。",
+				"httpsRequiredTitle": "跨主机签发令牌需要 HTTPS",
+				"httpsRequiredBody": "跨主机签发明文运行时令牌必须使用 HTTPS。请通过 HTTPS 访问 Orbyt（本地开发允许使用本机回环地址 localhost / 127.0.0.1）。",
+				"shellHistoryNotice": "请避免在终端命令历史中留存令牌：建议写入权限为 600 的私有环境文件，或在启动守护进程后清理 Shell 历史记录。"
+			},
+			"revokeDialog": {
+				"title": "确认吊销运行时令牌？",
+				"description": "吊销“{{name}}”后无法撤销。",
+				"consequenceDisconnect": "该节点当前在线的守护进程会话将被立即断开。",
+				"consequenceInvalidate": "节点令牌将永久失效，且无法再恢复接单。",
+				"consequenceLocks": "正在执行中的任务锁将被保留，直到确认进程退出或显式释放。",
+				"confirm": "确认吊销令牌",
+				"revoking": "正在吊销…"
+			},
+			"toasts": {
+				"created": "已注册运行时节点“{{name}}”",
+				"createFailed": "注册运行时节点失败",
+				"drained": "已暂停“{{name}}”接收新任务",
+				"drainFailed": "暂停节点接单失败",
+				"resumed": "已恢复“{{name}}”接收新任务",
+				"resumeFailed": "恢复节点接单失败",
+				"revoked": "已吊销“{{name}}”的运行时令牌",
+				"revokeFailed": "吊销运行时令牌失败",
+				"forbiddenManage": "你没有权限管理该运行时节点。"
+			}
 		}
 	},
 	"team": {
