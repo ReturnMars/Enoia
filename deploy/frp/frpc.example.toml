@@ -1,0 +1,18 @@
+# 复制到同目录的 frpc.toml 后在本机填写；真实文件已被 Git 忽略。
+# YOUR_TUNNEL_PATH 是中转 Nginx 的部署占位符，不是 TOML 配置项。
+# 原版 frp 0.72 WSS 固定请求 /~!frp；中转域名须接收该路径并转给 frps。
+serverAddr = "YOUR_RELAY_HOST"
+serverPort = 443
+loginFailExit = false
+
+auth.method = "token"
+auth.token = "YOUR_FRP_TOKEN"
+transport.protocol = "wss"
+transport.tls.useSystemCa = true
+
+[[proxies]]
+name = "orbyt-public"
+type = "tcp"
+localIP = "127.0.0.1"
+localPort = 13000
+remotePort = 13000

@@ -1,0 +1,13 @@
+{
+  "controlPlaneWsUrl": "wss://orbyt.sneezio.com/api/runtime/v1/ws",
+  "stateDirectory": "/var/lib/orbyt/state-managed",
+  "codegBinary": "/opt/orbyt/bin/codeg-server",
+  "agent": "codex",
+  "maxConcurrency": 1,
+  "repositories": {
+    "orbyt": {
+      "root": "/srv/orbyt/repos/Orbyt",
+      "allowedRoot": "/srv/orbyt/repos/Orbyt"
+    }
+  }
+}

@@ -91,6 +91,10 @@ pnpm run verify:step2-runtime
 - 连续两次 `pnpm db:migrate` 成功，`0079_orbyt_step2_tables` 只登记一次；`verify:step2-db` 通过全部 6 表目录、部分唯一索引、复合主键、外键、节点 `HELLO` 前后平台字段与并发排他锁检查；
 - `verify:step2-runtime` 在真实 PostgreSQL、HTTPS/WSS API 实例与真实 `RuntimeDaemonClient` 下通过全部场景：双节点（托管+本机）上线反映到 REST/SSE `< 200 ms`、吊销断连 `< 40 ms` 且拒连 `401`、默认 45 秒阈值实测 `48.14 s` 判离线、`3.39 s` 重连完成 `RESUME`/`RESUME_ACK` 对账、双认领竞态 `201/409` 且适配器仅启动一次、丢 `EVENT_ACK` 重启零丢失重放、管线化冲突帧 fail-closed、断连期间执行成功重连后从 `Blocked` 晋升 `In Review`、人工移列不被覆写、`viewer` 越权 `403`、跨机明文 HTTP 签发 `403 HTTPS_REQUIRED`、在途任务删除/跨项目移动 `409`、符号链接逃逸拒绝。
 
+### Orbyt 公网试跑（手动切换）
+
+从 [公网穿透试跑指南](../deploy/README.md) 获取云端 Nginx、FRP 和双 Runtime 节点模板。`pnpm run dev:public` 用独立本地 PostgreSQL 迁移后，启动仅绑定回环的 API 和同源网关，静态服务 Web 并透传 WebSocket、SSE；`pnpm run dev:public --self-test` 只使用临时回环端口，不需要 Docker、PostgreSQL 或 Rust。默认 `13000` 若已被参考实例占用，启动器会直接退出，既有公网环境不随模板交付而切换。
+
 ### 验证环境启停
 ```bash
 # Kaneo 验证环境（端口 14000；首次运行前先按 kaneo/.env.example 准备 .env）

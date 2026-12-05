@@ -1,0 +1,13 @@
+{
+  "controlPlaneWsUrl": "wss://orbyt.sneezio.com/api/runtime/v1/ws",
+  "stateDirectory": "/Users/YOUR_USER/.local/state/orbyt/state-local",
+  "codegBinary": "/Users/YOUR_USER/src/Orbyt/apps/runtime-core/target/debug/codeg-server",
+  "agent": "codex",
+  "maxConcurrency": 1,
+  "repositories": {
+    "orbyt": {
+      "root": "/Users/YOUR_USER/src/Orbyt",
+      "allowedRoot": "/Users/YOUR_USER/src/Orbyt"
+    }
+  }
+}

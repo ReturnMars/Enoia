@@ -33,7 +33,7 @@ verified: 2026-12-05
 
 | 编号 | 事项 | 阶段与说明 | 依据 |
 | --- | --- | --- | --- |
-| R-02 | Runtime 节点出站 WebSocket 反连协议、心跳注册与在线状态监控 | **Step 2 已完成代码实现、自动化实库/WSS 故障注入回归、`apps/web`「Runtimes」管理视图与双端独立只读异构复审（P0 清零，2026-12-05）**：涵盖 6 张 Drizzle 表、`0079` 迁移、v1 协议（含 `RESUME_ACK`）、`/api/runtime/v1/ws` 网关、`/api/orbyt/*` REST/SSE、`runtime-daemon` 出站 WSS/事件缓冲/`realpath` 白名单；待在真实浏览器与跨 NAT 个人 Mac 上完成双节点端到端手测后关闭 | [PRD](product/prd.md#r-02-一步到位多机-runtime-出站反连与状态管理)、[runtime-and-protocol.md](architecture/runtime-and-protocol.md) |
+| R-02 | Runtime 节点出站 WebSocket 反连协议、心跳注册与在线状态监控 | **Step 2 已完成代码实现、自动化实库/WSS 故障注入回归、`apps/web`「Runtimes」管理视图与双端独立只读异构复审（P0 清零，2026-12-05）**：涵盖 6 张 Drizzle 表、`0079` 迁移、v1 协议（含 `RESUME_ACK`）、`/api/runtime/v1/ws` 网关、`/api/orbyt/*` REST/SSE、`runtime-daemon` 出站 WSS/事件缓冲/`realpath` 白名单；公网部署模板和本机同源网关已就绪，尚未切换验证域名，待验证公网 HTTPS 登录和跨 NAT 双节点完整链路后关闭 | [PRD](product/prd.md#r-02-一步到位多机-runtime-出站反连与状态管理)、[runtime-and-protocol.md](architecture/runtime-and-protocol.md)、[公网穿透试跑](../deploy/README.md) |
 | R-03 | 三侧上下文装配器（控制面 + 执行面 + 仓库规范）与统一界面内嵌对话 AI 面板 | Phase 1 核心；支持自然语言查进展、拆单与提案卡片确认 | [PRD](product/prd.md#r-03-内嵌对话-ai-面板与三侧上下文装配) |
 | R-04 | 对话 AI 双层模型配置（团队默认 + 个人自配加密存储） | Phase 1 核心；首期内置 OpenAI-Compatible + Anthropic 原生双适配器（[ADR 0007](decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md)） | [PRD](product/prd.md#r-04-双层模型配置团队统一与成员自配) |
 | R-05 | 对话写操作「提案 → 人工确认 → 落库/下发」安全门控机制 | Phase 1 核心；防止对话 AI 未经授权批量改单或触发花钱执行 | [PRD](product/prd.md#r-05-对话写操作提案确认机制ask--allow) |

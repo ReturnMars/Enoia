@@ -20,4 +20,9 @@ storage/
 .vite/
 .vp/
 /.orbyt-dev/
+/deploy/frp/frpc.toml
+/deploy/frp/*.log
+/deploy/runtime/*.json
+!/deploy/runtime/*.example.json
+/deploy/runtime/state-*/
 __pycache__/

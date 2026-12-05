@@ -521,7 +521,13 @@ const isMainModule =
   import.meta.url === pathToFileURL(entrypoint).href;
 
 if (isMainModule) {
-  void startServer(injectWebSocket);
+  const port = process.env.KANEO_PORT ?? "1337";
+  if (!/^\d{1,5}$/.test(port) || Number(port) < 1 || Number(port) > 65535) {
+    console.error("KANEO_PORT must be an integer from 1 to 65535");
+    process.exitCode = 1;
+  } else {
+    void startServer(injectWebSocket, Number(port));
+  }
 }
 
 type ClientRoutes = Omit<
