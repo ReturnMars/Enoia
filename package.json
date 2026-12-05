@@ -20,6 +20,7 @@
     "db:migrate": "node scripts/verify-step1-kaneo.mjs --migrate-only",
     "verify:step2-db": "pnpm --filter @kaneo/api exec node scripts/verify-step2-db.mjs",
     "verify:step2-runtime": "pnpm -r --filter @orbyt/runtime-scheduler... --filter @orbyt/runtime-daemon... run build && pnpm --filter @kaneo/api exec tsx ../../scripts/verify-step2-runtime.mjs",
+    "verify:step3-chat": "pnpm -r --filter @orbyt/chat-orchestrator --filter @orbyt/runtime-scheduler... run build && pnpm --filter @kaneo/api exec tsx ../../scripts/verify-step3-chat.mjs",
     "dev:local": "node scripts/verify-step1-kaneo.mjs --dev",
     "dev:public": "node scripts/dev-public.mjs",
     "verify:kaneo": "node scripts/verify-step1-kaneo.mjs",

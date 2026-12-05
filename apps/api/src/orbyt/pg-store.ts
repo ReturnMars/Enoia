@@ -314,34 +314,51 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
   }
 
   async createQueuedRun(request: DispatchRequest) {
+    return this.database.transaction((tx) => this.queueRunTx(tx, request));
+  }
+
+  async queueRunTx(tx: OrbytTransaction, request: DispatchRequest) {
     try {
-      return await this.database.transaction(async (tx) => {
-        const node = await this.lockNode(tx, request.nodeId);
-        await this.assertDispatchable(tx, request, node, true);
-        if (node.status === "revoked") throw new SchedulerError("NODE_REVOKED");
-        if (node.status === "draining") throw new SchedulerError("NODE_DRAINING");
-        if (node.status !== "online") throw new SchedulerError("NODE_OFFLINE");
-        const { runId, taskId, projectId, role } = request.snapshot;
-        const [run] = await tx
-          .insert(runs)
-          .values({
-            runId,
-            taskId,
-            projectId,
-            role,
-            nodeId: node.nodeId,
-            workspaceId: node.workspaceId,
-            initiatedBy: request.actorUserId,
-            snapshot: request.snapshot,
-          })
-          .returning();
-        return runRecord(run!);
-      });
+      const node = await this.lockNode(tx, request.nodeId);
+      await this.assertDispatchable(tx, request, node, true);
+      if (node.status === "revoked") throw new SchedulerError("NODE_REVOKED");
+      if (node.status === "draining") throw new SchedulerError("NODE_DRAINING");
+      if (node.status !== "online") throw new SchedulerError("NODE_OFFLINE");
+      const { runId, taskId, projectId, role } = request.snapshot;
+      const [run] = await tx
+        .insert(runs)
+        .values({
+          runId,
+          taskId,
+          projectId,
+          role,
+          nodeId: node.nodeId,
+          workspaceId: node.workspaceId,
+          initiatedBy: request.actorUserId,
+          snapshot: request.snapshot,
+        })
+        .returning();
+      return runRecord(run!);
     } catch (error) {
       if (isTaskLockConflict(error))
         throw new SchedulerError("CONFLICT_TASK_LOCKED");
       throw error;
     }
+  }
+
+  async getQueuedDispatchRequest(runId: string): Promise<DispatchRequest> {
+    const [row] = await this.database
+      .select()
+      .from(runs)
+      .where(and(eq(runs.runId, runId), eq(runs.status, "queued"), eq(runs.fence, 0), unreleased));
+    if (!row?.nodeId || !row.initiatedBy) throw new SchedulerError("INVALID_STATE");
+    const snapshot = queuedSnapshot.parse(row.snapshot);
+    if (snapshot.runId !== runId) throw new SchedulerError("INVALID_STATE");
+    return {
+      nodeId: row.nodeId,
+      actorUserId: row.initiatedBy,
+      snapshot,
+    };
   }
 
   async releaseUnstartedRun(runId: string, reason: string, now: Date) {

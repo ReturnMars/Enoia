@@ -309,6 +309,9 @@ importers:
       '@octokit/webhooks':
         specifier: ^14.2.0
         version: 14.2.0
+      '@orbyt/chat-orchestrator':
+        specifier: workspace:*
+        version: link:../../packages/chat-orchestrator
       '@orbyt/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol

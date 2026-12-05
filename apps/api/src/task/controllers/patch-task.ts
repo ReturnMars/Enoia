@@ -11,7 +11,7 @@ import {
 } from "../../utils/validate-dates";
 import type { z } from "../../openapi";
 import type { patchTaskBody } from "../schema";
-import { assertTaskTransitionAllowedByOrbytBinding, resolveTaskStatusColumn } from "./resolve-task-status-column";
+import { transitionTaskTx } from "./resolve-task-status-column";
 import {
   publishTaskMutation,
   recordTaskMutation,
@@ -71,26 +71,11 @@ export async function patchTask(
         changes.dueDate === undefined ? before.dueDate : changes.dueDate,
       );
     }
-    if (changes.status !== undefined) {
-      changes.columnId = await resolveTaskStatusColumn(
-        tx,
-        project.id,
-        changes.status,
-      );
-      if (changes.columnId !== before.columnId || changes.status !== before.status)
-        await assertTaskTransitionAllowedByOrbytBinding(tx, id, project.id, changes.columnId);
-    }
     if (changes.userId && changes.userId !== before.userId) {
       await assertAssignableUser(changes.userId, workspaceId, project.id, tx);
     }
 
-    const [after] = await tx
-      .update(taskTable)
-      .set(changes)
-      .where(eq(taskTable.id, id))
-      .returning();
-    if (!after)
-      throw new HTTPException(500, { message: "Failed to update task" });
+    const after = await transitionTaskTx(tx, before, changes);
     await recordTaskMutation(tx, before, changes, actorId);
     return { before, after };
   });

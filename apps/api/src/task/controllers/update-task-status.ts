@@ -1,10 +1,7 @@
-import { eq } from "drizzle-orm";
-import { HTTPException } from "hono/http-exception";
 import { withLockedTask } from "./with-locked-task";
-import { taskTable } from "../../database/schema";
 import { publishEvent } from "../../events";
 import { publishTaskMutation } from "./task-mutation-effects";
-import { assertTaskTransitionAllowedByOrbytBinding, resolveTaskStatusColumn } from "./resolve-task-status-column";
+import { transitionTaskTx } from "./resolve-task-status-column";
 
 async function updateTaskStatus({
   id,
@@ -19,29 +16,7 @@ async function updateTaskStatus({
     before: existingTask,
     after: updatedTask,
     workspaceId,
-  } = await withLockedTask(id, async (tx, existingTask) => {
-    const columnId = await resolveTaskStatusColumn(
-      tx,
-      existingTask.projectId,
-      status,
-    );
-    if (columnId !== existingTask.columnId || status !== existingTask.status)
-      await assertTaskTransitionAllowedByOrbytBinding(tx, id, existingTask.projectId, columnId);
-
-    const [updatedTask] = await tx
-      .update(taskTable)
-      .set({ status, columnId })
-      .where(eq(taskTable.id, id))
-      .returning();
-
-    if (!updatedTask) {
-      throw new HTTPException(500, {
-        message: "Failed to update task status",
-      });
-    }
-
-    return updatedTask;
-  });
+  } = await withLockedTask(id, (tx, existingTask) => transitionTaskTx(tx, existingTask, { status }));
 
   await publishTaskMutation(existingTask, updatedTask, currentUserId, {
     workspaceId,

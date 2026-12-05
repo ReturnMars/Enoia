@@ -1,0 +1,506 @@
+import { setTimeout as delay } from "node:timers/promises";
+import { and, asc, desc, eq, exists, gt, lt, or } from "drizzle-orm";
+import { z } from "zod";
+import db from "../database";
+import {
+  chatMessagesTable as messages,
+  chatSessionsTable as sessions,
+  type ChatMessage,
+} from "../database/orbyt-schema";
+import {
+  projectTable as projects,
+  taskTable as tasks,
+} from "../database/schema";
+import {
+  assertChatScope,
+  badRequest,
+  ChatRouteError,
+  scopeOf,
+  visibleProjects,
+  type ChatActor,
+} from "./chat-access";
+import {
+  ChatError,
+  ModelProviderError,
+  PersonalModelError,
+  countAssistantOutputBytes,
+  redactSecrets,
+  runChatTurn,
+  type ChatTurnEvent,
+} from "./chat-core";
+import { chatContext, chatReadOnlyTools } from "./chat-context";
+import { modelAdapters, turnModels } from "./chat-models";
+import {
+  chatProposalCreator,
+  listProposals,
+  readSession,
+} from "./chat-proposals";
+
+type EventName = ChatTurnEvent["type"];
+type Send = (name: EventName, data: object) => Promise<void>;
+const turnTimeoutMs = 90_000;
+const abandonedAfterMs = turnTimeoutMs + 15_000;
+const messageMeta = z.object({
+  source: z.enum(["team", "personal"]).nullable(),
+  events: z.array(
+    z.object({
+      type: z.literal("tool_result"),
+      callId: z.string(),
+      result: z.unknown(),
+    }),
+  ),
+  reasonCode: z.string().optional(),
+});
+
+export function listSessions(actor: ChatActor) {
+  const matchingTask = db
+    .select({ id: tasks.id })
+    .from(tasks)
+    .where(
+      and(eq(tasks.id, sessions.taskId), eq(tasks.projectId, projects.id)),
+    );
+  const matchingProject = db
+    .select({ id: projects.id })
+    .from(projects)
+    .where(
+      and(
+        eq(projects.id, sessions.projectId),
+        visibleProjects(actor),
+        or(eq(sessions.scopeKind, "project"), exists(matchingTask)),
+      ),
+    );
+  return db
+    .select()
+    .from(sessions)
+    .where(
+      and(
+        eq(sessions.workspaceId, actor.workspaceId),
+        eq(sessions.createdBy, actor.userId),
+        or(eq(sessions.scopeKind, "global"), exists(matchingProject)),
+      ),
+    )
+    .orderBy(desc(sessions.updatedAt), desc(sessions.sessionId))
+    .limit(100);
+}
+
+export async function listMessages(
+  actor: ChatActor,
+  sessionId: string,
+  afterSeq: number,
+  limit: number,
+) {
+  await readSession(actor, sessionId);
+  const rows = await db
+    .select()
+    .from(messages)
+    .where(and(eq(messages.sessionId, sessionId), gt(messages.seq, afterSeq)))
+    .orderBy(asc(messages.seq))
+    .limit(limit + 1);
+  const page = rows.slice(0, limit);
+  const proposals = await listProposals(
+    actor,
+    page.map((row) => row.messageId),
+  );
+  return {
+    messages: page.map((row) => ({
+      ...row,
+      toolResults:
+        row.toolResults === null
+          ? null
+          : messageMeta.parse(row.toolResults).events,
+      proposals: proposals.filter(
+        (proposal) => proposal.messageId === row.messageId,
+      ),
+    })),
+    nextCursor: rows.length > limit ? page.at(-1)!.seq : null,
+  };
+}
+
+function storedFailure(row: ChatMessage) {
+  return {
+    type: "error" as const,
+    code: row.errorCode ?? "CHAT_TURN_FAILED",
+    message: row.errorMessage ?? new ChatError("CHAT_TURN_FAILED").message,
+  };
+}
+
+async function abandonMessage(row: ChatMessage) {
+  const error = new ChatError("MODEL_TIMEOUT");
+  return db
+    .update(messages)
+    .set({
+      status: "failed",
+      errorCode: error.code,
+      errorMessage: error.message,
+    })
+    .where(
+      and(
+        eq(messages.messageId, row.messageId),
+        eq(messages.status, "streaming"),
+      ),
+    );
+}
+
+export async function reserveTurn(
+  actor: ChatActor,
+  sessionId: string,
+  input: { clientMessageId: string; text: string; scene: string },
+  masterKey: Uint8Array,
+) {
+  return db.transaction(async (tx) => {
+    const session = await readSession(actor, sessionId, tx, true);
+    const [prior] = await tx
+      .select({ seq: messages.seq })
+      .from(messages)
+      .where(
+        and(
+          eq(messages.sessionId, sessionId),
+          eq(messages.clientMessageId, input.clientMessageId),
+        ),
+      );
+    if (prior) return { kind: "replay" as const, seq: prior.seq + 1 };
+    const [latest] = await tx
+      .select()
+      .from(messages)
+      .where(eq(messages.sessionId, sessionId))
+      .orderBy(desc(messages.seq))
+      .limit(1);
+    if (latest?.status === "streaming") {
+      if (Date.now() - latest.createdAt.getTime() <= abandonedAfterMs)
+        throw new ChatRouteError(
+          409,
+          "INVALID_STATE",
+          "Another message is streaming in this session.",
+        );
+      const timeout = new ChatError("MODEL_TIMEOUT");
+      await tx
+        .update(messages)
+        .set({
+          status: "failed",
+          errorCode: timeout.code,
+          errorMessage: timeout.message,
+        })
+        .where(eq(messages.messageId, latest.messageId));
+    }
+    const selectedModel = await turnModels(actor, input.scene, masterKey, tx);
+    const seq = (latest?.seq ?? 0) + 1;
+    const [rows, history] = await Promise.all([
+      tx
+        .insert(messages)
+        .values([
+          {
+            sessionId,
+            seq,
+            role: "user",
+            clientMessageId: input.clientMessageId,
+            content: input.text,
+          },
+          {
+            sessionId,
+            seq: seq + 1,
+            role: "assistant",
+            content: "",
+            status: "streaming",
+          },
+        ])
+        .returning(),
+      tx
+        .select({ role: messages.role, content: messages.content })
+        .from(messages)
+        .where(
+          and(
+            eq(messages.sessionId, sessionId),
+            eq(messages.status, "completed"),
+            lt(messages.seq, seq),
+          ),
+        )
+        .orderBy(desc(messages.seq))
+        .limit(12),
+    ]);
+    const assistant = rows.find((row) => row.role === "assistant")!;
+    await tx
+      .update(sessions)
+      .set({ updatedAt: new Date() })
+      .where(eq(sessions.sessionId, sessionId));
+    return {
+      kind: "turn" as const,
+      assistant,
+      history: history
+        .reverse()
+        .map((row) => ({ ...row, content: row.content.slice(0, 4000) })),
+      session,
+      selectedModel,
+    };
+  });
+}
+
+export async function replayTurn(
+  actor: ChatActor,
+  sessionId: string,
+  seq: number,
+  signal: AbortSignal,
+  send: Send,
+) {
+  while (!signal.aborted) {
+    const [row] = await db
+      .select()
+      .from(messages)
+      .where(
+        and(
+          eq(messages.sessionId, sessionId),
+          eq(messages.seq, seq),
+          eq(messages.role, "assistant"),
+        ),
+      );
+    if (!row) throw badRequest();
+    if (row.status === "streaming") {
+      if (Date.now() - row.createdAt.getTime() > abandonedAfterMs)
+        await abandonMessage(row);
+      await delay(150, undefined, { signal });
+      continue;
+    }
+    await readSession(actor, sessionId);
+    const metadata =
+      row.toolResults === null ? null : messageMeta.parse(row.toolResults);
+    if (row.contextTruncation !== null)
+      await send("context_truncated", {
+        type: "context_truncated",
+        truncation: row.contextTruncation,
+      });
+    if (row.content) await send("delta", { type: "delta", text: row.content });
+    for (const event of metadata?.events ?? [])
+      await send("tool_result", event);
+    const linked = await listProposals(actor, [row.messageId]);
+    for (const {
+      callId,
+      payload,
+      proposalId,
+      status,
+      expiresAt,
+      targetFingerprint,
+    } of linked.reverse()) {
+      await send("proposal", {
+        type: "proposal",
+        callId,
+        action: payload,
+        proposal: { proposalId, status, expiresAt, targetFingerprint },
+      });
+    }
+    if (row.status === "failed")
+      await send("error", {
+        ...storedFailure(row),
+        ...(metadata?.reasonCode ? { reasonCode: metadata.reasonCode } : {}),
+      });
+    else await send("done", { type: "done", source: metadata?.source });
+    return;
+  }
+}
+
+export function streamKeyRedactor() {
+  let secret = "";
+  let pending = "";
+  return {
+    protect(key: string) {
+      secret = key;
+    },
+    clean(text: string) {
+      return redactSecrets(text.replaceAll("\u0000", ""), [secret]);
+    },
+    delta(text: string) {
+      let safe = this.clean(pending + text);
+      pending = "";
+      for (
+        let length = Math.min(safe.length, secret.length - 1);
+        length > 0;
+        length--
+      ) {
+        if (!safe.endsWith(secret.slice(0, length))) continue;
+        pending = safe.slice(-length);
+        safe = safe.slice(0, -length);
+        break;
+      }
+      return safe;
+    },
+    flush() {
+      const suffix = pending;
+      pending = "";
+      return suffix.length >= 6 ? "[REDACTED]" : suffix;
+    },
+    contains(value: string) {
+      return secret !== "" && value.includes(secret);
+    },
+  };
+}
+
+export async function executeTurn(
+  actor: ChatActor,
+  reservation: Extract<
+    Awaited<ReturnType<typeof reserveTurn>>,
+    { kind: "turn" }
+  >,
+  input: { text: string; scene: string },
+  disconnected: AbortSignal,
+  send: Send,
+) {
+  const { assistant, session, history, selectedModel } = reservation;
+  const scope = scopeOf(session);
+  const timeout = AbortSignal.timeout(turnTimeoutMs);
+  const signal = AbortSignal.any([disconnected, timeout]);
+  const models = modelAdapters();
+  const redactor = streamKeyRedactor();
+  const tools: z.infer<typeof messageMeta>["events"] = [];
+  let content = "";
+  let outputBytes = 0;
+  let usesPersonalModel = false;
+  let contextTruncation: unknown = null;
+  let terminal:
+    | Extract<ChatTurnEvent, { type: "done" }>
+    | { type: "error"; code: string; message: string; reasonCode?: string }
+    | undefined;
+  const emitDelta = async (text: string) => {
+    if (!text) return;
+    try {
+      outputBytes = countAssistantOutputBytes(outputBytes, text);
+    } catch (error) {
+      if (usesPersonalModel && error instanceof ModelProviderError)
+        throw new PersonalModelError(error.code);
+      throw error;
+    }
+    content += text;
+    if (!disconnected.aborted) await send("delta", { type: "delta", text });
+  };
+  try {
+    for await (const event of runChatTurn(
+      {
+        ...actor,
+        scope,
+        sessionId: session.sessionId,
+        messageId: assistant.messageId,
+        history,
+        userMessage: input.text,
+        scene: input.scene,
+        signal,
+        modelTimeoutMs: 30_000,
+        maxContextTokens: 6000,
+      },
+      {
+        ...models,
+        ...selectedModel,
+        getApiKey(model) {
+          usesPersonalModel = model.source === "personal";
+          const key = selectedModel.getApiKey(model);
+          redactor.protect(key);
+          return key;
+        },
+        contextProvider: chatContext,
+        readOnlyTools: chatReadOnlyTools,
+        proposalCreator: {
+          createPending(action, context) {
+            if (redactor.contains(JSON.stringify(action)))
+              throw new ChatError("TOOL_INPUT_INVALID");
+            return chatProposalCreator.createPending(action, {
+              ...context,
+              callId: redactor.clean(context.callId),
+            });
+          },
+        },
+      },
+    )) {
+      if (event.type === "done" || event.type === "error") {
+        terminal = event;
+        break;
+      }
+      if (event.type === "delta") await emitDelta(redactor.delta(event.text));
+      else if (event.type === "tool_result") {
+        const safe = {
+          ...event,
+          callId: redactor.clean(event.callId),
+          result: JSON.parse(
+            JSON.stringify(event.result, (_key, value: unknown) =>
+              typeof value === "string" ? redactor.clean(value) : value,
+            ),
+          ),
+        };
+        tools.push(safe);
+        await send("tool_result", safe);
+      } else if (event.type === "context_truncated") {
+        contextTruncation = event.truncation;
+        await send(event.type, event);
+      } else
+        await send(event.type, {
+          ...event,
+          callId: redactor.clean(event.callId),
+        });
+    }
+    await emitDelta(redactor.flush());
+    await assertChatScope(actor, scope);
+  } catch (error) {
+    terminal =
+      error instanceof ChatRouteError || error instanceof ChatError
+        ? {
+            type: "error",
+            code: error.code,
+            message: error.message,
+            ...(error instanceof PersonalModelError
+              ? { reasonCode: error.reasonCode }
+              : {}),
+          }
+        : undefined;
+  }
+  if (models.destinationForbidden()) {
+    terminal = {
+      type: "error",
+      code:
+        terminal?.type === "error" && terminal.code === "PERSONAL_MODEL_ERROR"
+          ? terminal.code
+          : "MODEL_DESTINATION_FORBIDDEN",
+      message:
+        terminal?.type === "error" && terminal.code === "PERSONAL_MODEL_ERROR"
+          ? terminal.message
+          : "The model destination or redirect is not allowed.",
+      ...(terminal?.type === "error" && terminal.code === "PERSONAL_MODEL_ERROR"
+        ? { reasonCode: "MODEL_DESTINATION_FORBIDDEN" }
+        : {}),
+    };
+  } else if (!terminal || disconnected.aborted || timeout.aborted) {
+    const failure = new ChatError(
+      disconnected.aborted
+        ? "CHAT_ABORTED"
+        : timeout.aborted
+          ? "MODEL_TIMEOUT"
+          : "CHAT_TURN_FAILED",
+    );
+    terminal = { type: "error", code: failure.code, message: failure.message };
+  }
+  const failure = terminal.type === "error" ? terminal : null;
+  const [saved] = await db
+    .update(messages)
+    .set({
+      status: failure ? "failed" : "completed",
+      content,
+      contextTruncation,
+      errorCode: failure?.code ?? null,
+      errorMessage: failure?.message ?? null,
+      toolResults: {
+        source: terminal.type === "done" ? terminal.source : null,
+        events: tools,
+        reasonCode: failure?.reasonCode,
+      },
+    })
+    .where(
+      and(
+        eq(messages.messageId, assistant.messageId),
+        eq(messages.status, "streaming"),
+      ),
+    )
+    .returning({ id: messages.messageId });
+  if (!disconnected.aborted) {
+    if (!saved)
+      throw new ChatRouteError(
+        409,
+        "INVALID_STATE",
+        "The chat message is no longer streaming.",
+      );
+    await send(terminal.type, terminal);
+  }
+}

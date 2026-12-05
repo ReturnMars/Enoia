@@ -1,15 +1,35 @@
 import { and, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import type db from "../../database";
-import { columnTable } from "../../database/schema";
+import { columnTable, taskTable } from "../../database/schema";
+import { assertTaskTransitionAllowedByOrbytBinding } from "../../orbyt/guards";
 import {
   getValidTaskStatuses,
   VIRTUAL_STATUSES,
 } from "../validate-task-fields";
 
-export { assertTaskTransitionAllowedByOrbytBinding } from "../../orbyt/guards";
+export { assertTaskTransitionAllowedByOrbytBinding };
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
+
+export async function transitionTaskTx(tx: Transaction, before: typeof taskTable.$inferSelect, changes: Partial<typeof taskTable.$inferInsert>) {
+  if (changes.status !== undefined)
+    changes.columnId = await resolveTaskStatusColumn(tx, before.projectId, changes.status);
+  if (
+    (changes.status !== undefined && changes.status !== before.status) ||
+    (changes.columnId !== undefined && changes.columnId !== before.columnId)
+  ) {
+    await assertTaskTransitionAllowedByOrbytBinding(
+      tx,
+      before.id,
+      before.projectId,
+      changes.columnId === undefined ? before.columnId : changes.columnId,
+    );
+  }
+  const [updated] = await tx.update(taskTable).set(changes).where(eq(taskTable.id, before.id)).returning();
+  if (!updated) throw new HTTPException(500, { message: "Failed to update task" });
+  return updated;
+}
 
 export async function resolveTaskStatusColumn(
   tx: Transaction,

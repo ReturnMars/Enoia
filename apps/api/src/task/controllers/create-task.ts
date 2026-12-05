@@ -23,12 +23,13 @@ import {
 } from "../../utils/assert-assignable-user";
 import type { TaskRecurrence } from "../recurrence/schema";
 import {
-  assertRequiredCustomFields,
   assertValidTaskStatus,
   isCustomFieldValueEmpty,
+  validateCustomFieldValue,
 } from "../validate-task-fields";
 import { claimTaskNumber } from "./claim-task-numbers";
 import { nextTaskPosition } from "./next-task-position";
+import type { OrbytTransaction } from "../../orbyt/guards";
 
 type CustomFieldInput = {
   fieldId: string;
@@ -51,20 +52,7 @@ function deduplicateCustomFields(
   return Array.from(fieldsById.values());
 }
 
-async function createTask({
-  projectId,
-  currentUserId,
-  userId,
-  title,
-  status,
-  startDate,
-  dueDate,
-  description,
-  priority,
-  recurrence,
-  customFields,
-  draftAssetIds,
-}: {
+type CreateTaskInput = {
   projectId: string;
   currentUserId: string;
   userId?: string;
@@ -77,16 +65,34 @@ async function createTask({
   recurrence?: TaskRecurrence;
   customFields?: CustomFieldInput[];
   draftAssetIds?: string[];
-}) {
+};
+
+export async function createTaskTx(
+  tx: OrbytTransaction,
+  {
+    projectId,
+    currentUserId,
+    userId,
+    title,
+    status,
+    startDate,
+    dueDate,
+    description,
+    priority,
+    recurrence,
+    customFields,
+    draftAssetIds,
+  }: CreateTaskInput,
+) {
   const resolvedStatus = status || "to-do";
   const resolvedPriority = priority || "no-priority";
   const normalizedCustomFields = deduplicateCustomFields(customFields);
 
   const normalizedUserId = userId?.trim() || undefined;
 
-  await assertValidTaskStatus(resolvedStatus, projectId);
+  await assertValidTaskStatus(resolvedStatus, projectId, tx);
 
-  const allFields = await db
+  const allFields = await tx
     .select()
     .from(customFieldDefinitionTable)
     .where(eq(customFieldDefinitionTable.projectId, projectId));
@@ -130,24 +136,51 @@ async function createTask({
     }
   }
 
-  await assertRequiredCustomFields(projectId, mergedCustomFields);
+  const valuesById = new Map(
+    mergedCustomFields.map(({ fieldId, value }) => [fieldId, value]),
+  );
+  for (const { fieldId } of mergedCustomFields) {
+    if (!allFields.some((field) => field.id === fieldId))
+      throw new HTTPException(400, {
+        message: `Field "${fieldId}" does not belong to this project.`,
+      });
+  }
+  for (const field of allFields) {
+    const value = valuesById.get(field.id);
+    const type = field.type as Parameters<typeof validateCustomFieldValue>[1];
+    if (value === undefined || isCustomFieldValueEmpty(value, type)) {
+      if (field.required)
+        throw new HTTPException(400, {
+          message: `Custom field "${field.name}" is required to create a task.`,
+        });
+      continue;
+    }
+    const error = validateCustomFieldValue(
+      value,
+      type,
+      field.name,
+      field.options,
+    );
+    if (error) throw new HTTPException(400, { message: error });
+  }
 
   let assignee: { name: string } | undefined;
 
   if (normalizedUserId) {
     await assertAssignableUser(
       normalizedUserId,
-      await getProjectWorkspaceId(projectId),
+      await getProjectWorkspaceId(projectId, tx),
       projectId,
+      tx,
     );
 
-    [assignee] = await db
+    [assignee] = await tx
       .select({ name: userTable.name })
       .from(userTable)
       .where(eq(userTable.id, normalizedUserId));
   }
 
-  const column = await db.query.columnTable.findFirst({
+  const column = await tx.query.columnTable.findFirst({
     where: and(
       eq(columnTable.projectId, projectId),
       eq(columnTable.slug, resolvedStatus),
@@ -159,93 +192,99 @@ async function createTask({
       message: "Create the task in an open column to make it repeat",
     });
 
-  const { createdTask, workspaceId } = await db.transaction(async (tx) => {
-    const taskNumber = await claimTaskNumber(projectId, tx);
-    const workspaceId = await getProjectWorkspaceId(projectId, tx);
-    const nextPosition = await nextTaskPosition(
-      tx,
+  const taskNumber = await claimTaskNumber(projectId, tx);
+  const workspaceId = await getProjectWorkspaceId(projectId, tx);
+  const nextPosition = await nextTaskPosition(
+    tx,
+    projectId,
+    resolvedStatus,
+    column?.id ?? null,
+  );
+
+  const [task] = await tx
+    .insert(taskTable)
+    .values({
       projectId,
-      resolvedStatus,
-      column?.id ?? null,
-    );
+      userId: normalizedUserId ?? null,
+      title: title || "",
+      status: resolvedStatus,
+      columnId: column?.id ?? null,
+      startDate: startDate || null,
+      dueDate: dueDate || null,
+      description: description || "",
+      priority: resolvedPriority,
+      recurrence: recurrence ?? null,
+      number: taskNumber,
+      position: nextPosition,
+    })
+    .returning();
 
-    const [task] = await tx
-      .insert(taskTable)
-      .values({
-        projectId,
-        userId: normalizedUserId ?? null,
-        title: title || "",
-        status: resolvedStatus,
-        columnId: column?.id ?? null,
-        startDate: startDate || null,
-        dueDate: dueDate || null,
-        description: description || "",
-        priority: resolvedPriority,
-        recurrence: recurrence ?? null,
-        number: taskNumber,
-        position: nextPosition,
-      })
-      .returning();
-
-    if (task && draftAssetIds?.length) {
-      const referenced = extractAssetIds(description);
-      const ids = [...new Set(draftAssetIds)].filter((id) =>
-        referenced.has(id),
-      );
-      if (ids.length) {
-        const claimed = await tx
-          .update(assetTable)
-          .set({
-            taskId: task.id,
-            surface: "description",
-            workspaceId,
-          })
-          .where(
-            and(
-              inArray(assetTable.id, ids),
-              eq(assetTable.projectId, projectId),
-              eq(assetTable.createdBy, currentUserId),
-              eq(assetTable.surface, "draft"),
-              isNull(assetTable.taskId),
-            ),
-          )
-          .returning({ id: assetTable.id });
-        if (claimed.length !== ids.length)
-          throw new HTTPException(400, {
-            message:
-              "Some staged uploads are unavailable or belong to another owner/project",
-          });
-      }
-    }
-
-    if (task && mergedCustomFields.length) {
-      await tx.insert(customFieldValueTable).values(
-        mergedCustomFields.map(({ fieldId, value }) => ({
+  if (task && draftAssetIds?.length) {
+    const referenced = extractAssetIds(description);
+    const ids = [...new Set(draftAssetIds)].filter((id) => referenced.has(id));
+    if (ids.length) {
+      const claimed = await tx
+        .update(assetTable)
+        .set({
           taskId: task.id,
-          fieldId,
-          value: value.trim(),
-        })),
-      );
+          surface: "description",
+          workspaceId,
+        })
+        .where(
+          and(
+            inArray(assetTable.id, ids),
+            eq(assetTable.projectId, projectId),
+            eq(assetTable.createdBy, currentUserId),
+            eq(assetTable.surface, "draft"),
+            isNull(assetTable.taskId),
+          ),
+        )
+        .returning({ id: assetTable.id });
+      if (claimed.length !== ids.length)
+        throw new HTTPException(400, {
+          message:
+            "Some staged uploads are unavailable or belong to another owner/project",
+        });
     }
+  }
 
-    return { createdTask: task, workspaceId };
-  });
+  if (task && mergedCustomFields.length) {
+    await tx.insert(customFieldValueTable).values(
+      mergedCustomFields.map(({ fieldId, value }) => ({
+        taskId: task.id,
+        fieldId,
+        value: value.trim(),
+      })),
+    );
+  }
 
-  if (!createdTask) {
+  if (!task) {
     throw new HTTPException(500, {
       message: "Failed to create task",
     });
   }
+  return { createdTask: task, workspaceId, assignee };
+}
 
-  await publishEvent("task.created", {
+export function publishCreatedTask(
+  { createdTask, workspaceId }: Awaited<ReturnType<typeof createTaskTx>>,
+  currentUserId: string,
+) {
+  return publishEvent("task.created", {
     ...createdTask,
     workspaceId,
     taskId: createdTask.id,
     userId: createdTask.userId ?? "",
-    currentUserId: currentUserId,
+    currentUserId,
     type: "created",
     content: null,
   });
+}
+
+async function createTask(input: CreateTaskInput) {
+  const result = await db.transaction((tx) => createTaskTx(tx, input));
+  const { createdTask, assignee } = result;
+  await publishCreatedTask(result, input.currentUserId);
 
   return {
     ...createdTask,

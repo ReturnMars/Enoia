@@ -1,0 +1,5 @@
+{
+  "extends": "../../tsconfig.orbyt.json",
+  "compilerOptions": { "noEmit": true, "erasableSyntaxOnly": true, "lib": ["ES2024", "ESNext.Array"] },
+  "include": ["src/**/*.ts", "test/**/*.ts"]
+}

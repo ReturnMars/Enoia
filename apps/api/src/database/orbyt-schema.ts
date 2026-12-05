@@ -11,6 +11,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  unique,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
 import {
@@ -214,6 +215,99 @@ export const runEventsTable = pgTable(
   ],
 );
 
+export const chatSessionsTable = pgTable(
+  "chat_sessions",
+  {
+    sessionId: text("session_id").$defaultFn(createId).primaryKey(),
+    workspaceId: text("workspace_id")
+      .notNull()
+      .references(() => workspaceTable.id, { onDelete: "cascade" }),
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => userTable.id, { onDelete: "cascade" }),
+    scopeKind: text("scope_kind", {
+      enum: ["global", "project", "task"],
+    }).notNull(),
+    projectId: text("project_id"),
+    taskId: text("task_id").references(() => taskTable.id, {
+      onDelete: "cascade",
+    }),
+    title: text("title"),
+    createdAt: timestamp("created_at", { mode: "date" })
+      .default(utcNow)
+      .notNull(),
+    updatedAt: timestamp("updated_at", { mode: "date" })
+      .default(utcNow)
+      .$onUpdate(() => new Date())
+      .notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: "chat_sessions_workspace_project_fk",
+      columns: [table.workspaceId, table.projectId],
+      foreignColumns: [projectTable.workspaceId, projectTable.id],
+    }).onDelete("cascade"),
+    index("chat_sessions_workspace_creator_updated_idx").on(
+      table.workspaceId,
+      table.createdBy,
+      table.updatedAt,
+    ),
+    index("chat_sessions_workspace_scope_idx").on(
+      table.workspaceId,
+      table.scopeKind,
+      table.projectId,
+      table.taskId,
+    ),
+    check(
+      "chat_sessions_scope_kind_check",
+      sql`${table.scopeKind} in ('global', 'project', 'task')`,
+    ),
+    check(
+      "chat_sessions_scope_consistency_check",
+      sql`(${table.scopeKind} = 'global' and ${table.projectId} is null and ${table.taskId} is null) or (${table.scopeKind} = 'project' and ${table.projectId} is not null and ${table.taskId} is null) or (${table.scopeKind} = 'task' and ${table.projectId} is not null and ${table.taskId} is not null)`,
+    ),
+  ],
+);
+
+export const chatMessagesTable = pgTable(
+  "chat_messages",
+  {
+    messageId: text("message_id").$defaultFn(createId).primaryKey(),
+    sessionId: text("session_id")
+      .notNull()
+      .references(() => chatSessionsTable.sessionId, { onDelete: "cascade" }),
+    seq: integer("seq").notNull(),
+    role: text("role", { enum: ["user", "assistant"] }).notNull(),
+    clientMessageId: text("client_message_id"),
+    content: text("content").notNull(),
+    toolResults: jsonb("tool_results"),
+    contextTruncation: jsonb("context_truncation"),
+    status: text("status", { enum: ["streaming", "completed", "failed"] })
+      .notNull()
+      .default("completed"),
+    errorCode: text("error_code"),
+    errorMessage: text("error_message"),
+    createdAt: timestamp("created_at", { mode: "date" })
+      .default(utcNow)
+      .notNull(),
+  },
+  (table) => [
+    unique("chat_messages_session_seq_unique").on(table.sessionId, table.seq),
+    uniqueIndex("chat_messages_session_client_message_unique")
+      .on(table.sessionId, table.clientMessageId)
+      .where(sql`${table.clientMessageId} is not null`),
+    check("chat_messages_seq_check", sql`${table.seq} > 0`),
+    check(
+      "chat_messages_role_check",
+      sql`${table.role} in ('user', 'assistant')`,
+    ),
+    check(
+      "chat_messages_status_check",
+      sql`${table.status} in ('streaming', 'completed', 'failed')`,
+    ),
+  ],
+);
+
 export const chatProposalsTable = pgTable(
   "chat_proposals",
   {
@@ -237,6 +331,18 @@ export const chatProposalsTable = pgTable(
       .default(utcNow)
       .notNull(),
     executedAt: timestamp("executed_at", { mode: "date" }),
+    sessionId: text("session_id").references(
+      () => chatSessionsTable.sessionId,
+      {
+        onDelete: "set null",
+      },
+    ),
+    messageId: text("message_id").references(
+      () => chatMessagesTable.messageId,
+      {
+        onDelete: "set null",
+      },
+    ),
   },
   (table) => [
     index("chat_proposals_pending_expires_idx")
@@ -246,6 +352,9 @@ export const chatProposalsTable = pgTable(
       table.workspaceId,
       table.createdAt,
     ),
+    index("chat_proposals_session_created_idx")
+      .on(table.sessionId, table.createdAt)
+      .where(sql`${table.sessionId} is not null`),
     check(
       "chat_proposals_status_check",
       sql`${table.status} in ('pending', 'executed', 'cancelled', 'expired', 'conflict')`,
@@ -350,6 +459,10 @@ export type TicketRun = typeof ticketRunsTable.$inferSelect;
 export type NewTicketRun = typeof ticketRunsTable.$inferInsert;
 export type RunEvent = typeof runEventsTable.$inferSelect;
 export type NewRunEvent = typeof runEventsTable.$inferInsert;
+export type ChatSession = typeof chatSessionsTable.$inferSelect;
+export type NewChatSession = typeof chatSessionsTable.$inferInsert;
+export type ChatMessage = typeof chatMessagesTable.$inferSelect;
+export type NewChatMessage = typeof chatMessagesTable.$inferInsert;
 export type ChatProposal = typeof chatProposalsTable.$inferSelect;
 export type NewChatProposal = typeof chatProposalsTable.$inferInsert;
 export type ChatModelConfig = typeof chatModelConfigsTable.$inferSelect;

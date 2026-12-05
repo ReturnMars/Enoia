@@ -18,6 +18,10 @@ type MessageBody = { [Kind in RuntimeMessage["type"]]: Pick<Extract<RuntimeMessa
 type LiveSession = { epoch: number; socket: RuntimeSocketHandle; reconciled: boolean; aborted: boolean; inbound: Promise<void>; active: Map<string, number> };
 type PendingOffer = { session: LiveSession; finish(error?: SchedulerError): void };
 
+function offerPayload({ runId, taskId, role, repoId, agent, timeoutSec }: DispatchRequest["snapshot"]) {
+  return { runId, taskId, role, repoId, timeoutSec, ...(agent !== undefined ? { agent } : {}) };
+}
+
 export class RuntimeGatewayScheduler {
   readonly #store: RuntimeSchedulerStore;
   readonly #clock: () => Date;
@@ -211,13 +215,42 @@ export class RuntimeGatewayScheduler {
   }
 
   async dispatchRun(request: DispatchRequest): Promise<DispatchResult> {
-    const { nodeId, snapshot } = structuredClone(request);
-    request = { nodeId, snapshot, actorUserId: request.actorUserId };
-    const { runId, taskId, role, repoId, agent, timeoutSec } = snapshot;
+    request = structuredClone(request);
     const traceId = randomUUID();
-    const fence = MAX_PROTOCOL_INTEGER;
-    this.#serialize(fence, { type: "RUN_START", payload: { runId, fence, snapshot: { ...snapshot, fence, allowedPathsHint: [...snapshot.allowedPathsHint] } } }, traceId);
+    this.#validateDispatch(request, traceId);
     await this.#store.createQueuedRun(request);
+    return this.#offerQueuedRun(request, traceId);
+  }
+
+  async offerQueuedRun(request: DispatchRequest): Promise<DispatchResult> {
+    const traceId = randomUUID();
+    try {
+      this.#validateDispatch(request, traceId);
+    } catch (error) {
+      await this.#releaseUnstarted(request.snapshot.runId, error);
+      throw error;
+    }
+    return this.#offerQueuedRun(request, traceId);
+  }
+
+  validateDispatch(request: DispatchRequest): void {
+    this.#validateDispatch(request, randomUUID());
+  }
+
+  #validateDispatch({ snapshot }: DispatchRequest, traceId: string) {
+    const { runId } = snapshot;
+    const fence = MAX_PROTOCOL_INTEGER;
+    this.#serialize(fence, { type: "RUN_OFFER", payload: offerPayload(snapshot) }, traceId);
+    this.#serialize(fence, { type: "RUN_START", payload: { runId, fence, snapshot: { ...snapshot, fence, allowedPathsHint: [...snapshot.allowedPathsHint] } } }, traceId);
+  }
+
+  #releaseUnstarted(runId: string, error: unknown) {
+    return this.#store.releaseUnstartedRun(runId, error instanceof SchedulerError ? error.code : "start_not_committed", this.#clock());
+  }
+
+  async #offerQueuedRun(request: DispatchRequest, traceId: string): Promise<DispatchResult> {
+    const { nodeId, snapshot } = request;
+    const { runId } = snapshot;
     const session = this.#sessions.get(nodeId);
     let accepted = false;
     let result: DispatchResult;
@@ -227,12 +260,12 @@ export class RuntimeGatewayScheduler {
       if (node?.status === "revoked") throw new SchedulerError("NODE_REVOKED");
       if (node?.status === "draining") throw new SchedulerError("NODE_DRAINING");
       if (node?.status !== "online" || this.#sessions.get(nodeId) !== session) throw new SchedulerError("NODE_OFFLINE");
-      await this.#offer(session, traceId, { runId, taskId, role, repoId, timeoutSec, ...(agent !== undefined ? { agent } : {}) });
+      await this.#offer(session, traceId, offerPayload(snapshot));
       accepted = true;
       if (this.#sessions.get(nodeId) !== session) throw new SchedulerError("CONFLICT_STALE_EPOCH");
       result = await this.#store.commitRunStartTransaction(request, { nodeId, sessionEpoch: session.epoch }, this.#lease());
     } catch (error) {
-      await this.#store.releaseUnstartedRun(runId, error instanceof SchedulerError ? error.code : "start_not_committed", this.#clock());
+      await this.#releaseUnstarted(runId, error);
       if (session?.reconciled && this.#sessions.get(nodeId) === session
         && (accepted || !(error instanceof SchedulerError && error.code === "OFFER_REJECTED"))) {
         void this.#send(session, { type: "RUN_CANCEL", payload: { runId, fence: 0, reason: "reconcile" } }, traceId).catch(() => {
@@ -260,13 +293,14 @@ export class RuntimeGatewayScheduler {
 
   async cancelRun(runId: string, actorUserId: string, reason: CancelReason = "user") {
     let run = await this.#store.getRunForCancellation(runId, actorUserId);
-    if (run.releasedAt !== null || !run.nodeId) return;
+    if (run.releasedAt !== null) return;
     if (run.fence === 0) {
       this.#pending.get(runId)?.finish(new SchedulerError("OFFER_REJECTED", "Cancelled"));
       await this.#store.releaseUnstartedRun(runId, reason, this.#clock());
       run = await this.#store.getRunForCancellation(runId, actorUserId);
     }
-    const session = run.nodeId ? this.#sessions.get(run.nodeId) : undefined;
+    if (!run.nodeId) return;
+    const session = this.#sessions.get(run.nodeId);
     if (run.fence > 0 && run.releasedAt !== null) return;
     if (!session?.reconciled) {
       if (run.fence > 0) throw new SchedulerError("NODE_OFFLINE", "RUN_CANCEL not delivered; lock retained");

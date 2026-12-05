@@ -561,6 +561,13 @@
       "when": 1796463068204,
       "tag": "0079_orbyt_step2_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1796488383518,
+      "tag": "0080_orbyt_step3_chat_sessions",
+      "breakpoints": true
     }
   ]
 }

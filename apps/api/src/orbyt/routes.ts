@@ -45,6 +45,7 @@ import {
 } from "./access";
 import { BlockedDependencyError } from "./guards";
 import type { OrbytService } from "./service";
+import { createChatRoutes } from "./chat-routes";
 
 const id = z
   .string()
@@ -256,7 +257,8 @@ async function scopedRun(workspaceId: string, runId: string) {
   return run;
 }
 
-export function createOrbytRoutes({ store, scheduler, bus }: OrbytService) {
+export function createOrbytRoutes(service: OrbytService) {
+  const { store, scheduler, bus } = service;
   const isTrustedProxy = createTrustedProxyMatcher();
   const access = createMiddleware<OrbytEnvironment>(async (context, next) => {
     if (context.get("apiKey"))
@@ -295,6 +297,7 @@ export function createOrbytRoutes({ store, scheduler, bus }: OrbytService) {
         500,
       );
     })
+    .route("/workspaces/:workspaceId/chat", createChatRoutes(service))
     .use("/workspaces/:workspaceId/*", access)
     .get("/workspaces/:workspaceId/runtimes", async (context) => {
       const userId = context.get("userId");
