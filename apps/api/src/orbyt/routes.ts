@@ -31,7 +31,11 @@ import {
   userTable as users,
 } from "../database/schema";
 import { httpExceptionResponse } from "../errors/http-exception-response";
-import { createTrustedProxyMatcher, readClientIp } from "../utils/client-ip";
+import {
+  createTrustedProxyMatcher,
+  inspectForwardedFor,
+  parseForwarded,
+} from "../utils/client-ip";
 import { roleHasWorkspacePermission } from "../utils/require-workspace-permission";
 import {
   assertProjectVisible,
@@ -109,24 +113,75 @@ type OrbytEnvironment = {
   Variables: ApiEnvironment["Variables"] & { orbytManager: boolean; orbytRole: string };
 };
 
-const loopbackHost = /^(?:(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?|::1)$/i;
-const loopbackPeer = /^(?:127\.0\.0\.1|::1|::ffff:127\.0\.0\.1)$/i;
+const loopbackPeer = /^(?:127\.0\.0\.1|::1|::ffff:(?:127\.0\.0\.1|7f00:1))$/i;
+
+function isLoopbackHost(host: string) {
+  if (loopbackPeer.test(host)) return true;
+  const match = /^(?:localhost|127\.0\.0\.1|\[(:[a-f\d:.]+)\])(?::(\d+))?$/i.exec(host);
+  return (
+    !!match &&
+    (!match[1] || loopbackPeer.test(match[1])) &&
+    (match[2] === undefined || Number(match[2]) <= 65535)
+  );
+}
 
 function canIssueRuntimeToken(
   context: Context<OrbytEnvironment>,
   isTrustedProxy: (address: string) => boolean,
 ) {
-  const url = new URL(context.req.url);
   const socket = context.env?.incoming?.socket;
-  if (socket ? "encrypted" in socket && socket.encrypted === true : url.protocol === "https:")
-    return true;
+  if (socket && "encrypted" in socket && socket.encrypted === true) return true;
+
   const peer = socket?.remoteAddress;
-  if (peer && isTrustedProxy(peer) && context.req.header("x-forwarded-proto") === "https")
-    return true;
+  const proto = context.req.header("x-forwarded-proto");
+  const forwardedHeader = context.req.header("forwarded");
+  if (proto !== undefined && proto.toLowerCase() !== "https") return false;
+  const forwarded =
+    forwardedHeader === undefined ? [] : parseForwarded(forwardedHeader);
+  if (!forwarded || forwarded.some((hop) => {
+    const protocol = hop.get("proto");
+    return protocol !== undefined && protocol.toLowerCase() !== "https";
+  })) return false;
+
+  const url = new URL(context.req.url);
+  if (!socket && url.protocol === "https:") return true;
+  if (proto !== undefined) return !!peer && isTrustedProxy(peer);
+
   const host = context.req.header("host") ?? url.host;
-  const client = readClientIp(context.req.raw.headers);
-  return loopbackHost.test(host) && loopbackHost.test(url.hostname) &&
-    (!peer || loopbackPeer.test(peer)) && (!client || loopbackPeer.test(client));
+  const forwardedHost = context.req.header("x-forwarded-host");
+  if (
+    !isLoopbackHost(host) ||
+    !isLoopbackHost(url.hostname) ||
+    (socket !== undefined && (!peer || !loopbackPeer.test(peer))) ||
+    (forwardedHost !== undefined && !forwardedHost.split(",").every((entry) =>
+      isLoopbackHost(entry.replace(/^[ \t]+|[ \t]+$/g, "")),
+    ))
+  )
+    return false;
+
+  for (const hop of forwarded) {
+    const host = hop.get("host");
+    const client = hop.get("for");
+    const by = hop.get("by");
+    if (
+      (host !== undefined && !isLoopbackHost(host)) ||
+      (client !== undefined && !loopbackPeer.test(client)) ||
+      (by !== undefined && !loopbackPeer.test(by))
+    )
+      return false;
+  }
+
+  const client = inspectForwardedFor(
+    peer,
+    context.req.header("x-forwarded-for"),
+    isTrustedProxy,
+  );
+  return (
+    client.status === "absent" ||
+    (client.status === "resolved" &&
+      loopbackPeer.test(client.address) &&
+      client.hops.every((hop) => loopbackPeer.test(hop)))
+  );
 }
 
 const summaryFields = {
