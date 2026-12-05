@@ -5,8 +5,8 @@ verified: 2026-12-05
 # Orbyt 架构概览
 
 > **现状与目标区分（重要）**：
-> - **当前实况（已确认事实）**：仓库尚未初始化 Git，尚无 Orbyt 融合业务源码；当前仅运行两套独立的本地评估/参考 Docker 环境（`kaneo/` 与 `nocobase/`，详见 [development.md](../development.md)）。
-> - **目标架构（已确认目标 + 建议实施设计）**：以下描述基于已拍板决策 [0002](../decisions/0002-采用状态机中枢替代多Agent点对点互聊.md)–[0006](../decisions/0006-首批内置架构研发审阅测试四类核心虚拟角色.md) 及 2026-12-05 Codex CLI 架构审阅结果整理，指导 Phase 1 建库与实现，**不代表已经落地的运行代码**。
+> - **当前实况（已确认事实，2026-12-05 核验）**：已完成 Git 建库（`main`）与 Phase 1 Step 1 整合——统一 `pnpm` Monorepo 已落地 `apps/api`、`apps/web`、`apps/runtime-core`、4 个 `@orbyt/*` 包骨架（其中 `packages/runtime-daemon` 已落地进程组监督、`reconcile_required` 持久化账本与环境隔离回归）及 `skills/` 四角色静态契约，详情见 [UPSTREAM.md](../../UPSTREAM.md)；独立本地评估容器（`kaneo/` 与 `nocobase/`）仍保留供参考（详见 [development.md](../development.md)）。
+> - **目标架构（已确认目标 + 建议实施设计）**：下方 WSS 网关、5 张 Drizzle 增量表、三侧上下文装配、提案确认与工作流引擎对应 Phase 1 Step 2–4 及 Phase 2–3，**尚未编码上线**。
 
 ---
 

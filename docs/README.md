@@ -42,7 +42,7 @@ verified: 2026-12-05
 
 | 方案 | 状态 | 说明 |
 | --- | --- | --- |
-| [Orbyt 融合底座与 Phase 1 实施方案](proposals/2026-12-05-Orbyt融合底座与Phase1实施方案.md) | `discussing` | 基于 7 项已确认 ADR 整理的 Monorepo 初始化、Kaneo/Codeg 源码整合边界、增量数据模型与 Phase 1 实施顺序；前置决策已全部清零，待授权进入编码 |
+| [Orbyt 融合底座与 Phase 1 实施方案](proposals/2026-12-05-Orbyt融合底座与Phase1实施方案.md) | `accepted` | 基于 7 项已确认 ADR 的 Phase 1 实施路线；Step 1 主体已落地并通过 macOS/Kaneo/TS/Rust 验证，仅余 Linux 探针 `V-03` 待内存充足 Linux 环境闭环 |
 
 ---
 

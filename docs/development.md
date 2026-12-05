@@ -13,15 +13,15 @@ verified: 2026-12-05
 ### 团队通用最低环境要求（Phase 1 Monorepo 建库后适用）
 | 组件 | 最低要求 | 适用角色 |
 | --- | --- | --- |
-| **Node.js / pnpm** | Node.js `>= 24`、`pnpm >= 10` | 全部开发者（控制面 `apps/api`、`apps/web` 与 `packages/*`） |
+| **Node.js / pnpm** | Node.js `^24.15.0 \|\| >= 26.0.0`、`pnpm 12.18.0`（`packageManager` 管理） | 全部开发者（控制面 `apps/api`、`apps/web` 与 `packages/*`） |
 | **Docker** | Docker + Docker Compose v2 | 运行本地 PostgreSQL 与验证容器 |
 | **Python** | Python `>= 3.10`（标准库） | 运行 `docs/_tools/check_docs.py` |
 | **Rust / Cargo** | Rust `>= 1.85`（2021 edition） | 仅需本地编译 `apps/runtime-core`（Codeg 无头内核）的开发者；纯控制面 TS 开发与 CI 不强制要求 |
 
 ### 主开发机当前实测环境（2026-12-05 核验）
 - **主机**：MacBook Pro（Apple Silicon 15 核 · 48 GB RAM · 511 GB 可用 SSD）
-- **工具链实测**：Docker Desktop `29.9.3`（Compose `v5.7.1`）、`Node v26.14.0`、`pnpm 11.20.0`、`cargo 1.96.0`、`Python 3.14.6`、`codex-cli 0.173.0`（`~/.local/bin/codex`）、`claude`（`~/.local/bin/claude`）、`frpc 0.72.0`（LaunchAgent `com.orbyt.frpc`）。
-- **Git 状态**：**当前尚未初始化 `.git`**（主仓已定为 `https://github.com/ReturnMars/Orbyt.git` / `main`，见 [ADR 0007](decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md) 与 [backlog Q-01](backlog.md#已知问题与现实约束)，待授权启动 Phase 1 Step 1 建库）。
+- **工具链实测**：Docker Desktop `29.9.3`（Compose `v5.7.1`，VM 内存 7.75 GiB）、`Node v26.14.0`、`pnpm 12.18.0`、`cargo 1.96.0`、`Python 3.14.6`、`codex-cli 0.173.0`（`~/.local/bin/codex`）、`claude`（`~/.local/bin/claude`）、`frpc 0.72.0`（LaunchAgent `com.orbyt.frpc`）。
+- **Git 状态**：已初始化主分支 `main` 并关联远端 `https://github.com/ReturnMars/Orbyt.git`（[ADR 0007](decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md)），`check_docs.py` 运行在 `git` 追踪模式。
 
 ---
 
@@ -47,6 +47,33 @@ verified: 2026-12-05
 ```bash
 python3 docs/_tools/check_docs.py --self-test
 python3 docs/_tools/check_docs.py
+```
+
+### Orbyt Monorepo 本地开发与验证（Phase 1 Step 1 已实测）
+```bash
+# 1. 安装依赖与纯 TS 构建/类型检查/单测（无需 Rust 工具链）
+pnpm install --frozen-lockfile
+pnpm run typecheck:ts
+pnpm run build:ts
+pnpm run test:ts
+pnpm run test:orbyt
+
+# 2. 启动独立本地开发数据库（先按根 .env.example 生成忽略的 .env；监听 127.0.0.1:15432，不冲突 13000/14000）
+pnpm run dev:deps
+pnpm run db:migrate
+
+# 3. 启动本地开发栈（Kaneo API :1337 + Web :5173 + 临时无头 Codeg）或跑端到端回归
+pnpm run dev:local
+pnpm run verify:kaneo
+
+# 4. 无头 Rust 内核编译、单测与本机进程树/崩溃对账探针
+pnpm run runtime:check
+pnpm run runtime:build
+pnpm run runtime:test
+pnpm run probe:runtime-core
+
+# 5. Linux 容器探针（需 ≥12–16 GiB Docker VM 或 Linux 宿主机内存，见 backlog V-03）
+./scripts/run-linux-runtime-probe.sh
 ```
 
 ### 验证环境启停

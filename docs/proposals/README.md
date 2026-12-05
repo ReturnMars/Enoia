@@ -13,4 +13,4 @@ verified: 2026-12-05
 
 | 方案 | 状态 | 发起日期 | 概要 |
 | --- | --- | --- | --- |
-| [Orbyt 融合底座与 Phase 1 实施方案](2026-12-05-Orbyt融合底座与Phase1实施方案.md) | `discussing` | 2026-12-05 | 统一 pnpm Monorepo 建库、Kaneo/Codeg 源码纳入边界、增量 Schema、多机反连协议与 Phase 1 实施路线 |
+| [Orbyt 融合底座与 Phase 1 实施方案](2026-12-05-Orbyt融合底座与Phase1实施方案.md) | `accepted` | 2026-12-05 | 统一 pnpm Monorepo 建库、Kaneo/Codeg 源码纳入边界、增量 Schema、多机反连协议与 Phase 1 实施路线（Step 1 主体已落地，待补 Linux 探针 `V-03`） |

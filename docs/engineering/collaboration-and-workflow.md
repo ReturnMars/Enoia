@@ -18,13 +18,13 @@ verified: 2026-12-05
 
 ### 本机 Codex CLI 调用约定（已核验实况）
 - 本机可执行路径：`~/.local/bin/codex`（2026-12-05 实测版本 `codex-cli 0.173.0`）。
-- 标准非交互调用形态（从仓库根目录执行；当前仓库尚未 `git init` 时保留 `--skip-git-repo-check`，关闭 `Q-01` 后可去掉）：
+- 标准非交互调用形态（从仓库根目录执行）：
   ```bash
   # 只读架构/代码库调研与方案审阅
-  ~/.local/bin/codex exec --skip-git-repo-check -m gpt-6.2-sol -c model_reasoning_effort="xhigh" -s read-only -C . "<任务指令>"
+  ~/.local/bin/codex exec -m gpt-6.2-sol -c model_reasoning_effort="xhigh" -s read-only -C . "<任务指令>"
 
   # 授权后的代码实现与测试（在独立分支/worktree 或明确改动范围内）
-  ~/.local/bin/codex exec --skip-git-repo-check -m gpt-6.2-sol -c model_reasoning_effort="xhigh" -s workspace-write -C . "<任务指令>"
+  ~/.local/bin/codex exec -m gpt-6.2-sol -c model_reasoning_effort="xhigh" -s workspace-write -C . "<任务指令>"
   ```
 
 ---

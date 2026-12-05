@@ -4,7 +4,7 @@ verified: 2026-12-05
 
 # 产品需求文档（PRD）：Orbyt 首期至三期开发范围
 
-> **范围与状态说明**：本文档覆盖 Orbyt 融合架构（Kaneo 控制面 + Codeg 无头执行面）的近期开发范围。当前仓库**尚无 Orbyt 自研业务代码实现**，所有需求均标注「确认状态」与「当前实现度」，近期优先聚焦 **Phase 1（P0，最小闭环底座）**，Phase 2 / Phase 3 保持适当粒度、按阶段演进。
+> **范围与状态说明**：本文档覆盖 Orbyt 融合架构（Kaneo 控制面 + Codeg 无头执行面）的近期开发范围。当前已完成 `R-01` 的主体建库、双底座整合、无 Rust TS 门禁、Kaneo 端到端回归与 macOS 无头进程树监督探针（仅余 Linux 容器探针 `V-03` 待补跑），`R-02`–`R-11` 尚未实现；所有需求均标注「确认状态」与「当前实现度」，近期优先聚焦 **Phase 1（P0，最小闭环底座）**，Phase 2 / Phase 3 保持适当粒度、按阶段演进。
 
 ---
 
@@ -62,7 +62,7 @@ verified: 2026-12-05
 
 #### R-01 统一 pnpm Monorepo 与双底座源码整合
 - **来源与价值**：[决定 0003](../decisions/0003-放弃NocoBase底座改以Kaneo控制面与Codeg执行面融合.md)、[决定 0004](../decisions/0004-源码纳入统一pnpm-Monorepo并一步到位支持多机Runtime反连.md)；掌控全量开源源码并消除双系统割裂。
-- **状态与实现度**：`已确认目标`｜`未实现（当前仅有独立验证容器部署；前置决策已于 ADR 0007 拍板，待授权开工）`。
+- **状态与实现度**：`已确认目标`｜`主体已实现并完成本机验收（2026-12-05：Monorepo 整合、skills/ 契约、无 Rust TS 门禁、Kaneo 回归与 macOS 进程树监督/环境隔离探针均已通过；仅余 Linux 端探针 V-03 待在内存充足 Linux 环境闭环，见 UPSTREAM.md）`。
 - **前置条件**：遵循[决定 0007](../decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md)（主仓 `https://github.com/ReturnMars/Orbyt.git`、主分支 `main`、锁定上游 commit 子目录导入）；开发机具备 Node 24+、pnpm、PostgreSQL、Rust/Cargo。
 - **需求要求**：
   - 建立单一 `pnpm` Monorepo，包含 `apps/api`（Kaneo 控制面）、`apps/web`（统一 Web 界面）、`apps/runtime-core`（Codeg Rust 无头内核，剥离 Tauri 桌面壳与 Codeg Next.js 前端）、独立 `packages/` 增量模块及 `skills/` 首批 4 类核心角色静态契约文件；
@@ -220,7 +220,7 @@ verified: 2026-12-05
 
 | 需求编号 | 阶段 | 优先级 | 确认状态 | 当前实现度 | 主要目标模块 | 对应架构/方案文档 |
 | --- | --- | --- | --- | --- | --- | --- |
-| R-01 | Phase 1 | P0 | 已确认目标 | 未实现（待授权启动） | `apps/api`、`apps/web`、`apps/runtime-core`、`skills/` | [架构概览](../architecture/README.md)、[Phase 1 方案](../proposals/2026-12-05-Orbyt融合底座与Phase1实施方案.md) |
+| R-01 | Phase 1 | P0 | 已确认目标 | 主体已落地（待补 Linux 探针 V-03） | `apps/api`、`apps/web`、`apps/runtime-core`、`skills/` | [架构概览](../architecture/README.md)、[UPSTREAM.md](../../UPSTREAM.md)、[Phase 1 方案](../proposals/2026-12-05-Orbyt融合底座与Phase1实施方案.md) |
 | R-02 | Phase 1 | P0 | 已确认目标 | 未实现 | `packages/protocol`、`packages/runtime-daemon`、`packages/runtime-scheduler`、`apps/api`、`apps/web` | [Runtime 协议](../architecture/runtime-and-protocol.md) |
 | R-03 | Phase 1 | P0 | 已确认目标 | 未实现 | `packages/chat-orchestrator`、`apps/api`、`apps/web` | [架构概览](../architecture/README.md)、[工作流与编排](../architecture/workflow-and-orchestration.md) |
 | R-04 | Phase 1 | P0 | 已确认目标 | 未实现 | `packages/chat-orchestrator`、`apps/api`、`apps/web` | [决定 0005](../decisions/0005-对话AI模型支持团队统一配置与成员个人自配.md)、[决定 0007](../decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md) |

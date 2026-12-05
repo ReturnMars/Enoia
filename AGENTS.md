@@ -1,6 +1,6 @@
 # Orbyt AI 协作与仓库指引（AGENTS.md）
 
-本仓库用于构建 **Orbyt**——融合 **Kaneo 控制面（MIT）** 与 **Codeg 无头 AI Runtime（Apache-2.0）** 的 AI 团队协作与研发交付平台。当前处于立项、文档治理与架构准备阶段，尚未编写 Orbyt 自研业务源码（仓库内 `kaneo/` 与 `nocobase/` 为本地评估与参考容器配置）。
+本仓库用于构建 **Orbyt**——融合 **Kaneo 控制面（MIT）** 与 **Codeg 无头 AI Runtime（Apache-2.0）** 的 AI 团队协作与研发交付平台。当前已完成 Phase 1 Step 1 的 `pnpm` Monorepo 建库、锁定版本双底座源码整合（`apps/api`、`apps/web`、`apps/runtime-core`）、增量包骨架（含 `packages/runtime-daemon` 进程组监督与账本）与 `skills/` 四角色静态契约，正向 Step 2（多机出站 WSS 协议与增量表）演进（`kaneo/` 与 `nocobase/` 仍为独立本地评估与参考容器配置）。
 
 ---
 
@@ -34,7 +34,7 @@
 2. **终端 Codex CLI（`gpt-6.2-sol`，推理强度 `xhigh`）｜架构、逻辑与工程主力**
    - 负责：代码库整体阅读、底层与整体逻辑梳理、业务流程逻辑、业务代码与支撑代码（接口、数据模型、状态管理、工具、测试）。
    - 边界：不负责视觉样式与 UX 细节打磨。
-   - 本地调用约定：`~/.local/bin/codex exec --skip-git-repo-check -m gpt-6.2-sol -c model_reasoning_effort="xhigh" ...`（建 Git 仓库关闭 `Q-01` 后移除 `--skip-git-repo-check`）
+   - 本地调用约定：`~/.local/bin/codex exec -m gpt-6.2-sol -c model_reasoning_effort="xhigh" ...`
 3. **子代理（Gemini 4 Neon High / 默认继承）｜UI / 样式 / UX**
    - 负责：页面布局、视觉样式、交互细节、动效与 UX 优化实现（以及独立的文档/体验审阅优化）。
    - 边界：严格基于已有或 Codex CLI 确定的数据/状态契约开发，不改动底层业务逻辑。
@@ -48,7 +48,7 @@
 
 ## 三、技术边界与安全底线
 
-- **上游防侵入**：后续引入 Kaneo 与 Codeg 源码后，Orbyt 增量业务沉淀在独立 `packages/`，避免大改 Kaneo 原生 CRUD 与 Codeg 内部 `acp/` 协议实现；完整保留上游 `LICENSE` / `NOTICE`。
+- **上游防侵入**：Orbyt 增量业务沉淀在独立 `packages/`，避免大改 Kaneo 原生 CRUD 与 Codeg 内部 `acp/` 协议实现；完整保留上游 `LICENSE` / `NOTICE`，任何最小补丁须同步登记至 [UPSTREAM.md](UPSTREAM.md)。
 - **绝不泄露凭据**：严禁读取、复制或提交 `.env`、`config.yml`、`frpc.toml`、私钥、证书或任何明文 API Key / Token。
 - **变更必同步文档**：改代码、接口、表结构、权限、配置或协作规则时，在同一批次更新对应现行文档与 `docs/backlog.md`。
 
@@ -60,6 +60,16 @@
 # 文档链接、锚点与元信息自动检查（纯文档变更必跑）
 python3 docs/_tools/check_docs.py --self-test
 python3 docs/_tools/check_docs.py
+
+# 纯 TS 控制面与 Orbyt 增量包校验（不依赖 Rust 工具链）
+pnpm run typecheck:ts && pnpm run build:ts && pnpm run test:ts
+
+# 无头 Rust 内核校验与测试
+pnpm run runtime:check && pnpm run runtime:test
+
+# 本地闭环回归与本机 Runtime 进程树探针（需先按 .env.example 准备 .env 并启动 pnpm dev:deps）
+pnpm run verify:kaneo
+pnpm run probe:runtime-core
 ```
 
-若已初始化 Git，提交前补充运行 `git diff --cached --check`。
+提交前补充运行 `git diff --cached --check`。
