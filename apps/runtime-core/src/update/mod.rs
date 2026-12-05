@@ -59,7 +59,9 @@ fn reexec() -> ! {
     // `exec` only returns on failure (it replaces the process image). The
     // listening socket is marked CLOEXEC at bind time, so it closes here and
     // the new image rebinds cleanly.
-    let err = std::process::Command::new(&exe).args(&args).exec();
+    let mut command = std::process::Command::new(&exe);
+    crate::server_env::restore_for_self_restart(&mut command);
+    let err = command.args(&args).exec();
     tracing::error!("[update] re-exec failed: {err}; exiting");
     std::process::exit(runtime::EXIT_RESTART);
 }
@@ -69,7 +71,9 @@ fn reexec() -> ! {
     let exe = runtime::self_exe();
     let args: Vec<String> = std::env::args().skip(1).collect();
     tracing::info!("[update] re-spawn {} {:?}", exe.display(), args);
-    match std::process::Command::new(&exe).args(&args).spawn() {
+    let mut command = std::process::Command::new(&exe);
+    crate::server_env::restore_for_self_restart(&mut command);
+    match command.args(&args).spawn() {
         Ok(_) => std::process::exit(0),
         Err(e) => {
             tracing::error!("[update] re-spawn failed: {e}");

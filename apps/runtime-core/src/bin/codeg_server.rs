@@ -3,6 +3,7 @@ use std::process::ExitCode;
 use std::sync::Arc;
 
 use codeg_lib::app_state::AppState;
+use codeg_lib::server_env;
 use codeg_lib::web::event_bridge::{EventEmitter, WebEventBroadcaster};
 use codeg_lib::web::{
     addresses_for_bind, advertise_host, find_static_dir_standalone, resolve_persisted_server_token,
@@ -52,45 +53,26 @@ fn main() -> ExitCode {
     codeg_lib::process::ensure_node_in_path();
     codeg_lib::process::ensure_user_npm_prefix_in_path();
 
-    // Resolve and pin `CODEG_DATA_DIR` before any threads exist.
-    //
-    // Two things matter here, both single-shot:
-    //
-    // 1. Absolutize: child processes (notably the credential helper
-    //    subprocess invoked by git from inside the user's repo) inherit
-    //    the env var and use it via `keyring_store::tokens_file_path` to
-    //    find `tokens.json`. A relative `CODEG_DATA_DIR=data` would
-    //    otherwise resolve against git's CWD, not the server's startup
-    //    CWD, and the helper would silently miss the token file even
-    //    though we found the database.
-    //
-    // 2. Fill in the default if unset, so every downstream resolver —
-    //    `paths::codeg_uploads_root`, `paths::codeg_pets_root`,
-    //    the credential subprocess — converges on the same root the
-    //    server itself chose for the database. Without this, a default
-    //    deployment (env var unset) puts the DB under
-    //    `dirs::data_dir()/codeg` but uploads under `~/.codeg/uploads`,
-    //    splitting the persistent surface across two filesystem roots
-    //    and silently breaking single-volume backups, container mounts,
-    //    and any `file://` URI in session history that points at an
-    //    upload.
-    //
-    // `std::env::set_var` is not thread-safe (unsafe in Rust edition
-    // 2024); doing this before the tokio runtime is built guarantees we
-    // are still single-threaded.
-    let resolved_data_dir = std::env::var("CODEG_DATA_DIR")
+    let resolved_data_dir = std::env::var_os("CODEG_DATA_DIR")
         .map(PathBuf::from)
-        .unwrap_or_else(|_| default_data_dir());
+        .unwrap_or_else(default_data_dir);
     let resolved_data_dir = codeg_lib::git_credential::absolutize(&resolved_data_dir);
-    std::env::set_var("CODEG_DATA_DIR", &resolved_data_dir);
+    // SAFETY: this is the single-threaded server entry point, before logging,
+    // the stdin watcher, or the Tokio runtime can start any threads.
+    unsafe { server_env::capture(&resolved_data_dir) };
+    let orbyt_managed = server_env::value("CODEG_ORBYT_MANAGED").is_some_and(|value| value == "1");
     // This process's `codeg-cli` discovery file, for everything it starts: a
     // CLI run from one of its terminals or agents connects back to THIS
     // runtime, not to whichever else shares the data directory. Overrides a
     // value inherited from a runtime this one was started from.
-    std::env::set_var(
-        codeg_lib::cli_run::discovery::ENDPOINT_FILE_ENV,
-        codeg_lib::cli_run::discovery::file_for(&resolved_data_dir, std::process::id()),
-    );
+    if orbyt_managed {
+        std::env::remove_var(codeg_lib::cli_run::discovery::ENDPOINT_FILE_ENV);
+    } else {
+        std::env::set_var(
+            codeg_lib::cli_run::discovery::ENDPOINT_FILE_ENV,
+            codeg_lib::cli_run::discovery::file_for(&resolved_data_dir, std::process::id()),
+        );
+    }
 
     // The codeg-cli installed beside this server, for everything it starts
     // (`cli_run::shim`): the matching one, whatever else is on their PATH.
@@ -143,13 +125,14 @@ fn main() -> ExitCode {
     // The opt-in proxy-JWT authentication is all-or-nothing: a half-set or
     // misspelled configuration aborts here rather than serving with an
     // authentication the operator did not mean (see `web::proxy_auth`).
-    let proxy_auth_config = match codeg_lib::web::proxy_auth::ProxyAuthConfig::from_env() {
-        Ok(config) => config,
-        Err(err) => {
-            tracing::error!("[AUTH][FATAL] {err}; aborting startup.");
-            return ExitCode::from(2);
-        }
-    };
+    let proxy_auth_config =
+        match codeg_lib::web::proxy_auth::ProxyAuthConfig::from_lookup(server_env::value) {
+            Ok(config) => config,
+            Err(err) => {
+                tracing::error!("[AUTH][FATAL] {err}; aborting startup.");
+                return ExitCode::from(2);
+            }
+        };
 
     // Before anything opens the database (see `runtime_lock`): every server
     // shares the data directory, and waits while a `codeg-cli --standalone`
@@ -216,11 +199,13 @@ fn main() -> ExitCode {
         .enable_all()
         .build()
         .expect("Failed to build tokio runtime")
-        .block_on(async_main(proxy_auth_config))
+        .block_on(async_main(resolved_data_dir, proxy_auth_config, orbyt_managed))
 }
 
 async fn async_main(
+    data_dir: PathBuf,
     proxy_auth_config: Option<codeg_lib::web::proxy_auth::ProxyAuthConfig>,
+    orbyt_managed: bool,
 ) -> ExitCode {
     // Sweep stale ACP binary cache trash (rename-aside fallback artifacts).
     // Detached OS thread: cannot block startup, panics are caught and dropped,
@@ -233,16 +218,10 @@ async fn async_main(
         });
     });
 
-    let port: u16 = std::env::var("CODEG_PORT")
-        .ok()
+    let port: u16 = server_env::value("CODEG_PORT")
         .and_then(|v| v.parse().ok())
         .unwrap_or(3080);
-    let host = std::env::var("CODEG_HOST").unwrap_or_else(|_| "0.0.0.0".to_string());
-    // CODEG_DATA_DIR was already resolved and absolutized in `main()` so
-    // all path resolvers across the process see the same root. Read it
-    // back rather than re-deriving the default.
-    let data_dir =
-        PathBuf::from(std::env::var("CODEG_DATA_DIR").expect("CODEG_DATA_DIR set by main()"));
+    let host = server_env::value("CODEG_HOST").unwrap_or_else(|| "0.0.0.0".to_string());
     let static_dir_env = std::env::var("CODEG_STATIC_DIR").ok();
 
     let static_dir = find_static_dir_standalone(static_dir_env.as_deref());
@@ -296,7 +275,7 @@ async fn async_main(
     let mut token_generated = false;
     let token = resolve_persisted_server_token(
         &db.conn,
-        std::env::var("CODEG_TOKEN").ok(),
+        server_env::value("CODEG_TOKEN"),
         &mut token_generated,
     )
     .await;
@@ -814,7 +793,9 @@ async fn async_main(
 
     // Command-line access, unless the setting is off. Every return after this
     // point stops it again (the serve error path and the end of `main`).
-    state.cli_access.start_if_enabled(&state.db.conn).await;
+    if !orbyt_managed {
+        state.cli_access.start_if_enabled(&state.db.conn).await;
+    }
 
     let local_addr = listener.local_addr().ok();
     let actual_port = local_addr.map(|a| a.port()).unwrap_or(port);
@@ -837,8 +818,13 @@ async fn async_main(
     // bound where our own socket is, on the ports after ours unless
     // CODEG_BRIDGE_PORTS says otherwise — or nothing of its own at all when
     // CODEG_BRIDGE_HOST_PATTERN names the targets by hostname on this port.
-    let bridge =
-        codeg_lib::web::browser_bridge::BridgeConfig::from_env(&advertised_host, actual_port);
+    let bridge = codeg_lib::web::browser_bridge::BridgeConfig::from_values(
+        &advertised_host,
+        actual_port,
+        server_env::value("CODEG_BRIDGE_PORTS").as_deref(),
+        server_env::value("CODEG_BRIDGE_HOST_PATTERN").as_deref(),
+        server_env::value("CODEG_BRIDGE_PUBLIC_HOST").as_deref(),
+    );
     match &bridge {
         Some(config) => tracing::info!(
             "[SERVER] Port bridge for dev servers: {}",

@@ -33,8 +33,8 @@ pub(crate) fn cache_dir() -> Result<PathBuf, AcpError> {
     if let Some(custom) = std::env::var_os("CODEG_HOME").filter(|s| !s.is_empty()) {
         return Ok(PathBuf::from(custom).join("acp-binaries"));
     }
-    if let Some(data) = std::env::var_os("CODEG_DATA_DIR").filter(|s| !s.is_empty()) {
-        return Ok(PathBuf::from(data).join("acp-binaries"));
+    if let Some(data) = crate::paths::data_dir_override() {
+        return Ok(data.join("acp-binaries"));
     }
     let base = dirs::data_local_dir()
         .ok_or_else(|| AcpError::DownloadFailed("cannot determine data directory".into()))?;

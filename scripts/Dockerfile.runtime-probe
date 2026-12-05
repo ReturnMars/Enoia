@@ -1,0 +1,17 @@
+# syntax=docker/dockerfile:1
+FROM node:26.14.0-bookworm-slim AS node
+FROM rust:1.96.0-bookworm AS build
+WORKDIR /runtime-core
+COPY . .
+ENV CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_DEV_CODEGEN_UNITS=64 CARGO_INCREMENTAL=0
+RUN --mount=type=cache,target=/usr/local/cargo/registry \
+    --mount=type=cache,id=orbyt-runtime-target,target=/runtime-core/target \
+    taskset -c 0 cargo build --locked --bin codeg-server --bin codeg-mcp --jobs 1 \
+    && mkdir /out && cp target/debug/codeg-server target/debug/codeg-mcp /out/
+
+FROM node AS probe
+RUN apt-get update && apt-get install -y --no-install-recommends procps ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+WORKDIR /orbyt
+COPY --from=build /out/ ./apps/runtime-core/target/debug/
+ENTRYPOINT ["node", "scripts/probe-runtime-core.mjs"]

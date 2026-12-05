@@ -6,11 +6,9 @@
 //! re-deriving `dirs::home_dir().join(".codeg")` themselves.
 //!
 //! The `codeg_*_root` data directories resolve `$CODEG_HOME`, then
-//! `$CODEG_DATA_DIR`, then `~/.codeg`. Both binaries export `CODEG_DATA_DIR`
-//! before anything reads it — the desktop app from [`desktop_data_dir`] at the
-//! top of `run()`, `codeg-server` in `main` — so the data directory is what
-//! they resolve to, and `~/.codeg` only serves a process started without
-//! either variable.
+//! the configured data directory, then `~/.codeg`. The server retains its
+//! data directory in process-local configuration; other entry points can
+//! supply `CODEG_DATA_DIR` in their environment.
 
 use std::path::{Path, PathBuf};
 
@@ -23,6 +21,12 @@ const TURN_TIMINGS_DIR_NAME: &str = "turn-timings";
 const ACP_TRANSCRIPTS_DIR_NAME: &str = "acp-transcripts";
 const BACKGROUNDS_DIR_NAME: &str = "backgrounds";
 const TEXT_GENERATION_DIR_NAME: &str = "text-generation";
+
+pub(crate) fn data_dir_override() -> Option<PathBuf> {
+    crate::server_env::value_os("CODEG_DATA_DIR")
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+}
 
 /// `$CODEG_HOME` if set (and non-empty), else `~/.codeg/`.
 ///
@@ -47,8 +51,8 @@ pub fn codeg_pets_root() -> PathBuf {
     if let Some(custom) = std::env::var_os("CODEG_HOME").filter(|s| !s.is_empty()) {
         return PathBuf::from(custom).join(PETS_DIR_NAME);
     }
-    if let Some(data) = std::env::var_os("CODEG_DATA_DIR").filter(|s| !s.is_empty()) {
-        return PathBuf::from(data).join(PETS_DIR_NAME);
+    if let Some(data) = data_dir_override() {
+        return data.join(PETS_DIR_NAME);
     }
     dirs::home_dir()
         .map(|h| h.join(CODEG_DIR_NAME).join(PETS_DIR_NAME))
@@ -64,8 +68,8 @@ pub fn codeg_browser_profiles_root() -> PathBuf {
     if let Some(custom) = std::env::var_os("CODEG_HOME").filter(|s| !s.is_empty()) {
         return PathBuf::from(custom).join(BROWSER_PROFILES_DIR_NAME);
     }
-    if let Some(data) = std::env::var_os("CODEG_DATA_DIR").filter(|s| !s.is_empty()) {
-        return PathBuf::from(data).join(BROWSER_PROFILES_DIR_NAME);
+    if let Some(data) = data_dir_override() {
+        return data.join(BROWSER_PROFILES_DIR_NAME);
     }
     dirs::home_dir()
         .map(|h| h.join(CODEG_DIR_NAME).join(BROWSER_PROFILES_DIR_NAME))
@@ -100,8 +104,8 @@ pub fn codeg_uploads_root() -> PathBuf {
     if let Some(custom) = std::env::var_os("CODEG_HOME").filter(|s| !s.is_empty()) {
         return PathBuf::from(custom).join(UPLOADS_DIR_NAME);
     }
-    if let Some(data) = std::env::var_os("CODEG_DATA_DIR").filter(|s| !s.is_empty()) {
-        return PathBuf::from(data).join(UPLOADS_DIR_NAME);
+    if let Some(data) = data_dir_override() {
+        return data.join(UPLOADS_DIR_NAME);
     }
     dirs::home_dir()
         .map(|h| h.join(CODEG_DIR_NAME).join(UPLOADS_DIR_NAME))
@@ -124,8 +128,8 @@ pub fn codeg_backgrounds_root() -> PathBuf {
     if let Some(custom) = std::env::var_os("CODEG_HOME").filter(|s| !s.is_empty()) {
         return PathBuf::from(custom).join(BACKGROUNDS_DIR_NAME);
     }
-    if let Some(data) = std::env::var_os("CODEG_DATA_DIR").filter(|s| !s.is_empty()) {
-        return PathBuf::from(data).join(BACKGROUNDS_DIR_NAME);
+    if let Some(data) = data_dir_override() {
+        return data.join(BACKGROUNDS_DIR_NAME);
     }
     dirs::home_dir()
         .map(|h| h.join(CODEG_DIR_NAME).join(BACKGROUNDS_DIR_NAME))
@@ -150,8 +154,8 @@ pub fn codeg_logs_root() -> PathBuf {
     if let Some(custom) = std::env::var_os("CODEG_HOME").filter(|s| !s.is_empty()) {
         return PathBuf::from(custom).join(LOGS_DIR_NAME);
     }
-    if let Some(data) = std::env::var_os("CODEG_DATA_DIR").filter(|s| !s.is_empty()) {
-        return PathBuf::from(data).join(LOGS_DIR_NAME);
+    if let Some(data) = data_dir_override() {
+        return data.join(LOGS_DIR_NAME);
     }
     dirs::home_dir()
         .map(|h| h.join(CODEG_DIR_NAME).join(LOGS_DIR_NAME))
@@ -172,8 +176,8 @@ pub fn codeg_turn_timings_root() -> PathBuf {
     if let Some(custom) = std::env::var_os("CODEG_HOME").filter(|s| !s.is_empty()) {
         return PathBuf::from(custom).join(TURN_TIMINGS_DIR_NAME);
     }
-    if let Some(data) = std::env::var_os("CODEG_DATA_DIR").filter(|s| !s.is_empty()) {
-        return PathBuf::from(data).join(TURN_TIMINGS_DIR_NAME);
+    if let Some(data) = data_dir_override() {
+        return data.join(TURN_TIMINGS_DIR_NAME);
     }
     dirs::home_dir()
         .map(|h| h.join(CODEG_DIR_NAME).join(TURN_TIMINGS_DIR_NAME))
@@ -194,8 +198,8 @@ pub fn codeg_acp_transcripts_root() -> PathBuf {
     if let Some(custom) = std::env::var_os("CODEG_HOME").filter(|s| !s.is_empty()) {
         return PathBuf::from(custom).join(ACP_TRANSCRIPTS_DIR_NAME);
     }
-    if let Some(data) = std::env::var_os("CODEG_DATA_DIR").filter(|s| !s.is_empty()) {
-        return PathBuf::from(data).join(ACP_TRANSCRIPTS_DIR_NAME);
+    if let Some(data) = data_dir_override() {
+        return data.join(ACP_TRANSCRIPTS_DIR_NAME);
     }
     dirs::home_dir()
         .map(|h| h.join(CODEG_DIR_NAME).join(ACP_TRANSCRIPTS_DIR_NAME))
@@ -216,8 +220,8 @@ pub fn codeg_text_generation_root() -> PathBuf {
     if let Some(custom) = std::env::var_os("CODEG_HOME").filter(|s| !s.is_empty()) {
         return PathBuf::from(custom).join(TEXT_GENERATION_DIR_NAME);
     }
-    if let Some(data) = std::env::var_os("CODEG_DATA_DIR").filter(|s| !s.is_empty()) {
-        return PathBuf::from(data).join(TEXT_GENERATION_DIR_NAME);
+    if let Some(data) = data_dir_override() {
+        return data.join(TEXT_GENERATION_DIR_NAME);
     }
     dirs::home_dir()
         .map(|h| h.join(CODEG_DIR_NAME).join(TEXT_GENERATION_DIR_NAME))
@@ -274,7 +278,7 @@ pub fn desktop_data_dir(
 /// otherwise generate scripts pointing at an empty DB when the
 /// operator pre-set `CODEG_DATA_DIR` to a custom location.
 pub fn resolve_effective_data_dir(tauri_fallback: &Path) -> PathBuf {
-    if let Some(custom) = std::env::var_os("CODEG_DATA_DIR").filter(|s| !s.is_empty()) {
+    if let Some(custom) = data_dir_override() {
         return crate::git_credential::absolutize(Path::new(&custom));
     }
     crate::git_credential::absolutize(tauri_fallback)

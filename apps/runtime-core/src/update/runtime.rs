@@ -52,9 +52,7 @@ pub enum UpdateCapability {
 
 /// True when this process was spawned by our `--supervise` parent.
 pub fn is_supervised() -> bool {
-    std::env::var(ENV_SUPERVISED)
-        .map(|v| v == "1")
-        .unwrap_or(false)
+    crate::server_env::value(ENV_SUPERVISED).is_some_and(|value| value == "1")
 }
 
 pub fn capability() -> UpdateCapability {

@@ -35,4 +35,29 @@
 
 **底层会话接口。** `POST /api/acp_connect`（`agentType`、`workingDir`，可带 `sessionId` 或 `conversationId`）返回 `connectionId`，随后 `acp_prompt` 启动一轮；`acp_list_connections`、`acp_get_session_snapshot`（`connectionId`）和 `acp_get_session_snapshot_by_conversation`（`conversationId`）可查询；`acp_cancel` 取消当前轮，`acp_disconnect` 关闭连接。它们不接受 Orbyt `runId`，不能替代 Run 映射或进程退出证据。
 
-**恢复和停止是上线门禁。** `cli_run/service.rs` 的 Run 注册表只在 Codeg 进程内；相同 Codeg ID 的 `start` 在注册表存续期间复用结果，不保证跨进程重启幂等。取消可以对未知 ID 返回成功，且服务可能先写 Run 终态，再调用 ACP cancel/disconnect；两次调用的错误都不作为 CLI 取消响应返回。无前端的回环实测中，`health` 无 token 返回 `401`、有 token 返回 `200`，`reserve` → `get` → `cancel` 均返回 `200`，取消预留后再次 `get` 返回 `404`；这未启动真实 Agent。下一步必须在 macOS 和 Linux 分别测量 Agent 及孙进程是否退出，覆盖超时、断连、daemon 在 `start` 前后崩溃和 Codeg 重启；`404`、`cancel` 成功或逻辑终态均不能直接释放任务锁。查不清先保留锁并标为 `reconcile_required`，不要自动再次启动。
+**恢复和停止是上线门禁。** `cli_run/service.rs` 的 Run 注册表只在 Codeg 进程内；相同 Codeg ID 的 `start` 在注册表存续期间复用结果，不保证跨进程重启幂等。取消可以对未知 ID 返回成功，且服务可能先写 Run 终态，再调用 ACP cancel/disconnect；两次调用的错误都不作为 CLI 取消响应返回。`404`、`cancel` 成功或逻辑终态均不能直接释放任务锁。查不清先保留锁并标为 `reconcile_required`，不要自动再次启动。
+
+## Step 1B：验证入口与监督边界
+
+- 配置好忽略的根 `.env` 后，`pnpm dev:bootstrap` 安装依赖、启动独立开发数据库、迁移并启动 Kaneo API/Web 与无头 Codeg；数据库已启动时可直接运行 `pnpm dev:local`。`pnpm db:migrate` 只迁移。`pnpm verify:kaneo` 使用同一数据库和临时 Codeg 实例，验证注册登录、Workspace/Project/Task、看板实际调用的 `task/reorder` 与回读，以及 MCP 的鉴权、初始化和工具列表；不模拟浏览器拖拽手势。唯一 Kaneo 上游改动：`apps/api/src/index.ts` 增加可选 `KANEO_HOST`，本地脚本显式绑定回环，不改变未设该变量时的行为；CRUD 和 MCP 未改。
+- Codeg 最小安全补丁（`apps/runtime-core`）：`src/bin/codeg_server.rs` 在日志线程、stdin 监听及 Tokio 启动前，通过 `src/server_env.rs` 将 `CODEG_TOKEN`、`CODEG_PORT`、`CODEG_HOST`、`CODEG_DATA_DIR`、`CODEG_AUTH`、四项 `CODEG_PROXY_AUTH_*`、三项 `CODEG_BRIDGE_*`、`CODEG_SUPERVISED` 和 `CODEG_ORBYT_MANAGED` 从进程环境转入仅服务器使用的配置。内置/自定义 Agent、工具、终端和后代都不会继承这些值；ACP wire 与握手未改。`src/lib.rs` 注册该模块；`src/paths.rs`、`src/acp/binary_cache.rs` 和 `src/keyring_store.rs` 从统一入口解析数据目录，Git credential helper 仍使用既有 `--data-dir`；`src/update/{mod,runtime}.rs` 保留监督模式，且仅向可信的服务器自身重启进程传回启动配置。Orbyt 托管模式不启用上游可独立发起 Run 的 CLI 本机监听和发现入口；普通启动保留上游行为。`package.json` 新增环境剥离单测和 `tests/credential_helper_subprocess.rs` 的参数路径回归。此补丁阻断环境继承，不把同一系统用户下的 Agent 当作 OS 沙箱隔离。
+- `pnpm probe:runtime-core` 用现有 `/api/acp_save_custom_agent` 注册临时自定义 npx Agent，从隔离的 `PATH` 解析本地 Node，不走 npm 下载、不需要模型凭据。探针验证两级 PID 位于同一 PGID；孙进程安装忽略 `SIGTERM` 的处理器后才写 marker。`scripts/run-linux-runtime-probe.sh` 构建相同源码，使用独立 PID 命名空间、`--init` 回收孤儿、`--network none` 和 `--rm`，运行同一探针；只给容器只读挂载脚本和监督源码。
+- `ManagedCodegAdapter` 为每个 Run 建一个独立 guardian 进程组和 Codeg 数据目录，丢弃子进程标准输出与错误输出。启动前持久化 `(orbytRunId, fence, codegRunId, sessionPgid, serverPid, state)`；本地账本须位于受信的私有持久目录。guardian 保有独立硬超时；取消、daemon IPC 断开或 Codeg 退出时向本组发 `SIGTERM`，再发 `SIGKILL`。若 guardian 挂起，daemon 仅在它尚未回收时升级信号；若 guardian 被杀，同组 watchdog 通过私有管道 EOF 触发清理，不从旧账本向可能复用的 PGID 发送终止信号。只有 IPC 排空、进程组消失且终止原因明确时才写停止证明；更高 `fence` 先锁存 `.reconcile` 再中止旧组，低 `fence` 不干预。启动不确定、进程异常退出或进程组无法核实时保留 `reconcile_required`；控制面仍须持有任务租约，这里不接入自动重试或改派。
+- 进程组监督仅支持显式配置为 `groupBoundAgent` 且 Agent、工具及后代均保留原进程组的组合，不是针对 `setsid` / `setpgid` / 独立服务的隔离机制。真实 Agent 或工具未经同等探针验证，不得借本次 Mock 的停止证据开放自动接单重试或自动改派。
+
+### 2026-12-05 初次实测（macOS arm64，审阅修复前）
+
+PID 顺序为 Agent／孙进程。是否退出以 `kill(pid, 0)` 返回 `ESRCH` 为准；原始基线测量完后仅由探针清理自身进程组。
+
+| 场景 | 原始 Codeg | 加监督层 |
+| --- | --- | --- |
+| 启动 / 查询 | `running`，返回 2 条事件，两个 PID 存活 | `running`，返回 2 条事件，两个 PID 存活；结束后均退出 |
+| 取消 / 超时 | 两者均为 `settled`，但孙进程 `30833` / `30855` 仍存活 | 两个场景的 Agent、孙进程和 PGID 均退出；超时验证期间暂停 daemon 事件循环 |
+| daemon 崩溃 | reserve 后仍为 `reserved`；start 后 `30882` / `30887` 均存活，无持久对账 | reserve 前、start 前、start 响应未落账、start 落账后均保留 `reconcile_required`；已启动的 PID 均退出，同 fence 或更高 fence 重发均不启动 |
+| Codeg 崩溃 / 重启 | `get` 返回 `404`，`30892` / `30897` 仍存活 | `get` 同样返回 `404`，`31019` / `31025` 均退出；账本保持 `reconcile_required` |
+
+原始 Codeg stderr 检测到 token（未输出 token）；经监督层转发的 stdout/stderr 均为 0 字节。Kaneo HTTP/MCP 回归、无 Rust 的四项 TS 命令及 Rust 检查与 22 项测试均通过。Linux arm64 Docker 可访问，但在约 8 GiB 的 VM 内 `rustc` 被 `SIGKILL`，构建报 `ResourceExhausted`（退出 `102`）；尚未运行 Linux 场景，须在内存充足的 Linux 宿主机复跑，不能据此关闭跨平台上线门禁。
+
+### 2026-12-05 审阅修复复验（macOS arm64）
+
+四项无 Rust 的 TS 命令、`runtime:check` / `runtime:build` / `runtime:test`（25 项测试）、`verify:kaneo` 与 `probe:runtime-core` 均退出 `0`。探针 14 次采样中 Agent 和孙进程均未继承任何被检查的控制环境变量；全部 50 个已记录 PID 与 15 个 PGID 在结束后均不存在。正常取消和 daemon 暂停期间触发的硬超时正确结算为 `stopped`；guardian 暂停或被外部 `SIGKILL` 时实际回收进程组并保留 `reconcile_required`。本次未重跑 Linux 容器验证。

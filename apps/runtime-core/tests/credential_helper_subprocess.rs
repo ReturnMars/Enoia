@@ -68,8 +68,7 @@ async fn helper_subprocess_emits_username_and_password_for_seeded_host() {
 
     // Write token to the file-based store the way set_token does, but
     // bypass the global env var so we don't race with the parent test
-    // process. The helper subprocess gets `CODEG_DATA_DIR` via its
-    // environment below, which `keyring_store` then resolves.
+    // process. The helper subprocess receives only --data-dir.
     let tokens_path = data_dir.join("tokens.json");
     let mut tokens = std::collections::HashMap::new();
     tokens.insert(format!("github-token:{account_id}"), token.to_string());
@@ -88,7 +87,6 @@ async fn helper_subprocess_emits_username_and_password_for_seeded_host() {
         // whatever CODEG_DATA_DIR happens to be set to in the test runner.
         .env_clear()
         .env("PATH", std::env::var("PATH").unwrap_or_default())
-        .env("CODEG_DATA_DIR", &data_dir)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())

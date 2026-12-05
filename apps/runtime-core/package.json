@@ -5,6 +5,6 @@
   "scripts": {
     "check": "cargo check --locked",
     "build": "cargo build --locked --bins",
-    "test": "cargo test --locked --features test-utils --test sanity --test cli_run_api --test parsers_snapshot"
+    "test": "cargo test --locked --lib server_env::tests && cargo test --locked --features test-utils --test sanity --test cli_run_api --test parsers_snapshot --test credential_helper_subprocess"
   }
 }

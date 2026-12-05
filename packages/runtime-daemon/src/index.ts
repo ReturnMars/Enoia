@@ -43,3 +43,5 @@ export interface CodegAdapter {
   inspect(identity: LocalRunIdentity): Promise<LocalRunState>;
   cancel(identity: LocalRunIdentity): Promise<LocalRunState>;
 }
+
+export { ManagedCodegAdapter, type ManagedCodegOptions } from "./codeg-adapter.ts";

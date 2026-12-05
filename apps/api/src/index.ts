@@ -459,6 +459,7 @@ export async function startServer(
     {
       fetch: app.fetch,
       port,
+      hostname: process.env.KANEO_HOST,
     },
     () => {
       console.log(

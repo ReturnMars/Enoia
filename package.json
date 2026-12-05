@@ -15,7 +15,12 @@
     "runtime:check": "pnpm --filter @orbyt/runtime-core run check",
     "runtime:build": "pnpm --filter @orbyt/runtime-core run build",
     "runtime:test": "pnpm --filter @orbyt/runtime-core run test",
-    "dev:deps": "docker compose -f compose.dev.yml up -d --wait"
+    "dev:deps": "docker compose -f compose.dev.yml up -d --wait",
+    "dev:bootstrap": "pnpm install --frozen-lockfile && pnpm dev:deps && pnpm dev:local",
+    "db:migrate": "node scripts/verify-step1-kaneo.mjs --migrate-only",
+    "dev:local": "node scripts/verify-step1-kaneo.mjs --dev",
+    "verify:kaneo": "node scripts/verify-step1-kaneo.mjs",
+    "probe:runtime-core": "node scripts/probe-runtime-core.mjs"
   },
   "dependencies": {
     "dotenv-mono": "^1.5.1"

@@ -54,6 +54,7 @@ mod network;
 pub mod office_watch;
 pub mod parsers;
 pub mod paths;
+pub mod server_env;
 pub mod personal_agent;
 pub mod pet_sessions;
 pub mod pet_state_mapper;
