@@ -1,6 +1,6 @@
 # Orbyt AI 协作与仓库指引（AGENTS.md）
 
-本仓库用于构建 **Orbyt**——融合 **Kaneo 控制面（MIT）** 与 **Codeg 无头 AI Runtime（Apache-2.0）** 的 AI 团队协作与研发交付平台。当前已完成 Phase 1 Step 1（`pnpm` Monorepo 双底座整合、进程组监督与 `skills/` 四角色静态契约）与 **Step 2（6 张 Drizzle 增量表、`0079` 迁移、v1 出站 WSS 协议与 `/api/runtime/v1/ws` 网关、`/api/orbyt/*` REST/SSE 与阻塞依赖/活动锁守卫、`runtime-daemon` 出站反连/持久化事件缓冲/`realpath` 白名单，以及 `apps/web`「Runtimes」管理视图，均通过实库/WSS 故障注入回归与独立只读异构复审 P0 清零）**，正向 Step 3（双层加密模型配置、三侧上下文与对话提案闭环）演进（`kaneo/` 与 `nocobase/` 仍为独立本地评估与参考容器配置）。
+本仓库用于构建 **Orbyt**——融合 **Kaneo 控制面（MIT）** 与 **Codeg 无头 AI Runtime（Apache-2.0）** 的 AI 团队协作与研发交付平台。当前已完成 Phase 1 Step 1（`R-01` 已关闭）与 **Step 2（`R-02` 已全量验收关闭、`R-06` 底座落地：6 张 Drizzle 增量表、`0079` 迁移、v1 出站 WSS 协议与 `/api/runtime/v1/ws` 网关、`/api/orbyt/*` REST/SSE 与阻塞依赖/活动锁守卫、`runtime-daemon` 出站反连/持久化事件缓冲/`realpath` 白名单、`apps/web`「Runtimes」管理视图与 `dev:public` 公网试跑入口，均通过实库/WSS 故障注入回归、真实浏览器公网 HTTPS/WSS 5 步手测及双端独立只读异构复审 P0 清零）**，正向 Step 3（双层加密模型配置、三侧上下文与对话提案闭环）演进（`kaneo/` 与 `nocobase/` 仍为独立本地评估与参考容器配置）。
 
 ---
 

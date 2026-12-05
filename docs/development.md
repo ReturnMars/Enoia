@@ -89,7 +89,8 @@ pnpm run verify:step2-runtime
 
 2026-12-05 实测：
 - 连续两次 `pnpm db:migrate` 成功，`0079_orbyt_step2_tables` 只登记一次；`verify:step2-db` 通过全部 6 表目录、部分唯一索引、复合主键、外键、节点 `HELLO` 前后平台字段与并发排他锁检查；
-- `verify:step2-runtime` 在真实 PostgreSQL、HTTPS/WSS API 实例与真实 `RuntimeDaemonClient` 下通过全部场景：双节点（托管+本机）上线反映到 REST/SSE `< 200 ms`、吊销断连 `< 40 ms` 且拒连 `401`、默认 45 秒阈值实测 `48.14 s` 判离线、`3.39 s` 重连完成 `RESUME`/`RESUME_ACK` 对账、双认领竞态 `201/409` 且适配器仅启动一次、丢 `EVENT_ACK` 重启零丢失重放、管线化冲突帧 fail-closed、断连期间执行成功重连后从 `Blocked` 晋升 `In Review`、人工移列不被覆写、`viewer` 越权 `403`、跨机明文 HTTP 签发 `403 HTTPS_REQUIRED`、在途任务删除/跨项目移动 `409`、符号链接逃逸拒绝。
+- `verify:step2-runtime` 在真实 PostgreSQL、HTTPS/WSS API 实例与真实 `RuntimeDaemonClient` 下通过全部场景：双节点（托管+本机）上线反映到 REST/SSE `< 200 ms`、吊销断连 `< 40 ms` 且拒连 `401`、默认 45 秒阈值实测 `48.14 s` 判离线、`3.39 s` 重连完成 `RESUME`/`RESUME_ACK` 对账、双认领竞态 `201/409` 且适配器仅启动一次、丢 `EVENT_ACK` 重启零丢失重放、管线化冲突帧 fail-closed、断连期间执行成功重连后从 `Blocked` 晋升 `In Review`、人工移列不被覆写、`viewer` 越权 `403`、跨机明文 HTTP 签发 `403 HTTPS_REQUIRED`、在途任务删除/跨项目移动 `409`、符号链接逃逸拒绝；
+- 公网真实浏览器手测（`pnpm run dev:public` + `https://orbyt.sneezio.com` 经云端 `nginx/1.24.0` + `frpc`）：完成注册登录、SSE 实时连接（`● 实时连接`）、双 `runtime-daemon` 经 `wss://orbyt.sneezio.com/api/runtime/v1/ws` 3 秒内上屏、暂停/恢复接单、45 秒挂起离线与 10 秒内重连递增 `sessionEpoch`、5 秒内吊销断开并拒连 `401` 全部 5 步验收（`R-02` 已正式关闭）。
 
 ### Orbyt 公网试跑（手动切换）
 
