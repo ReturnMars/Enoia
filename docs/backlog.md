@@ -33,11 +33,11 @@ verified: 2026-12-05
 
 | 编号 | 事项 | 阶段与说明 | 依据 |
 | --- | --- | --- | --- |
-| R-02 | Runtime 节点出站 WebSocket 反连协议、心跳注册与在线状态监控 | Phase 1 核心（Step 2 起点）；一步到位支持服务端托管与成员本机接入 | [PRD](product/prd.md#r-02-一步到位多机-runtime-出站反连与状态管理)、[runtime-and-protocol.md](architecture/runtime-and-protocol.md) |
+| R-02 | Runtime 节点出站 WebSocket 反连协议、心跳注册与在线状态监控 | **Step 2 已完成代码实现、自动化实库/WSS 故障注入回归、`apps/web`「Runtimes」管理视图与双端独立只读异构复审（P0 清零，2026-12-05）**：涵盖 6 张 Drizzle 表、`0079` 迁移、v1 协议（含 `RESUME_ACK`）、`/api/runtime/v1/ws` 网关、`/api/orbyt/*` REST/SSE、`runtime-daemon` 出站 WSS/事件缓冲/`realpath` 白名单；待在真实浏览器与跨 NAT 个人 Mac 上完成双节点端到端手测后关闭 | [PRD](product/prd.md#r-02-一步到位多机-runtime-出站反连与状态管理)、[runtime-and-protocol.md](architecture/runtime-and-protocol.md) |
 | R-03 | 三侧上下文装配器（控制面 + 执行面 + 仓库规范）与统一界面内嵌对话 AI 面板 | Phase 1 核心；支持自然语言查进展、拆单与提案卡片确认 | [PRD](product/prd.md#r-03-内嵌对话-ai-面板与三侧上下文装配) |
 | R-04 | 对话 AI 双层模型配置（团队默认 + 个人自配加密存储） | Phase 1 核心；首期内置 OpenAI-Compatible + Anthropic 原生双适配器（[ADR 0007](decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md)） | [PRD](product/prd.md#r-04-双层模型配置团队统一与成员自配) |
 | R-05 | 对话写操作「提案 → 人工确认 → 落库/下发」安全门控机制 | Phase 1 核心；防止对话 AI 未经授权批量改单或触发花钱执行 | [PRD](product/prd.md#r-05-对话写操作提案确认机制ask--allow) |
-| R-06 | 任务派发至指定 Runtime（独立 `git worktree` 执行、静态角色契约注入、日志/Diff 流回传、GitHub PR 关联） | Phase 1 核心；首期打通 GitHub（[ADR 0007](decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md)），跑通从建单到代码产出的最小交付闭环 | [PRD](product/prd.md#r-06-多机-runtime-任务下发与-worktree-隔离执行) |
+| R-06 | 任务派发至指定 Runtime（独立 `git worktree` 执行、静态角色契约注入、日志/Diff 流回传、GitHub PR 关联） | **Step 2 底座已落地并经实库故障注入回归验证（2026-12-05）**：`ticket_runs` 排他锁、`run_events` 幂等落库、`project_orbyt_bindings`、两阶段派发与 `fence`、`task_relation.blocks` 共享事务守卫（含在途任务删除/移动拦截）、`realpath` 白名单与 `worktree` 工具均已通过自动化验证；待 Step 4 接入真实仓库 Codeg ACP 编码 Agent 与 GitHub 受控推送/PR 闭环（[ADR 0007](decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md)）；注：Git 外部入站 Webhook 状态写回尚未接入 Orbyt 依赖守卫，将在后续完善 | [PRD](product/prd.md#r-06-多机-runtime-任务下发与-worktree-隔离执行) |
 | R-07 | 自定义工作流引擎（0→1 串行依赖锁、审批门控、写审分离、打回熔断） | Phase 2 核心；沉淀于 `packages/workflow-engine` | [PRD](product/prd.md#r-07-自定义工作流引擎与-01-串行依赖锁) |
 | R-08 | 首批 4 类虚拟角色可覆盖版本化模板（架构师 / 研发 / 独立审阅 / 测试验收）、自动角色路由与对话配流程 | Phase 2 核心；在 Phase 1 静态 `skills/` 契约基础上开放界面覆盖、自动异构只读审阅与对话编排 | [PRD](product/prd.md#r-08-首批-4-类核心虚拟角色模板与规范注入) |
 | R-09 | 统一界面内嵌实时 Diff 审阅、结构化验收清单与一键通过/打回 | Phase 2 核心；取代人工跳终端查看 | [PRD](product/prd.md#r-09-结构化交付审阅与人工验收闭环) |

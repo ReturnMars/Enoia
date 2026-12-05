@@ -1,6 +1,6 @@
 # Orbyt AI 协作与仓库指引（AGENTS.md）
 
-本仓库用于构建 **Orbyt**——融合 **Kaneo 控制面（MIT）** 与 **Codeg 无头 AI Runtime（Apache-2.0）** 的 AI 团队协作与研发交付平台。当前已完成 Phase 1 Step 1 的 `pnpm` Monorepo 建库、锁定版本双底座源码整合（`apps/api`、`apps/web`、`apps/runtime-core`）、增量包骨架（含 `packages/runtime-daemon` 进程组监督与账本）与 `skills/` 四角色静态契约，正向 Step 2（多机出站 WSS 协议与增量表）演进（`kaneo/` 与 `nocobase/` 仍为独立本地评估与参考容器配置）。
+本仓库用于构建 **Orbyt**——融合 **Kaneo 控制面（MIT）** 与 **Codeg 无头 AI Runtime（Apache-2.0）** 的 AI 团队协作与研发交付平台。当前已完成 Phase 1 Step 1（`pnpm` Monorepo 双底座整合、进程组监督与 `skills/` 四角色静态契约）与 **Step 2（6 张 Drizzle 增量表、`0079` 迁移、v1 出站 WSS 协议与 `/api/runtime/v1/ws` 网关、`/api/orbyt/*` REST/SSE 与阻塞依赖/活动锁守卫、`runtime-daemon` 出站反连/持久化事件缓冲/`realpath` 白名单，以及 `apps/web`「Runtimes」管理视图，均通过实库/WSS 故障注入回归与独立只读异构复审 P0 清零）**，正向 Step 3（双层加密模型配置、三侧上下文与对话提案闭环）演进（`kaneo/` 与 `nocobase/` 仍为独立本地评估与参考容器配置）。
 
 ---
 
@@ -67,8 +67,10 @@ pnpm run typecheck:ts && pnpm run build:ts && pnpm run test:ts
 # 无头 Rust 内核校验与测试
 pnpm run runtime:check && pnpm run runtime:test
 
-# 本地闭环回归与本机 Runtime 进程树探针（需先按 .env.example 准备 .env 并启动 pnpm dev:deps）
+# 本地闭环回归、Step 2 实库/WSS 故障注入回归与本机 Runtime 进程树探针（需先按 .env.example 准备 .env 并启动 pnpm dev:deps）
 pnpm run verify:kaneo
+pnpm run verify:step2-db
+pnpm run verify:step2-runtime
 pnpm run probe:runtime-core
 ```
 

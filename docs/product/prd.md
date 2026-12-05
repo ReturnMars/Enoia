@@ -4,7 +4,7 @@ verified: 2026-12-05
 
 # 产品需求文档（PRD）：Orbyt 首期至三期开发范围
 
-> **范围与状态说明**：本文档覆盖 Orbyt 融合架构（Kaneo 控制面 + Codeg 无头执行面）的近期开发范围。当前 **`R-01` 已完成全量实现与 macOS/Linux 双平台验收**，`R-02`–`R-11` 尚未实现；所有需求均标注「确认状态」与「当前实现度」，近期优先聚焦 **Phase 1（P0，最小闭环底座）**，Phase 2 / Phase 3 保持适当粒度、按阶段演进。
+> **范围与状态说明**：本文档覆盖 Orbyt 融合架构（Kaneo 控制面 + Codeg 无头执行面）的近期开发范围。当前 **`R-01` 已完成全量实现与 macOS/Linux 双平台验收**，**`R-02`（Step 2）已完成全栈代码实现、实库/WSS 故障注入回归、前端测试与独立只读异构复审（P0 清零，待真实浏览器与 NAT 本机手测闭环）**，**`R-06` 已落地 Step 2 协议/调度锁/依赖守卫/Worktree 与白名单底座（待 Step 4 接入真实仓库 Codeg ACP 与 GitHub PR 闭环）**，`R-03`–`R-05`、`R-07`–`R-11` 尚未实现；近期优先聚焦 **Phase 1（P0，最小闭环底座）**，Phase 2 / Phase 3 保持适当粒度、按阶段演进。
 
 ---
 
@@ -77,7 +77,7 @@ verified: 2026-12-05
 
 #### R-02 一步到位多机 Runtime 出站反连与状态管理
 - **来源与价值**：[决定 0004](../decisions/0004-源码纳入统一pnpm-Monorepo并一步到位支持多机Runtime反连.md)；兼容服务端托管算力与个人笔记本（NAT 后随时上下线）。
-- **状态与实现度**：`已确认目标`｜`未实现`。
+- **状态与实现度**：`已确认目标`｜`Step 2 已完成代码实现、实库/WSS 故障注入回归、Web「Runtimes」视图单测及双端独立只读异构复审 P0 清零（2026-12-05：verify:step2-runtime 实测双节点上线反映 < 200ms、吊销断连 < 40ms、默认 45s 离线实测 48.14s、重连对账 3.39s；待真实浏览器 + 跨 NAT 本机手测闭环）`。
 - **前置条件**：控制面已启动并提供 WebSocket 注册端点；节点持有有效注册 Token（绑定归属人或工作空间）。
 - **触发与预期结果**：
   - 服务端托管节点与成员本机 `runtime-daemon` 均通过**出站 WSS 长连接**主动连向控制面；节点的归属人（`owner_user_id`）与可见范围（`visibility`：`team`/`personal`/`shared`）在签发节点 Token 时由控制面权威绑定（**不轻信客户端自报**），节点在 `HELLO` 帧仅上报系统平台、已检测到的可用 Agent 列表（`codex`/`claude`/`opencode` 等）、最大并发数 `maxConcurrency` 与已映射的逻辑仓库标识列表 `repoIds`（真实宿主机目录路径白名单仅保存在节点本地配置，控制面不接收也不信任对端直传绝对路径）；
@@ -143,7 +143,7 @@ verified: 2026-12-05
 
 #### R-06 多机 Runtime 任务下发与 Worktree 隔离执行
 - **来源与价值**：[决定 0004](../decisions/0004-源码纳入统一pnpm-Monorepo并一步到位支持多机Runtime反连.md)、[决定 0007](../decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md)；打通控制面到 Codeg 无头内核的端到端代码执行闭环。
-- **状态与实现度**：`已确认目标`｜`未实现`。
+- **状态与实现度**：`已确认目标`｜`Step 2 底座已落地并验证（ticket_runs 排他锁、run_events 复合主键、project_orbyt_bindings 真实列 ID、两阶段 RUN_OFFER→RUN_ACCEPT→fence→RUN_START、task_relation.blocks 事务守卫、realpath 目录白名单与 worktree 工具）；真实仓库 Codeg ACP 编码 Agent 与 GitHub PR 闭环归属 Step 4`。
 - **前置条件**：目标项目已绑定 Git 仓库地址；存在至少 1 台在线且具备目标 Agent 能力的 Runtime 节点；任务已被批准进入可执行状态（`Ready`）。
 - **触发与预期结果**：
   - 控制面通过界面点击或对话提案确认，将任务打包为标准 `TaskDispatchPayload`（含 `runId`、`fence`、逻辑 `repoId`、基准提交 `baseCommit`、目标角色对应的 `skills/` 静态规范提示词、任务描述/验收清单、允许修改路径提示 `allowedPathsHint` 与单次硬超时 `timeoutSec`；成本预算上限属 Phase 3 `R-10` 可选扩展）经 WS 下发给目标 Runtime；
@@ -221,11 +221,11 @@ verified: 2026-12-05
 | 需求编号 | 阶段 | 优先级 | 确认状态 | 当前实现度 | 主要目标模块 | 对应架构/方案文档 |
 | --- | --- | --- | --- | --- | --- | --- |
 | R-01 | Phase 1 | P0 | 已确认目标 | 已完成验收（2026-12-05） | `apps/api`、`apps/web`、`apps/runtime-core`、`skills/` | [架构概览](../architecture/README.md)、[UPSTREAM.md](../../UPSTREAM.md)、[Phase 1 方案](../proposals/2026-12-05-Orbyt融合底座与Phase1实施方案.md) |
-| R-02 | Phase 1 | P0 | 已确认目标 | 未实现 | `packages/protocol`、`packages/runtime-daemon`、`packages/runtime-scheduler`、`apps/api`、`apps/web` | [Runtime 协议](../architecture/runtime-and-protocol.md) |
+| R-02 | Phase 1 | P0 | 已确认目标 | Step 2 已实现并通过自动化实库/WSS/前端验收与独立复审（待真实浏览器+NAT 手测闭环） | `packages/protocol`、`packages/runtime-daemon`、`packages/runtime-scheduler`、`apps/api`、`apps/web` | [Runtime 协议](../architecture/runtime-and-protocol.md) |
 | R-03 | Phase 1 | P0 | 已确认目标 | 未实现 | `packages/chat-orchestrator`、`apps/api`、`apps/web` | [架构概览](../architecture/README.md)、[工作流与编排](../architecture/workflow-and-orchestration.md) |
 | R-04 | Phase 1 | P0 | 已确认目标 | 未实现 | `packages/chat-orchestrator`、`apps/api`、`apps/web` | [决定 0005](../decisions/0005-对话AI模型支持团队统一配置与成员个人自配.md)、[决定 0007](../decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md) |
 | R-05 | Phase 1 | P0 | 已确认目标 | 未实现 | `packages/chat-orchestrator`、`apps/api`、`apps/web` | [工作流与编排](../architecture/workflow-and-orchestration.md) |
-| R-06 | Phase 1 | P0 | 已确认目标 | 未实现 | `apps/runtime-core`、`packages/runtime-daemon`、`packages/runtime-scheduler`、`skills/`、`apps/api`、`apps/web` | [Runtime 协议](../architecture/runtime-and-protocol.md)、[决定 0007](../decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md) |
+| R-06 | Phase 1 | P0 | 已确认目标 | Step 2 底座已落地验证（待 Step 4 真实 Codeg ACP + GitHub PR 闭环） | `apps/runtime-core`、`packages/runtime-daemon`、`packages/runtime-scheduler`、`skills/`、`apps/api`、`apps/web` | [Runtime 协议](../architecture/runtime-and-protocol.md)、[决定 0007](../decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md) |
 | R-07 | Phase 2 | P1 | 已确认目标 | 未实现 | `packages/workflow-engine`、`apps/api` | [工作流与编排](../architecture/workflow-and-orchestration.md) |
 | R-08 | Phase 2 | P1 | 已确认目标 | 未实现 | `skills/`、`packages/workflow-engine`、`packages/chat-orchestrator`、`apps/web` | [决定 0006](../decisions/0006-首批内置架构研发审阅测试四类核心虚拟角色.md) |
 | R-09 | Phase 2 | P1 | 已确认目标 | 未实现 | `apps/web`、`apps/api` | [工作流与编排](../architecture/workflow-and-orchestration.md) |

@@ -4,7 +4,7 @@ verified: 2026-12-05
 
 # 多机 AI Runtime 架构与出站 WSS 通信协议
 
-> **文档性质**：已确认目标架构 + 建议工程协议设计（尚未编码实现，指导 `R-02`、`R-06`、`R-11` 开发）。
+> **文档性质**：Phase 1 Step 2（2026-12-05）已实现并经实库/WSS 故障注入回归与独立只读异构复审验证：涵盖 6 张 Drizzle 增量表、`@orbyt/protocol` v1 帧校验、`@orbyt/runtime-scheduler` 调度引擎、`/api/runtime/v1/ws` 网关、`/api/orbyt/*` REST/SSE 与 `@orbyt/runtime-daemon` 出站 WSS 反连/本地事件缓冲/`RESUME` 与 `RESUME_ACK` 对账/`realpath` 目录白名单；真实仓库下调用 Codeg ACP 编码 Agent 与受控推送创建 GitHub PR 属 Step 4（`R-06`），测试环境预览与浏览器自动验收属 Phase 3（`R-11`）。
 
 ---
 
@@ -30,6 +30,7 @@ sequenceDiagram
     CP-->>DM: "WELCOME (分配递增 sessionEpoch)"
     DM->>CP: "HELLO (平台/可用Agent/槽位上限/仓库白名单ID)"
     DM->>CP: "RESUME (上报本机持久化残留 Run 与最后 seq)"
+    CP-->>DM: "RESUME_ACK (返回控制面已释放的 resolvedRunIds)"
 
     Note over CP,DM: "心跳每 15s 上报活动 Run 与空闲槽位；45s 超时判 offline"
 
@@ -49,7 +50,7 @@ sequenceDiagram
 
 ---
 
-## 三、v1 协议帧契约（建议实施设计）
+## 三、v1 协议帧契约（已实现 · Step 2）
 
 ### 公共信封
 所有双向消息统一包装：
@@ -63,20 +64,21 @@ sequenceDiagram
   "payload": {}
 }
 ```
-- 服务端入口严格校验版本、消息类型与单帧大小上限；仅接受与节点当前 `sessionEpoch` 匹配的连接写入，旧连接自动丧失写入资格。
+- 服务端入口在 `JSON.parse` 之前严格校验 UTF-8 单帧字节上限（`256 KiB`）、协议版本、消息类型与 PostgreSQL `int4` 整数上界（`<= 2_147_483_647`，且 `timeoutSec <= 86_400`），并禁用 `perMessageDeflate`；仅接受与节点当前 `sessionEpoch` 匹配的连接写入，发生协议错误或同序号载荷冲突时同步中止会话并 fail-closed 断开，阻断后续管线化帧写入。
 
 ### 核心消息类型
 | 方向 | `type` | 语义与关键字段 |
 | --- | --- | --- |
-| 节点 → 控制面 | `HELLO` | 上报 `os/arch`、已探测 Agent（`codex`/`claude`/`opencode` 等）、`maxConcurrency`、本地允许仓库 ID 列表（节点的归属人 `owner_user_id` 与共享范围 `visibility` 以控制面登记为准，不轻信客户端自报） |
-| 节点 → 控制面 | `RESUME` | 重连后首包对账：上报本机持久化记录中未终结的 `(runId, fence, localExecId, lastSeq, processAlive)` |
+| 节点 → 控制面 | `HELLO` | 严格校验（拒绝伪造 `ownerUserId`/`visibility`/宿主机路径与 `__proto__`）：上报 `os`/`arch`、已探测 Agent（`codex`/`claude`/`opencode` 等）、`maxConcurrency`、本地允许仓库 ID 列表（节点的归属人 `owner_user_id` 与共享范围 `visibility` 以控制面登记为准） |
+| 节点 → 控制面 | `RESUME` | 重连后首包对账：上报本机持久化记录中未终结的 `(runId, fence, localExecId, lastSeq, processAlive, state, processTreeExitedAt)` |
+| 控制面 → 节点 | `RESUME_ACK` | `RESUME` 对账完成或人工调用 `POST .../release` 后下发 `resolvedRunIds`；节点**仅在确认本地进程组已退出后**才清除对应 Run 的本地 `#uncertain` 隔离标记并恢复接单 |
 | 节点 → 控制面 | `HEARTBEAT` | 每 **15 秒** 发送，携带活动 `runIds` 与槽位占用；服务端据此刷新 `last_seen_at` 并为匹配 `fence` 的活动 Run 续租 |
-| 控制面 → 节点 | `WELCOME` | 握手通过后分配严格递增的 `sessionEpoch` 与心跳/超时参数 |
+| 控制面 → 节点 | `WELCOME` | 握手通过后分配严格递增的 `sessionEpoch` 与心跳/超时参数（默认 15s / 45s） |
 | 控制面 → 节点 | `RUN_OFFER` | 仅询问节点能否接单（不含正式执行授权） |
-| 节点 → 控制面 | `RUN_ACCEPT` / `RUN_REJECT` | 节点校验本机槽位与仓库映射后应答；拒绝须给机器原因码（如 `SLOTS_FULL`、`REPO_NOT_MAPPED`） |
-| 控制面 → 节点 | `RUN_START` | 数据库事务提交租约与 `fence` 后下发；携带不可变快照（`runId`、`fence`、`repoId`、`baseCommit`、`role`、`promptBundle`、`allowedPathsHint`、`timeoutSec`；Phase 3 `R-10` 可选扩展成本预算上限） |
+| 节点 → 控制面 | `RUN_ACCEPT` / `RUN_REJECT` | 节点校验本机槽位、`realpath` 仓库白名单与隔离状态后应答；拒绝须给机器原因码（如 `SLOTS_FULL`、`REPO_NOT_MAPPED`、`RECONCILING`、`DRAINING`、`AGENT_UNAVAILABLE`、`DUPLICATE_RUN`） |
+| 控制面 → 节点 | `RUN_START` | 数据库事务提交租约与 `fence` 后下发；携带不可变快照（`runId`、`fence`、`taskId`、`projectId`、`repoId`、`baseCommit`、`role`、`promptBundle`、`allowedPathsHint`、`timeoutSec <= 86400`；Phase 3 `R-10` 可选扩展成本预算上限） |
 | 控制面 → 节点 | `RUN_CANCEL` | 人类中止、超时或吊销节点时下发，要求终止对应 `runId` 整个子进程树并回传停止证据 |
-| 节点 → 控制面 | `RUN_EVENT` | 携带单调递增 `seq`、`fence`、`kind`（`phase`/`log`/`diff`/`test_result`/`usage`/`terminal`）与结构化载荷；大日志与大 Diff 分块限额并显式标记截断 |
+| 节点 → 控制面 | `RUN_EVENT` | 携带单调递增 `seq`、`fence`、`kind`（`phase`/`log`/`diff`/`test_result`/`usage`/`terminal`）与结构化载荷；大日志与大 Diff 分块限额并显式标记截断；同 `(runId, seq)` 规范化载荷哈希冲突直接拒收并断开会话 |
 | 控制面 → 节点 | `EVENT_ACK` | 控制面在 `run_events` 事务提交后返回最高连续 `ackedSeq`；节点仅在收到 ACK 后才清理本地事件缓冲 |
 
 ---

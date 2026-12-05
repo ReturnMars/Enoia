@@ -76,6 +76,21 @@ pnpm run probe:runtime-core
 ./scripts/run-linux-runtime-probe.sh
 ```
 
+### Step 2 数据库与多机 WSS 故障注入验证
+
+以下命令使用已启动的 `orbyt-dev-postgres`，只允许连接 `127.0.0.1:15432/orbyt`，不输出连接串。迁移使用仓库根目录的本地环境文件；数据库与运行时回归均在进程内安全读取连接配置并自动清理测试数据与临时目录。此检查与纯 TS 校验分开运行。
+
+```bash
+pnpm db:migrate
+pnpm db:migrate
+pnpm run verify:step2-db
+pnpm run verify:step2-runtime
+```
+
+2026-12-05 实测：
+- 连续两次 `pnpm db:migrate` 成功，`0079_orbyt_step2_tables` 只登记一次；`verify:step2-db` 通过全部 6 表目录、部分唯一索引、复合主键、外键、节点 `HELLO` 前后平台字段与并发排他锁检查；
+- `verify:step2-runtime` 在真实 PostgreSQL、HTTPS/WSS API 实例与真实 `RuntimeDaemonClient` 下通过全部场景：双节点（托管+本机）上线反映到 REST/SSE `< 200 ms`、吊销断连 `< 40 ms` 且拒连 `401`、默认 45 秒阈值实测 `48.14 s` 判离线、`3.39 s` 重连完成 `RESUME`/`RESUME_ACK` 对账、双认领竞态 `201/409` 且适配器仅启动一次、丢 `EVENT_ACK` 重启零丢失重放、管线化冲突帧 fail-closed、断连期间执行成功重连后从 `Blocked` 晋升 `In Review`、人工移列不被覆写、`viewer` 越权 `403`、跨机明文 HTTP 签发 `403 HTTPS_REQUIRED`、在途任务删除/跨项目移动 `409`、符号链接逃逸拒绝。
+
 ### 验证环境启停
 ```bash
 # Kaneo 验证环境（端口 14000；首次运行前先按 kaneo/.env.example 准备 .env）

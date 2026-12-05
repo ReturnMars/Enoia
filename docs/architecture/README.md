@@ -5,8 +5,8 @@ verified: 2026-12-05
 # Orbyt 架构概览
 
 > **现状与目标区分（重要）**：
-> - **当前实况（已确认事实，2026-12-05 核验）**：已完成 Git 建库（`main`）与 Phase 1 Step 1 整合——统一 `pnpm` Monorepo 已落地 `apps/api`、`apps/web`、`apps/runtime-core`、4 个 `@orbyt/*` 包骨架（其中 `packages/runtime-daemon` 已落地进程组监督、`reconcile_required` 持久化账本与环境隔离回归）及 `skills/` 四角色静态契约，详情见 [UPSTREAM.md](../../UPSTREAM.md)；独立本地评估容器（`kaneo/` 与 `nocobase/`）仍保留供参考（详见 [development.md](../development.md)）。
-> - **目标架构（已确认目标 + 建议实施设计）**：下方 WSS 网关、5 张 Drizzle 增量表、三侧上下文装配、提案确认与工作流引擎对应 Phase 1 Step 2–4 及 Phase 2–3，**尚未编码上线**。
+> - **当前实况（已确认事实，2026-12-05 核验）**：已完成 Phase 1 Step 1 与 Step 2 核心落地——统一 `pnpm` Monorepo 已包含 `apps/api`、`apps/web`、`apps/runtime-core`、`skills/` 四角色静态契约、6 张 Drizzle 增量表（`0079_orbyt_step2_tables.sql`）、`@orbyt/protocol` v1 帧与载荷哈希、`@orbyt/runtime-scheduler` 调度引擎与 Token 不可逆哈希、`@orbyt/runtime-daemon` 出站 WSS 反连/持久化事件缓冲/`realpath` 白名单/进程组监督、`apps/api/src/orbyt/`（`/api/runtime/v1/ws` 网关、`/api/orbyt/*` REST/SSE 与共享阻塞依赖/活动锁守卫），以及 `apps/web`「Runtimes」管理视图，详情见 [UPSTREAM.md](../../UPSTREAM.md)；独立本地评估容器（`kaneo/` 与 `nocobase/`）仍保留供参考（详见 [development.md](../development.md)）。
+> - **目标架构（已确认目标 + 建议实施设计）**：下方三侧上下文装配、对话提案确认、双层加密模型配置（Step 3）、真实仓库 Codeg ACP Worktree + GitHub PR 闭环（Step 4）及 Phase 2–3 工作流引擎与可观测性**尚未编码上线**。
 
 ---
 
@@ -67,18 +67,20 @@ flowchart TB
 
 ---
 
-## 三、最小增量数据模型（基于 Kaneo PostgreSQL / Drizzle，建议 Schema，待 Phase 1 Step 2 迁移落库后转现行事实）
+## 三、最小增量数据模型（基于 Kaneo PostgreSQL / Drizzle）
 
 复用 Kaneo 既有表（`workspace`、`workspace_member`、`project`、`task`、`task_relation`、`column` 及 Git 集成表），在其上以独立迁移维护 **5 张核心增量表**（加 1 张按需项目绑定表），共用同一 PostgreSQL 事务保证一致性：
 
 | 表名 | 核心职责 | 关键字段与并发/唯一约束 |
 | --- | --- | --- |
-| `runtime_nodes` | 注册托管机与个人电脑 Runtime | `node_id`（PK）、`workspace_id`、`owner_user_id`、`visibility`（`team`/`personal`/`shared`）、能力与槽位、`session_epoch`、`last_seen_at`、`status`（`online`/`offline`/`draining`/`revoked`）、`token_id` 与不可逆哈希 `token_hash`（签发时一次性明文展示）；唯一 `token_id`，索引 `(workspace_id, last_seen_at)` |
+| `runtime_nodes` | 注册托管机与个人电脑 Runtime | `node_id`（PK）、`workspace_id`、`owner_user_id`、`visibility`（`team`/`personal`/`shared`）、平台（`platform_os` / `platform_arch`，注册时可为空，首次 `HELLO` 后写入）、能力与槽位、`session_epoch`、`last_seen_at`、`status`（`online`/`offline`/`draining`/`revoked`）、`token_id` 与不可逆哈希 `token_hash`（签发时一次性明文展示）；唯一 `token_id`，索引 `(workspace_id, last_seen_at)` |
 | `ticket_runs` | 承载单次执行记录与 `run_lease` 排他锁 | `run_id`（PK）、`task_id`、`node_id`、`initiated_by`、`role`、不可变执行快照（仓库/基准提交/规范版本/超时预算）、`status`、`fence`、`lease_expires_at`、`released_at`、本地执行引用与结果摘要；**部分唯一索引 `(task_id) WHERE released_at IS NULL`** 确保同一任务同一时刻最多 1 个未释放执行锁 |
 | `run_events` | 持久化 Runtime 回传的阶段/日志/Diff/用量/终态事件 | 复合主键 `(run_id, seq)` 实现严格幂等去重与按序回放；同序号内容冲突直接拒收；终态事件与任务状态跃迁同事务提交 |
 | `chat_proposals` | 持久化对话 AI 生成的待确认写操作提案 | `proposal_id`（PK，即确认幂等键）、`workspace_id`、`created_by`、不可变操作载荷、目标对象版本/依赖指纹、`expires_at`、`status`、执行回执；对未决提案按 `expires_at` 建部分索引 |
 | `chat_model_configs` | 双层对话 AI 模型配置（团队默认 + 个人覆盖） | `id`、`workspace_id`、`owner_user_id`（可空）、`scene`、`provider`、`base_url`、`model`、`enabled`、AES-256-GCM 密文元组（`key_id`/`nonce`/`tag`/`ciphertext`）；**两条独立部分唯一索引**分别约束每工作空间/场景仅 1 个生效团队配置、每成员/场景仅 1 个生效个人配置（规避 PostgreSQL 可空列唯一索引陷阱） |
-| `project_orbyt_bindings`（按需） | 绑定项目到 Git 仓库与实际状态列 ID | `project_id`（PK）、规范仓库标识、基准分支、各逻辑阶段对应的真实 `column_id`（严禁按列显示名称硬匹配） |
+| `project_orbyt_bindings` | 绑定项目到 Git 仓库与实际状态列 ID | `project_id`（PK）、规范仓库标识、基准分支、各逻辑阶段对应的真实 `column_id`（外键限制删除；严禁按列显示名称硬匹配） |
+
+`ticket_runs` 和 `project_orbyt_bindings` 复用 Kaneo 在迁移 `0025` 已建立的项目 `(workspace_id, id)` 唯一约束，数据库拒绝不匹配的工作空间和项目。`apps/api/src/orbyt/` 已在事务内实现任务/项目归属校验、节点/工作空间 RBAC、绑定列归属校验、事件幂等去重与冲突拒收、`active_run_count` 权威重算，以及对持有未释放 `ticket_runs` 任务的删除/跨项目移动 `409` 拦截；删除节点时保留执行记录并将 `node_id` 置空，不释放执行锁。`chat_proposals` 与 `chat_model_configs` 的服务逻辑归属 Step 3。
 
 ---
 

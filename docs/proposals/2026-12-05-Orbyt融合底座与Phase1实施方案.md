@@ -5,7 +5,7 @@ date: 2026-12-05
 
 # Orbyt 融合底座与 Phase 1 实施方案
 
-> **方案状态说明**：本方案已获用户授权执行（2026-12-05），基于已确认决策 [ADR 0002](../decisions/0002-采用状态机中枢替代多Agent点对点互聊.md)–[ADR 0007](../decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md) 与 [PRD R-01–R-06](../product/prd.md) 推进。当前 **Step 1（`R-01`）已全部完成验收并经独立只读审阅签字通过**（无 Rust TS 门禁、Kaneo 端到端回归、以及 macOS arm64 + Linux arm64 容器双平台进程树监督与控制环境变量隔离探针均实测退出 `0`，详见 [UPSTREAM.md](../../UPSTREAM.md)），现可直接启动 **Step 2**（注：Step 4 接入真实编码 Agent 后仍须用同等探针实测通过，方可开放无人值守自动重试或改派）。
+> **方案状态说明**：本方案已获用户授权执行（2026-12-05），基于已确认决策 [ADR 0002](../decisions/0002-采用状态机中枢替代多Agent点对点互聊.md)–[ADR 0007](../decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md) 与 [PRD R-01–R-06](../product/prd.md) 推进。当前 **Step 1（`R-01`）已全部完成双平台验收**，**Step 2（多机出站 WSS 协议、6 张增量表与「Runtimes」视图，对应 `R-02` 与 `R-06` 底座）已完成全栈代码实现、实库/WSS 故障注入回归、前端单测及双端独立只读异构复审（P0 清零）**（`R-02` 待真实浏览器 + 跨 NAT 本机手测闭环），下一阶段可直接启动 **Step 3**（注：Step 4 接入真实编码 Agent 后仍须用同等探针实测通过，方可开放无人值守自动重试或改派）。
 
 ---
 
@@ -28,7 +28,8 @@ date: 2026-12-05
 
 **就绪度判定**：
 - **Step 1（`R-01`）已全量闭环**：Git 主仓、双底座锁定导入、`packages/*` 与 `skills/` 静态契约、`packages/runtime-daemon` 进程组监督与持久化账本、`apps/runtime-core` 控制环境变量剥离安全补丁、`verify:kaneo` 以及 **macOS + Linux 容器双平台 `probe:runtime-core`** 均已通过实测与独立审阅（详情见 [UPSTREAM.md](../../UPSTREAM.md)）。
-- **下一阶段直接启动 Step 2**：落地 5 张 Drizzle 增量表、`packages/protocol` v1 帧校验、`packages/runtime-scheduler` 出站 WSS 网关与 `sessionEpoch`/`fence` 防重、`packages/runtime-daemon` 出站 WSS 反连与对账，以及由 UI 子代理实现「Runtimes」管理视图。
+- **Step 2（`R-02`、`R-06` 底座）已完成代码实现与自动化实库/WSS/前端验收**：6 张 Drizzle 增量表迁移（`0079_orbyt_step2_tables.sql`）、`@orbyt/protocol` v1 帧与 `RESUME_ACK`、`@orbyt/runtime-scheduler` 与 `/api/runtime/v1/ws` + `/api/orbyt/*` 网关/守卫、`@orbyt/runtime-daemon` 出站 WSS 反连/事件缓冲/`realpath` 白名单，以及 `apps/web`「Runtimes」管理视图均已落地并通过 `verify:step2-db`、`verify:step2-runtime`、全量 TS/Rust 门禁与双端独立只读异构复审（P0 清零）；待补真实浏览器 + 跨 NAT 本机手测即可正式关闭 `R-02`。
+- **下一阶段直接启动 Step 3**：落地 `chat_model_configs` AES-256-GCM 加密与双层模型解析、`packages/chat-orchestrator` 三侧上下文装配与只读工具、`chat_proposals` 提案确认幂等锁，以及右侧对话面板与 AI 模型设置页。
 
 ---
 
@@ -48,7 +49,7 @@ date: 2026-12-05
   - 纯 TS 校验与单元测试在不依赖 Rust 工具链的环境下独立通过；
   - Mac 与 Linux 均通过 `runtime-core` 启动/查询/取消/进程树彻底退出的实测验证。
 
-### Step 2：多机出站 WSS 协议、增量表与断连恢复（对应 `R-02`、`R-06` 底座）
+### Step 2：多机出站 WSS 协议、增量表与断连恢复（对应 `R-02`、`R-06` 底座，**已完成代码实现、自动化验收与独立复审 P0 清零**）
 - **实施内容**：
   1. 在 `apps/api` 增加 5 张 Drizzle 增量表迁移（`runtime_nodes` 仅存 `token_id` 与不可逆哈希 `token_hash`、`ticket_runs`、`run_events`、`chat_proposals`、`chat_model_configs`，及 `project_orbyt_bindings` 绑定真实列 ID）与全部关键部分唯一索引；
   2. 在 `packages/protocol` 落地 v1 帧 Schema 与校验测试；
