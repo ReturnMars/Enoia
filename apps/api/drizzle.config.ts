@@ -2,7 +2,7 @@ import { config } from "dotenv-mono";
 import { type Config, defineConfig } from "drizzle-kit";
 import { resolveDatabaseConnectionString } from "./src/database/resolve-database-url";
 
-config();
+if (!process.env.DATABASE_URL) config();
 
 export default defineConfig({
   out: "./drizzle",

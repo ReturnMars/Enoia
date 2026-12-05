@@ -19,11 +19,10 @@ import type { GitHubImportState } from "../github-integration/import-state";
 import type { ImportRunProject } from "../import/import-run-project";
 import type { TaskRecurrence } from "../task/recurrence/schema";
 import type { TangledOutcome } from "../plugins/tangled/outcome-types";
+import { utcNow } from "./utc-now";
 
-// Timestamp columns without a time zone hold UTC (Drizzle reads and writes
-// them as UTC). A bare now() default would be cast through the session time
-// zone, storing shifted times on servers not running in UTC.
-export const utcNow = sql`(now() AT TIME ZONE 'utc')`;
+export { utcNow } from "./utc-now";
+export * from "./orbyt-schema";
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({
   dataType() {

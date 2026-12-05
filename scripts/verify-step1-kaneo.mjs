@@ -3,6 +3,7 @@ import { access, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
+import { requireLocalDatabaseUrl } from "./local-db-target.mjs";
 import { health, launch, listenCheck, runOnce, runSafely, stopGroup } from "./local-processes.mjs";
 import { binary } from "./fixtures/runtime-probe.mjs";
 
@@ -21,15 +22,12 @@ async function kaneoEnv() {
   const vars = parseEnv(await readFile(new URL(".env", root), "utf8").catch(() => {
     throw new VerificationError("Missing local .env; create it from .env.example");
   }));
-  const database = URL.parse(vars.DATABASE_URL ?? "");
-  check(database?.hostname === "127.0.0.1" && database.port === "15432"
-    && database.protocol === "postgresql:" && database.pathname === "/orbyt" && !database.search,
-  "DATABASE_URL must point to the isolated Orbyt PostgreSQL database at 127.0.0.1:15432/orbyt");
+  const databaseUrl = requireLocalDatabaseUrl(vars.DATABASE_URL);
   check(vars.AUTH_SECRET?.length >= 32, "AUTH_SECRET must contain at least 32 characters");
   check(vars.KANEO_API_URL === "http://localhost:1337" && vars.KANEO_CLIENT_URL === origin,
     "KANEO_API_URL and KANEO_CLIENT_URL must use the local development origins");
   return { PATH: process.env.PATH, HOME: process.env.HOME, TMPDIR: process.env.TMPDIR,
-    DATABASE_URL: vars.DATABASE_URL, AUTH_SECRET: vars.AUTH_SECRET, KANEO_API_URL: vars.KANEO_API_URL,
+    DATABASE_URL: databaseUrl, AUTH_SECRET: vars.AUTH_SECRET, KANEO_API_URL: vars.KANEO_API_URL,
     KANEO_CLIENT_URL: vars.KANEO_CLIENT_URL, KANEO_HOST: "127.0.0.1" };
 }
 
@@ -118,7 +116,11 @@ async function verifyKaneo(signal) {
 await runSafely(async signal => {
   const mode = process.argv[2];
   check([undefined, "--migrate-only", "--dev"].includes(mode), "Unsupported local development mode");
-  const env = await kaneoEnv();
+  const fromProcess = mode === "--migrate-only" && process.argv[3] === "--from-process";
+  const env = fromProcess ? {
+    PATH: process.env.PATH, HOME: process.env.HOME, TMPDIR: process.env.TMPDIR,
+    DATABASE_URL: requireLocalDatabaseUrl(process.env.DATABASE_URL),
+  } : await kaneoEnv();
   const children = new Set();
   let directory;
   let completed = false;
