@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ExternalLinksAccordion } from "@/components/external-links/external-links-accordion";
 import { PluginTaskPanels } from "@/components/plugins/plugin-task-panels";
+import { TaskExecutionPanel } from "@/components/runtime/execution/task-execution-panel";
 import useExternalLinks from "@/hooks/queries/external-link/use-external-links";
 import useGetProject from "@/hooks/queries/project/use-get-project";
 import useGetTask from "@/hooks/queries/task/use-get-task";
@@ -103,6 +104,11 @@ export default function TaskDetailsContent({
           workspaceId={workspaceId}
         />
         <TaskTimeTracking key={taskId} taskId={taskId} />
+        <TaskExecutionPanel
+          workspaceId={workspaceId}
+          projectId={projectId}
+          taskId={taskId}
+        />
         <ExternalLinksAccordion
           taskId={taskId}
           externalLinks={externalLinks as ExternalLink[]}

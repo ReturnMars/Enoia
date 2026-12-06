@@ -12974,6 +12974,387 @@
 						"securityNote",
 						"toasts"
 					]
+				},
+				"projectRuntime": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"title": {
+							"type": "string"
+						},
+						"pageTitle": {
+							"type": "string"
+						},
+						"subtitle": {
+							"type": "string"
+						},
+						"subtitleWithProject": {
+							"type": "string"
+						},
+						"readOnlyNote": {
+							"type": "string"
+						},
+						"repositorySection": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"description": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"title",
+								"description"
+							]
+						},
+						"fields": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"repoIdLabel": {
+									"type": "string"
+								},
+								"repoIdPlaceholder": {
+									"type": "string"
+								},
+								"repoIdHint": {
+									"type": "string"
+								},
+								"repoUrlLabel": {
+									"type": "string"
+								},
+								"baseBranchLabel": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"repoIdLabel",
+								"repoIdPlaceholder",
+								"repoIdHint",
+								"repoUrlLabel",
+								"baseBranchLabel"
+							]
+						},
+						"columnsSection": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"description": {
+									"type": "string"
+								},
+								"needFiveColumns": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"title",
+								"description",
+								"needFiveColumns"
+							]
+						},
+						"columns": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"ready": {
+									"type": "string"
+								},
+								"readyHint": {
+									"type": "string"
+								},
+								"inProgress": {
+									"type": "string"
+								},
+								"inProgressHint": {
+									"type": "string"
+								},
+								"inReview": {
+									"type": "string"
+								},
+								"inReviewHint": {
+									"type": "string"
+								},
+								"done": {
+									"type": "string"
+								},
+								"doneHint": {
+									"type": "string"
+								},
+								"blocked": {
+									"type": "string"
+								},
+								"blockedHint": {
+									"type": "string"
+								},
+								"selectPlaceholder": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"ready",
+								"readyHint",
+								"inProgress",
+								"inProgressHint",
+								"inReview",
+								"inReviewHint",
+								"done",
+								"doneHint",
+								"blocked",
+								"blockedHint",
+								"selectPlaceholder"
+							]
+						},
+						"gitSection": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"description": {
+									"type": "string"
+								},
+								"isolationTitle": {
+									"type": "string"
+								},
+								"isolationBody": {
+									"type": "string"
+								},
+								"authModeLabel": {
+									"type": "string"
+								},
+								"modePat": {
+									"type": "string"
+								},
+								"modePatHint": {
+									"type": "string"
+								},
+								"modeNone": {
+									"type": "string"
+								},
+								"modeNoneHint": {
+									"type": "string"
+								},
+								"modeGitHubApp": {
+									"type": "string"
+								},
+								"modeGitHubAppHint": {
+									"type": "string"
+								},
+								"reserved": {
+									"type": "string"
+								},
+								"repoChangeTitle": {
+									"type": "string"
+								},
+								"repoChangeBody": {
+									"type": "string"
+								},
+								"patLabel": {
+									"type": "string"
+								},
+								"patReplacePlaceholder": {
+									"type": "string"
+								},
+								"patScopeHint": {
+									"type": "string"
+								},
+								"clearCredentialLabel": {
+									"type": "string"
+								},
+								"draftPrLabel": {
+									"type": "string"
+								},
+								"draftPrHint": {
+									"type": "string"
+								},
+								"testButton": {
+									"type": "string"
+								},
+								"testSuccess": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"title",
+								"description",
+								"isolationTitle",
+								"isolationBody",
+								"authModeLabel",
+								"modePat",
+								"modePatHint",
+								"modeNone",
+								"modeNoneHint",
+								"modeGitHubApp",
+								"modeGitHubAppHint",
+								"reserved",
+								"repoChangeTitle",
+								"repoChangeBody",
+								"patLabel",
+								"patReplacePlaceholder",
+								"patScopeHint",
+								"clearCredentialLabel",
+								"draftPrLabel",
+								"draftPrHint",
+								"testButton",
+								"testSuccess"
+							]
+						},
+						"actions": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"save": {
+									"type": "string"
+								},
+								"retryLoad": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"save",
+								"retryLoad"
+							]
+						},
+						"validation": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"repoIdRequired": {
+									"type": "string"
+								},
+								"repoIdNoAbsolutePath": {
+									"type": "string"
+								},
+								"repoUrlInvalid": {
+									"type": "string"
+								},
+								"baseBranchRequired": {
+									"type": "string"
+								},
+								"columnsRequired": {
+									"type": "string"
+								},
+								"tokenInvalid": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"repoIdRequired",
+								"repoIdNoAbsolutePath",
+								"repoUrlInvalid",
+								"baseBranchRequired",
+								"columnsRequired",
+								"tokenInvalid"
+							]
+						},
+						"errors": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"activeRunsExist": {
+									"type": "string"
+								},
+								"columnsDuplicate": {
+									"type": "string"
+								},
+								"columnsInvalid": {
+									"type": "string"
+								},
+								"repositoryRequired": {
+									"type": "string"
+								},
+								"credentialRequired": {
+									"type": "string"
+								},
+								"credentialRequiredOnRepoChange": {
+									"type": "string"
+								},
+								"credentialRequiredOnAuthModeChange": {
+									"type": "string"
+								},
+								"gitKeyUnavailable": {
+									"type": "string"
+								},
+								"gitAccessDenied": {
+									"type": "string"
+								},
+								"unsupportedAuthMode": {
+									"type": "string"
+								},
+								"projectArchived": {
+									"type": "string"
+								},
+								"forbidden": {
+									"type": "string"
+								},
+								"loadTitle": {
+									"type": "string"
+								},
+								"loadFailed": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"activeRunsExist",
+								"columnsDuplicate",
+								"columnsInvalid",
+								"repositoryRequired",
+								"credentialRequired",
+								"credentialRequiredOnRepoChange",
+								"credentialRequiredOnAuthModeChange",
+								"gitKeyUnavailable",
+								"gitAccessDenied",
+								"unsupportedAuthMode",
+								"projectArchived",
+								"forbidden",
+								"loadTitle",
+								"loadFailed"
+							]
+						},
+						"toasts": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"saved": {
+									"type": "string"
+								},
+								"saveFailed": {
+									"type": "string"
+								},
+								"testFailed": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"saved",
+								"saveFailed",
+								"testFailed"
+							]
+						}
+					},
+					"required": [
+						"title",
+						"pageTitle",
+						"subtitle",
+						"subtitleWithProject",
+						"readOnlyNote",
+						"repositorySection",
+						"fields",
+						"columnsSection",
+						"columns",
+						"gitSection",
+						"actions",
+						"validation",
+						"errors",
+						"toasts"
+					]
 				}
 			},
 			"required": [
@@ -13036,7 +13417,8 @@
 				"adminRoles",
 				"adminSettings",
 				"adminWebhooks",
-				"aiModels"
+				"aiModels",
+				"projectRuntime"
 			]
 		},
 		"navigation": {
@@ -17634,6 +18016,819 @@
 						"durationMinutes",
 						"durationHoursMinutes"
 					]
+				},
+				"execution": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"title": {
+							"type": "string"
+						},
+						"empty": {
+							"type": "string"
+						},
+						"selectRunLabel": {
+							"type": "string"
+						},
+						"lockNotice": {
+							"type": "string"
+						},
+						"unboundBanner": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"description": {
+									"type": "string"
+								},
+								"cta": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"title",
+								"description",
+								"cta"
+							]
+						},
+						"reconcileBanner": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"description": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"title",
+								"description"
+							]
+						},
+						"actions": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"dispatch": {
+									"type": "string"
+								},
+								"cancelRun": {
+									"type": "string"
+								},
+								"releaseLock": {
+									"type": "string"
+								},
+								"loadMoreRuns": {
+									"type": "string"
+								},
+								"retryLoadMoreRuns": {
+									"type": "string"
+								},
+								"retryLoad": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"dispatch",
+								"cancelRun",
+								"releaseLock",
+								"loadMoreRuns",
+								"retryLoadMoreRuns",
+								"retryLoad"
+							]
+						},
+						"status": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"queued": {
+									"type": "string"
+								},
+								"offered": {
+									"type": "string"
+								},
+								"running": {
+									"type": "string"
+								},
+								"interrupted": {
+									"type": "string"
+								},
+								"reconcile_required": {
+									"type": "string"
+								},
+								"succeeded": {
+									"type": "string"
+								},
+								"failed": {
+									"type": "string"
+								},
+								"cancelled": {
+									"type": "string"
+								},
+								"timed_out": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"queued",
+								"offered",
+								"running",
+								"interrupted",
+								"reconcile_required",
+								"succeeded",
+								"failed",
+								"cancelled",
+								"timed_out"
+							]
+						},
+						"roles": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"developer": {
+									"type": "string"
+								},
+								"architect": {
+									"type": "string"
+								},
+								"reviewer": {
+									"type": "string"
+								},
+								"qa": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"developer",
+								"architect",
+								"reviewer",
+								"qa"
+							]
+						},
+						"roleHints": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"developer": {
+									"type": "string"
+								},
+								"architect": {
+									"type": "string"
+								},
+								"reviewer": {
+									"type": "string"
+								},
+								"qa": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"developer",
+								"architect",
+								"reviewer",
+								"qa"
+							]
+						},
+						"stream": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"idle": {
+									"type": "string"
+								},
+								"connecting": {
+									"type": "string"
+								},
+								"live": {
+									"type": "string"
+								},
+								"reconnecting": {
+									"type": "string"
+								},
+								"closed": {
+									"type": "string"
+								},
+								"error": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"idle",
+								"connecting",
+								"live",
+								"reconnecting",
+								"closed",
+								"error"
+							]
+						},
+						"meta": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"agent": {
+									"type": "string"
+								},
+								"createdAt": {
+									"type": "string"
+								},
+								"fence": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"agent",
+								"createdAt",
+								"fence"
+							]
+						},
+						"usage": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"input": {
+									"type": "string"
+								},
+								"output": {
+									"type": "string"
+								},
+								"cacheRead": {
+									"type": "string"
+								},
+								"unreported": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"title",
+								"input",
+								"output",
+								"cacheRead",
+								"unreported"
+							]
+						},
+						"tabs": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"logs": {
+									"type": "string"
+								},
+								"diff": {
+									"type": "string"
+								},
+								"test": {
+									"type": "string"
+								},
+								"delivery": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"logs",
+								"diff",
+								"test",
+								"delivery"
+							]
+						},
+						"logs": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"phaseTimeline": {
+									"type": "string"
+								},
+								"outputTitle": {
+									"type": "string"
+								},
+								"truncatedNotice": {
+									"type": "string"
+								},
+								"loadMore": {
+									"type": "string"
+								},
+								"autoScroll": {
+									"type": "string"
+								},
+								"empty": {
+									"type": "string"
+								},
+								"entryTruncated": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"phaseTimeline",
+								"outputTitle",
+								"truncatedNotice",
+								"loadMore",
+								"autoScroll",
+								"empty",
+								"entryTruncated"
+							]
+						},
+						"diff": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"empty": {
+									"type": "string"
+								},
+								"filesChanged": {
+									"type": "string"
+								},
+								"filesTruncated": {
+									"type": "string"
+								},
+								"patchTruncated": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"empty",
+								"filesChanged",
+								"filesTruncated",
+								"patchTruncated"
+							]
+						},
+						"test": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"empty": {
+									"type": "string"
+								},
+								"exitCode": {
+									"type": "string"
+								},
+								"exitInterrupted": {
+									"type": "string"
+								},
+								"outputTruncated": {
+									"type": "string"
+								},
+								"noOutput": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"empty",
+								"exitCode",
+								"exitInterrupted",
+								"outputTruncated",
+								"noOutput"
+							]
+						},
+						"delivery": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"empty": {
+									"type": "string"
+								},
+								"reviewerNoDelivery": {
+									"type": "string"
+								},
+								"noCommits": {
+									"type": "string"
+								},
+								"pushedAt": {
+									"type": "string"
+								},
+								"openPr": {
+									"type": "string"
+								},
+								"openPrWithNumber": {
+									"type": "string"
+								},
+								"unsafePrUrl": {
+									"type": "string"
+								},
+								"retryButton": {
+									"type": "string"
+								},
+								"failedTitle": {
+									"type": "string"
+								},
+								"failedTitleWithCode": {
+									"type": "string"
+								},
+								"status": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"pending": {
+											"type": "string"
+										},
+										"pushed": {
+											"type": "string"
+										},
+										"pr_created": {
+											"type": "string"
+										},
+										"failed": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"pending",
+										"pushed",
+										"pr_created",
+										"failed"
+									]
+								}
+							},
+							"required": [
+								"empty",
+								"reviewerNoDelivery",
+								"noCommits",
+								"pushedAt",
+								"openPr",
+								"openPrWithNumber",
+								"unsafePrUrl",
+								"retryButton",
+								"failedTitle",
+								"failedTitleWithCode",
+								"status"
+							]
+						},
+						"dispatch": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"description": {
+									"type": "string"
+								},
+								"nodeLabel": {
+									"type": "string"
+								},
+								"nodePlaceholder": {
+									"type": "string"
+								},
+								"nodeRequired": {
+									"type": "string"
+								},
+								"noOnlineNodesTitle": {
+									"type": "string"
+								},
+								"noOnlineNodesBody": {
+									"type": "string"
+								},
+								"manageRuntimesLink": {
+									"type": "string"
+								},
+								"freeSlots": {
+									"type": "string"
+								},
+								"repoNotMappedHint": {
+									"type": "string"
+								},
+								"roleLabel": {
+									"type": "string"
+								},
+								"agentLabel": {
+									"type": "string"
+								},
+								"agentPlaceholder": {
+									"type": "string"
+								},
+								"agentFallbackPlaceholder": {
+									"type": "string"
+								},
+								"allowedPathsLabel": {
+									"type": "string"
+								},
+								"allowedPathsPlaceholder": {
+									"type": "string"
+								},
+								"allowedPathsHint": {
+									"type": "string"
+								},
+								"testCommandLabel": {
+									"type": "string"
+								},
+								"testCommandPlaceholder": {
+									"type": "string"
+								},
+								"testCommandHint": {
+									"type": "string"
+								},
+								"readOnlyBadge": {
+									"type": "string"
+								},
+								"reviewerNoTestPlaceholder": {
+									"type": "string"
+								},
+								"reviewerNoTestHint": {
+									"type": "string"
+								},
+								"timeoutLabel": {
+									"type": "string"
+								},
+								"timeoutInvalid": {
+									"type": "string"
+								},
+								"timeoutPresets": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"30s": {
+											"type": "string"
+										},
+										"10m": {
+											"type": "string"
+										},
+										"20m": {
+											"type": "string"
+										},
+										"60m": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"30s",
+										"10m",
+										"20m",
+										"60m"
+									]
+								},
+								"submit": {
+									"type": "string"
+								},
+								"backgroundError": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"title",
+								"description",
+								"nodeLabel",
+								"nodePlaceholder",
+								"nodeRequired",
+								"noOnlineNodesTitle",
+								"noOnlineNodesBody",
+								"manageRuntimesLink",
+								"freeSlots",
+								"repoNotMappedHint",
+								"roleLabel",
+								"agentLabel",
+								"agentPlaceholder",
+								"agentFallbackPlaceholder",
+								"allowedPathsLabel",
+								"allowedPathsPlaceholder",
+								"allowedPathsHint",
+								"testCommandLabel",
+								"testCommandPlaceholder",
+								"testCommandHint",
+								"readOnlyBadge",
+								"reviewerNoTestPlaceholder",
+								"reviewerNoTestHint",
+								"timeoutLabel",
+								"timeoutInvalid",
+								"timeoutPresets",
+								"submit",
+								"backgroundError"
+							]
+						},
+						"cancelDialog": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"description": {
+									"type": "string"
+								},
+								"confirm": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"title",
+								"description",
+								"confirm"
+							]
+						},
+						"releaseDialog": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"description": {
+									"type": "string"
+								},
+								"warning": {
+									"type": "string"
+								},
+								"confirmCheckbox": {
+									"type": "string"
+								},
+								"reasonLabel": {
+									"type": "string"
+								},
+								"reasonPlaceholder": {
+									"type": "string"
+								},
+								"submit": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"title",
+								"description",
+								"warning",
+								"confirmCheckbox",
+								"reasonLabel",
+								"reasonPlaceholder",
+								"submit"
+							]
+						},
+						"errors": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"blockedDependency": {
+									"type": "string"
+								},
+								"blockedDependencyWithCount": {
+									"type": "string"
+								},
+								"taskLocked": {
+									"type": "string"
+								},
+								"nodeOffline": {
+									"type": "string"
+								},
+								"nodeDraining": {
+									"type": "string"
+								},
+								"nodeRevoked": {
+									"type": "string"
+								},
+								"offerRejected": {
+									"type": "string"
+								},
+								"offerTimeout": {
+									"type": "string"
+								},
+								"workspaceArchived": {
+									"type": "string"
+								},
+								"projectArchived": {
+									"type": "string"
+								},
+								"reviewerTestCommandForbidden": {
+									"type": "string"
+								},
+								"deliveryBindingChanged": {
+									"type": "string"
+								},
+								"bundleNotStaged": {
+									"type": "string"
+								},
+								"gitProviderFailed": {
+									"type": "string"
+								},
+								"invalidState": {
+									"type": "string"
+								},
+								"forbidden": {
+									"type": "string"
+								},
+								"bindingLoadTitle": {
+									"type": "string"
+								},
+								"bindingLoadFailed": {
+									"type": "string"
+								},
+								"runsLoadTitle": {
+									"type": "string"
+								},
+								"runsLoadFailed": {
+									"type": "string"
+								},
+								"loadMoreRunsFailed": {
+									"type": "string"
+								},
+								"runDetailLoadFailed": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"blockedDependency",
+								"blockedDependencyWithCount",
+								"taskLocked",
+								"nodeOffline",
+								"nodeDraining",
+								"nodeRevoked",
+								"offerRejected",
+								"offerTimeout",
+								"workspaceArchived",
+								"projectArchived",
+								"reviewerTestCommandForbidden",
+								"deliveryBindingChanged",
+								"bundleNotStaged",
+								"gitProviderFailed",
+								"invalidState",
+								"forbidden",
+								"bindingLoadTitle",
+								"bindingLoadFailed",
+								"runsLoadTitle",
+								"runsLoadFailed",
+								"loadMoreRunsFailed",
+								"runDetailLoadFailed"
+							]
+						},
+						"toasts": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"dispatched": {
+									"type": "string"
+								},
+								"dispatchFailed": {
+									"type": "string"
+								},
+								"cancelRequested": {
+									"type": "string"
+								},
+								"cancelFailed": {
+									"type": "string"
+								},
+								"lockReleased": {
+									"type": "string"
+								},
+								"releaseFailed": {
+									"type": "string"
+								},
+								"deliverySucceeded": {
+									"type": "string"
+								},
+								"deliveryRetried": {
+									"type": "string"
+								},
+								"deliveryRetryStillFailed": {
+									"type": "string"
+								},
+								"deliveryRetryFailed": {
+									"type": "string"
+								},
+								"loadEventsFailed": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"dispatched",
+								"dispatchFailed",
+								"cancelRequested",
+								"cancelFailed",
+								"lockReleased",
+								"releaseFailed",
+								"deliverySucceeded",
+								"deliveryRetried",
+								"deliveryRetryStillFailed",
+								"deliveryRetryFailed",
+								"loadEventsFailed"
+							]
+						}
+					},
+					"required": [
+						"title",
+						"empty",
+						"selectRunLabel",
+						"lockNotice",
+						"unboundBanner",
+						"reconcileBanner",
+						"actions",
+						"status",
+						"roles",
+						"roleHints",
+						"stream",
+						"meta",
+						"usage",
+						"tabs",
+						"logs",
+						"diff",
+						"test",
+						"delivery",
+						"dispatch",
+						"cancelDialog",
+						"releaseDialog",
+						"errors",
+						"toasts"
+					]
 				}
 			},
 			"required": [
@@ -17685,7 +18880,8 @@
 				"due",
 				"datePicker",
 				"dateFilter",
-				"timeTracking"
+				"timeTracking",
+				"execution"
 			]
 		},
 		"invitations": {

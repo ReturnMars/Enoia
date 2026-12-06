@@ -3044,6 +3044,99 @@
 				"testFailed": "Connectivity test failed.",
 				"deleteFailed": "Could not delete model configuration."
 			}
+		},
+		"projectRuntime": {
+			"title": "Runtime Execution",
+			"pageTitle": "Runtime Execution",
+			"subtitle": "Bind this project to a Runtime repository allowlist, workflow columns, and controlled GitHub PR delivery.",
+			"subtitleWithProject": "Bind {{name}} to a Runtime repository allowlist, workflow columns, and controlled GitHub PR delivery.",
+			"readOnlyNote": "You have read-only access to this project's Runtime binding. Ask a workspace manager or project admin to update it.",
+			"repositorySection": {
+				"title": "Repository & branch binding",
+				"description": "Identify which allowlisted repository Runtime nodes should mount and which base branch to target."
+			},
+			"fields": {
+				"repoIdLabel": "Logical Repository ID (repoId)",
+				"repoIdPlaceholder": "e.g. orbyt-core",
+				"repoIdHint": "Must match the logical repoId mapped in the Runtime node's local allowlist. Do not enter a host filesystem absolute path.",
+				"repoUrlLabel": "GitHub Repository URL",
+				"baseBranchLabel": "Base branch"
+			},
+			"columnsSection": {
+				"title": "Workflow column mapping",
+				"description": "Map all five Orbyt execution lifecycle stages to distinct columns in this project.",
+				"needFiveColumns": "This project currently has {{count}} column(s). Create at least 5 distinct columns in Project Workflow settings before saving."
+			},
+			"columns": {
+				"ready": "Ready",
+				"readyHint": "Tasks in this column can be dispatched to Runtime.",
+				"inProgress": "In Progress",
+				"inProgressHint": "Tasks move here while an agent run is executing.",
+				"inReview": "In Review",
+				"inReviewHint": "Tasks move here after PR creation or completed review.",
+				"done": "Done",
+				"doneHint": "Terminal completion column (tasks here are not dispatched).",
+				"blocked": "Blocked",
+				"blockedHint": "Tasks move here if execution or GitHub delivery fails.",
+				"selectPlaceholder": "Select column"
+			},
+			"gitSection": {
+				"title": "Controlled GitHub delivery credentials",
+				"description": "Security-isolated credentials owned exclusively by the Orbyt control plane for pushing task branches and opening PRs.",
+				"isolationTitle": "Control-plane isolated & guardrailed GitHub delivery",
+				"isolationBody": "Credentials are encrypted at rest on the control plane and never sent to Runtime nodes or coding agents. Orbyt only pushes to isolated orbyt/* branches — force-pushing, pushing to the base branch, and auto-merging PRs are strictly forbidden.",
+				"authModeLabel": "Authentication mode",
+				"modePat": "GitHub PAT",
+				"modePatHint": "Fine-grained single-repo token",
+				"modeNone": "Not configured",
+				"modeNoneHint": "Skip automatic PR delivery",
+				"modeGitHubApp": "GitHub App",
+				"modeGitHubAppHint": "Reserved for a future release; use Fine-grained PAT today.",
+				"reserved": "Reserved",
+				"repoChangeTitle": "Credential confirmation required for repository change",
+				"repoChangeBody": "You changed the repository URL or auth mode while a credential is saved. Enter a new PAT for the target repository or check \"Clear saved credential\" before saving.",
+				"patLabel": "Fine-grained GitHub PAT",
+				"patReplacePlaceholder": "Leave blank to keep saved PAT, or paste a new token",
+				"patScopeHint": "Use a Fine-grained PAT scoped strictly to this single repository with Contents (Read & write) and Pull requests (Read & write).",
+				"clearCredentialLabel": "Clear saved GitHub credential when saving",
+				"draftPrLabel": "Open pull requests as Draft",
+				"draftPrHint": "When enabled, Orbyt creates GitHub PRs in draft status so reviewers can opt in before CI or reviewers are pinged.",
+				"testButton": "Test GitHub connectivity",
+				"testSuccess": "Push access and base branch \"{{branch}}\" verified."
+			},
+			"actions": {
+				"save": "Save Runtime binding",
+				"retryLoad": "Retry"
+			},
+			"validation": {
+				"repoIdRequired": "Enter a logical repository ID.",
+				"repoIdNoAbsolutePath": "Use a logical allowlist identifier (e.g. orbyt-web), never a host absolute path.",
+				"repoUrlInvalid": "Enter a valid GitHub repository URL.",
+				"baseBranchRequired": "Enter a base branch name (e.g. main).",
+				"columnsRequired": "Select a column for all five workflow stages.",
+				"tokenInvalid": "GitHub PAT must contain printable ASCII characters without spaces."
+			},
+			"errors": {
+				"activeRunsExist": "Cannot modify repository, branch, or active workflow columns while unreleased runs exist in this project.",
+				"columnsDuplicate": "All five workflow stages must be mapped to distinct columns.",
+				"columnsInvalid": "One or more selected columns no longer belong to this project.",
+				"repositoryRequired": "Enter a GitHub repository URL before saving or testing GitHub credentials.",
+				"credentialRequired": "Enter a GitHub PAT or save a credential first to test connectivity.",
+				"credentialRequiredOnRepoChange": "Changing the GitHub repository URL requires entering a new PAT or clearing the saved credential.",
+				"credentialRequiredOnAuthModeChange": "Changing the authentication mode requires entering a new credential or clearing the saved credential.",
+				"gitKeyUnavailable": "Control-plane Git credential encryption key is not configured.",
+				"gitAccessDenied": "GitHub rejected the credential. Verify Contents and Pull requests read/write permissions on this repository.",
+				"unsupportedAuthMode": "Only GitHub Fine-grained PAT is supported in this version; GitHub App is reserved for a future release.",
+				"projectArchived": "This project is archived and its Runtime binding cannot be modified.",
+				"forbidden": "You need project management permission to update Runtime settings.",
+				"loadTitle": "Could not load Runtime binding settings",
+				"loadFailed": "Failed to load this project's Runtime binding or workflow columns."
+			},
+			"toasts": {
+				"saved": "Project Runtime binding saved.",
+				"saveFailed": "Could not save project Runtime binding.",
+				"testFailed": "GitHub connectivity test failed."
+			}
 		}
 	},
 	"navigation": {
@@ -4068,6 +4161,204 @@
 			"durationSeconds": "{{seconds, number}} с",
 			"durationMinutes": "{{minutes, number}} мин",
 			"durationHoursMinutes": "{{hours, number}} ч {{minutes, number}} мин"
+		},
+		"execution": {
+			"title": "Orbyt Execution & Delivery",
+			"empty": "No Runtime runs yet. Dispatch this task to a connected Runtime node to start coding or review.",
+			"selectRunLabel": "Select execution run",
+			"lockNotice": "An unreleased run currently holds this task's execution lock. Wait for completion or release it before dispatching a new run.",
+			"unboundBanner": {
+				"title": "Project Runtime binding is not configured",
+				"description": "Bind a logical repository ID, workflow columns, and optional GitHub credentials before dispatching runs.",
+				"cta": "Configure Runtime"
+			},
+			"reconcileBanner": {
+				"title": "Manual verification required",
+				"description": "This run was interrupted or requires reconciliation. Verify on the target Runtime node that the process tree has fully exited before releasing the execution lock."
+			},
+			"actions": {
+				"dispatch": "Dispatch to Runtime",
+				"cancelRun": "Cancel run",
+				"releaseLock": "Verify & release lock",
+				"loadMoreRuns": "Load older runs",
+				"retryLoadMoreRuns": "Retry loading older runs",
+				"retryLoad": "Retry"
+			},
+			"status": {
+				"queued": "Queued",
+				"offered": "Offered",
+				"running": "Running",
+				"interrupted": "Interrupted",
+				"reconcile_required": "Needs Reconcile",
+				"succeeded": "Succeeded",
+				"failed": "Failed",
+				"cancelled": "Cancelled",
+				"timed_out": "Timed Out"
+			},
+			"roles": {
+				"developer": "Developer",
+				"architect": "Architect",
+				"reviewer": "Reviewer",
+				"qa": "QA"
+			},
+			"roleHints": {
+				"developer": "Implement code changes & tests",
+				"architect": "Design & structural edits",
+				"reviewer": "Read-only code review",
+				"qa": "Verification & test hardening"
+			},
+			"stream": {
+				"idle": "Idle",
+				"connecting": "Connecting",
+				"live": "Live",
+				"reconnecting": "Reconnecting",
+				"closed": "Closed",
+				"error": "Stream error"
+			},
+			"meta": {
+				"agent": "Agent:",
+				"createdAt": "Started:",
+				"fence": "fence {{fence}}"
+			},
+			"usage": {
+				"title": "Token usage",
+				"input": "In: {{count}}",
+				"output": "Out: {{count}}",
+				"cacheRead": "Cache: {{count}}",
+				"unreported": "Runtime did not report token usage"
+			},
+			"tabs": {
+				"logs": "Progress & Logs",
+				"diff": "Changes & Diff",
+				"test": "Self-Test",
+				"delivery": "GitHub Delivery"
+			},
+			"logs": {
+				"phaseTimeline": "Phase timeline",
+				"outputTitle": "Execution log",
+				"truncatedNotice": "Log output truncated",
+				"loadMore": "Load more events",
+				"autoScroll": "Auto-scroll",
+				"empty": "Waiting for runtime execution events…",
+				"entryTruncated": "[truncated]"
+			},
+			"diff": {
+				"empty": "No code diff summary has been reported for this run.",
+				"filesChanged": "{{count}} file(s) changed",
+				"filesTruncated": "File list truncated",
+				"patchTruncated": "Patch preview truncated"
+			},
+			"test": {
+				"empty": "No self-test execution result was recorded for this run.",
+				"exitCode": "exit {{code}}",
+				"exitInterrupted": "Interrupted",
+				"outputTruncated": "Self-test output exceeded the summary byte limit and was truncated.",
+				"noOutput": "(no command output)"
+			},
+			"delivery": {
+				"empty": "No GitHub delivery has been staged for this run yet.",
+				"reviewerNoDelivery": "Reviewer runs are read-only and do not push branches or open pull requests.",
+				"noCommits": "This run completed without new commits, so no GitHub branch or PR was created.",
+				"pushedAt": "Branch pushed at {{time}}",
+				"openPr": "Open GitHub PR",
+				"openPrWithNumber": "GitHub PR #{{number}}",
+				"unsafePrUrl": "Blocked invalid PR URL",
+				"retryButton": "Retry GitHub delivery",
+				"failedTitle": "GitHub delivery failed",
+				"failedTitleWithCode": "GitHub delivery failed ({{code}})",
+				"status": {
+					"pending": "Pending",
+					"pushed": "Pushed",
+					"pr_created": "PR Created",
+					"failed": "Failed"
+				}
+			},
+			"dispatch": {
+				"title": "Dispatch task to Runtime",
+				"description": "Run a coding or review agent in an isolated Runtime worktree linked to this project.",
+				"nodeLabel": "Runtime node",
+				"nodePlaceholder": "Select an online Runtime node",
+				"nodeRequired": "Select an online Runtime node to dispatch this task.",
+				"noOnlineNodesTitle": "No online Runtime nodes available",
+				"noOnlineNodesBody": "Connect an online, non-draining Runtime node before dispatching.",
+				"manageRuntimesLink": "Open Runtime Nodes",
+				"freeSlots": "{{free}}/{{max}} slots free",
+				"repoNotMappedHint": "This node does not currently advertise repoId \"{{repoId}}\" in its local allowlist.",
+				"roleLabel": "Execution role",
+				"agentLabel": "Coding agent",
+				"agentPlaceholder": "Select agent",
+				"agentFallbackPlaceholder": "Use node default agent",
+				"allowedPathsLabel": "Relative path hints (optional)",
+				"allowedPathsPlaceholder": "apps/web/src, packages/protocol",
+				"allowedPathsHint": "Comma or newline separated repository-relative paths. Never enter host absolute paths.",
+				"testCommandLabel": "Self-test command (optional)",
+				"testCommandPlaceholder": "pnpm run test:ts",
+				"testCommandHint": "Runs after the agent exits (up to 120s) and captures exit code and sanitized output.",
+				"readOnlyBadge": "Disabled for Reviewer",
+				"reviewerNoTestPlaceholder": "Unavailable in read-only reviewer mode",
+				"reviewerNoTestHint": "Read-only reviewer runs cannot execute self-test commands.",
+				"timeoutLabel": "Hard timeout (seconds)",
+				"timeoutInvalid": "Timeout must be an integer between 1 and 86,400 seconds.",
+				"timeoutPresets": {
+					"30s": "30s",
+					"10m": "10m",
+					"20m": "20m",
+					"60m": "60m"
+				},
+				"submit": "Dispatch Run",
+				"backgroundError": "Project Runtime binding or execution history failed to refresh. Retry loading before dispatching."
+			},
+			"cancelDialog": {
+				"title": "Cancel active run?",
+				"description": "The Runtime node will terminate the agent process tree and preserve the worktree without pushing changes to GitHub.",
+				"confirm": "Cancel run"
+			},
+			"releaseDialog": {
+				"title": "Verify and release execution lock",
+				"description": "Releasing the task lock allows new runs to be dispatched. Only proceed after confirming the previous process tree on the target node has exited completely.",
+				"warning": "Any staged Git bundle for this run fence will be discarded when the lock is released.",
+				"confirmCheckbox": "I have manually verified on the target Runtime node that the agent process tree has completely exited with no lingering processes.",
+				"reasonLabel": "Verification reason",
+				"reasonPlaceholder": "e.g. Verified pgid exited cleanly after node restart; safe to re-dispatch.",
+				"submit": "Release lock"
+			},
+			"errors": {
+				"blockedDependency": "Cannot dispatch: this task is blocked by an incomplete dependency.",
+				"blockedDependencyWithCount": "Cannot dispatch: blocked by {{count}} incomplete upstream task(s) ({{ids}}).",
+				"taskLocked": "This task already has an unreleased run holding its execution lock.",
+				"nodeOffline": "The selected runtime node is currently offline.",
+				"nodeDraining": "The selected runtime node is draining and cannot accept new runs.",
+				"nodeRevoked": "The selected runtime node has been revoked.",
+				"offerRejected": "The runtime node rejected the run offer (slots full, repository not mapped, or agent unavailable).",
+				"offerTimeout": "Timed out waiting for the runtime node to accept the run offer.",
+				"workspaceArchived": "This workspace is archived and cannot execute or modify runs.",
+				"projectArchived": "This project is archived and cannot dispatch runs or modify delivery.",
+				"reviewerTestCommandForbidden": "Read-only reviewer runs are not permitted to execute test commands.",
+				"deliveryBindingChanged": "Project repository binding changed after this run completed, so GitHub delivery cannot be retried.",
+				"bundleNotStaged": "The staged Git bundle is no longer available on the control plane.",
+				"gitProviderFailed": "GitHub delivery failed due to a repository or credential error.",
+				"invalidState": "The task or run is not in a valid state for this action (ensure the task is in the Ready column and project binding is configured).",
+				"forbidden": "You do not have permission to perform this action.",
+				"bindingLoadTitle": "Could not load project Runtime binding",
+				"bindingLoadFailed": "Failed to load Runtime binding for this project.",
+				"runsLoadTitle": "Could not load execution runs",
+				"runsLoadFailed": "Failed to load execution runs for this task.",
+				"loadMoreRunsFailed": "Failed to load older runs. Try again.",
+				"runDetailLoadFailed": "Could not load details and events for this run."
+			},
+			"toasts": {
+				"dispatched": "Run dispatched to Runtime.",
+				"dispatchFailed": "Could not dispatch run.",
+				"cancelRequested": "Cancellation requested for the active run.",
+				"cancelFailed": "Could not cancel run.",
+				"lockReleased": "Run execution lock released.",
+				"releaseFailed": "Could not release run lock.",
+				"deliverySucceeded": "GitHub pull request created.",
+				"deliveryRetried": "GitHub delivery status updated.",
+				"deliveryRetryStillFailed": "GitHub delivery retry failed.",
+				"deliveryRetryFailed": "Could not retry GitHub delivery.",
+				"loadEventsFailed": "Could not load more execution events."
+			}
 		}
 	},
 	"invitations": {

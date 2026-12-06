@@ -6,6 +6,21 @@ export function getRuntimeStreamUrl(workspaceId: string): string {
   );
 }
 
+export function getRunStreamUrl(
+  workspaceId: string,
+  runId: string,
+  afterSeq?: number,
+): string {
+  const base = getApiUrl(
+    `/orbyt/workspaces/${encodeURIComponent(workspaceId)}/runs/${encodeURIComponent(runId)}/stream`,
+  );
+  if (afterSeq !== undefined && Number.isInteger(afterSeq) && afterSeq > 0) {
+    const separator = base.includes("?") ? "&" : "?";
+    return `${base}${separator}afterSeq=${afterSeq}`;
+  }
+  return base;
+}
+
 /**
  * Wraps a value in POSIX single quotes, escaping embedded single quotes as '\''
  * so shell metacharacters ($, `, \, !, spaces, globs) never expand on paste.

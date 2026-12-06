@@ -250,6 +250,9 @@ vi.mock("@/components/task/task-relations", () => ({ default: () => null }));
 vi.mock("@/components/external-links/external-links-accordion", () => ({
   ExternalLinksAccordion: () => null,
 }));
+vi.mock("@/components/runtime/execution/task-execution-panel", () => ({
+  TaskExecutionPanel: () => null,
+}));
 
 const TaskPage = (Route as unknown as { component: ComponentType }).component;
 

@@ -2995,6 +2995,99 @@
 				"testFailed": "連線測試失敗。",
 				"deleteFailed": "刪除模型設定失敗。"
 			}
+		},
+		"projectRuntime": {
+			"title": "Runtime 執行",
+			"pageTitle": "Runtime 執行",
+			"subtitle": "將此專案綁定至 Runtime 本機倉庫白名單、工作流欄位對應與受控 GitHub PR 交付。",
+			"subtitleWithProject": "將「{{name}}」綁定至 Runtime 本機倉庫白名單、工作流欄位對應與受控 GitHub PR 交付。",
+			"readOnlyNote": "你目前僅有唯讀權限，無法修改此專案的 Runtime 綁定設定。請聯絡工作空間管理員或專案負責人。",
+			"repositorySection": {
+				"title": "倉庫與分支綁定",
+				"description": "指定 Runtime 節點掛載的邏輯倉庫識別碼（白名單對應）與受控交付基準分支。"
+			},
+			"fields": {
+				"repoIdLabel": "邏輯倉庫識別碼（repoId）",
+				"repoIdPlaceholder": "例如：orbyt-core",
+				"repoIdHint": "必須與 Runtime 節點本機白名單中的邏輯 repoId 一致，請勿填寫主機絕對路徑。",
+				"repoUrlLabel": "GitHub 倉庫網址",
+				"baseBranchLabel": "基準分支"
+			},
+			"columnsSection": {
+				"title": "工作流階段欄位對應",
+				"description": "將 Orbyt 的 5 個執行生命週期階段分別綁定至專案內互不相同的欄位。",
+				"needFiveColumns": "目前專案僅有 {{count}} 個欄位。請先於「專案工作流」建立至少 5 個不同欄位後再儲存。"
+			},
+			"columns": {
+				"ready": "待派發（Ready）",
+				"readyHint": "位於此欄位的任務可派發至 Runtime 執行。",
+				"inProgress": "執行中（In Progress）",
+				"inProgressHint": "Agent 執行期間任務會自動移入此欄位。",
+				"inReview": "待審查（In Review）",
+				"inReviewHint": "建立 PR 或完成唯讀審查後任務會移入此欄位。",
+				"done": "已完成（Done）",
+				"doneHint": "終態完成欄位（此欄位任務不會被派發）。",
+				"blocked": "已阻塞（Blocked）",
+				"blockedHint": "執行失敗、逾時或 GitHub 交付失敗時任務會移入此欄位。",
+				"selectPlaceholder": "請選擇欄位"
+			},
+			"gitSection": {
+				"title": "GitHub 受控交付憑證",
+				"description": "僅由 Orbyt 控制面獨佔加密保管，用於推送受控分支並建立 Pull Request。",
+				"isolationTitle": "控制面獨佔隔離與受控推送護欄",
+				"isolationBody": "憑證僅於控制面以 AES-256-GCM 靜態加密保存，絕不暴露給 Runtime 節點或編碼 Agent。控制面僅允許推送獨立的 orbyt/* 分支，嚴禁強制推送、推送至基準/保護分支或自動合併 PR。",
+				"authModeLabel": "驗證模式",
+				"modePat": "GitHub PAT",
+				"modePatHint": "細粒度單一倉庫存取權杖",
+				"modeNone": "暫不設定",
+				"modeNoneHint": "僅執行，不自動推送 PR",
+				"modeGitHubApp": "GitHub App",
+				"modeGitHubAppHint": "後續版本預留，目前請使用細粒度 PAT。",
+				"reserved": "預留",
+				"repoChangeTitle": "變更倉庫後需重新確認憑證",
+				"repoChangeBody": "你在已有儲存憑證的情況下變更了倉庫網址或驗證模式。請輸入目標倉庫的新 PAT，或勾選「儲存時清除已儲存的 GitHub 憑證」。",
+				"patLabel": "細粒度 GitHub PAT",
+				"patReplacePlaceholder": "留空以保留已儲存憑證，或貼上新權杖",
+				"patScopeHint": "請使用僅授權此單一倉庫的 Fine-grained PAT，權限僅需 Contents（讀寫）與 Pull requests（讀寫）。",
+				"clearCredentialLabel": "儲存時清除已儲存的 GitHub 憑證",
+				"draftPrLabel": "預設建立為 Draft PR",
+				"draftPrHint": "啟用後，Orbyt 建立的 Pull Request 預設為草稿狀態，方便人工初審後再通知審查者。",
+				"testButton": "測試 GitHub 連線",
+				"testSuccess": "已驗證倉庫推送權限與基準分支「{{branch}}」。"
+			},
+			"actions": {
+				"save": "儲存 Runtime 綁定",
+				"retryLoad": "重試"
+			},
+			"validation": {
+				"repoIdRequired": "請輸入邏輯倉庫識別碼（repoId）。",
+				"repoIdNoAbsolutePath": "請填寫邏輯白名單識別碼（如 orbyt-web），禁止填寫主機絕對路徑。",
+				"repoUrlInvalid": "請輸入有效的 GitHub 倉庫網址。",
+				"baseBranchRequired": "請輸入基準分支名稱（如 main）。",
+				"columnsRequired": "請為全部 5 個工作流階段選擇對應欄位。",
+				"tokenInvalid": "GitHub PAT 僅能包含不含空白的可列印 ASCII 字元。"
+			},
+			"errors": {
+				"activeRunsExist": "此專案目前存在尚未釋放的 Run，暫不可修改倉庫、基準分支或核心工作流欄位對應。",
+				"columnsDuplicate": "5 個工作流階段必須對應至專案內互不相同的欄位。",
+				"columnsInvalid": "所選欄位包含不屬於此專案的無效欄位。",
+				"repositoryRequired": "儲存或測試 GitHub 憑證前，請先填寫 GitHub 倉庫網址。",
+				"credentialRequired": "請先輸入 GitHub PAT 或儲存有效憑證後再測試連線。",
+				"credentialRequiredOnRepoChange": "變更 GitHub 倉庫網址時，必須輸入新 PAT 或勾選清除已儲存憑證。",
+				"credentialRequiredOnAuthModeChange": "變更驗證模式時，必須輸入新憑證或勾選清除已儲存憑證。",
+				"gitKeyUnavailable": "控制面尚未設定 Git 憑證加密主金鑰，請聯絡管理員。",
+				"gitAccessDenied": "GitHub 拒絕了該憑證，請確認權杖擁有目標倉庫的 Contents 與 Pull requests 讀寫權限。",
+				"unsupportedAuthMode": "目前版本僅支援 GitHub 細粒度 PAT，GitHub App 為後續預留項目。",
+				"projectArchived": "此專案已封存，無法修改 Runtime 綁定設定。",
+				"forbidden": "需要專案更新權限或工作空間管理權限才可修改 Runtime 綁定。",
+				"loadTitle": "無法載入 Runtime 綁定設定",
+				"loadFailed": "載入此專案的 Runtime 綁定或工作流欄位清單失敗。"
+			},
+			"toasts": {
+				"saved": "專案 Runtime 綁定已儲存。",
+				"saveFailed": "儲存專案 Runtime 綁定失敗。",
+				"testFailed": "GitHub 連線測試失敗。"
+			}
 		}
 	},
 	"navigation": {
@@ -3996,6 +4089,204 @@
 			"durationSeconds": "{{seconds, number}}秒",
 			"durationMinutes": "{{minutes, number}}分",
 			"durationHoursMinutes": "{{hours, number}}小時 {{minutes, number}}分"
+		},
+		"execution": {
+			"title": "Orbyt 執行與交付",
+			"empty": "尚無執行紀錄。可將此任務派發至上線的 Runtime 節點啟動編碼或審查。",
+			"selectRunLabel": "選擇執行 Run",
+			"lockNotice": "此任務目前有尚未釋放的 Run 鎖。請等待執行完成或先安全釋放後再派發新 Run。",
+			"unboundBanner": {
+				"title": "專案尚未設定 Runtime 綁定",
+				"description": "請先綁定邏輯倉庫識別碼、工作流階段欄位對應與選用 GitHub 交付憑證，再派發任務執行。",
+				"cta": "前往設定 Runtime"
+			},
+			"reconcileBanner": {
+				"title": "執行異常掛起，需人工確認",
+				"description": "此 Run 已被中斷或處於待核對狀態。請先於目標 Runtime 節點確認 Agent 行程樹已完全結束且無殘留，再執行安全釋放鎖。"
+			},
+			"actions": {
+				"dispatch": "派發至 Runtime",
+				"cancelRun": "取消執行",
+				"releaseLock": "人工確認並釋放鎖",
+				"loadMoreRuns": "載入更多歷史 Run",
+				"retryLoadMoreRuns": "重試載入更多歷史 Run",
+				"retryLoad": "重試"
+			},
+			"status": {
+				"queued": "排隊中",
+				"offered": "待節點接單",
+				"running": "執行中",
+				"interrupted": "已中斷",
+				"reconcile_required": "待人工確認",
+				"succeeded": "執行成功",
+				"failed": "執行失敗",
+				"cancelled": "已取消",
+				"timed_out": "執行逾時"
+			},
+			"roles": {
+				"developer": "開發（Developer）",
+				"architect": "架構（Architect）",
+				"reviewer": "審查（Reviewer）",
+				"qa": "測試（QA）"
+			},
+			"roleHints": {
+				"developer": "程式碼實作與單元測試",
+				"architect": "架構設計與結構調整",
+				"reviewer": "唯讀程式碼審查",
+				"qa": "品質驗證與測試強化"
+			},
+			"stream": {
+				"idle": "未連線",
+				"connecting": "連線中",
+				"live": "即時同步",
+				"reconnecting": "重新連線中",
+				"closed": "已中斷",
+				"error": "串流異常"
+			},
+			"meta": {
+				"agent": "Agent：",
+				"createdAt": "開始時間：",
+				"fence": "Fence #{{fence}}"
+			},
+			"usage": {
+				"title": "Token 用量",
+				"input": "輸入：{{count}}",
+				"output": "輸出：{{count}}",
+				"cacheRead": "快取命中：{{count}}",
+				"unreported": "Runtime 未回報 Token 用量"
+			},
+			"tabs": {
+				"logs": "進度與即時日誌",
+				"diff": "程式碼異動與 Diff",
+				"test": "自測結果",
+				"delivery": "GitHub 交付"
+			},
+			"logs": {
+				"phaseTimeline": "階段時間軸",
+				"outputTitle": "執行日誌",
+				"truncatedNotice": "日誌已截斷",
+				"loadMore": "補拉更多事件",
+				"autoScroll": "自動捲至底部",
+				"empty": "等待 Runtime 回報執行事件…",
+				"entryTruncated": "[已截斷]"
+			},
+			"diff": {
+				"empty": "此 Run 尚未回報程式碼異動摘要。",
+				"filesChanged": "共異動 {{count}} 個檔案",
+				"filesTruncated": "檔案清單已截斷",
+				"patchTruncated": "Diff 補丁預覽已截斷"
+			},
+			"test": {
+				"empty": "此 Run 未記錄自測指令執行結果。",
+				"exitCode": "exit {{code}}",
+				"exitInterrupted": "已中斷",
+				"outputTruncated": "自測輸出超過摘要位元組上限，已進行截斷。",
+				"noOutput": "（無指令輸出）"
+			},
+			"delivery": {
+				"empty": "此 Run 尚未建立 GitHub 交付紀錄。",
+				"reviewerNoDelivery": "唯讀審查 Run 不會推送分支或建立 Pull Request。",
+				"noCommits": "此 Run 未產生新提交，因此不會推送分支或建立 Pull Request。",
+				"pushedAt": "分支已推送於 {{time}}",
+				"openPr": "檢視 GitHub PR",
+				"openPrWithNumber": "GitHub PR #{{number}}",
+				"unsafePrUrl": "已攔截無效 PR 連結協定",
+				"retryButton": "重試 GitHub 交付",
+				"failedTitle": "GitHub 交付失敗",
+				"failedTitleWithCode": "GitHub 交付失敗（{{code}}）",
+				"status": {
+					"pending": "待推送",
+					"pushed": "已推送分支",
+					"pr_created": "PR 已建立",
+					"failed": "交付失敗"
+				}
+			},
+			"dispatch": {
+				"title": "派發任務至 Runtime",
+				"description": "在目標 Runtime 節點的隔離工作樹中啟動編碼或審查 Agent。",
+				"nodeLabel": "目標 Runtime 節點",
+				"nodePlaceholder": "請選擇上線中的 Runtime 節點",
+				"nodeRequired": "請選擇一個上線中且非排水中的 Runtime 節點。",
+				"noOnlineNodesTitle": "目前沒有可用的上線 Runtime 節點",
+				"noOnlineNodesBody": "請先連線一個上線中且未處於排水狀態的 Runtime 節點。",
+				"manageRuntimesLink": "前往 Runtime 節點管理",
+				"freeSlots": "空閒槽位 {{free}}/{{max}}",
+				"repoNotMappedHint": "此節點目前未宣告對應邏輯倉庫識別碼「{{repoId}}」，派發可能會遭拒絕。",
+				"roleLabel": "執行角色",
+				"agentLabel": "編碼 Agent",
+				"agentPlaceholder": "選擇 Agent",
+				"agentFallbackPlaceholder": "使用節點預設 Agent",
+				"allowedPathsLabel": "相對目錄提示（選填）",
+				"allowedPathsPlaceholder": "apps/web/src, packages/protocol",
+				"allowedPathsHint": "以逗號或換行分隔倉庫內相對路徑，請勿輸入主機絕對路徑。",
+				"testCommandLabel": "自測指令（選填）",
+				"testCommandPlaceholder": "pnpm run test:ts",
+				"testCommandHint": "Agent 結束後於隔離環境執行（最長 120 秒），擷取結束碼與遮罩輸出。",
+				"readOnlyBadge": "唯讀審查已停用",
+				"reviewerNoTestPlaceholder": "唯讀審查模式禁止執行測試指令",
+				"reviewerNoTestHint": "唯讀審查（Reviewer）角色禁止執行自測指令。",
+				"timeoutLabel": "單次硬逾時（秒）",
+				"timeoutInvalid": "逾時時間必須為 1 至 86,400 之間的整數。",
+				"timeoutPresets": {
+					"30s": "30秒",
+					"10m": "10分鐘",
+					"20m": "20分鐘",
+					"60m": "60分鐘"
+				},
+				"submit": "確認派發",
+				"backgroundError": "專案 Runtime 綁定或執行紀錄重新整理失敗，請先重試載入成功後再派發。"
+			},
+			"cancelDialog": {
+				"title": "確認取消目前執行？",
+				"description": "Runtime 節點將終止 Agent 行程樹並保留工作樹，不會向 GitHub 推送任何變更。",
+				"confirm": "確認取消執行"
+			},
+			"releaseDialog": {
+				"title": "人工確認並釋放執行鎖",
+				"description": "釋放任務鎖後將允許重新派發新 Run。請務必先於目標 Runtime 節點確認原行程樹已完全結束且無殘留。",
+				"warning": "釋放鎖後，控制面中該 Run Fence 殘留的暫存 Git Bundle 將同步清除。",
+				"confirmCheckbox": "我已在目標 Runtime 節點人工確認原 Agent 行程樹已完全結束且無任何殘留行程。",
+				"reasonLabel": "確認原因（必填）",
+				"reasonPlaceholder": "例如：已於節點確認行程群組完全結束，工作樹無殘留鎖定，可安全釋放。",
+				"submit": "確認釋放鎖"
+			},
+			"errors": {
+				"blockedDependency": "無法派發：此任務存在尚未完成的前置相依任務。",
+				"blockedDependencyWithCount": "無法派發：被 {{count}} 個未完成的前置相依阻塞（{{ids}}）。",
+				"taskLocked": "此任務已存在尚未釋放的 Run 鎖，暫不可重複派發。",
+				"nodeOffline": "所選 Runtime 節點目前已離線。",
+				"nodeDraining": "所選 Runtime 節點正處於排水狀態，暫不接受新任務。",
+				"nodeRevoked": "所選 Runtime 節點已被撤銷。",
+				"offerRejected": "Runtime 節點拒絕接單（槽位已滿、倉庫未對應或所選 Agent 不可用）。",
+				"offerTimeout": "等待 Runtime 節點接單逾時，請檢查節點連線後重試。",
+				"workspaceArchived": "此工作空間已封存，無法執行或修改 Run。",
+				"projectArchived": "此專案已封存，無法派發 Run 或修改交付狀態。",
+				"reviewerTestCommandForbidden": "唯讀審查（Reviewer）角色禁止提交測試指令。",
+				"deliveryBindingChanged": "此 Run 完成後專案的倉庫或分支綁定已變更，無法繼續重試交付。",
+				"bundleNotStaged": "控制面已無此 Run 的暫存 Git Bundle，無法推送。",
+				"gitProviderFailed": "GitHub 交付失敗，請檢查目標倉庫權限或憑證狀態。",
+				"invalidState": "任務或 Run 目前狀態不允許此操作（請確認任務位於 Ready 欄位且已設定專案綁定）。",
+				"forbidden": "你沒有執行此操作的權限。",
+				"bindingLoadTitle": "無法載入專案 Runtime 綁定",
+				"bindingLoadFailed": "讀取此專案的 Runtime 綁定設定失敗。",
+				"runsLoadTitle": "無法載入任務執行紀錄",
+				"runsLoadFailed": "讀取此任務的執行 Run 清單失敗。",
+				"loadMoreRunsFailed": "載入更多歷史 Run 失敗，請重試。",
+				"runDetailLoadFailed": "讀取此 Run 的詳情與事件日誌失敗。"
+			},
+			"toasts": {
+				"dispatched": "已派發至 Runtime 執行。",
+				"dispatchFailed": "派發 Run 失敗。",
+				"cancelRequested": "已送出取消執行指令。",
+				"cancelFailed": "取消執行失敗。",
+				"lockReleased": "已安全釋放任務執行鎖。",
+				"releaseFailed": "釋放執行鎖失敗。",
+				"deliverySucceeded": "GitHub Pull Request 已建立。",
+				"deliveryRetried": "GitHub 交付狀態已更新。",
+				"deliveryRetryStillFailed": "重試 GitHub 交付仍失敗。",
+				"deliveryRetryFailed": "重試 GitHub 交付失敗。",
+				"loadEventsFailed": "載入更多執行事件失敗。"
+			}
 		}
 	},
 	"invitations": {
