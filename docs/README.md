@@ -30,6 +30,7 @@ verified: 2026-12-06
 | Phase 1–3 功能需求、角色流与验收标准 | [产品需求文档（PRD）](product/prd.md) |
 | 融合架构总览（当前实况 vs 目标架构、三侧上下文、安全边界） | [架构概览](architecture/README.md) |
 | 一步到位多机 AI Runtime 与出站 WS 通信协议 | [Runtime 与通信协议](architecture/runtime-and-protocol.md) |
+| Run 派发、REST/SSE、项目 GitHub 绑定与交付重试 | [Run 执行与交付接口](architecture/run-execution-api.md) |
 | 0→1 / 1→100 自定义工作流、4 角色契约与对话提案确认机制 | [工作流与对话编排](architecture/workflow-and-orchestration.md) |
 | 工程规范、外部参考标准与安全/质量红线 | [工程规范总入口](engineering/README.md) |
 | Antigravity Desktop 三方协作执行细则（主代理 / Codex CLI / UI 子代理） | [协作分工规范](engineering/collaboration-and-workflow.md) |
@@ -42,7 +43,7 @@ verified: 2026-12-06
 
 | 方案 | 状态 | 说明 |
 | --- | --- | --- |
-| [Orbyt 融合底座与 Phase 1 实施方案](proposals/2026-12-05-Orbyt融合底座与Phase1实施方案.md) | `accepted` | 基于 7 项已确认 ADR 的 Phase 1 实施路线；Step 1（`R-01`）、Step 2（`R-02` 及 `R-06` 底座）与 Step 3（`R-03`–`R-05`）均已完成实现与自动化实库验收，下一阶段推进 Step 4 |
+| [Orbyt 融合底座与 Phase 1 实施方案](proposals/2026-12-05-Orbyt融合底座与Phase1实施方案.md) | `accepted` | 基于 7 项已确认 ADR 的 Phase 1 实施路线；Step 1–4（`R-01`–`R-06`）均已完成全栈实现、自动化实库验收与双端独立异构复审（P0 清零），待 `V-04` 真仓/真模型手测与内部小项目复盘收口 Phase 1 出口门禁 |
 
 ---
 

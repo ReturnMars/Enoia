@@ -5,7 +5,7 @@ date: 2026-12-05
 
 # Orbyt 融合底座与 Phase 1 实施方案
 
-> **方案状态说明**：本方案已获用户授权执行（2026-12-05），基于已确认决策 [ADR 0002](../decisions/0002-采用状态机中枢替代多Agent点对点互聊.md)–[ADR 0007](../decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md) 与 [PRD R-01–R-06](../product/prd.md) 推进。当前 **Step 1（`R-01`）、Step 2（`R-02` 及 `R-06` 底座，含跨机代理头 fail-closed 收口）与 Step 3（`R-03`、`R-04`、`R-05`）均已完成全量实现、自动化实库验收与真实浏览器公网手测**（Step 3 已通过 5,200 项 TS 单测、`verify:step3-chat` 14 阶段 516 项实库安全回归、双端独立只读异构复审 P0 清零及 `https://orbyt.sneezio.com` 真实外部模型对话拆单与提案确认手测），下一阶段可直接启动 **Step 4**（注：Step 4 接入真实编码 Agent 后仍须用同等探针实测通过，方可开放无人值守自动重试或改派）。
+> **方案状态说明**：本方案已获用户授权执行（2026-12-05），基于已确认决策 [ADR 0002](../decisions/0002-采用状态机中枢替代多Agent点对点互聊.md)–[ADR 0007](../decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md) 与 [PRD R-01–R-06](../product/prd.md) 推进。当前 **Phase 1 Step 1–4（`R-01`–`R-06`）已全部完成全栈实现、自动化实库安全回归与双端独立只读异构复审（P0 清零）并关闭**；下一步仅需完成 [backlog `V-04`](../backlog.md#待验证已落地但缺完整验证证据) 的真实外部编码模型探针、真实 GitHub 仓库公网端到端手测及 1 个真实内部小项目复盘，即可通过 Phase 1 出口门禁准入 Phase 2（在此之前继续禁止开放无人值守自动重试或改派）。
 
 ---
 
@@ -30,7 +30,7 @@ date: 2026-12-05
 - **Step 1（`R-01`）已全量闭环**：Git 主仓、双底座锁定导入、`packages/*` 与 `skills/` 静态契约、`packages/runtime-daemon` 进程组监督与持久化账本、`apps/runtime-core` 控制环境变量剥离安全补丁、`verify:kaneo` 以及 **macOS + Linux 容器双平台 `probe:runtime-core`** 均已通过实测与独立审阅（详情见 [UPSTREAM.md](../../UPSTREAM.md)）。
 - **Step 2（`R-02`、`R-06` 底座）已完成全量验收并关闭 `R-02`**：6 张 Drizzle 增量表迁移（`0079_orbyt_step2_tables.sql`）、`@orbyt/protocol` v1 帧与 `RESUME_ACK`、`@orbyt/runtime-scheduler` 与 `/api/runtime/v1/ws` + `/api/orbyt/*` 网关/守卫、`@orbyt/runtime-daemon` 出站 WSS 反连/事件缓冲/`realpath` 白名单，以及 `apps/web`「Runtimes」管理视图均已落地，先后通过 `verify:step2-db`、`verify:step2-runtime`、全量 TS/Rust 门禁、双端独立只读异构复审（P0 清零）及真实浏览器经 `https://orbyt.sneezio.com` 公网 HTTPS/WSS/SSE 5 步手测。
 - **Step 3（`R-03`、`R-04`、`R-05`）已完成实现与自动化实库验收**：落地 `0080_orbyt_step3_chat_sessions.sql`、`@orbyt/chat-orchestrator` AES-256-GCM + AAD 凭据加密（单变量 `ORBYT_CHAT_MASTER_KEY`）与 OpenAI-Compatible + Anthropic 原生双通道适配器、固定解析 IP 且禁重定向 SSRF 出站防护、三侧 RBAC 上下文装配与裁剪、共享 `tx` 写命令与并发幂等提案确认事务、`/api/orbyt/workspaces/:workspaceId/chat/*` REST/SSE 路由，以及 `apps/web` 右侧可折叠对话面板、结构化提案确认卡片与双层 AI 模型设置页（21 份 i18n）；全部 14 阶段 516 项 `verify:step3-chat` 实库安全断言、5,200 项 TS 单测与双端独立只读异构复审 P0 清零均已通过。
-- **下一阶段直接启动 Step 4**：接入真实仓库 Codeg ACP 编码 Agent（Codex / Claude Code）独立 `git worktree` 并发执行、静态 `skills/` 角色契约注入、GitHub 受控推送/PR 闭环与 30 秒硬超时熔断。
+- **Step 4（`R-06`）已完成全栈实现、自动化实库回归与双端独立复审（2026-12-06）**：落地 `0081_orbyt_step4_execution_delivery.sql`（`run_deliveries`、`ticket_runs_task_created_idx`、`project_orbyt_bindings` AES-256-GCM + AAD 凭据列）、`@orbyt/git-adapter`（禁 `force push`/禁推基准与保护分支/禁自动合入、bundle 祖先校验与 SSRF 固定 IP 防护）、`skills/` 四角色不可变快照装配（统一默认 1200 秒超时、`reviewer` 双重禁 `testCommand`）、`packages/runtime-daemon` 真实 `git worktree` 并发采集与受控 Bundle 上传、控制面三段式短事务 `DeliveryService`（`pushedAt` 里程碑断链重试、归档工作空间/项目 fail-closed、Run REST/SSE 游标续传、原生 GitHub Webhook `push`/`pr` 防二次移列守卫），以及 `apps/web` 共用任务执行与交付面板（独立页 + `?taskId=` 抽屉）与项目设置「Runtime 执行」绑定表单（Callback Ref 卸载清空 PAT、零缓存驻留、全部 21 份 i18n 227 项新键）；全部纯 TS/Rust 门禁、`verify:step4-execution`（82 迁移隔离 PG + 双真实 Codeg 节点并发 Worktree + 真实 30 秒硬超时 + 受控 GitHub PR 闭环）、30 秒 `probe:real-agent --skip-llm-check` 及双端独立只读异构复审均达成 P0 清零。待完成 [backlog `V-04`](../backlog.md#待验证已落地但缺完整验证证据) 真仓/真模型公网验收与内部小项目复盘后进入 Phase 2。
 
 ---
 
@@ -73,7 +73,7 @@ date: 2026-12-05
   - 提案生成后若有人在看板改了目标工单，确认旧提案返回 `409`；
   - 权限越权测试证明无权项目上下文不进入模型请求、引用他人个人模型返回 `403`、个人端点故障时团队端点调用 **0 次**、库表与日志无明文 Key。
 
-### Step 4：真实仓库 Worktree 并发闭环与超时熔断（对应 `R-06`）
+### Step 4：真实仓库 Worktree 并发闭环与超时熔断（对应 `R-06`，**已完成全栈实现与自动化实库验收，真仓/真模型手测见 `V-04`**）
 - **实施内容**（按 [ADR 0007](../decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md) 首期优先打通 **GitHub** 适配器）：
   1. 将 Step 1 落盘的 `skills/` 四角色静态契约接入派发快照装配；
   2. 跑通任务派发 → 独立 `git worktree` & 独立分支 → 调用 Codeg ACP Agent（Codex / Claude Code）→ 实时流式回传阶段日志/Diff/自测输出/Token 用量 → 受控推送与创建 PR（禁强推、禁自动合入）→ 按 `project_orbyt_bindings` 真实列 ID 推进至待人工确认列；

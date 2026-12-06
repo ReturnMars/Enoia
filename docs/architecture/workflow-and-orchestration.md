@@ -4,7 +4,7 @@ verified: 2026-12-06
 
 # 工作流引擎、角色契约与对话编排设计
 
-> **文档性质**：已确认现状（Phase 1 Step 1–3：**4 角色静态契约、`packages/chat-orchestrator` 三侧上下文装配、双层加密模型解析、只读工具集与 `chat_proposals` 提案确认闭环均已实现并经 516 项实库安全回归验收**）+ 目标架构（Phase 2 自定义工作流引擎 `R-07`–`R-09` 尚未编码上线）。
+> **文档性质**：已确认现状（Phase 1 Step 1–4：**4 角色静态契约与不可变快照装配、`packages/chat-orchestrator` 三侧上下文装配、双层加密模型解析、只读工具集与 `chat_proposals` 提案确认闭环，以及 Step 4 统一派单/受控 GitHub 交付闭环均已实现并通过实库安全回归与双端独立异构复审 P0 清零**）+ 目标架构（Phase 2 自定义工作流引擎 `R-07`–`R-09` 尚未编码上线）。
 
 ---
 
@@ -55,8 +55,17 @@ verified: 2026-12-06
   1. 用户点击「确认执行」→ 后端锁 `chat_proposals` 行（`SELECT ... FOR UPDATE`），校验操作人匹配、提案未过期（超 15 分钟持久化 `expired` 并返 `410 PROPOSAL_EXPIRED`）、未执行过（重复点击返回同一历史回执，保证严格幂等）；
   2. 在同一数据库事务内重验项目级 RBAC、动作权限（含建关系时的 `task:update`）、目标对象字段/列/依赖指纹（冲突持久化 `conflict` 并返 `409 PROPOSAL_STALE`）、前置阻塞依赖（`409 DEPENDENCY_BLOCKED`）及提案改列活动运行锁（`409`）；
   3. 原子提交工单/依赖/状态流转/排队 Run（确定性 `runId`）与提案回执，**事务提交成功后再触发事件或 WSS `RUN_OFFER`**（建单/流转返 `200`，派发返 `202 { proposal, receipt: { ..., status: "queued" } }`，未启动派发失败自动释放锁）；确认接口不接受前端篡改载荷。
+- **派发确认错误**：项目已归档返回 `403 PROJECT_ARCHIVED`；Git 仓库拒绝访问返回 `403 GIT_ACCESS_DENIED`，与直接派发一致。
 
 ---
+
+### 3. Step 4 运行快照装配
+
+`apps/api/src/orbyt/run-snapshot.ts` 的 `assembleRunSnapshot` 为看板轻量派单和经确认的对话派单生成尚未分配 `fence` 的不可变快照，经 `run-dispatch.ts` 共用。它读取四类内置 `SKILL.md` 原文并计算完整 SHA-256（`skillDigest`）和短版本 `sha256:<16hex>`（`skillVersion`），规范化项目 slug 和工单编号为 `taskKey`。`reviewer` 默认 `reads`，其余角色默认 `allow`；超时默认 1200 秒；有 GitHub 绑定和凭据且不是审阅者时启用交付。显式传 `promptBundle`、`baseCommit` 的旧直派保留兼容模式。
+
+`promptBundle` 是序列化的版本化对象：`systemRoleContract` 保存内置系统契约，`untrustedTaskData` 保存工单标题、描述和任务标识；可选 `repositoryContext` 保存固定 `baseCommit` 根 `AGENTS.md` 的哈希和限长摘录。仓库读取只使用匹配 `repoId` 的白名单本地 checkout，拒绝路径、Git 对象及提交文件的符号链接，不读取工作树文件或仓库配置；无 checkout 或缺少目标提交时仅下发内置契约。
+
+没有显式 `baseCommit` 时先从本地绑定解析，无法解析且已有 GitHub 凭据时尝试解析远端基准分支；不凭空生成 SHA。工单只在仍位于绑定的执行中列时自动流转；等待交付的成功 Run 在 PR 创建或复用前不自动进审阅。详见 [Run 执行与交付接口](run-execution-api.md)。
 
 ## 四、双层模型解析与安全隔离（`chat_model_configs`）
 

@@ -26,6 +26,7 @@ verified: 2026-12-06
 | --- | --- | --- | --- |
 | V-01 | `https://kaneo.sneezio.com` 业务注册、建项目、Webhook 与 `/api/mcp` 端到端手测 | 已实测容器健康检查与 HTTPS `200`（2026-12-04）；尚未完成登录注册、看板流转、本机 Codex 连 `/api/mcp` 的完整实测 | [development.md](development.md#二当前验证环境已部署并实测) |
 | V-02 | `https://orbyt.sneezio.com/main/`（NocoBase Studio CE 参考环境）接入本机 Runtime 体验观察 | 已实测 `/main/api/healthz` 返回 `200` 且已开启 `STUDIO_MY_AGENT_ENABLED=true`；尚未完成修改初始密码及挂载本机 Claude Code / Codex 体验 | [development.md](development.md#二当前验证环境已部署并实测) |
+| V-04 | Step 4 真实外部编码 Agent（`codex-acp` / `claude-agent-acp`）与真实 GitHub 仓库端到端交付手测及 Phase 1 出口门禁复盘 | Step 4（`R-06`）全栈代码、9 表迁移 `0081`、双端独立只读异构复审（P0 清零）、`verify:step4-execution`（含真实 30 秒超时与双 Codeg Worktree）及 30 秒诊断探针均已通过；待使用专用隔离 `--agent-home` 完成真实模型 `probe:real-agent`、真实 GitHub 仓库 PR 交付公网手测及 1 个真实内部小项目端到端交付复盘（此前继续禁止开放无人值守自动重试/改派；另非 Orbyt 入站 Webhook 依赖守卫留待后续完善） | [PRD](product/prd.md#r-06-多机-runtime-任务下发与-worktree-隔离执行) · [development.md](development.md#step-4-执行与交付实库回归) |
 
 ---
 
@@ -33,7 +34,6 @@ verified: 2026-12-06
 
 | 编号 | 事项 | 阶段与说明 | 依据 |
 | --- | --- | --- | --- |
-| R-06 | 任务派发至指定 Runtime（独立 `git worktree` 执行、静态角色契约注入、日志/Diff 流回传、GitHub PR 关联） | **Step 2 底座与 Step 3 对话提案派单入口均已落地并经实库回归验证（2026-12-06）**：`ticket_runs` 排他锁、`run_events` 幂等落库、`project_orbyt_bindings`、两阶段派发与 `fence`、`task_relation.blocks` 共享事务守卫、`propose_dispatch_run` 提案入队与未启动锁释放、`realpath` 白名单与 `worktree` 工具均已通过自动化验证；待 Step 4 接入真实仓库 Codeg ACP 编码 Agent 与 GitHub 受控推送/PR 闭环（[ADR 0007](decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md)）；注：Git 外部入站 Webhook 状态写回尚未接入 Orbyt 依赖守卫，将在后续完善 | [PRD](product/prd.md#r-06-多机-runtime-任务下发与-worktree-隔离执行) |
 | R-07 | 自定义工作流引擎（0→1 串行依赖锁、审批门控、写审分离、打回熔断） | Phase 2 核心；沉淀于 `packages/workflow-engine` | [PRD](product/prd.md#r-07-自定义工作流引擎与-01-串行依赖锁) |
 | R-08 | 首批 4 类虚拟角色可覆盖版本化模板（架构师 / 研发 / 独立审阅 / 测试验收）、自动角色路由与对话配流程 | Phase 2 核心；在 Phase 1 静态 `skills/` 契约基础上开放界面覆盖、自动异构只读审阅与对话编排 | [PRD](product/prd.md#r-08-首批-4-类核心虚拟角色模板与规范注入) |
 | R-09 | 统一界面内嵌实时 Diff 审阅、结构化验收清单与一键通过/打回 | Phase 2 核心；取代人工跳终端查看 | [PRD](product/prd.md#r-09-结构化交付审阅与人工验收闭环) |

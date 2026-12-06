@@ -76,6 +76,35 @@ pnpm run probe:runtime-core
 ./scripts/run-linux-runtime-probe.sh
 ```
 
+### Step 4 宿主机 Agent 探针
+
+要求 macOS / Linux、Git、Node 及已构建的 `apps/runtime-core/target/debug/codeg-server`。真实模式另需已安装对应 CLI 和 ACP（`codex-acp` 或 `claude-agent-acp`）；探针默认使用隔离 Home，如需模型登录，`--agent-home` 指向提前准备的专用 Home，不使用宿主默认 Home，不从控制面传递凭据。用 `--acp-executable` 可指定绝对路径。
+
+```bash
+pnpm -r --filter '@orbyt/runtime-daemon...' run build
+pnpm run probe:real-agent --agent codex --timeout-sec 30
+pnpm run probe:real-agent --skip-llm-check
+```
+
+输出只含检查状态、计数和安全错误码。检查并发工作树、事件和 Diff、取消与硬超时的进程组 `ESRCH`、超时分支保留及合成凭据不继承。诊断模式用确定性 ACP 夹具，仍启动真实 Codeg 和 Git，但不验证模型。默认完成后删除临时仓库，传 `--output-dir` 可保留在指定的新目录，供检查现场分支。
+
+### Step 4 执行与交付实库回归
+
+需启动 `orbyt-dev-postgres`（`pnpm dev:deps`，回环端口 `15432`），准备 Git 2.37+、Docker CLI，以及用 `pnpm run runtime:build` 编译的 `apps/runtime-core/target/debug/codeg-server`。脚本使用容器内管理连接建立独立数据库和角色，迁移 `0000`–`0081`，结束后删除，不读取根 `.env`、不连接主开发库、不访问真实 GitHub 或模型。
+
+```bash
+pnpm run verify:step4-execution
+pnpm run verify:step4-execution --timeout-sec 8
+pnpm run verify:step4-execution --verify-previous
+```
+
+默认以真实 30 秒 Agent 超时验证进程组退出和现场保留；`--timeout-sec` 接受 3–120 秒，短值用于本地迭代。`--verify-previous` 先用同一隔离库运行 Step 2 数据库/运行时及 Step 3 对话回归。确定性 ACP 夹具通过真实 Codeg 执行，不替代真实模型和 GitHub 联调。
+
+2026-12-06 实测：
+- 纯 TS 门禁（`pnpm run typecheck:ts && pnpm run build:ts && pnpm run test:ts`）退出码 `0`（全工作区 17 项目，含 `@orbyt/git-adapter`、`@orbyt/protocol`、`@orbyt/runtime-daemon`、`apps/api` 与 `apps/web` 2,226 项单测及 21 份 i18n 227 项新键）；Rust 门禁（`runtime:check` / `runtime:test` 25 项）、`probe:runtime-core`（17 项场景）与 30 秒 `probe:real-agent --skip-llm-check --timeout-sec 30` 均退出 `0`；
+- `pnpm run verify:step4-execution --verify-previous` 退出码 `0`：在 82 个迁移（`0000`–`0081`）隔离 PostgreSQL 上连续通过 `verify:step2-db`、`verify:step2-runtime`、`verify:step3-chat`（518 项断言）与 Step 4 全量断言（双真实 `codeg-server` 并发 Worktree、受控 GitHub 推送/PR 创建与幂等查重、`pushedAt` 删 bundle 重试、Webhook 防二次移列、Run SSE `Last-Event-ID` 续传、真实 30 秒硬超时清理进程组 `ESRCH` 与现场保留、归档工作空间/项目拦截及安全越界负测）；
+- 本机 `@agentclientprotocol/codex-acp 1.1.2` 已验证可执行且隔离无登录 HOME 下正常返回 ACP 鉴权要求（`claude-agent-acp` 本机未安装）；完整真实外部编码模型与真实 GitHub 仓库公网手测登记于 [backlog `V-04`](backlog.md#待验证已落地但缺完整验证证据)。
+
 ### Step 2 数据库与多机 WSS 故障注入验证
 
 以下命令使用已启动的 `orbyt-dev-postgres`，只允许连接 `127.0.0.1:15432/orbyt`，不输出连接串。迁移使用仓库根目录的本地环境文件；数据库与运行时回归均在进程内安全读取连接配置并自动清理测试数据与临时目录。此检查与纯 TS 校验分开运行。

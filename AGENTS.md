@@ -1,6 +1,6 @@
 # Orbyt AI 协作与仓库指引（AGENTS.md）
 
-本仓库用于构建 **Orbyt**——融合 **Kaneo 控制面（MIT）** 与 **Codeg 无头 AI Runtime（Apache-2.0）** 的 AI 团队协作与研发交付平台。当前已完成 Phase 1 **Step 1（`R-01` 已关闭）**、**Step 2（`R-02` 已全量验收关闭、`R-06` 底座落地，且代理头 fail-closed 后端 P1 已收口）** 与 **Step 3（`R-03`、`R-04`、`R-05` 全量实现与自动化实库安全回归验收完成：`0080` 对话持久化迁移、`@orbyt/chat-orchestrator` AES-256-GCM 静态加密与 AAD 绑定、OpenAI-Compatible + Anthropic 原生双通道适配器、出站 SSRF 固定 IP 防护、三侧 RBAC 上下文装配与裁剪、共享 `tx` 写命令与并发幂等提案事务、`/api/orbyt/workspaces/:workspaceId/chat/*` REST/SSE 路由，以及 `apps/web` 右侧可折叠对话面板、提案确认卡片与双层 AI 模型设置页，均通过 5,200 项纯 TS 单测、516 项实库安全回归 `verify:step3-chat` 及双端独立只读异构复审 P0 清零）**，正向 **Step 4（真实仓库 Codeg ACP 编码 Agent 与 GitHub PR 闭环）**演进（`kaneo/` 与 `nocobase/` 仍为独立本地评估与参考容器配置）。
+本仓库用于构建 **Orbyt**——融合 **Kaneo 控制面（MIT）** 与 **Codeg 无头 AI Runtime（Apache-2.0）** 的 AI 团队协作与研发交付平台。当前已完成 **Phase 1 Step 1–4（`R-01`–`R-06` 全量实现、自动化实库安全回归与双端独立只读异构复审 P0 清零并关闭）**：涵盖 9 张 Drizzle 增量表（`0079`–`0081`，含 `run_deliveries` 与项目绑定加密凭据）、`@orbyt/protocol`、`@orbyt/runtime-scheduler`、`@orbyt/runtime-daemon`（独立 `git worktree` 并发采集、30 秒硬超时进程组清理与受控 Bundle 上传）、`@orbyt/git-adapter`（AES-256-GCM + AAD 凭据隔离、受控 GitHub 推送/PR 查重与防强推/禁直推/禁合入护栏）、`@orbyt/chat-orchestrator`、全量 `apps/api/src/orbyt/` REST/SSE/WSS 与三段式短事务交付流水线，以及 `apps/web`「Runtimes」视图、右侧可折叠对话面板、双层 AI 模型设置页、共用任务执行与交付面板及项目设置「Runtime 执行」绑定页（全量 21 份 i18n）；待完成 [docs/backlog.md](docs/backlog.md) 中 `V-04`（真实外部编码模型与真实 GitHub 仓库公网端到端手测及 1 个真实内部小项目复盘）即可达成 Phase 1 出口门禁准入 Phase 2（`kaneo/` 与 `nocobase/` 仍为独立本地评估与参考容器配置）。
 
 ---
 
@@ -67,12 +67,14 @@ pnpm run typecheck:ts && pnpm run build:ts && pnpm run test:ts
 # 无头 Rust 内核校验与测试
 pnpm run runtime:check && pnpm run runtime:test
 
-# 本地闭环回归、Step 2/3 实库与安全故障注入回归及本机 Runtime 进程树探针（需先按 .env.example 准备 .env 并启动 pnpm dev:deps）
+# 本地闭环回归、Step 2–4 实库与安全故障注入回归及本机 Runtime 进程树探针（需先按 .env.example 准备 .env 并启动 pnpm dev:deps）
 pnpm run verify:kaneo
 pnpm run verify:step2-db
 pnpm run verify:step2-runtime
 pnpm run verify:step3-chat
+pnpm run verify:step4-execution
 pnpm run probe:runtime-core
+pnpm run probe:real-agent --skip-llm-check --timeout-sec 30
 ```
 
 提交前补充运行 `git diff --cached --check`。
