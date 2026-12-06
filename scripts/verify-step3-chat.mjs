@@ -1,13 +1,13 @@
 import { execFile } from "node:child_process";
 import { randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { mkdtemp, realpath, rm } from "node:fs/promises";
+import { mkdtemp, readFile, realpath, rm } from "node:fs/promises";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { promisify } from "node:util";
+import { parseEnv, promisify } from "node:util";
 import {
   LocalDatabaseTargetError,
   requireLocalDatabaseUrl,
@@ -230,7 +230,16 @@ await runSafely(async (signal) => {
       loggedSecret ||= !secretFree(text);
     };
   try {
-    const databaseUrl = requireLocalDatabaseUrl(process.env.DATABASE_URL);
+    const databaseUrl = requireLocalDatabaseUrl(
+      process.env.DATABASE_URL ??
+        parseEnv(
+          await readFile(new URL("../.env", import.meta.url), "utf8").catch(
+            () => {
+              throw new ProbeError("Local verification environment is missing");
+            },
+          ),
+        ).DATABASE_URL,
+    );
     pool = new Pool({
       connectionString: databaseUrl,
       connectionTimeoutMillis: 3000,
