@@ -214,6 +214,23 @@ async function buildWeb(origin, outDir) {
   });
 }
 
+export function optionalChatEnv(vars, processEnv) {
+  const env = {};
+  for (const name of ["ORBYT_CHAT_MASTER_KEY", "ORBYT_MODEL_SSRF_ALLOWLIST", "ORBYT_CHAT_REPO_ID", "ORBYT_CHAT_REPO_ROOT"]) {
+    const value = processEnv[name] ?? vars[name];
+    if (value) env[name] = value;
+  }
+  return env;
+}
+
+export function buildApiEnv({ baseEnv, vars, processEnv, databaseUrl, apiPort, origin, version }) {
+  return {
+    ...baseEnv, DATABASE_URL: databaseUrl, AUTH_SECRET: vars.AUTH_SECRET, KANEO_HOST: loopback, KANEO_PORT: String(apiPort),
+    KANEO_API_URL: origin.origin, KANEO_CLIENT_URL: origin.origin, CORS_ORIGINS: origin.origin, KANEO_VERSION: version,
+    ...optionalChatEnv(vars, processEnv),
+  };
+}
+
 async function runPublic(signal) {
   const origin = publicOrigin(process.env.ORBYT_PUBLIC_ORIGIN);
   if ((process.env.ORBYT_GATEWAY_HOST ?? loopback) !== loopback) throw new Error("ORBYT_GATEWAY_HOST must be 127.0.0.1");
@@ -250,17 +267,16 @@ async function runPublic(signal) {
     }));
     const databaseUrl = requireLocalDatabaseUrl(vars.DATABASE_URL);
     if (!(vars.AUTH_SECRET?.length >= 32)) throw new Error("AUTH_SECRET must contain at least 32 characters");
-    const env = { PATH: process.env.PATH, HOME: process.env.HOME, TMPDIR: process.env.TMPDIR, NODE_ENV: "production" };
+    const baseEnv = { PATH: process.env.PATH, HOME: process.env.HOME, TMPDIR: process.env.TMPDIR, NODE_ENV: "production" };
     console.log("Building the public Web bundle…");
-    await runStage("Public Web build", process.execPath, [fileURLToPath(import.meta.url), "--build-web", origin.origin, webRoot], { cwd: root, env });
+    await runStage("Public Web build", process.execPath, [fileURLToPath(import.meta.url), "--build-web", origin.origin, webRoot], { cwd: root, env: baseEnv });
     console.log("Running local database migrations…");
     await runStage("Drizzle migration", "pnpm", ["--filter", "@kaneo/api", "run", "db:migrate"], {
-      cwd: root, env: { ...env, DATABASE_URL: databaseUrl },
+      cwd: root, env: { ...baseEnv, DATABASE_URL: databaseUrl },
     });
-    api = start(process.execPath, [apiEntry], { cwd: directory, env: {
-      ...env, DATABASE_URL: databaseUrl, AUTH_SECRET: vars.AUTH_SECRET, KANEO_HOST: loopback, KANEO_PORT: String(apiPort),
-      KANEO_API_URL: origin.origin, KANEO_CLIENT_URL: origin.origin, CORS_ORIGINS: origin.origin, KANEO_VERSION: version,
-    } });
+    api = start(process.execPath, [apiEntry], {
+      cwd: directory, env: buildApiEnv({ baseEnv, vars, processEnv: process.env, databaseUrl, apiPort, origin, version }),
+    });
     await health(`http://${loopback}:${apiPort}/api/health`, {}, api.child, signal);
     ready = true;
     console.log(`Orbyt public gateway ready on ${loopback}:${gatewayPort}`);

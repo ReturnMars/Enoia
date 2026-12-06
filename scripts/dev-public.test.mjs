@@ -5,8 +5,9 @@ import { createServer } from "node:http";
 import { connect } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { createGateway, defaultOrigin, listenGateway, publicOrigin } from "./dev-public.mjs";
+import { buildApiEnv, createGateway, defaultOrigin, listenGateway, publicOrigin } from "./dev-public.mjs";
 
 const host = "127.0.0.1";
 const validFixture = "Bearer fixture-only";
@@ -168,4 +169,48 @@ export async function selfTest(builtWebRoot) {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await selfTest(process.argv[2]);
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const apiOptions = {
+    baseEnv: Object.freeze({ PATH: "/fixture/bin", NODE_ENV: "production" }),
+    databaseUrl: "postgresql://127.0.0.1:15432/orbyt",
+    apiPort: 1337,
+    origin: publicOrigin(),
+    version: "1.2.3",
+  };
+  const expectedApiEnv = {
+    ...apiOptions.baseEnv, DATABASE_URL: apiOptions.databaseUrl, AUTH_SECRET: "fixture-auth",
+    KANEO_HOST: host, KANEO_PORT: "1337", KANEO_API_URL: defaultOrigin, KANEO_CLIENT_URL: defaultOrigin,
+    CORS_ORIGINS: defaultOrigin, KANEO_VERSION: "1.2.3",
+  };
+
+  test("buildApiEnv forwards only whitelisted chat settings, preferring the process environment", () => {
+    const env = buildApiEnv({
+      ...apiOptions,
+      vars: {
+        AUTH_SECRET: "fixture-auth", ORBYT_CHAT_MASTER_KEY: "file-fixture-key",
+        ORBYT_MODEL_SSRF_ALLOWLIST: "file.example.test", ORBYT_CHAT_REPO_ID: "file-repo", FILE_ONLY: "unrelated",
+      },
+      processEnv: {
+        ORBYT_CHAT_MASTER_KEY: "process-fixture-key", ORBYT_CHAT_REPO_ID: undefined,
+        ORBYT_CHAT_REPO_ROOT: "/fixture/repo", PROCESS_ONLY: "unrelated",
+      },
+    });
+
+    assert.deepEqual(env, {
+      ...expectedApiEnv, ORBYT_CHAT_MASTER_KEY: "process-fixture-key", ORBYT_MODEL_SSRF_ALLOWLIST: "file.example.test",
+      ORBYT_CHAT_REPO_ID: "file-repo", ORBYT_CHAT_REPO_ROOT: "/fixture/repo",
+    });
+  });
+
+  test("buildApiEnv omits missing and empty chat settings without falling back from an empty override", () => {
+    const env = buildApiEnv({
+      ...apiOptions,
+      vars: { AUTH_SECRET: "fixture-auth", ORBYT_MODEL_SSRF_ALLOWLIST: "", ORBYT_CHAT_REPO_ID: "file-repo" },
+      processEnv: { ORBYT_CHAT_REPO_ID: "", ORBYT_CHAT_REPO_ROOT: undefined },
+    });
+
+    assert.deepEqual(env, expectedApiEnv);
+  });
+
+  test("public gateway smoke test", () => selfTest(process.argv[2]));
+}

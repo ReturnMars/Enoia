@@ -3,6 +3,7 @@ import { access, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
+import { optionalChatEnv } from "./dev-public.mjs";
 import { requireLocalDatabaseUrl } from "./local-db-target.mjs";
 import { health, launch, listenCheck, runOnce, runSafely, stopGroup } from "./local-processes.mjs";
 import { binary } from "./fixtures/runtime-probe.mjs";
@@ -26,9 +27,10 @@ async function kaneoEnv() {
   check(vars.AUTH_SECRET?.length >= 32, "AUTH_SECRET must contain at least 32 characters");
   check(vars.KANEO_API_URL === "http://localhost:1337" && vars.KANEO_CLIENT_URL === origin,
     "KANEO_API_URL and KANEO_CLIENT_URL must use the local development origins");
-  return { PATH: process.env.PATH, HOME: process.env.HOME, TMPDIR: process.env.TMPDIR,
+  const env = { PATH: process.env.PATH, HOME: process.env.HOME, TMPDIR: process.env.TMPDIR,
     DATABASE_URL: databaseUrl, AUTH_SECRET: vars.AUTH_SECRET, KANEO_API_URL: vars.KANEO_API_URL,
     KANEO_CLIENT_URL: vars.KANEO_CLIENT_URL, KANEO_HOST: "127.0.0.1" };
+  return { env, vars };
 }
 
 async function expectStatus(response, status, label) {
@@ -117,10 +119,10 @@ await runSafely(async signal => {
   const mode = process.argv[2];
   check([undefined, "--migrate-only", "--dev"].includes(mode), "Unsupported local development mode");
   const fromProcess = mode === "--migrate-only" && process.argv[3] === "--from-process";
-  const env = fromProcess ? {
+  const { env, vars } = fromProcess ? { env: {
     PATH: process.env.PATH, HOME: process.env.HOME, TMPDIR: process.env.TMPDIR,
     DATABASE_URL: requireLocalDatabaseUrl(process.env.DATABASE_URL),
-  } : await kaneoEnv();
+  } } : await kaneoEnv();
   const children = new Set();
   let directory;
   let completed = false;
@@ -150,7 +152,9 @@ await runSafely(async signal => {
     const port = await listenCheck(0);
     const token = randomBytes(32).toString("hex");
     const codegUrl = `http://127.0.0.1:${port}/api/health`;
-    const apiProcess = start("pnpm", ["--filter", "@kaneo/api", "exec", "tsx", "src/index.ts"], { env });
+    const apiProcess = start("pnpm", ["--filter", "@kaneo/api", "exec", "tsx", "src/index.ts"], {
+      env: mode === "--dev" ? { ...env, ...optionalChatEnv(vars, process.env) } : env,
+    });
     const webProcess = start("pnpm", ["--filter", "@kaneo/web", "run", "dev", "--host", "127.0.0.1", "--port", "5173", "--strictPort"], { env: { PATH: env.PATH, HOME: env.HOME, TMPDIR: env.TMPDIR } });
     const codeg = start(binary, [], { cwd: directory, env: {
       HOME: directory, PATH: "/usr/bin:/bin", CODEG_DATA_DIR: join(directory, "data"),
