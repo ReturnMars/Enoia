@@ -1,10 +1,10 @@
 ---
-verified: 2026-12-05
+verified: 2026-12-06
 ---
 
 # 产品需求文档（PRD）：Orbyt 首期至三期开发范围
 
-> **范围与状态说明**：本文档覆盖 Orbyt 融合架构（Kaneo 控制面 + Codeg 无头执行面）的近期开发范围。当前 **`R-01` 与 `R-02`（Step 1–2）均已完成全量实现与验收**（`R-02` 已通过实库/WSS 故障注入回归、双端独立只读异构复审 P0 清零及真实浏览器经 `https://orbyt.sneezio.com` 公网 HTTPS/WSS/SSE 端到端手测），**`R-06` 已落地 Step 2 协议/调度锁/依赖守卫/Worktree 与白名单底座（待 Step 4 接入真实仓库 Codeg ACP 与 GitHub PR 闭环）**，`R-03`–`R-05`、`R-07`–`R-11` 尚未实现；近期优先聚焦 **Phase 1（P0，最小闭环底座）**，Phase 2 / Phase 3 保持适当粒度、按阶段演进。
+> **范围与状态说明**：本文档覆盖 Orbyt 融合架构（Kaneo 控制面 + Codeg 无头执行面）的近期开发范围。当前 **`R-01`–`R-05`（Step 1–3）均已完成全量实现与自动化实库验收**（`R-02` 已通过公网浏览器手测并关闭；`R-03`–`R-05` 已通过 5,200 项纯 TS 单测、`verify:step3-chat` 14 阶段 516 项实库安全回归及双端独立只读异构复审 P0 清零，真实浏览器付费模型手测登记在 [backlog V-03](../backlog.md)），**`R-06` 已落地 Step 2/3 协议、调度锁、依赖守卫、提案派单、Worktree 与白名单底座（待 Step 4 接入真实仓库 Codeg ACP 与 GitHub PR 闭环）**，`R-07`–`R-11` 尚未实现；近期优先聚焦 **Phase 1（P0，最小闭环底座）**，Phase 2 / Phase 3 保持适当粒度、按阶段演进。
 
 ---
 
@@ -95,7 +95,7 @@ verified: 2026-12-05
 
 #### R-03 内嵌对话 AI 面板与三侧上下文装配
 - **来源与价值**：用户 2026-12-04 融合愿景；提供类 NocoBase Studio 的自然语言交互体验，同时不脱离统一看板。
-- **状态与实现度**：`已确认目标`｜`未实现`。
+- **状态与实现度**：`已确认目标`｜`已完成实现与自动化实库验收（2026-12-06：0080 对话持久化表、packages/chat-orchestrator 三侧上下文装配与 Token 裁剪、4 项只读工具与 SSE 流式编排、apps/web 右侧可折叠对话面板及看板 ?taskId= 抽屉作用域自动切换均通过 5,200 项 TS 单测、verify:step3-chat 516 项实库安全回归与双端独立只读异构复审 P0 清零；真实浏览器付费模型手测见 backlog V-03）`。
 - **前置条件**：当前工作空间或当前用户已配置至少一个可用对话 AI 模型（`R-04`）。
 - **触发与预期结果**：
   - 在统一 Web 界面右侧提供可折叠的「Orbyt 对话面板」，支持按**全局 / 当前项目 / 当前任务**三级上下文自动切换；
@@ -112,7 +112,7 @@ verified: 2026-12-05
 
 #### R-04 双层模型配置（团队统一与成员自配）
 - **来源与价值**：[决定 0005](../decisions/0005-对话AI模型支持团队统一配置与成员个人自配.md)、[决定 0007](../decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md)；兼顾开箱即用与成员自备模型自由。
-- **状态与实现度**：`已确认目标`｜`未实现`。
+- **状态与实现度**：`已确认目标`｜`已完成实现与自动化实库验收（2026-12-06：ORBYT_CHAT_MASTER_KEY 单主密钥 AES-256-GCM + AAD 绑定加密、OpenAI-Compatible + Anthropic 原生双通道适配器、固定解析 IP 且禁重定向 SSRF 防护与可选 ORBYT_MODEL_SSRF_ALLOWLIST、个人故障不回退团队额度、改 baseUrl/provider 强制重填 apiKey、非受控零 DOM 明文密码框及工作空间/个人 AI 模型设置页均通过 verify:step3-chat 与双端独立只读异构复审 P0 清零）`。
 - **前置条件**：工作空间存在管理员与普通成员；后端已配置主加密密钥（AES-256-GCM）；首期内置 **OpenAI-Compatible + Anthropic 原生**双通道模型适配器（成员/项目级每日 Token 限额归属 Phase 3 `R-10`）。
 - **触发与预期结果**：
   - 管理员可在「工作空间设置 › AI 模型」添加/编辑/测试连通/停用团队默认模型配置；
@@ -128,7 +128,7 @@ verified: 2026-12-05
 
 #### R-05 对话写操作提案确认机制（ASK / ALLOW）
 - **来源与价值**：保障“人类守门”原则，避免自然语言误解导致批量脏建单或意外消耗算力。
-- **状态与实现度**：`已确认目标`｜`未实现`。
+- **状态与实现度**：`已确认目标`｜`已完成实现与自动化实库验收（2026-12-06：chat_proposals 行锁并发幂等确认、target_fingerprint 乐观锁 409 PROPOSAL_STALE、15 分钟过期 410 PROPOSAL_EXPIRED、共享 tx 写命令与 DEPENDENCY_BLOCKED/活动运行锁守卫、结构化提案确认卡片与全量知情披露/回执直达链接均通过 verify:step3-chat 与双端独立只读异构复审 P0 清零）`。
 - **触发与预期结果**：
   - 对话 AI 发起任何**写操作或派单动作**（Phase 1 涵盖批量创建任务/子任务与依赖、修改任务状态、正式下发任务至 Runtime；Phase 2 起进一步涵盖调整工作流规则与角色模板）时，**不直接落库**，而是创建一条带 `proposalId` 和过期时间的待确认提案，在对话流中渲染结构化「提案确认卡片」（展示操作明细、受影响对象、目标 Runtime/角色）；
   - 用户点击「确认执行」后，后端校验操作人权限、提案未过期且未被重复执行（幂等锁），再真正落库或下发，并在卡片上回显执行结果与新生成的任务链接；用户点击「取消」或修改参数后重新确认。
@@ -222,9 +222,9 @@ verified: 2026-12-05
 | --- | --- | --- | --- | --- | --- | --- |
 | R-01 | Phase 1 | P0 | 已确认目标 | 已完成验收（2026-12-05） | `apps/api`、`apps/web`、`apps/runtime-core`、`skills/` | [架构概览](../architecture/README.md)、[UPSTREAM.md](../../UPSTREAM.md)、[Phase 1 方案](../proposals/2026-12-05-Orbyt融合底座与Phase1实施方案.md) |
 | R-02 | Phase 1 | P0 | 已确认目标 | 已完成全量验收（2026-12-05） | `packages/protocol`、`packages/runtime-daemon`、`packages/runtime-scheduler`、`apps/api`、`apps/web` | [Runtime 协议](../architecture/runtime-and-protocol.md) |
-| R-03 | Phase 1 | P0 | 已确认目标 | 未实现 | `packages/chat-orchestrator`、`apps/api`、`apps/web` | [架构概览](../architecture/README.md)、[工作流与编排](../architecture/workflow-and-orchestration.md) |
-| R-04 | Phase 1 | P0 | 已确认目标 | 未实现 | `packages/chat-orchestrator`、`apps/api`、`apps/web` | [决定 0005](../decisions/0005-对话AI模型支持团队统一配置与成员个人自配.md)、[决定 0007](../decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md) |
-| R-05 | Phase 1 | P0 | 已确认目标 | 未实现 | `packages/chat-orchestrator`、`apps/api`、`apps/web` | [工作流与编排](../architecture/workflow-and-orchestration.md) |
+| R-03 | Phase 1 | P0 | 已确认目标 | 已完成实现与自动化实库验收（2026-12-06） | `packages/chat-orchestrator`、`apps/api`、`apps/web` | [架构概览](../architecture/README.md)、[工作流与编排](../architecture/workflow-and-orchestration.md) |
+| R-04 | Phase 1 | P0 | 已确认目标 | 已完成实现与自动化实库验收（2026-12-06） | `packages/chat-orchestrator`、`apps/api`、`apps/web` | [决定 0005](../decisions/0005-对话AI模型支持团队统一配置与成员个人自配.md)、[决定 0007](../decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md) |
+| R-05 | Phase 1 | P0 | 已确认目标 | 已完成实现与自动化实库验收（2026-12-06） | `packages/chat-orchestrator`、`apps/api`、`apps/web` | [工作流与编排](../architecture/workflow-and-orchestration.md) |
 | R-06 | Phase 1 | P0 | 已确认目标 | Step 2 底座已落地验证（待 Step 4 真实 Codeg ACP + GitHub PR 闭环） | `apps/runtime-core`、`packages/runtime-daemon`、`packages/runtime-scheduler`、`skills/`、`apps/api`、`apps/web` | [Runtime 协议](../architecture/runtime-and-protocol.md)、[决定 0007](../decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md) |
 | R-07 | Phase 2 | P1 | 已确认目标 | 未实现 | `packages/workflow-engine`、`apps/api` | [工作流与编排](../architecture/workflow-and-orchestration.md) |
 | R-08 | Phase 2 | P1 | 已确认目标 | 未实现 | `skills/`、`packages/workflow-engine`、`packages/chat-orchestrator`、`apps/web` | [决定 0006](../decisions/0006-首批内置架构研发审阅测试四类核心虚拟角色.md) |

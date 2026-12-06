@@ -1,12 +1,12 @@
 ---
-verified: 2026-12-05
+verified: 2026-12-06
 ---
 
 # Orbyt 架构概览
 
 > **现状与目标区分（重要）**：
-> - **当前实况（已确认事实，2026-12-05 核验）**：已完成 Phase 1 Step 1 与 Step 2 核心落地——统一 `pnpm` Monorepo 已包含 `apps/api`、`apps/web`、`apps/runtime-core`、`skills/` 四角色静态契约、6 张 Drizzle 增量表（`0079_orbyt_step2_tables.sql`）、`@orbyt/protocol` v1 帧与载荷哈希、`@orbyt/runtime-scheduler` 调度引擎与 Token 不可逆哈希、`@orbyt/runtime-daemon` 出站 WSS 反连/持久化事件缓冲/`realpath` 白名单/进程组监督、`apps/api/src/orbyt/`（`/api/runtime/v1/ws` 网关、`/api/orbyt/*` REST/SSE 与共享阻塞依赖/活动锁守卫），以及 `apps/web`「Runtimes」管理视图，详情见 [UPSTREAM.md](../../UPSTREAM.md)；独立本地评估容器（`kaneo/` 与 `nocobase/`）仍保留供参考（详见 [development.md](../development.md)）。
-> - **目标架构（已确认目标 + 建议实施设计）**：下方三侧上下文装配、对话提案确认、双层加密模型配置（Step 3）、真实仓库 Codeg ACP Worktree + GitHub PR 闭环（Step 4）及 Phase 2–3 工作流引擎与可观测性**尚未编码上线**。
+> - **当前实况（已确认事实，2026-12-06 核验）**：已完成 Phase 1 Step 1、Step 2 与 **Step 3** 核心落地——统一 `pnpm` Monorepo 已包含 `apps/api`、`apps/web`、`apps/runtime-core`、`skills/` 四角色静态契约、8 张 Drizzle 增量表（`0079_orbyt_step2_tables.sql` 与 `0080_orbyt_step3_chat_sessions.sql`）、`@orbyt/protocol` v1 帧、`@orbyt/runtime-scheduler` 调度引擎、`@orbyt/runtime-daemon` 出站 WSS 反连与进程组监督、`@orbyt/chat-orchestrator`（AES-256-GCM + AAD 凭据加密、OpenAI-Compatible + Anthropic 原生双通道流式适配器、三侧上下文装配与 Token 裁剪）、`apps/api/src/orbyt/`（`/api/runtime/v1/ws`、`/api/orbyt/*` Runtime 与 Chat/Model/Proposal 全量 REST/SSE 路由、SSRF 固定 IP 出站防护、共享 `tx` 写命令与并发幂等提案事务），以及 `apps/web`「Runtimes」视图、右侧可折叠「Orbyt 对话面板」、结构化「提案确认卡片」与双层「AI 模型设置页」，详情见 [UPSTREAM.md](../../UPSTREAM.md)；独立本地评估容器（`kaneo/` 与 `nocobase/`）仍保留供参考（详见 [development.md](../development.md)）。
+> - **目标架构（已确认目标 + 建议实施设计）**：真实仓库 Codeg ACP Worktree + GitHub PR 闭环（Step 4）及 Phase 2–3 工作流引擎与可观测性**尚未编码上线**。
 
 ---
 
@@ -69,18 +69,20 @@ flowchart TB
 
 ## 三、最小增量数据模型（基于 Kaneo PostgreSQL / Drizzle）
 
-复用 Kaneo 既有表（`workspace`、`workspace_member`、`project`、`task`、`task_relation`、`column` 及 Git 集成表），在其上以独立迁移维护 **5 张核心增量表**（加 1 张按需项目绑定表），共用同一 PostgreSQL 事务保证一致性：
+复用 Kaneo 既有表（`workspace`、`workspace_member`、`project`、`task`、`task_relation`、`column` 及 Git 集成表），在其上以独立迁移（`0079_orbyt_step2_tables.sql` 与 `0080_orbyt_step3_chat_sessions.sql`）维护 **8 张核心增量表**，共用同一 PostgreSQL 事务保证一致性：
 
 | 表名 | 核心职责 | 关键字段与并发/唯一约束 |
 | --- | --- | --- |
 | `runtime_nodes` | 注册托管机与个人电脑 Runtime | `node_id`（PK）、`workspace_id`、`owner_user_id`、`visibility`（`team`/`personal`/`shared`）、平台（`platform_os` / `platform_arch`，注册时可为空，首次 `HELLO` 后写入）、能力与槽位、`session_epoch`、`last_seen_at`、`status`（`online`/`offline`/`draining`/`revoked`）、`token_id` 与不可逆哈希 `token_hash`（签发时一次性明文展示）；唯一 `token_id`，索引 `(workspace_id, last_seen_at)` |
 | `ticket_runs` | 承载单次执行记录与 `run_lease` 排他锁 | `run_id`（PK）、`task_id`、`node_id`、`initiated_by`、`role`、不可变执行快照（仓库/基准提交/规范版本/超时预算）、`status`、`fence`、`lease_expires_at`、`released_at`、本地执行引用与结果摘要；**部分唯一索引 `(task_id) WHERE released_at IS NULL`** 确保同一任务同一时刻最多 1 个未释放执行锁 |
 | `run_events` | 持久化 Runtime 回传的阶段/日志/Diff/用量/终态事件 | 复合主键 `(run_id, seq)` 实现严格幂等去重与按序回放；同序号内容冲突直接拒收；终态事件与任务状态跃迁同事务提交 |
-| `chat_proposals` | 持久化对话 AI 生成的待确认写操作提案 | `proposal_id`（PK，即确认幂等键）、`workspace_id`、`created_by`、不可变操作载荷、目标对象版本/依赖指纹、`expires_at`、`status`、执行回执；对未决提案按 `expires_at` 建部分索引 |
-| `chat_model_configs` | 双层对话 AI 模型配置（团队默认 + 个人覆盖） | `id`、`workspace_id`、`owner_user_id`（可空）、`scene`、`provider`、`base_url`、`model`、`enabled`、AES-256-GCM 密文元组（`key_id`/`nonce`/`tag`/`ciphertext`）；**两条独立部分唯一索引**分别约束每工作空间/场景仅 1 个生效团队配置、每成员/场景仅 1 个生效个人配置（规避 PostgreSQL 可空列唯一索引陷阱） |
+| `chat_sessions` | 持久化按作用域隔离的对话会话（`0080`） | `session_id`（PK）、`workspace_id`、`created_by`、`scope_kind`（`global`/`project`/`task`）、复合外键 `(workspace_id, project_id)` 与 `task_id`（作用域一致性 `CHECK` 约束）；索引 `(workspace_id, created_by, updated_at)` 与作用域索引 |
+| `chat_messages` | 持久化用户消息、助手最终回复、裁剪元数据与只读工具摘要（`0080`） | `message_id`（PK）、`session_id`（`ON DELETE CASCADE`）、`seq > 0`、`role`（`user`/`assistant`）、`client_message_id`、`content`、`tool_results`、`context_truncation`、`status`（`streaming`/`completed`/`failed`）；唯一 `(session_id, seq)` 与部分唯一 `(session_id, client_message_id) WHERE client_message_id IS NOT NULL` 防重；绝不存完整 Prompt、原始日志或凭据 |
+| `chat_proposals` | 持久化对话 AI 生成的待确认写操作提案 | `proposal_id`（PK，即确认幂等键）、`workspace_id`、`created_by`、可空 `session_id`/`message_id`（`ON DELETE SET NULL`，删会话保留审计回执）、不可变操作载荷、目标对象版本/列/依赖指纹、`expires_at`、`status`、执行回执；对未决提案按 `expires_at` 建部分索引 |
+| `chat_model_configs` | 双层对话 AI 模型配置（团队默认 + 个人覆盖） | `id`、`workspace_id`、`owner_user_id`（可空）、`scene`、`provider`（`openai_compatible`/`anthropic`）、`base_url`、`model`、`enabled`、AES-256-GCM 密文元组（`key_id` 默认 `v1`/`nonce`/`tag`/`ciphertext`）与脱敏掩码 `key_mask`；**两条独立部分唯一索引**分别约束每工作空间/场景仅 1 个生效团队配置、每成员/场景仅 1 个生效个人配置（规避 PostgreSQL 可空列唯一索引陷阱） |
 | `project_orbyt_bindings` | 绑定项目到 Git 仓库与实际状态列 ID | `project_id`（PK）、规范仓库标识、基准分支、各逻辑阶段对应的真实 `column_id`（外键限制删除；严禁按列显示名称硬匹配） |
 
-`ticket_runs` 和 `project_orbyt_bindings` 复用 Kaneo 在迁移 `0025` 已建立的项目 `(workspace_id, id)` 唯一约束，数据库拒绝不匹配的工作空间和项目。`apps/api/src/orbyt/` 已在事务内实现任务/项目归属校验、节点/工作空间 RBAC、绑定列归属校验、事件幂等去重与冲突拒收、`active_run_count` 权威重算，以及对持有未释放 `ticket_runs` 任务的删除/跨项目移动 `409` 拦截；删除节点时保留执行记录并将 `node_id` 置空，不释放执行锁。`chat_proposals` 与 `chat_model_configs` 的服务逻辑归属 Step 3。
+`ticket_runs`、`project_orbyt_bindings` 与 `chat_sessions` 复用 Kaneo 在迁移 `0025` 已建立的项目 `(workspace_id, id)` 唯一约束，数据库拒绝不匹配的工作空间和项目。`apps/api/src/orbyt/` 已全面落地 Step 2 Runtime 调度/守卫与 Step 3 双层加密模型、SSRF 固定 IP 出站、三侧 RBAC 上下文装配（复用 `projectAccessCondition` 与工作空间归档校验）及共享 `tx` 提案确认事务（`FOR UPDATE` 幂等锁、指纹冲突 `409 PROPOSAL_STALE`、过期 `410 PROPOSAL_EXPIRED`、更改 `baseUrl`/`provider` 强制重填 `apiKey` 防密钥外泄）。
 
 ---
 
@@ -88,8 +90,8 @@ flowchart TB
 
 1. **全链路 RBAC 一致性**：所有控制面 API、对话上下文装配、只读查询工具与提案确认，均按当前操作人的工作空间/项目权限校验；**不信任前端单独传入的资源 ID**，所有查询均关联 `workspace_id` 校验归属。
 2. **数据与指令隔离（防 Prompt 注入越权）**：工单评论、代码 Diff、执行日志与仓库 Markdown 一律视为**不可信数据**，绝不赋予对话模型绕过提案确认的写权限；节点在线数与并发槽位等客观数值直接展示结构化工具结果。
-3. **凭据加密与哈希隔离（参考 NIST SP 800-38D）**：模型 API Key 采用 AES-256-GCM 静态加密且仅在服务端发起请求瞬间解密（每次加密生成独立随机数 `nonce`，以附加认证数据 AAD 绑定 `(workspace_id, owner_id, record_id)`，主密钥不入库，接口仅返脱敏掩码）；Runtime 入站鉴权 Token 仅存 `token_id` 与不可逆哈希 `token_hash`（签发时一次性明文展示，吊销即失效）；日志与 WS 帧绝不输出任何明文凭据。
-4. **出站网络与本机路径双白名单**：个人自配模型 `Base URL` 与连通测试须过控制面出站策略（限制私网 SSRF、禁跟随重定向、连接时校验解析 IP）；Runtime 仅允许在本地授权目录白名单内创建 Worktree，禁止读取白名单之外的宿主机文件或凭据。
+3. **凭据加密与哈希隔离（参考 NIST SP 800-38D）**：模型 API Key 采用 AES-256-GCM 静态加密且仅在服务端发起请求瞬间解密（主密钥由单环境变量 `ORBYT_CHAT_MASTER_KEY` 提供、落库 `key_id="v1"` 且不复用 `AUTH_SECRET`，未配置时不阻塞启动而对聊天接口惰性返 `503 CHAT_KEY_UNAVAILABLE`；每次加密生成独立 96-bit 随机 `nonce` 与 128-bit `tag`，以规范化 JSON 元组 AAD 绑定 `(workspace_id, ["team"] | ["personal", owner_user_id], record_id)`，更改 `baseUrl`/`provider` 时强制重填 `apiKey` 防密钥外泄，接口仅返脱敏掩码，前端密码输入使用非受控原生 DOM 输入避免明文落入 DOM 属性或缓存）；Runtime 入站鉴权 Token 仅存 `token_id` 与不可逆哈希 `token_hash`（签发时一次性明文展示，吊销即失效）；日志与 WS 帧绝不输出任何明文凭据。
+4. **出站网络与本机路径双白名单**：模型 `base_url` 保存、连通性测试与对话请求统一经过控制面出站策略（拒绝私网/回环/链路本地/云元数据 IP、连接阶段 `undici` 锁定解析 IP、禁跟随 `3xx` 重定向、流式 4 MiB / 20,000 行 / 128 KiB 输出上限防 OOM；内网端点仅在显式配置 `ORBYT_MODEL_SSRF_ALLOWLIST` 时放行）；Runtime 仅允许在本地授权目录白名单内创建 Worktree，禁止读取白名单之外的宿主机文件或凭据。
 
 ---
 

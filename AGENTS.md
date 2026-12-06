@@ -1,6 +1,6 @@
 # Orbyt AI 协作与仓库指引（AGENTS.md）
 
-本仓库用于构建 **Orbyt**——融合 **Kaneo 控制面（MIT）** 与 **Codeg 无头 AI Runtime（Apache-2.0）** 的 AI 团队协作与研发交付平台。当前已完成 Phase 1 Step 1（`R-01` 已关闭）与 **Step 2（`R-02` 已全量验收关闭、`R-06` 底座落地：6 张 Drizzle 增量表、`0079` 迁移、v1 出站 WSS 协议与 `/api/runtime/v1/ws` 网关、`/api/orbyt/*` REST/SSE 与阻塞依赖/活动锁守卫、`runtime-daemon` 出站反连/持久化事件缓冲/`realpath` 白名单、`apps/web`「Runtimes」管理视图与 `dev:public` 公网试跑入口，均通过实库/WSS 故障注入回归、真实浏览器公网 HTTPS/WSS 5 步手测及双端独立只读异构复审 P0 清零）**，正向 Step 3（双层加密模型配置、三侧上下文与对话提案闭环）演进（`kaneo/` 与 `nocobase/` 仍为独立本地评估与参考容器配置）。
+本仓库用于构建 **Orbyt**——融合 **Kaneo 控制面（MIT）** 与 **Codeg 无头 AI Runtime（Apache-2.0）** 的 AI 团队协作与研发交付平台。当前已完成 Phase 1 **Step 1（`R-01` 已关闭）**、**Step 2（`R-02` 已全量验收关闭、`R-06` 底座落地，且代理头 fail-closed 后端 P1 已收口）** 与 **Step 3（`R-03`、`R-04`、`R-05` 全量实现与自动化实库安全回归验收完成：`0080` 对话持久化迁移、`@orbyt/chat-orchestrator` AES-256-GCM 静态加密与 AAD 绑定、OpenAI-Compatible + Anthropic 原生双通道适配器、出站 SSRF 固定 IP 防护、三侧 RBAC 上下文装配与裁剪、共享 `tx` 写命令与并发幂等提案事务、`/api/orbyt/workspaces/:workspaceId/chat/*` REST/SSE 路由，以及 `apps/web` 右侧可折叠对话面板、提案确认卡片与双层 AI 模型设置页，均通过 5,200 项纯 TS 单测、516 项实库安全回归 `verify:step3-chat` 及双端独立只读异构复审 P0 清零）**，正向 **Step 4（真实仓库 Codeg ACP 编码 Agent 与 GitHub PR 闭环）**演进（`kaneo/` 与 `nocobase/` 仍为独立本地评估与参考容器配置）。
 
 ---
 
@@ -67,10 +67,11 @@ pnpm run typecheck:ts && pnpm run build:ts && pnpm run test:ts
 # 无头 Rust 内核校验与测试
 pnpm run runtime:check && pnpm run runtime:test
 
-# 本地闭环回归、Step 2 实库/WSS 故障注入回归与本机 Runtime 进程树探针（需先按 .env.example 准备 .env 并启动 pnpm dev:deps）
+# 本地闭环回归、Step 2/3 实库与安全故障注入回归及本机 Runtime 进程树探针（需先按 .env.example 准备 .env 并启动 pnpm dev:deps）
 pnpm run verify:kaneo
 pnpm run verify:step2-db
 pnpm run verify:step2-runtime
+pnpm run verify:step3-chat
 pnpm run probe:runtime-core
 ```
 

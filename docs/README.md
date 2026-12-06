@@ -1,5 +1,5 @@
 ---
-verified: 2026-12-05
+verified: 2026-12-06
 ---
 
 # 文档地图
@@ -42,7 +42,7 @@ verified: 2026-12-05
 
 | 方案 | 状态 | 说明 |
 | --- | --- | --- |
-| [Orbyt 融合底座与 Phase 1 实施方案](proposals/2026-12-05-Orbyt融合底座与Phase1实施方案.md) | `accepted` | 基于 7 项已确认 ADR 的 Phase 1 实施路线；Step 1（`R-01`）与 Step 2（`R-02` 及 `R-06` 底座）均已完成全量验收，下一阶段推进 Step 3 |
+| [Orbyt 融合底座与 Phase 1 实施方案](proposals/2026-12-05-Orbyt融合底座与Phase1实施方案.md) | `accepted` | 基于 7 项已确认 ADR 的 Phase 1 实施路线；Step 1（`R-01`）、Step 2（`R-02` 及 `R-06` 底座）与 Step 3（`R-03`–`R-05`）均已完成实现与自动化实库验收，下一阶段推进 Step 4 |
 
 ---
 

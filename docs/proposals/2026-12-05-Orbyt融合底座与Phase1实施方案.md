@@ -5,7 +5,7 @@ date: 2026-12-05
 
 # Orbyt 融合底座与 Phase 1 实施方案
 
-> **方案状态说明**：本方案已获用户授权执行（2026-12-05），基于已确认决策 [ADR 0002](../decisions/0002-采用状态机中枢替代多Agent点对点互聊.md)–[ADR 0007](../decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md) 与 [PRD R-01–R-06](../product/prd.md) 推进。当前 **Step 1（`R-01`）与 Step 2（`R-02` 及 `R-06` 底座）均已完成全量验收并关闭对应条目**（Step 2 已通过实库/WSS 故障注入回归、双端独立只读异构复审 P0 清零及真实浏览器经 `https://orbyt.sneezio.com` 公网 HTTPS/WSS/SSE 全流程手测），下一阶段可直接启动 **Step 3**（注：Step 4 接入真实编码 Agent 后仍须用同等探针实测通过，方可开放无人值守自动重试或改派）。
+> **方案状态说明**：本方案已获用户授权执行（2026-12-05），基于已确认决策 [ADR 0002](../decisions/0002-采用状态机中枢替代多Agent点对点互聊.md)–[ADR 0007](../decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md) 与 [PRD R-01–R-06](../product/prd.md) 推进。当前 **Step 1（`R-01`）、Step 2（`R-02` 及 `R-06` 底座，含跨机代理头 fail-closed 收口）与 Step 3（`R-03`、`R-04`、`R-05`）均已完成实现与自动化实库验收**（Step 3 已通过 5,200 项 TS 单测、`verify:step3-chat` 14 阶段 516 项实库安全回归及双端独立只读异构复审 P0 清零；真实浏览器付费模型手测登记在 [backlog V-03](../backlog.md)），下一阶段可直接启动 **Step 4**（注：Step 4 接入真实编码 Agent 后仍须用同等探针实测通过，方可开放无人值守自动重试或改派）。
 
 ---
 
@@ -29,7 +29,8 @@ date: 2026-12-05
 **就绪度判定**：
 - **Step 1（`R-01`）已全量闭环**：Git 主仓、双底座锁定导入、`packages/*` 与 `skills/` 静态契约、`packages/runtime-daemon` 进程组监督与持久化账本、`apps/runtime-core` 控制环境变量剥离安全补丁、`verify:kaneo` 以及 **macOS + Linux 容器双平台 `probe:runtime-core`** 均已通过实测与独立审阅（详情见 [UPSTREAM.md](../../UPSTREAM.md)）。
 - **Step 2（`R-02`、`R-06` 底座）已完成全量验收并关闭 `R-02`**：6 张 Drizzle 增量表迁移（`0079_orbyt_step2_tables.sql`）、`@orbyt/protocol` v1 帧与 `RESUME_ACK`、`@orbyt/runtime-scheduler` 与 `/api/runtime/v1/ws` + `/api/orbyt/*` 网关/守卫、`@orbyt/runtime-daemon` 出站 WSS 反连/事件缓冲/`realpath` 白名单，以及 `apps/web`「Runtimes」管理视图均已落地，先后通过 `verify:step2-db`、`verify:step2-runtime`、全量 TS/Rust 门禁、双端独立只读异构复审（P0 清零）及真实浏览器经 `https://orbyt.sneezio.com` 公网 HTTPS/WSS/SSE 5 步手测。
-- **下一阶段直接启动 Step 3**：落地 `chat_model_configs` AES-256-GCM 加密与双层模型解析、`packages/chat-orchestrator` 三侧上下文装配与只读工具、`chat_proposals` 提案确认幂等锁，以及右侧对话面板与 AI 模型设置页。
+- **Step 3（`R-03`、`R-04`、`R-05`）已完成实现与自动化实库验收**：落地 `0080_orbyt_step3_chat_sessions.sql`、`@orbyt/chat-orchestrator` AES-256-GCM + AAD 凭据加密（单变量 `ORBYT_CHAT_MASTER_KEY`）与 OpenAI-Compatible + Anthropic 原生双通道适配器、固定解析 IP 且禁重定向 SSRF 出站防护、三侧 RBAC 上下文装配与裁剪、共享 `tx` 写命令与并发幂等提案确认事务、`/api/orbyt/workspaces/:workspaceId/chat/*` REST/SSE 路由，以及 `apps/web` 右侧可折叠对话面板、结构化提案确认卡片与双层 AI 模型设置页（21 份 i18n）；全部 14 阶段 516 项 `verify:step3-chat` 实库安全断言、5,200 项 TS 单测与双端独立只读异构复审 P0 清零均已通过。
+- **下一阶段直接启动 Step 4**：接入真实仓库 Codeg ACP 编码 Agent（Codex / Claude Code）独立 `git worktree` 并发执行、静态 `skills/` 角色契约注入、GitHub 受控推送/PR 闭环与 30 秒硬超时熔断。
 
 ---
 
@@ -61,7 +62,7 @@ date: 2026-12-05
   - 断网 **45 秒**判 `offline`，恢复网络后 **10 秒内**自动重连对账；吊销 Token 后 **5 秒内**断开且拒连；
   - 故障注入测试（双认领竞态、旧会话帧、丢 ACK、控制面/daemon 重启）证明：同一工单绝无第二个 Agent 进程、已提交事件不丢不重、未获退出确认前拒绝改派。
 
-### Step 3：双层模型配置、三侧上下文与对话提案闭环（对应 `R-03`、`R-04`、`R-05`）
+### Step 3：双层模型配置、三侧上下文与对话提案闭环（对应 `R-03`、`R-04`、`R-05`，**已完成实现与自动化实库验收**）
 - **实施内容**（按 [ADR 0007](../decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md) 内置 **OpenAI-Compatible + Anthropic 原生**双通道模型适配器）：
   1. 实现 `chat_model_configs` 加密存储（AES-256-GCM + AAD 绑定）、团队默认与个人自配解析（个人失败显式报错，**不静默扣团队额度**）及出站 SSRF 校验；
   2. 实现 `packages/chat-orchestrator` 三侧上下文装配器（按用户 RBAC 过滤、Token 预算裁剪）与只读查询工具集；
