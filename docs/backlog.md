@@ -26,7 +26,6 @@ verified: 2026-12-06
 | --- | --- | --- | --- |
 | V-01 | `https://kaneo.sneezio.com` 业务注册、建项目、Webhook 与 `/api/mcp` 端到端手测 | 已实测容器健康检查与 HTTPS `200`（2026-12-04）；尚未完成登录注册、看板流转、本机 Codex 连 `/api/mcp` 的完整实测 | [development.md](development.md#二当前验证环境已部署并实测) |
 | V-02 | `https://orbyt.sneezio.com/main/`（NocoBase Studio CE 参考环境）接入本机 Runtime 体验观察 | 已实测 `/main/api/healthz` 返回 `200` 且已开启 `STUDIO_MY_AGENT_ENABLED=true`；尚未完成修改初始密码及挂载本机 Claude Code / Codex 体验 | [development.md](development.md#二当前验证环境已部署并实测) |
-| V-03 | Step 3 真实浏览器接入真实 OpenAI-Compatible / Anthropic 付费模型密钥完成端到端 UI 手测 | 已完成全量自动化实库安全回归（`verify:step3-chat` 14 阶段 516 项断言、5,200 项 TS 单测与双端独立只读异构复审 P0 清零）；尚未在 `pnpm run dev:public` + `https://orbyt.sneezio.com` 真实浏览器填入真实外部模型 API Key 跑完对话拆单与提案确认手测 | [development.md](development.md#step-3-双层加密模型三侧上下文与对话提案安全回归) |
 
 ---
 

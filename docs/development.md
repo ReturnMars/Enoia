@@ -103,7 +103,8 @@ pnpm run verify:step3-chat
 
 2026-12-06 实测：
 - 纯 TS 门禁（`pnpm run typecheck:ts && pnpm run build:ts && pnpm run test:ts`）退出码 `0`（5,200 项单测 + 8 项 MCP 边界检查，含 `@orbyt/chat-orchestrator` 41 项、`apps/api` 2,089 项、`apps/web` 2,195 项）；Rust 无头内核（`runtime:check` / `runtime:test` 25 项）、`verify:kaneo`、`verify:step2-db`、`verify:step2-runtime`（隔离临时库复验）与 `scripts/dev-public.test.mjs` 均退出 `0`；
-- `pnpm run verify:step3-chat` 在真实 `orbyt-dev-postgres`（已应用 `0080_orbyt_step3_chat_sessions.sql`）与本地模拟 OpenAI-Compatible / Anthropic SSE 服务下通过 **14 阶段 516 项断言**并自动清理全部测试数据：团队加密存储与日志零明文、个人双通道覆盖且失败时团队调用 `0` 次、他人个人模型跨成员访问 `403`、更改 `baseUrl`/`provider` 未重填 `apiKey` 拒签 `400`、公网 SSRF 与重定向拦截 `422`、受限项目与私有 Runtime 隔离、三级作用域与 Token 裁剪事件、拆 3 子任务确认前 `0` 写入及并发双点确认恰好 3 任务 + 2 依赖且同回执、改单后旧提案 `409 PROPOSAL_STALE`、超 15 分钟过期 `410 PROPOSAL_EXPIRED`、流转与建单 `409 DEPENDENCY_BLOCKED` 及活动运行锁拦截、派发入队并发幂等与未启动释放、删会话级联删消息但保留提案审计回执，以及缺主密钥惰性 `503 CHAT_KEY_UNAVAILABLE`。
+- `pnpm run verify:step3-chat` 在真实 `orbyt-dev-postgres`（已应用 `0080_orbyt_step3_chat_sessions.sql`）与本地模拟 OpenAI-Compatible / Anthropic SSE 服务下通过 **14 阶段 516 项断言**并自动清理全部测试数据：团队加密存储与日志零明文、个人双通道覆盖且失败时团队调用 `0` 次、他人个人模型跨成员访问 `403`、更改 `baseUrl`/`provider` 未重填 `apiKey` 拒签 `400`、公网 SSRF 与重定向拦截 `422`、受限项目与私有 Runtime 隔离、三级作用域与 Token 裁剪事件、拆 3 子任务确认前 `0` 写入及并发双点确认恰好 3 任务 + 2 依赖且同回执、改单后旧提案 `409 PROPOSAL_STALE`、超 15 分钟过期 `410 PROPOSAL_EXPIRED`、流转与建单 `409 DEPENDENCY_BLOCKED` 及活动运行锁拦截、派发入队并发幂等与未启动释放、删会话级联删消息但保留提案审计回执，以及缺主密钥惰性 `503 CHAT_KEY_UNAVAILABLE`；
+- 公网真实浏览器手测（`pnpm run dev:public` + `https://orbyt.sneezio.com`，接入真实 OpenAI-Compatible 个人模型；如本机代理开启 TUN Fake-IP 需在 `.env` 配置 `ORBYT_MODEL_SSRF_ALLOWLIST=198.18.0.0/15` 或显式模型域名）：完成个人加密模型配置保存、三侧上下文自动装配（准确读出控制面任务与执行面节点状态）、`query_tasks` 只读工具调用、`propose_create_tasks` 结构化提案卡片确认（一次性生成 3 条子任务与 2 条串行 `blocks` 依赖）、看板实时从 5 条刷新至 8 条及回执任务页直达链接验收（`V-03` 已关闭）。
 
 ### Orbyt 公网试跑（手动切换）
 
