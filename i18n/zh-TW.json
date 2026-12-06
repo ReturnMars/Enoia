@@ -2878,6 +2878,123 @@
 			"secretHint": "Leave the secret blank to keep the current secret. Use the same secret in Tangled.",
 			"webhookUrl": "Webhook URL",
 			"repositoryDidHint": "Disconnect and reconnect Tangled to change the repository DID."
+		},
+		"aiModels": {
+			"workspace": {
+				"title": "AI 模型",
+				"pageTitle": "AI 模型",
+				"subtitle": "為工作空間 {{name}} 設定團隊預設 AI 模型。",
+				"sectionTitle": "工作空間預設模型",
+				"sectionDescription": "當成員未啟用個人覆寫模型時，Orbyt 對話將使用此處的共用設定。",
+				"emptyTitle": "尚未設定工作空間 AI 模型",
+				"emptyDescription": "新增 OpenAI 相容或 Anthropic 原生模型，供工作空間成員使用 Orbyt 對話。"
+			},
+			"personal": {
+				"title": "我的 AI 模型",
+				"pageTitle": "我的 AI 模型",
+				"subtitle": "在目前工作空間中使用你自己的加密 API Key，不會向其他成員公開。",
+				"activeWorkspaceLabel": "目前生效工作空間：",
+				"sectionTitle": "個人模型覆寫設定",
+				"sectionDescription": "僅你在目前工作空間內可見與使用。",
+				"emptyTitle": "尚未設定個人 AI 模型",
+				"emptyDescription": "新增你自己的 API Key，即可覆寫目前工作空間的預設模型。"
+			},
+			"effectiveSummary": {
+				"personal": "目前生效：個人模型 · {{model}}",
+				"team": "目前生效：團隊預設 · {{model}}",
+				"none": "目前未設定預設模型"
+			},
+			"priorityRule": {
+				"title": "模型優先順序與隔離規則",
+				"description": "個人已啟用設定 > 工作空間預設設定；個人設定失敗時直接報錯，絕不靜默回退團隊額度。"
+			},
+			"readOnlyNotice": {
+				"title": "唯讀檢視",
+				"description": "僅工作空間管理員或擁有者可新增、編輯、測試或刪除工作空間預設模型。你仍可在「我的 AI 模型」中設定個人覆寫。"
+			},
+			"noWorkspace": {
+				"title": "未選取工作空間",
+				"description": "請先選取或建立工作空間，再設定 AI 模型。"
+			},
+			"scopeSwitcher": {
+				"ariaLabel": "切換 AI 模型作用範圍"
+			},
+			"providers": {
+				"openaiCompatible": "OpenAI 相容協定",
+				"openaiCompatibleHint": "OpenAI、OpenRouter、DeepSeek、Groq、vLLM 等",
+				"anthropic": "Anthropic 原生協定",
+				"anthropicHint": "Claude Messages API"
+			},
+			"badges": {
+				"effective": "目前生效",
+				"disabled": "已停用"
+			},
+			"actions": {
+				"add": "新增模型",
+				"test": "測試連線",
+				"retry": "重試",
+				"confirmDelete": "刪除模型",
+				"toggleEnabledAria": "切換 {{model}} 啟用狀態",
+				"editAria": "編輯 {{model}}",
+				"deleteAria": "刪除 {{model}}"
+			},
+			"testResult": {
+				"success": "連線測試成功（{{latencyMs}} ms）"
+			},
+			"form": {
+				"createTeamTitle": "新增工作空間 AI 模型",
+				"createPersonalTitle": "新增個人 AI 模型",
+				"editTitle": "編輯 AI 模型",
+				"teamDescription": "API Key 使用 AES-256-GCM 加密儲存，介面回應永不回傳明文。",
+				"personalDescription": "加密保存的個人金鑰將在目前工作空間內優先於團隊預設設定。",
+				"providerLabel": "協定類型",
+				"baseUrlLabel": "Base URL",
+				"baseUrlRequired": "請輸入 Base URL。",
+				"baseUrlInvalid": "請輸入有效的 http:// 或 https:// 位址。",
+				"modelLabel": "模型名稱",
+				"modelRequired": "請輸入模型名稱。",
+				"sceneLabel": "場景識別",
+				"sceneTooLong": "場景名稱不得超過 100 個字元。",
+				"apiKeyLabel": "API Key",
+				"apiKeyCreatePlaceholder": "sk-...",
+				"apiKeyEditPlaceholder": "留空以保留已儲存的金鑰",
+				"apiKeyEndpointChangePlaceholder": "變更協定或 Base URL 時須重新填寫",
+				"apiKeyCreateHint": "金鑰於伺服器端加密儲存，絕不回傳明文或寫入瀏覽器本地儲存。",
+				"apiKeyEditHint": "留空則保留目前加密儲存的 API Key 不變。",
+				"apiKeyEndpointChangeHint": "變更協定類型或 Base URL 時必須重新輸入 API Key，以防原金鑰被傳送至不同的端點位址。",
+				"apiKeyRequired": "請輸入 API Key。",
+				"apiKeyEndpointChangeRequired": "變更協定類型或 Base URL 時必須重新輸入 API Key，以防原金鑰被傳送至不同的端點位址。",
+				"apiKeyInvalid": "API Key 必須為不含空白的可見 ASCII 字元。",
+				"enabledLabel": "為此場景啟用",
+				"enabledHint": "啟用後將自動停用相同範圍與相同場景下的其他設定。",
+				"saveModel": "儲存模型",
+				"saveChanges": "儲存變更"
+			},
+			"deleteDialog": {
+				"title": "刪除此 AI 模型設定？",
+				"description": "將永久刪除「{{model}}」及其加密儲存的 API Key。"
+			},
+			"errors": {
+				"masterKeyTitle": "伺服器模型主金鑰未就緒",
+				"masterKeyDescription": "伺服器尚未設定 ORBYT_CHAT_MASTER_KEY，暫時無法加解密 API Key，請聯繫管理員設定。",
+				"loadFailed": "載入 AI 模型設定失敗。",
+				"workspaceLoadTitle": "載入目前工作空間失敗",
+				"workspaceLoadDescription": "無法取得工作空間上下文，請重試後再設定 AI 模型。",
+				"roleCheckTitle": "驗證工作空間權限失敗",
+				"roleCheckDescription": "無法確認你是否具備工作空間預設模型編輯權限，請重試。"
+			},
+			"securityNote": "API Key 於伺服器端使用 AES-256-GCM 加密儲存，API 僅回傳遮罩；明文金鑰絕不寫入瀏覽器儲存空間。",
+			"toasts": {
+				"created": "已儲存模型「{{model}}」",
+				"updated": "已更新模型「{{model}}」",
+				"deleted": "已刪除「{{model}}」",
+				"enabled": "已啟用「{{model}}」",
+				"disabled": "已停用「{{model}}」",
+				"saveFailed": "儲存模型設定失敗。",
+				"toggleFailed": "更新模型啟用狀態失敗。",
+				"testFailed": "連線測試失敗。",
+				"deleteFailed": "刪除模型設定失敗。"
+			}
 		}
 	},
 	"navigation": {
@@ -4181,6 +4298,196 @@
 				"revoked": "已撤銷「{{name}}」的執行節點權杖",
 				"revokeFailed": "撤銷執行節點權杖失敗",
 				"forbiddenManage": "您沒有權限管理此執行節點。"
+			}
+		},
+		"chat": {
+			"title": "Orbyt 對話",
+			"dock": {
+				"openAria": "開啟 Orbyt 對話面板",
+				"regionLabel": "Orbyt 對話面板"
+			},
+			"scope": {
+				"global": "工作空間",
+				"project": "專案",
+				"task": "任務",
+				"mismatchNotice": "目前檢視 {{sessionScope}} 對話（頁面為{{pageScope}}）",
+				"switchToCurrent": "切回{{scope}}"
+			},
+			"modelSource": {
+				"personal": "個人模型",
+				"team": "團隊預設",
+				"notConfigured": "未設定 AI 模型",
+				"loadError": "模型設定載入失敗"
+			},
+			"sessions": {
+				"switcherAria": "切換對話工作階段",
+				"newSessionLabel": "新對話",
+				"newChat": "在目前上下文建立新對話",
+				"empty": "尚無對話工作階段。",
+				"currentScopeGroup": "目前上下文",
+				"otherScopesGroup": "其他上下文",
+				"untitled": "未命名對話",
+				"deleteAria": "刪除工作階段"
+			},
+			"empty": {
+				"title": "Orbyt · {{scope}}",
+				"globalHint": "跨專案查詢進度、檢查 Runtime 節點即時容量，或草擬結構化任務提案。",
+				"projectHint": "拆解具相依關係的任務、排查阻塞項，或檢視目前專案的 Runtime 可用狀態。",
+				"taskHint": "拆分子任務、分析阻塞原因、流轉任務狀態，或為此任務發起 Runtime 執行提案。"
+			},
+			"unconfigured": {
+				"title": "設定 AI 模型後開始對話",
+				"description": "你可以設定個人 API Key，或請工作空間管理員設定團隊預設模型。",
+				"personalCta": "設定個人 AI 模型",
+				"teamCta": "設定工作空間模型"
+			},
+			"composer": {
+				"ariaLabel": "向 Orbyt 傳送訊息",
+				"placeholder": "讓 Orbyt 查詢任務、檢查 Runtime 狀態或產生變更提案...",
+				"unconfiguredPlaceholder": "請先於設定中配置 AI 模型...",
+				"proposalSafetyHint": "所有寫入與派發均須由你明確確認提案。",
+				"shortcutHint": "Enter 傳送 · Shift+Enter 換行"
+			},
+			"actions": {
+				"send": "傳送訊息",
+				"stop": "停止產生",
+				"retry": "重試",
+				"reconnectReplay": "重連並重播",
+				"loadMore": "載入更多訊息",
+				"modelSettings": "模型設定",
+				"closePanel": "收合 Orbyt 對話面板"
+			},
+			"streaming": {
+				"thinking": "正在思考...",
+				"generating": "正在串流輸出...",
+				"disconnected": "回應完成前連線中斷。點擊重連重播即可拉取完整結果，不會重複傳送訊息。",
+				"interruptedOrPending": "面板關閉時此回覆仍在產生中，點擊重連重播以拉取結果。"
+			},
+			"truncation": {
+				"notice": "上下文過長，已依優先順序摺疊部分歷史內容",
+				"budgetSummary": "估算 {{estimated}} tokens（預算上限 {{budget}}）。",
+				"keptCount": "保留 {{kept}} / {{total}}"
+			},
+			"tools": {
+				"runtimeStatusTitle": "Runtime 節點即時狀態",
+				"onlineSummary": "{{online}}/{{total}} 線上",
+				"freeSlotsSummary": "{{count}} 可用槽位",
+				"noRuntimes": "目前工作空間尚未註冊 Runtime 節點。",
+				"noAgents": "未回報 Agent",
+				"lastSeenLabel": "最近心跳：{{time}}",
+				"queryTasksTitle": "已查詢 {{count}} 筆任務",
+				"blockedCount": "{{count}} 筆阻塞",
+				"blockedBadge": "已阻塞",
+				"noTasks": "找不到相符的任務。",
+				"listProjectsTitle": "已列出 {{count}} 個專案",
+				"noProjects": "目前工作空間尚無可見專案。",
+				"noDiffSummary": "該次執行尚未記錄程式碼差異摘要。"
+			},
+			"personalError": {
+				"title": "個人模型呼叫失敗，未回退團隊額度",
+				"noFallbackBody": "你啟用的個人 AI 模型呼叫失敗，Orbyt 嚴格遵循隔離規則，未靜默回退至工作空間團隊額度。",
+				"manageLink": "檢查或停用個人模型"
+			},
+			"proposal": {
+				"types": {
+					"createTasks": "建立 {{count}} 筆任務",
+					"transitionTask": "更新 / 流轉任務狀態",
+					"dispatchRun": "派發 Runtime 執行"
+				},
+				"status": {
+					"pendingCountdown": "待確認 · {{time}}",
+					"executed": "已執行",
+					"cancelled": "已取消",
+					"expired": "已過期",
+					"conflict": "狀態已變更"
+				},
+				"fields": {
+					"targetProject": "目標專案",
+					"targetProjectResolving": "解析專案中…",
+					"targetProjectUnavailable": "目標專案：暫不可用（確認時由伺服器端驗證）",
+					"task": "目標任務",
+					"targetStatus": "目標狀態",
+					"targetColumn": "目標欄",
+					"columnShort": "欄:{{columnId}}",
+					"statusValue": "狀態：{{status}}",
+					"columnResolved": "目標欄：{{columnName}}（{{slug}}）",
+					"targetColumnResolving": "目標欄：解析中…",
+					"targetColumnUnresolvedByStatus": "目標欄：未解析（確認時依狀態匹配）",
+					"columnIdUnavailable": "欄 ID：{{columnId}}（欄名暫不可用）",
+					"defaultStatus": "狀態：{{status}}（預設）",
+					"defaultStatusWithColumn": "狀態：{{status}}（{{columnName}}，預設）",
+					"effectiveStatusFromColumn": "狀態：{{status}}（{{columnName}}）",
+					"statusFromColumnPending": "狀態將依目標欄解析",
+					"title": "標題",
+					"priority": "優先順序",
+					"description": "說明",
+					"clearDescription": "清空說明",
+					"runtimeNode": "Runtime 節點",
+					"role": "執行角色",
+					"agent": "執行 Agent",
+					"timeout": "逾時時間"
+				},
+				"relations": {
+					"blockedBy": "前置相依",
+					"subtaskOf": "子任務歸屬",
+					"autoSubtaskNotice": "建立的任務將自動掛載為 {{taskId}} 的子任務。"
+				},
+				"actions": {
+					"confirm": "確認執行",
+					"cancel": "取消"
+				},
+				"receipt": {
+					"createdTasks": "已建立 {{count}} 筆任務",
+					"relationsLinked": "已關聯 {{count}} 條相依",
+					"openTask": "檢視任務",
+					"openRuntimes": "檢視 Runtimes",
+					"queuedBadge": "已排隊"
+				},
+				"confirmFailed": "確認執行提案失敗。",
+				"cancelFailed": "取消提案失敗。"
+			},
+			"deleteDialog": {
+				"title": "刪除此對話工作階段？",
+				"description": "將移除此工作階段的訊息歷史，但已提交或已執行的提案回執與稽核紀錄仍會保留。",
+				"confirm": "刪除工作階段"
+			},
+			"toasts": {
+				"sessionDeleted": "已刪除工作階段",
+				"createSessionFailed": "建立對話工作階段失敗。",
+				"deleteSessionFailed": "刪除工作階段失敗。",
+				"loadMessagesFailed": "載入更多訊息失敗。"
+			},
+			"errors": {
+				"modelConfigLoadTitle": "載入 AI 模型設定失敗",
+				"sessionsLoadTitle": "載入對話工作階段失敗",
+				"messagesLoadTitle": "載入對話訊息失敗",
+				"forbidden": "你沒有權限執行此操作。",
+				"workspaceArchived": "此工作空間已封存，處於唯讀狀態。",
+				"modelNotConfigured": "目前工作空間尚未設定可用的 AI 模型。",
+				"modelDestinationForbidden": "模型端點位址遭出站安全原則攔截（禁止存取內網/私網位址或非法重新導向）。",
+				"modelProviderError": "模型服務回傳錯誤，請檢查 Base URL、模型名稱與 API Key。",
+				"modelTimeout": "模型請求逾時，請稍後重試。",
+				"chatKeyUnavailable": "伺服器端模型主金鑰未就緒，請聯繫管理員設定 ORBYT_CHAT_MASTER_KEY。",
+				"personalModelError": "個人模型呼叫失敗，且未靜默回退團隊額度。",
+				"chatAborted": "已停止本次回覆產生。",
+				"chatContextBudget": "對話超出模型上下文預算，請建立新對話或精簡輸入。",
+				"chatTurnFailed": "本輪對話執行失敗，請重試。",
+				"toolInputInvalid": "模型產生的工具參數無效。",
+				"toolLoopLimit": "本輪工具呼叫次數已達上限。",
+				"proposalStale": "自提案產生以來任務或看板已發生變更，請讓助手重新產生最新提案。",
+				"proposalExpired": "此提案已過期，請讓助手重新產生。",
+				"proposalNotPending": "此提案目前已不處於待確認狀態。",
+				"dependencyBlocked": "存在未完成的前置阻塞任務，暫無法執行。",
+				"dependencyBlockedCount": "存在 {{count}} 筆未完成的前置阻塞任務。",
+				"taskLocked": "此任務目前已有活動中的 Runtime 執行鎖。",
+				"nodeOffline": "目標 Runtime 節點目前離線。",
+				"nodeDraining": "目標 Runtime 節點正在排水，暫停接收新任務。",
+				"nodeRevoked": "目標 Runtime 節點權杖已被撤銷。",
+				"offerRejected": "Runtime 節點拒絕了本次派發（並行已滿或不支援該 Agent）。",
+				"offerTimeout": "等待 Runtime 節點確認派發逾時。",
+				"invalidState": "目前狀態下無法套用此操作。",
+				"badRequest": "請求參數無效，請檢查後重試。",
+				"generic": "操作失敗，請稍後重試。"
 			}
 		}
 	},

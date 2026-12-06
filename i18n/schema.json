@@ -12491,6 +12491,489 @@
 						"errors",
 						"save"
 					]
+				},
+				"aiModels": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"workspace": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"pageTitle": {
+									"type": "string"
+								},
+								"subtitle": {
+									"type": "string"
+								},
+								"sectionTitle": {
+									"type": "string"
+								},
+								"sectionDescription": {
+									"type": "string"
+								},
+								"emptyTitle": {
+									"type": "string"
+								},
+								"emptyDescription": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"title",
+								"pageTitle",
+								"subtitle",
+								"sectionTitle",
+								"sectionDescription",
+								"emptyTitle",
+								"emptyDescription"
+							]
+						},
+						"personal": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"pageTitle": {
+									"type": "string"
+								},
+								"subtitle": {
+									"type": "string"
+								},
+								"activeWorkspaceLabel": {
+									"type": "string"
+								},
+								"sectionTitle": {
+									"type": "string"
+								},
+								"sectionDescription": {
+									"type": "string"
+								},
+								"emptyTitle": {
+									"type": "string"
+								},
+								"emptyDescription": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"title",
+								"pageTitle",
+								"subtitle",
+								"activeWorkspaceLabel",
+								"sectionTitle",
+								"sectionDescription",
+								"emptyTitle",
+								"emptyDescription"
+							]
+						},
+						"effectiveSummary": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"personal": {
+									"type": "string"
+								},
+								"team": {
+									"type": "string"
+								},
+								"none": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"personal",
+								"team",
+								"none"
+							]
+						},
+						"priorityRule": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"description": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"title",
+								"description"
+							]
+						},
+						"readOnlyNotice": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"description": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"title",
+								"description"
+							]
+						},
+						"noWorkspace": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"description": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"title",
+								"description"
+							]
+						},
+						"scopeSwitcher": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"ariaLabel": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"ariaLabel"
+							]
+						},
+						"providers": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"openaiCompatible": {
+									"type": "string"
+								},
+								"openaiCompatibleHint": {
+									"type": "string"
+								},
+								"anthropic": {
+									"type": "string"
+								},
+								"anthropicHint": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"openaiCompatible",
+								"openaiCompatibleHint",
+								"anthropic",
+								"anthropicHint"
+							]
+						},
+						"badges": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"effective": {
+									"type": "string"
+								},
+								"disabled": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"effective",
+								"disabled"
+							]
+						},
+						"actions": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"add": {
+									"type": "string"
+								},
+								"test": {
+									"type": "string"
+								},
+								"retry": {
+									"type": "string"
+								},
+								"confirmDelete": {
+									"type": "string"
+								},
+								"toggleEnabledAria": {
+									"type": "string"
+								},
+								"editAria": {
+									"type": "string"
+								},
+								"deleteAria": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"add",
+								"test",
+								"retry",
+								"confirmDelete",
+								"toggleEnabledAria",
+								"editAria",
+								"deleteAria"
+							]
+						},
+						"testResult": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"success": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"success"
+							]
+						},
+						"form": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"createTeamTitle": {
+									"type": "string"
+								},
+								"createPersonalTitle": {
+									"type": "string"
+								},
+								"editTitle": {
+									"type": "string"
+								},
+								"teamDescription": {
+									"type": "string"
+								},
+								"personalDescription": {
+									"type": "string"
+								},
+								"providerLabel": {
+									"type": "string"
+								},
+								"baseUrlLabel": {
+									"type": "string"
+								},
+								"baseUrlRequired": {
+									"type": "string"
+								},
+								"baseUrlInvalid": {
+									"type": "string"
+								},
+								"modelLabel": {
+									"type": "string"
+								},
+								"modelRequired": {
+									"type": "string"
+								},
+								"sceneLabel": {
+									"type": "string"
+								},
+								"sceneTooLong": {
+									"type": "string"
+								},
+								"apiKeyLabel": {
+									"type": "string"
+								},
+								"apiKeyCreatePlaceholder": {
+									"type": "string"
+								},
+								"apiKeyEditPlaceholder": {
+									"type": "string"
+								},
+								"apiKeyEndpointChangePlaceholder": {
+									"type": "string"
+								},
+								"apiKeyCreateHint": {
+									"type": "string"
+								},
+								"apiKeyEditHint": {
+									"type": "string"
+								},
+								"apiKeyEndpointChangeHint": {
+									"type": "string"
+								},
+								"apiKeyRequired": {
+									"type": "string"
+								},
+								"apiKeyEndpointChangeRequired": {
+									"type": "string"
+								},
+								"apiKeyInvalid": {
+									"type": "string"
+								},
+								"enabledLabel": {
+									"type": "string"
+								},
+								"enabledHint": {
+									"type": "string"
+								},
+								"saveModel": {
+									"type": "string"
+								},
+								"saveChanges": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"createTeamTitle",
+								"createPersonalTitle",
+								"editTitle",
+								"teamDescription",
+								"personalDescription",
+								"providerLabel",
+								"baseUrlLabel",
+								"baseUrlRequired",
+								"baseUrlInvalid",
+								"modelLabel",
+								"modelRequired",
+								"sceneLabel",
+								"sceneTooLong",
+								"apiKeyLabel",
+								"apiKeyCreatePlaceholder",
+								"apiKeyEditPlaceholder",
+								"apiKeyEndpointChangePlaceholder",
+								"apiKeyCreateHint",
+								"apiKeyEditHint",
+								"apiKeyEndpointChangeHint",
+								"apiKeyRequired",
+								"apiKeyEndpointChangeRequired",
+								"apiKeyInvalid",
+								"enabledLabel",
+								"enabledHint",
+								"saveModel",
+								"saveChanges"
+							]
+						},
+						"deleteDialog": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"description": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"title",
+								"description"
+							]
+						},
+						"errors": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"masterKeyTitle": {
+									"type": "string"
+								},
+								"masterKeyDescription": {
+									"type": "string"
+								},
+								"loadFailed": {
+									"type": "string"
+								},
+								"workspaceLoadTitle": {
+									"type": "string"
+								},
+								"workspaceLoadDescription": {
+									"type": "string"
+								},
+								"roleCheckTitle": {
+									"type": "string"
+								},
+								"roleCheckDescription": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"masterKeyTitle",
+								"masterKeyDescription",
+								"loadFailed",
+								"workspaceLoadTitle",
+								"workspaceLoadDescription",
+								"roleCheckTitle",
+								"roleCheckDescription"
+							]
+						},
+						"securityNote": {
+							"type": "string"
+						},
+						"toasts": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"created": {
+									"type": "string"
+								},
+								"updated": {
+									"type": "string"
+								},
+								"deleted": {
+									"type": "string"
+								},
+								"enabled": {
+									"type": "string"
+								},
+								"disabled": {
+									"type": "string"
+								},
+								"saveFailed": {
+									"type": "string"
+								},
+								"toggleFailed": {
+									"type": "string"
+								},
+								"testFailed": {
+									"type": "string"
+								},
+								"deleteFailed": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"created",
+								"updated",
+								"deleted",
+								"enabled",
+								"disabled",
+								"saveFailed",
+								"toggleFailed",
+								"testFailed",
+								"deleteFailed"
+							]
+						}
+					},
+					"required": [
+						"workspace",
+						"personal",
+						"effectiveSummary",
+						"priorityRule",
+						"readOnlyNotice",
+						"noWorkspace",
+						"scopeSwitcher",
+						"providers",
+						"badges",
+						"actions",
+						"testResult",
+						"form",
+						"deleteDialog",
+						"errors",
+						"securityNote",
+						"toasts"
+					]
 				}
 			},
 			"required": [
@@ -12552,7 +13035,8 @@
 				"adminOverview",
 				"adminRoles",
 				"adminSettings",
-				"adminWebhooks"
+				"adminWebhooks",
+				"aiModels"
 			]
 		},
 		"navigation": {
@@ -18493,6 +18977,788 @@
 						"revokeDialog",
 						"toasts"
 					]
+				},
+				"chat": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"title": {
+							"type": "string"
+						},
+						"dock": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"openAria": {
+									"type": "string"
+								},
+								"regionLabel": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"openAria",
+								"regionLabel"
+							]
+						},
+						"scope": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"global": {
+									"type": "string"
+								},
+								"project": {
+									"type": "string"
+								},
+								"task": {
+									"type": "string"
+								},
+								"mismatchNotice": {
+									"type": "string"
+								},
+								"switchToCurrent": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"global",
+								"project",
+								"task",
+								"mismatchNotice",
+								"switchToCurrent"
+							]
+						},
+						"modelSource": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"personal": {
+									"type": "string"
+								},
+								"team": {
+									"type": "string"
+								},
+								"notConfigured": {
+									"type": "string"
+								},
+								"loadError": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"personal",
+								"team",
+								"notConfigured",
+								"loadError"
+							]
+						},
+						"sessions": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"switcherAria": {
+									"type": "string"
+								},
+								"newSessionLabel": {
+									"type": "string"
+								},
+								"newChat": {
+									"type": "string"
+								},
+								"empty": {
+									"type": "string"
+								},
+								"currentScopeGroup": {
+									"type": "string"
+								},
+								"otherScopesGroup": {
+									"type": "string"
+								},
+								"untitled": {
+									"type": "string"
+								},
+								"deleteAria": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"switcherAria",
+								"newSessionLabel",
+								"newChat",
+								"empty",
+								"currentScopeGroup",
+								"otherScopesGroup",
+								"untitled",
+								"deleteAria"
+							]
+						},
+						"empty": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"globalHint": {
+									"type": "string"
+								},
+								"projectHint": {
+									"type": "string"
+								},
+								"taskHint": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"title",
+								"globalHint",
+								"projectHint",
+								"taskHint"
+							]
+						},
+						"unconfigured": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"description": {
+									"type": "string"
+								},
+								"personalCta": {
+									"type": "string"
+								},
+								"teamCta": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"title",
+								"description",
+								"personalCta",
+								"teamCta"
+							]
+						},
+						"composer": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"ariaLabel": {
+									"type": "string"
+								},
+								"placeholder": {
+									"type": "string"
+								},
+								"unconfiguredPlaceholder": {
+									"type": "string"
+								},
+								"proposalSafetyHint": {
+									"type": "string"
+								},
+								"shortcutHint": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"ariaLabel",
+								"placeholder",
+								"unconfiguredPlaceholder",
+								"proposalSafetyHint",
+								"shortcutHint"
+							]
+						},
+						"actions": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"send": {
+									"type": "string"
+								},
+								"stop": {
+									"type": "string"
+								},
+								"retry": {
+									"type": "string"
+								},
+								"reconnectReplay": {
+									"type": "string"
+								},
+								"loadMore": {
+									"type": "string"
+								},
+								"modelSettings": {
+									"type": "string"
+								},
+								"closePanel": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"send",
+								"stop",
+								"retry",
+								"reconnectReplay",
+								"loadMore",
+								"modelSettings",
+								"closePanel"
+							]
+						},
+						"streaming": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"thinking": {
+									"type": "string"
+								},
+								"generating": {
+									"type": "string"
+								},
+								"disconnected": {
+									"type": "string"
+								},
+								"interruptedOrPending": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"thinking",
+								"generating",
+								"disconnected",
+								"interruptedOrPending"
+							]
+						},
+						"truncation": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"notice": {
+									"type": "string"
+								},
+								"budgetSummary": {
+									"type": "string"
+								},
+								"keptCount": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"notice",
+								"budgetSummary",
+								"keptCount"
+							]
+						},
+						"tools": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"runtimeStatusTitle": {
+									"type": "string"
+								},
+								"onlineSummary": {
+									"type": "string"
+								},
+								"freeSlotsSummary": {
+									"type": "string"
+								},
+								"noRuntimes": {
+									"type": "string"
+								},
+								"noAgents": {
+									"type": "string"
+								},
+								"lastSeenLabel": {
+									"type": "string"
+								},
+								"queryTasksTitle": {
+									"type": "string"
+								},
+								"blockedCount": {
+									"type": "string"
+								},
+								"blockedBadge": {
+									"type": "string"
+								},
+								"noTasks": {
+									"type": "string"
+								},
+								"listProjectsTitle": {
+									"type": "string"
+								},
+								"noProjects": {
+									"type": "string"
+								},
+								"noDiffSummary": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"runtimeStatusTitle",
+								"onlineSummary",
+								"freeSlotsSummary",
+								"noRuntimes",
+								"noAgents",
+								"lastSeenLabel",
+								"queryTasksTitle",
+								"blockedCount",
+								"blockedBadge",
+								"noTasks",
+								"listProjectsTitle",
+								"noProjects",
+								"noDiffSummary"
+							]
+						},
+						"personalError": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"noFallbackBody": {
+									"type": "string"
+								},
+								"manageLink": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"title",
+								"noFallbackBody",
+								"manageLink"
+							]
+						},
+						"proposal": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"types": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"createTasks": {
+											"type": "string"
+										},
+										"transitionTask": {
+											"type": "string"
+										},
+										"dispatchRun": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"createTasks",
+										"transitionTask",
+										"dispatchRun"
+									]
+								},
+								"status": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"pendingCountdown": {
+											"type": "string"
+										},
+										"executed": {
+											"type": "string"
+										},
+										"cancelled": {
+											"type": "string"
+										},
+										"expired": {
+											"type": "string"
+										},
+										"conflict": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"pendingCountdown",
+										"executed",
+										"cancelled",
+										"expired",
+										"conflict"
+									]
+								},
+								"fields": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"targetProject": {
+											"type": "string"
+										},
+										"targetProjectResolving": {
+											"type": "string"
+										},
+										"targetProjectUnavailable": {
+											"type": "string"
+										},
+										"task": {
+											"type": "string"
+										},
+										"targetStatus": {
+											"type": "string"
+										},
+										"targetColumn": {
+											"type": "string"
+										},
+										"columnShort": {
+											"type": "string"
+										},
+										"statusValue": {
+											"type": "string"
+										},
+										"columnResolved": {
+											"type": "string"
+										},
+										"targetColumnResolving": {
+											"type": "string"
+										},
+										"targetColumnUnresolvedByStatus": {
+											"type": "string"
+										},
+										"columnIdUnavailable": {
+											"type": "string"
+										},
+										"defaultStatus": {
+											"type": "string"
+										},
+										"defaultStatusWithColumn": {
+											"type": "string"
+										},
+										"effectiveStatusFromColumn": {
+											"type": "string"
+										},
+										"statusFromColumnPending": {
+											"type": "string"
+										},
+										"title": {
+											"type": "string"
+										},
+										"priority": {
+											"type": "string"
+										},
+										"description": {
+											"type": "string"
+										},
+										"clearDescription": {
+											"type": "string"
+										},
+										"runtimeNode": {
+											"type": "string"
+										},
+										"role": {
+											"type": "string"
+										},
+										"agent": {
+											"type": "string"
+										},
+										"timeout": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"targetProject",
+										"targetProjectResolving",
+										"targetProjectUnavailable",
+										"task",
+										"targetStatus",
+										"targetColumn",
+										"columnShort",
+										"statusValue",
+										"columnResolved",
+										"targetColumnResolving",
+										"targetColumnUnresolvedByStatus",
+										"columnIdUnavailable",
+										"defaultStatus",
+										"defaultStatusWithColumn",
+										"effectiveStatusFromColumn",
+										"statusFromColumnPending",
+										"title",
+										"priority",
+										"description",
+										"clearDescription",
+										"runtimeNode",
+										"role",
+										"agent",
+										"timeout"
+									]
+								},
+								"relations": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"blockedBy": {
+											"type": "string"
+										},
+										"subtaskOf": {
+											"type": "string"
+										},
+										"autoSubtaskNotice": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"blockedBy",
+										"subtaskOf",
+										"autoSubtaskNotice"
+									]
+								},
+								"actions": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"confirm": {
+											"type": "string"
+										},
+										"cancel": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"confirm",
+										"cancel"
+									]
+								},
+								"receipt": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"createdTasks": {
+											"type": "string"
+										},
+										"relationsLinked": {
+											"type": "string"
+										},
+										"openTask": {
+											"type": "string"
+										},
+										"openRuntimes": {
+											"type": "string"
+										},
+										"queuedBadge": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"createdTasks",
+										"relationsLinked",
+										"openTask",
+										"openRuntimes",
+										"queuedBadge"
+									]
+								},
+								"confirmFailed": {
+									"type": "string"
+								},
+								"cancelFailed": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"types",
+								"status",
+								"fields",
+								"relations",
+								"actions",
+								"receipt",
+								"confirmFailed",
+								"cancelFailed"
+							]
+						},
+						"deleteDialog": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"description": {
+									"type": "string"
+								},
+								"confirm": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"title",
+								"description",
+								"confirm"
+							]
+						},
+						"toasts": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"sessionDeleted": {
+									"type": "string"
+								},
+								"createSessionFailed": {
+									"type": "string"
+								},
+								"deleteSessionFailed": {
+									"type": "string"
+								},
+								"loadMessagesFailed": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"sessionDeleted",
+								"createSessionFailed",
+								"deleteSessionFailed",
+								"loadMessagesFailed"
+							]
+						},
+						"errors": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"modelConfigLoadTitle": {
+									"type": "string"
+								},
+								"sessionsLoadTitle": {
+									"type": "string"
+								},
+								"messagesLoadTitle": {
+									"type": "string"
+								},
+								"forbidden": {
+									"type": "string"
+								},
+								"workspaceArchived": {
+									"type": "string"
+								},
+								"modelNotConfigured": {
+									"type": "string"
+								},
+								"modelDestinationForbidden": {
+									"type": "string"
+								},
+								"modelProviderError": {
+									"type": "string"
+								},
+								"modelTimeout": {
+									"type": "string"
+								},
+								"chatKeyUnavailable": {
+									"type": "string"
+								},
+								"personalModelError": {
+									"type": "string"
+								},
+								"chatAborted": {
+									"type": "string"
+								},
+								"chatContextBudget": {
+									"type": "string"
+								},
+								"chatTurnFailed": {
+									"type": "string"
+								},
+								"toolInputInvalid": {
+									"type": "string"
+								},
+								"toolLoopLimit": {
+									"type": "string"
+								},
+								"proposalStale": {
+									"type": "string"
+								},
+								"proposalExpired": {
+									"type": "string"
+								},
+								"proposalNotPending": {
+									"type": "string"
+								},
+								"dependencyBlocked": {
+									"type": "string"
+								},
+								"dependencyBlockedCount": {
+									"type": "string"
+								},
+								"taskLocked": {
+									"type": "string"
+								},
+								"nodeOffline": {
+									"type": "string"
+								},
+								"nodeDraining": {
+									"type": "string"
+								},
+								"nodeRevoked": {
+									"type": "string"
+								},
+								"offerRejected": {
+									"type": "string"
+								},
+								"offerTimeout": {
+									"type": "string"
+								},
+								"invalidState": {
+									"type": "string"
+								},
+								"badRequest": {
+									"type": "string"
+								},
+								"generic": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"modelConfigLoadTitle",
+								"sessionsLoadTitle",
+								"messagesLoadTitle",
+								"forbidden",
+								"workspaceArchived",
+								"modelNotConfigured",
+								"modelDestinationForbidden",
+								"modelProviderError",
+								"modelTimeout",
+								"chatKeyUnavailable",
+								"personalModelError",
+								"chatAborted",
+								"chatContextBudget",
+								"chatTurnFailed",
+								"toolInputInvalid",
+								"toolLoopLimit",
+								"proposalStale",
+								"proposalExpired",
+								"proposalNotPending",
+								"dependencyBlocked",
+								"dependencyBlockedCount",
+								"taskLocked",
+								"nodeOffline",
+								"nodeDraining",
+								"nodeRevoked",
+								"offerRejected",
+								"offerTimeout",
+								"invalidState",
+								"badRequest",
+								"generic"
+							]
+						}
+					},
+					"required": [
+						"title",
+						"dock",
+						"scope",
+						"modelSource",
+						"sessions",
+						"empty",
+						"unconfigured",
+						"composer",
+						"actions",
+						"streaming",
+						"truncation",
+						"tools",
+						"personalError",
+						"proposal",
+						"deleteDialog",
+						"toasts",
+						"errors"
+					]
 				}
 			},
 			"required": [
@@ -18503,7 +19769,8 @@
 				"myWork",
 				"myTasks",
 				"archived",
-				"runtimes"
+				"runtimes",
+				"chat"
 			]
 		},
 		"team": {

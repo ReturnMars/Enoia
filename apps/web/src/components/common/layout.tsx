@@ -15,6 +15,7 @@ import { useShellReveal } from "./use-shell-reveal";
 type LayoutProps = {
   children: ReactNode;
   className?: string;
+  rightPanel?: ReactNode;
 };
 
 type HeaderProps = {
@@ -48,7 +49,7 @@ function LayoutContent({ children, className }: ContentProps) {
   );
 }
 
-function Layout({ children, className }: LayoutProps) {
+function Layout({ children, className, rightPanel }: LayoutProps) {
   const { sidebarDefaultOpen } = useUserPreferencesStore();
   const { background } = useBackgroundStore();
   const [isEntering] = useState(() => !hasShellEntered());
@@ -78,7 +79,7 @@ function Layout({ children, className }: LayoutProps) {
         <AppSidebar />
         <SidebarInset
           className={cn(
-            "m-2 flex flex-1 flex-col overflow-auto rounded-xl border border-border/80 bg-background shadow-sm/5",
+            "m-2 flex min-w-0 flex-1 flex-col overflow-auto rounded-xl border border-border/80 bg-background shadow-sm/5",
             {
               "before:content-[''] before:absolute before:inset-0 before:bg-cover before:bg-center before:bg-(image:--bg) before:pointer-events-none":
                 background,
@@ -93,6 +94,7 @@ function Layout({ children, className }: LayoutProps) {
           {isDemoMode && <DemoAlert />}
           {children}
         </SidebarInset>
+        {rightPanel}
       </SidebarProvider>
     </div>
   );

@@ -48,9 +48,13 @@ describe("buildSettingsNav", () => {
       "/dashboard/settings/workspace/roles",
       "/dashboard/settings/workspace/labels",
       "/dashboard/settings/workspace/plugins",
+      "/dashboard/settings/workspace/ai-models",
       "/dashboard/settings/workspace/import",
       "/dashboard/settings/workspace/billing",
     ]);
+    expect(build().account.links.map((link) => link.to)).toContain(
+      "/dashboard/settings/account/ai-models",
+    );
   });
 
   it("shows each administration page only with its permission", () => {

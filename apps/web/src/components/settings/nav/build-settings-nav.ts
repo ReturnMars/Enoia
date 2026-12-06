@@ -3,6 +3,7 @@ import {
   Bell,
   Building2,
   Code,
+  Cpu,
   CreditCard,
   Import,
   KeyRound,
@@ -177,6 +178,12 @@ export function buildSettingsNav({
           to: "/dashboard/settings/account/developer",
           icon: Code,
         },
+        {
+          id: "account-ai-models",
+          label: t("settings:aiModels.personal.title"),
+          to: "/dashboard/settings/account/ai-models",
+          icon: Cpu,
+        },
       ],
     },
     workspace: {
@@ -206,6 +213,12 @@ export function buildSettingsNav({
           label: t("settings:workspacePlugins.title"),
           to: "/dashboard/settings/workspace/plugins",
           icon: Puzzle,
+        },
+        {
+          id: "workspace-ai-models",
+          label: t("settings:aiModels.workspace.title"),
+          to: "/dashboard/settings/workspace/ai-models",
+          icon: Cpu,
         },
         ...(canImport
           ? [

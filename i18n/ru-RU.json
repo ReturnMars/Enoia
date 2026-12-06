@@ -3033,6 +3033,123 @@
 			"secretHint": "Leave the secret blank to keep the current secret. Use the same secret in Tangled.",
 			"webhookUrl": "Webhook URL",
 			"repositoryDidHint": "Disconnect and reconnect Tangled to change the repository DID."
+		},
+		"aiModels": {
+			"workspace": {
+				"title": "AI Models",
+				"pageTitle": "AI Models",
+				"subtitle": "Configure default AI models shared across {{name}}.",
+				"sectionTitle": "Workspace default models",
+				"sectionDescription": "Shared model configurations used when a member does not have an enabled personal override.",
+				"emptyTitle": "No workspace AI models configured",
+				"emptyDescription": "Add an OpenAI-compatible or Anthropic model so workspace members can use Orbyt Chat."
+			},
+			"personal": {
+				"title": "My AI Models",
+				"pageTitle": "My AI Models",
+				"subtitle": "Use your own encrypted API key in the active workspace without exposing it to other members.",
+				"activeWorkspaceLabel": "Applies to active workspace:",
+				"sectionTitle": "Personal model overrides",
+				"sectionDescription": "Visible and usable only by you inside this workspace.",
+				"emptyTitle": "No personal AI models configured",
+				"emptyDescription": "Add your own API key to override the workspace default model."
+			},
+			"effectiveSummary": {
+				"personal": "Effective: Personal · {{model}}",
+				"team": "Effective: Team default · {{model}}",
+				"none": "No active default model"
+			},
+			"priorityRule": {
+				"title": "Model priority & isolation rule",
+				"description": "Enabled personal config > Workspace default config. When your personal model fails, Orbyt reports the error directly and never silently falls back to team quota."
+			},
+			"readOnlyNotice": {
+				"title": "Read-only workspace model settings",
+				"description": "Only workspace admins and owners can add, edit, test, or remove workspace default models. You can still configure a personal override under My AI Models."
+			},
+			"noWorkspace": {
+				"title": "No active workspace selected",
+				"description": "Select or create a workspace before configuring AI models."
+			},
+			"scopeSwitcher": {
+				"ariaLabel": "Switch AI model scope"
+			},
+			"providers": {
+				"openaiCompatible": "OpenAI-Compatible",
+				"openaiCompatibleHint": "OpenAI, OpenRouter, DeepSeek, Groq, vLLM",
+				"anthropic": "Anthropic Native",
+				"anthropicHint": "Claude Messages API"
+			},
+			"badges": {
+				"effective": "Active",
+				"disabled": "Disabled"
+			},
+			"actions": {
+				"add": "Add model",
+				"test": "Test",
+				"retry": "Retry",
+				"confirmDelete": "Delete model",
+				"toggleEnabledAria": "Toggle {{model}}",
+				"editAria": "Edit {{model}}",
+				"deleteAria": "Delete {{model}}"
+			},
+			"testResult": {
+				"success": "Connection succeeded ({{latencyMs}} ms)"
+			},
+			"form": {
+				"createTeamTitle": "Add workspace AI model",
+				"createPersonalTitle": "Add personal AI model",
+				"editTitle": "Edit AI model",
+				"teamDescription": "API keys are encrypted at rest with AES-256-GCM and never returned in plaintext.",
+				"personalDescription": "Your encrypted personal key overrides the workspace default for this workspace.",
+				"providerLabel": "Provider protocol",
+				"baseUrlLabel": "Base URL",
+				"baseUrlRequired": "Enter a Base URL.",
+				"baseUrlInvalid": "Enter a valid http:// or https:// URL.",
+				"modelLabel": "Model name",
+				"modelRequired": "Enter a model name.",
+				"sceneLabel": "Scene",
+				"sceneTooLong": "Scene name must be 100 characters or fewer.",
+				"apiKeyLabel": "API Key",
+				"apiKeyCreatePlaceholder": "sk-...",
+				"apiKeyEditPlaceholder": "Leave blank to keep stored key",
+				"apiKeyEndpointChangePlaceholder": "Required when changing provider or Base URL",
+				"apiKeyCreateHint": "Stored encrypted on the server. Never exposed in responses or browser storage.",
+				"apiKeyEditHint": "Leave empty to keep the currently encrypted key unchanged.",
+				"apiKeyEndpointChangeHint": "Changing provider or Base URL requires re-entering the API key so the stored key is never sent to a different endpoint.",
+				"apiKeyRequired": "Enter an API key.",
+				"apiKeyEndpointChangeRequired": "Re-enter the API key when changing provider or Base URL so the stored key is never sent to a different endpoint.",
+				"apiKeyInvalid": "API key must contain printable ASCII characters without spaces.",
+				"enabledLabel": "Enable for this scene",
+				"enabledHint": "Enabling activates this config and disables other configs in the same scope and scene.",
+				"saveModel": "Save model",
+				"saveChanges": "Save changes"
+			},
+			"deleteDialog": {
+				"title": "Delete AI model configuration?",
+				"description": "This permanently deletes \"{{model}}\" and its encrypted API key."
+			},
+			"errors": {
+				"masterKeyTitle": "Model encryption key unavailable",
+				"masterKeyDescription": "The server cannot encrypt or decrypt API keys until an administrator configures ORBYT_CHAT_MASTER_KEY.",
+				"loadFailed": "Could not load AI model configurations.",
+				"workspaceLoadTitle": "Could not load active workspace",
+				"workspaceLoadDescription": "Failed to load your workspace context. Retry to configure AI models.",
+				"roleCheckTitle": "Could not verify workspace permissions",
+				"roleCheckDescription": "Unable to confirm whether you can edit workspace default models. Retry to check permissions."
+			},
+			"securityNote": "API keys are encrypted on the server with AES-256-GCM and masked in all API responses. Plaintext keys are never stored in browser storage.",
+			"toasts": {
+				"created": "Saved model \"{{model}}\"",
+				"updated": "Updated model \"{{model}}\"",
+				"deleted": "Deleted \"{{model}}\"",
+				"enabled": "Enabled \"{{model}}\"",
+				"disabled": "Disabled \"{{model}}\"",
+				"saveFailed": "Could not save model configuration.",
+				"toggleFailed": "Could not update model state.",
+				"testFailed": "Connectivity test failed.",
+				"deleteFailed": "Could not delete model configuration."
+			}
 		}
 	},
 	"navigation": {
@@ -4461,6 +4578,196 @@
 				"revoked": "Revoked token for \"{{name}}\"",
 				"revokeFailed": "Could not revoke runtime token",
 				"forbiddenManage": "You do not have permission to manage this runtime node."
+			}
+		},
+		"chat": {
+			"title": "Orbyt",
+			"dock": {
+				"openAria": "Open Orbyt chat panel",
+				"regionLabel": "Orbyt chat panel"
+			},
+			"scope": {
+				"global": "Workspace",
+				"project": "Project",
+				"task": "Task",
+				"mismatchNotice": "Viewing {{sessionScope}} session (page is {{pageScope}})",
+				"switchToCurrent": "Switch to {{scope}}"
+			},
+			"modelSource": {
+				"personal": "Personal model",
+				"team": "Team default",
+				"notConfigured": "No AI model configured",
+				"loadError": "Failed to load model settings"
+			},
+			"sessions": {
+				"switcherAria": "Switch chat session",
+				"newSessionLabel": "New chat",
+				"newChat": "New chat in current scope",
+				"empty": "No sessions yet.",
+				"currentScopeGroup": "Current scope",
+				"otherScopesGroup": "Other scopes",
+				"untitled": "Untitled chat",
+				"deleteAria": "Delete session"
+			},
+			"empty": {
+				"title": "Orbyt · {{scope}}",
+				"globalHint": "Ask across workspace projects, check live Runtime capacity, or draft structured task proposals.",
+				"projectHint": "Plan tasks with dependencies, inspect blocked work, or review Runtime availability for this project.",
+				"taskHint": "Break down subtasks, inspect blockers, transition status, or propose a Runtime run for this task."
+			},
+			"unconfigured": {
+				"title": "Configure an AI model to start",
+				"description": "Connect a personal API key or ask a workspace admin to configure a team default model.",
+				"personalCta": "Personal AI Model",
+				"teamCta": "Workspace AI Model"
+			},
+			"composer": {
+				"ariaLabel": "Message Orbyt",
+				"placeholder": "Ask Orbyt to inspect tasks, check Runtimes, or draft a proposal...",
+				"unconfiguredPlaceholder": "Configure an AI model in Settings first...",
+				"proposalSafetyHint": "Writes require explicit proposal confirmation.",
+				"shortcutHint": "Enter to send · Shift+Enter newline"
+			},
+			"actions": {
+				"send": "Send message",
+				"stop": "Stop generating",
+				"retry": "Retry",
+				"reconnectReplay": "Reconnect & replay",
+				"loadMore": "Load newer messages",
+				"modelSettings": "Models",
+				"closePanel": "Close Orbyt chat panel"
+			},
+			"streaming": {
+				"thinking": "Thinking...",
+				"generating": "Streaming response...",
+				"disconnected": "Connection dropped before the response finished. Reconnect to replay the completed result without sending a duplicate message.",
+				"interruptedOrPending": "This response was still running when the panel closed. Reconnect to replay its result."
+			},
+			"truncation": {
+				"notice": "Context limit reached — lower-priority history was folded",
+				"budgetSummary": "Estimated {{estimated}} tokens (budget {{budget}}).",
+				"keptCount": "Kept {{kept}} of {{total}}"
+			},
+			"tools": {
+				"runtimeStatusTitle": "Runtime cluster status",
+				"onlineSummary": "{{online}}/{{total}} online",
+				"freeSlotsSummary": "{{count}} free",
+				"noRuntimes": "No Runtime nodes registered in this workspace.",
+				"noAgents": "No agents",
+				"lastSeenLabel": "Last seen: {{time}}",
+				"queryTasksTitle": "Queried {{count}} task(s)",
+				"blockedCount": "{{count}} blocked",
+				"blockedBadge": "Blocked",
+				"noTasks": "No matching tasks found.",
+				"listProjectsTitle": "Listed {{count}} project(s)",
+				"noProjects": "No projects visible in this workspace.",
+				"noDiffSummary": "No diff summary recorded for this run."
+			},
+			"personalError": {
+				"title": "Personal model failed — team quota was not used",
+				"noFallbackBody": "Your enabled personal AI model failed, and Orbyt intentionally did not silently fall back to the workspace team quota.",
+				"manageLink": "Inspect or disable personal model"
+			},
+			"proposal": {
+				"types": {
+					"createTasks": "Create {{count}} task(s)",
+					"transitionTask": "Update / transition task",
+					"dispatchRun": "Dispatch Runtime run"
+				},
+				"status": {
+					"pendingCountdown": "Pending · {{time}}",
+					"executed": "Executed",
+					"cancelled": "Cancelled",
+					"expired": "Expired",
+					"conflict": "Outdated"
+				},
+				"fields": {
+					"targetProject": "Target project",
+					"targetProjectResolving": "Resolving project…",
+					"targetProjectUnavailable": "Target project: unavailable (verified on confirm)",
+					"task": "Task",
+					"targetStatus": "Target status",
+					"targetColumn": "Target column",
+					"columnShort": "col:{{columnId}}",
+					"statusValue": "Status: {{status}}",
+					"columnResolved": "Column: {{columnName}} ({{slug}})",
+					"targetColumnResolving": "Target column: resolving…",
+					"targetColumnUnresolvedByStatus": "Target column: unresolved — will resolve by status on confirm",
+					"columnIdUnavailable": "Column ID: {{columnId}} (column name unavailable)",
+					"defaultStatus": "Status: {{status}} (default)",
+					"defaultStatusWithColumn": "Status: {{status}} ({{columnName}}, default)",
+					"effectiveStatusFromColumn": "Status: {{status}} ({{columnName}})",
+					"statusFromColumnPending": "Status resolved from column",
+					"title": "Title",
+					"priority": "Priority",
+					"description": "Description",
+					"clearDescription": "Clear description",
+					"runtimeNode": "Runtime node",
+					"role": "Role",
+					"agent": "Agent",
+					"timeout": "Timeout"
+				},
+				"relations": {
+					"blockedBy": "Blocked by",
+					"subtaskOf": "Subtask of",
+					"autoSubtaskNotice": "Created tasks will automatically be attached as subtasks of {{taskId}}."
+				},
+				"actions": {
+					"confirm": "Confirm & apply",
+					"cancel": "Cancel"
+				},
+				"receipt": {
+					"createdTasks": "Created {{count}} task(s)",
+					"relationsLinked": "{{count}} dependency link(s)",
+					"openTask": "Open task",
+					"openRuntimes": "View Runtimes",
+					"queuedBadge": "Queued"
+				},
+				"confirmFailed": "Could not confirm proposal.",
+				"cancelFailed": "Could not cancel proposal."
+			},
+			"deleteDialog": {
+				"title": "Delete chat session?",
+				"description": "This removes the conversation history. Executed proposal receipts and audit records remain preserved.",
+				"confirm": "Delete session"
+			},
+			"toasts": {
+				"sessionDeleted": "Session deleted",
+				"createSessionFailed": "Could not start a chat session.",
+				"deleteSessionFailed": "Could not delete session.",
+				"loadMessagesFailed": "Could not load more messages."
+			},
+			"errors": {
+				"modelConfigLoadTitle": "Could not load AI model settings",
+				"sessionsLoadTitle": "Could not load chat sessions",
+				"messagesLoadTitle": "Could not load conversation messages",
+				"forbidden": "You do not have permission to perform this action.",
+				"workspaceArchived": "This workspace is archived and read-only.",
+				"modelNotConfigured": "No AI model is configured for this workspace.",
+				"modelDestinationForbidden": "Model endpoint URL was rejected by outbound security policy (private/internal networks or blocked redirects are not allowed).",
+				"modelProviderError": "The model provider returned an error. Check the Base URL, model name, and API key.",
+				"modelTimeout": "The model request timed out. Try again.",
+				"chatKeyUnavailable": "Model encryption key is unavailable on the server. Ask an administrator to configure ORBYT_CHAT_MASTER_KEY.",
+				"personalModelError": "Your personal model failed and did not fall back to team quota.",
+				"chatAborted": "Response generation was stopped.",
+				"chatContextBudget": "The conversation exceeded the model context budget. Start a new session or shorten your message.",
+				"chatTurnFailed": "The assistant turn failed. Please try again.",
+				"toolInputInvalid": "The assistant produced invalid tool arguments.",
+				"toolLoopLimit": "The assistant reached the tool execution limit for this turn.",
+				"proposalStale": "The task or board changed since this proposal was created. Ask the assistant to generate an updated proposal.",
+				"proposalExpired": "This proposal has expired. Ask the assistant to generate a new proposal.",
+				"proposalNotPending": "This proposal is no longer pending.",
+				"dependencyBlocked": "Blocked by incomplete prerequisite tasks.",
+				"dependencyBlockedCount": "Blocked by {{count}} incomplete prerequisite task(s).",
+				"taskLocked": "This task already has an active Runtime run lock.",
+				"nodeOffline": "The target Runtime node is offline.",
+				"nodeDraining": "The target Runtime node is draining and not accepting new runs.",
+				"nodeRevoked": "The target Runtime node has been revoked.",
+				"offerRejected": "The Runtime node rejected the run offer (capacity full or unsupported agent).",
+				"offerTimeout": "Timed out waiting for the Runtime node to acknowledge the run.",
+				"invalidState": "The action cannot be applied in the current state.",
+				"badRequest": "Please check your inputs and try again.",
+				"generic": "Something went wrong. Please try again."
 			}
 		}
 	},

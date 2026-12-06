@@ -1,0 +1,275 @@
+export type IsoDate = string;
+
+export type ModelSource = "team" | "personal";
+
+export type Provider = "openai_compatible" | "anthropic";
+
+export type ModelConfig = {
+  configId: string;
+  workspaceId: string;
+  ownerUserId: string | null;
+  scope: ModelSource;
+  scene: string;
+  provider: Provider;
+  baseUrl: string;
+  model: string;
+  enabled: boolean;
+  keyMask: string;
+  createdAt: IsoDate;
+  updatedAt: IsoDate;
+};
+
+export type EffectiveModel = Pick<
+  ModelConfig,
+  "configId" | "scene" | "provider" | "model"
+> & {
+  source: ModelSource;
+};
+
+export type ModelConfigsResponse = {
+  configs: ModelConfig[];
+  effective: EffectiveModel | null;
+};
+
+export type NewModelConfig = {
+  scope: ModelSource;
+  scene?: string;
+  provider: Provider;
+  baseUrl: string;
+  model: string;
+  apiKey: string;
+  enabled?: boolean;
+};
+
+export type PatchModelConfig = Partial<{
+  scene: string;
+  provider: Provider;
+  baseUrl: string;
+  model: string;
+  apiKey: string;
+  enabled: boolean;
+}>;
+
+export type TestModelConfigResponse = {
+  ok: true;
+  latencyMs: number;
+  provider: Provider;
+  model: string;
+};
+
+export type ChatScope =
+  | { kind: "global" }
+  | { kind: "project"; projectId: string }
+  | { kind: "task"; projectId: string; taskId: string };
+
+export type ChatSession = {
+  sessionId: string;
+  workspaceId: string;
+  createdBy: string;
+  scopeKind: ChatScope["kind"];
+  projectId: string | null;
+  taskId: string | null;
+  title: string | null;
+  createdAt: IsoDate;
+  updatedAt: IsoDate;
+};
+
+export type ContextTruncationItem = {
+  section: string;
+  originalCount: number;
+  keptCount: number;
+  reason: "context_budget";
+};
+
+export type ContextTruncation = {
+  truncated: boolean;
+  estimatedTokens: number;
+  budgetTokens: number;
+  omittedItems: ContextTruncationItem[];
+};
+
+export type RuntimeSlot = {
+  nodeId: string;
+  name: string;
+  status: "online" | "offline" | "draining" | "revoked";
+  agents: string[];
+  maxConcurrency: number;
+  activeRunCount: number;
+  lastSeenAt: IsoDate | null;
+  freeSlots: number;
+};
+
+export type ToolResult =
+  | {
+      name: "list_projects";
+      data: {
+        projects: {
+          id: string;
+          name: string;
+          description?: string | null;
+        }[];
+      };
+    }
+  | {
+      name: "query_tasks";
+      data: {
+        tasks: {
+          id: string;
+          projectId: string;
+          title: string;
+          status: string;
+          columnId: string | null;
+          priority: string;
+          blocked: boolean;
+        }[];
+      };
+    }
+  | {
+      name: "get_runtime_status";
+      data: {
+        nodes: RuntimeSlot[];
+        nodeCount: number;
+        onlineNodeCount: number;
+        freeSlots: number;
+      };
+    }
+  | {
+      name: "get_run_diff_summary";
+      data: {
+        runId: string;
+        taskId: string;
+        status: string;
+        diffSummary: string | null;
+      };
+    };
+
+export type ToolResultEvent = {
+  type: "tool_result";
+  callId: string;
+  result: ToolResult;
+};
+
+export type ProposalStatus =
+  | "pending"
+  | "executed"
+  | "cancelled"
+  | "expired"
+  | "conflict";
+
+export type ProposedTask = {
+  tempId: string;
+  title: string;
+  description?: string;
+  status?: string;
+  columnId?: string;
+  priority?: string;
+  assigneeEmail?: string;
+  dependsOnTaskIds?: string[];
+  dependsOnTempIds?: string[];
+  relationType?: "blocks" | "subtask";
+};
+
+export type ProposalDispatchRole = "architect" | "developer" | "reviewer" | "qa";
+
+export type ProposalAction =
+  | {
+      name: "propose_create_tasks";
+      args: { projectId: string; tasks: ProposedTask[] };
+    }
+  | {
+      name: "propose_transition_task";
+      args: {
+        taskId: string;
+        targetStatus?: string;
+        targetColumnId?: string;
+        title?: string;
+        description?: string;
+        priority?: string;
+      };
+    }
+  | {
+      name: "propose_dispatch_run";
+      args: {
+        taskId: string;
+        nodeId: string;
+        agent?: string;
+        timeoutSec?: number;
+        role: ProposalDispatchRole;
+      };
+    };
+
+export type ProposalReceipt =
+  | { type: "create_tasks"; taskIds: string[]; relationIds: string[] }
+  | {
+      type: "transition_task";
+      taskId: string;
+      status: string;
+      columnId: string | null;
+      statusRevision: number;
+    }
+  | {
+      type: "dispatch_run";
+      runId: string;
+      taskId: string;
+      nodeId: string;
+      status: "queued";
+    };
+
+export type Proposal = {
+  proposalId: string;
+  workspaceId: string;
+  createdBy: string;
+  projectId: string;
+  callId: string;
+  payload: ProposalAction;
+  targetFingerprint: string;
+  status: ProposalStatus;
+  receipt: ProposalReceipt | null;
+  createdAt: IsoDate;
+  expiresAt: IsoDate;
+  executedAt: IsoDate | null;
+  sessionId: string | null;
+  messageId: string | null;
+};
+
+export type ChatMessage = {
+  messageId: string;
+  sessionId: string;
+  seq: number;
+  role: "user" | "assistant";
+  clientMessageId: string | null;
+  content: string;
+  status: "streaming" | "completed" | "failed";
+  toolResults: ToolResultEvent[] | null;
+  contextTruncation: ContextTruncation | null;
+  errorCode: string | null;
+  errorMessage: string | null;
+  createdAt: IsoDate;
+  proposals: Proposal[];
+};
+
+export type ChatMessagesResponse = {
+  messages: ChatMessage[];
+  nextCursor: number | null;
+};
+
+export type ChatSseEvent =
+  | { type: "context_truncated"; truncation: ContextTruncation }
+  | { type: "delta"; text: string }
+  | ToolResultEvent
+  | {
+      type: "proposal";
+      callId: string;
+      action: ProposalAction;
+      proposal: Pick<
+        Proposal,
+        "proposalId" | "status" | "expiresAt" | "targetFingerprint"
+      >;
+    }
+  | { type: "done"; source?: ModelSource | null }
+  | { type: "error"; code: string; message: string; reasonCode?: string };
+
+export type ConfirmProposalResponse = {
+  proposal: Proposal;
+  receipt: ProposalReceipt;
+};
