@@ -83,6 +83,10 @@ export function createGateway({ origin, apiPort, webRoot, isReady = () => true }
     if (!isReady()) return endText(response, 503, "Orbyt is starting");
     const pathname = requestPath(request.url);
     if (pathname === null) return endText(response, 400, "Bad request");
+    if ((request.method === "GET" || request.method === "HEAD") && (pathname === "/main" || pathname === "/main/")) {
+      response.writeHead(302, { location: "/dashboard", "cache-control": "no-store", "content-length": 0 });
+      return response.end();
+    }
     if (pathname === "/api" || pathname.startsWith("/api/")) {
       const headers = upstreamHeaders(request, origin);
       if (pathname.startsWith("/api/orbyt/")) headers["accept-encoding"] = "identity";
@@ -277,7 +281,9 @@ async function runPublic(signal) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   void runSafely(async signal => {
     const [mode, origin, outDir] = process.argv.slice(2);
-    if (mode === "--self-test") return (await import("./dev-public.test.mjs")).selfTest();
+    if (mode === "--self-test" || (mode === "--" && origin === "--self-test")) {
+      return (await import("./dev-public.test.mjs")).selfTest();
+    }
     if (mode === "--build-web") {
       try { await buildWeb(publicOrigin(origin), outDir); } catch { throw new Error("Public Web build failed"); }
       return;

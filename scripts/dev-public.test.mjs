@@ -130,6 +130,18 @@ export async function selfTest(builtWebRoot) {
     for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) second += Buffer.from(chunk.value).toString();
     assert.equal(second, "data: second\n\n");
 
+    for (const [method, path] of [["GET", "/main"], ["GET", "/main/"], ["HEAD", "/main/"]]) {
+      const redirect = await fetchPath(path, { method, redirect: "manual" });
+      assert.equal(redirect.status, 302, `${method} ${path}`);
+      assert.equal(redirect.headers.get("location"), "/dashboard");
+      assert.equal(redirect.headers.get("cache-control"), "no-store");
+      assert.equal(redirect.headers.get("content-length"), "0");
+    }
+    const mainSubpath = await fetchPath("/main/other", { redirect: "manual" });
+    assert.equal(mainSubpath.status, 200);
+    assert.equal(await mainSubpath.text(), index);
+    assert.equal((await fetchPath("/main", { method: "POST", redirect: "manual" })).status, 405);
+
     const spa = await fetchPath("/dashboard/workspace/test/runtimes");
     assert.equal(spa.status, 200);
     assert.equal(spa.headers.get("content-type"), "text/html; charset=utf-8");
@@ -147,7 +159,7 @@ export async function selfTest(builtWebRoot) {
       assert.equal(head.headers.get("content-encoding"), null);
       assert.equal(Number(head.headers.get("content-length")), longScript.length);
     }
-    console.log("Public gateway smoke passed: health and cookies, WS 401/101, streaming SSE, SPA and static assets");
+    console.log("Public gateway smoke passed: health and cookies, WS 401/101, streaming SSE, legacy redirects, SPA and static assets");
   } finally {
     releaseSecondEvent?.();
     await gateway?.close();
