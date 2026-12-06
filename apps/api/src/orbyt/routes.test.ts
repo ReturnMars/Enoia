@@ -1,15 +1,18 @@
 import { IncomingMessage, ServerResponse } from "node:http";
 import { Socket } from "node:net";
 import { Hono } from "hono";
+import type { hc, InferResponseType } from "hono/client";
 import {
   afterEach,
   beforeEach,
   describe,
   expect,
+  expectTypeOf,
   it,
   vi,
 } from "vite-plus/test";
 import type { ApiEnvironment } from "../api-environment";
+import type { AppType } from "../index";
 import { clientIpMiddleware } from "../utils/client-ip";
 import { createOrbytRoutes } from "./routes";
 import { createOrbytService } from "./service";
@@ -20,6 +23,10 @@ const { insert, select } = vi.hoisted(() => ({
 }));
 
 vi.mock("../database", () => ({ default: { insert, select }, schema: {} }));
+
+function workspaceSelection(rows: { role: string | null; archivedAt: Date | null }[]) {
+  return { leftJoin: () => ({ where: () => ({ limit: async () => rows }) }) };
+}
 
 const loopback = "127.0.0.1";
 const localOrigin = `http://${loopback}:5173`;
@@ -74,6 +81,36 @@ function registerRuntime(transport: Transport) {
   });
 }
 
+it("disables cache and transformation for the runtime SSE stream", async () => {
+  select.mockReturnValueOnce({ from: () => workspaceSelection([{ role: "owner", archivedAt: null }]) });
+  const service = createOrbytService();
+  const app = new Hono<ApiEnvironment>()
+    .use(async (context, next) => {
+      context.set("userId", node.ownerUserId);
+      await next();
+    })
+    .route("/", createOrbytRoutes(service));
+  const response = await app.request(`${path}/stream`);
+  try {
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Cache-Control")).toBe("no-cache, no-transform");
+  } finally {
+    await response.body?.cancel();
+    await service.stop();
+  }
+});
+
+it("exposes the same public Run type across AppType endpoints", () => {
+  type Routes = ReturnType<typeof hc<AppType>>["orbyt"]["workspaces"][":workspaceId"];
+  type Dispatched = InferResponseType<Routes["runs"]["dispatch"]["$post"], 201>["run"];
+  type Listed = InferResponseType<Routes["tasks"][":taskId"]["runs"]["$get"], 200>["runs"][number];
+  type Read = InferResponseType<Routes["runs"][":runId"]["$get"], 200>["run"];
+  type Released = InferResponseType<Routes["runs"][":runId"]["release"]["$post"], 200>["run"];
+  expectTypeOf<Dispatched>().toEqualTypeOf<Listed>();
+  expectTypeOf<Dispatched>().toEqualTypeOf<Read>();
+  expectTypeOf<Dispatched>().toEqualTypeOf<Released>();
+});
+
 describe("runtime registration transport", () => {
   beforeEach(() => {
     insert
@@ -81,13 +118,25 @@ describe("runtime registration transport", () => {
       .mockReturnValue({ values: () => ({ returning: async () => [node] }) });
     select.mockReset().mockReturnValue({
       from: () => ({
-        where: () => ({ limit: async () => [{ role: "owner" }] }),
+        ...workspaceSelection([{ role: "owner", archivedAt: null }]),
         innerJoin: () => ({ where: () => ({ orderBy: async () => [node] }) }),
       }),
     });
   });
 
   afterEach(() => vi.unstubAllEnvs());
+
+  it.each([
+    { rows: [], status: 404, code: "NOT_FOUND" },
+    { rows: [{ role: null, archivedAt: null }], status: 403, code: "FORBIDDEN" },
+    { rows: [{ role: "owner", archivedAt: new Date() }], status: 403, code: "WORKSPACE_ARCHIVED" },
+  ])("rejects workspace access with $code before issuing a runtime token", async ({ rows, status, code }) => {
+    select.mockReturnValueOnce({ from: () => workspaceSelection(rows) });
+    const response = await registerRuntime({});
+    expect(response.status).toBe(status);
+    expect(await response.json()).toMatchObject({ code });
+    expect(insert).not.toHaveBeenCalled();
+  });
 
   const allowed: [string, Transport][] = [
     [

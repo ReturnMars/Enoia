@@ -5,6 +5,8 @@ import {
 import { RuntimeGatewayScheduler } from "@orbyt/runtime-scheduler";
 import { PgRuntimeSchedulerStore } from "./pg-store";
 import { RealtimeBus } from "./realtime-bus";
+import { DeliveryService } from "./delivery-service";
+import type { ControlledGitAdapter } from "@orbyt/git-adapter";
 
 function interval(name: string, fallback: number) {
   const value = process.env[name];
@@ -23,11 +25,12 @@ function interval(name: string, fallback: number) {
   return parsed;
 }
 
-export function createOrbytService() {
+export function createOrbytService(options: { adapter?: ControlledGitAdapter; directory?: string } = {}) {
   const bus = new RealtimeBus();
+  const delivery = new DeliveryService((workspaceId) => bus.publishRuns(workspaceId), options);
   const store = new PgRuntimeSchedulerStore(undefined, (workspaceId, nodeId) =>
     bus.publish(workspaceId, nodeId),
-  );
+  delivery);
   const scheduler = new RuntimeGatewayScheduler(store, {
     heartbeatIntervalMs: interval(
       "ORBYT_HEARTBEAT_INTERVAL_MS",
@@ -46,6 +49,7 @@ export function createOrbytService() {
     store,
     scheduler,
     bus,
+    delivery,
     start() {
       if (timer) return;
       timer = setInterval(() => {
@@ -65,6 +69,7 @@ export function createOrbytService() {
       timer = undefined;
       bus.close();
       await sweeping;
+      await delivery.stop();
     },
   };
 }

@@ -102,7 +102,7 @@ export class EventBufferStore {
     return this.#mutate(runId, () => this.#write(this.#empty(runId, fence), true));
   }
 
-  append(runId: string, fence: number, kind: RunEvent["kind"], data: RunEvent["data"], truncated?: boolean) {
+  append(runId: string, fence: number, kind: RunEvent["kind"], data: unknown, truncated?: boolean) {
     return this.#mutate(runId, async () => {
       const record = await this.#read(filename(runId)) ?? this.#empty(runId, fence);
       if (record.fence !== fence || record.terminal) throw new Error("Event buffer fence mismatch or run already terminal");

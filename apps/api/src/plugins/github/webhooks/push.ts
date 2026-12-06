@@ -3,6 +3,7 @@ import {
   withIntegrationTask,
 } from "../../github/services/integration-task-scope";
 import { publishEvent } from "../../../events";
+import { ownsGithubDeliveryBranch } from "../../../orbyt/github-delivery-webhook";
 import type { GitHubConfig } from "../config";
 import { createOrUpdateExternalLink } from "../services/link-manager";
 import {
@@ -145,12 +146,8 @@ export async function handlePush(payload: PushPayload) {
           database,
         );
 
-        const targetStatus = await resolveTargetStatus(
-          integration.projectId,
-          "branch_push",
-          null,
-          database,
-        );
+        const managed = await ownsGithubDeliveryBranch(database, integration.projectId, branchName);
+        const targetStatus = managed ? null : await resolveTargetStatus(integration.projectId, "branch_push", null, database);
         console.log(
           `[Push] Target status: ${targetStatus ?? "none"}, current: ${task.status}`,
         );

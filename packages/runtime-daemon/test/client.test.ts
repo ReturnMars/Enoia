@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { generateKeyPairSync } from "node:crypto";
 import { once } from "node:events";
-import { mkdtemp, rm } from "node:fs/promises";
+import { access, mkdtemp, realpath, rm } from "node:fs/promises";
 import { createServer } from "node:https";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -11,6 +11,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { parseRuntimeFrame, serializeRuntimeFrame, type RuntimeMessage } from "@orbyt/protocol";
 import WebSocket, { WebSocketServer } from "ws";
 import { EventBufferStore, RuntimeDaemonClient, reconnectDelayMs, type CodegAdapter } from "../src/index.ts";
+import { runWorkspaceTest } from "../src/git-artifacts.ts";
 
 const proof = "2026-12-05T08:01:00.000Z";
 const offer = { runId: "run", taskId: "task", role: "developer", repoId: "repo", agent: "mock", timeoutSec: 30 };
@@ -97,6 +98,44 @@ test("backoff doubles with jitter and caps at five seconds", () => {
     [250, 500, 1000, 2000, 4000, 5000, 5000]);
   assert.equal(reconnectDelayMs(10, 250, 5000, () => 0), 2500);
   assert.equal(reconnectDelayMs(10, 250, 5000, () => 0.5), 3750);
+});
+
+test("reviewer ignores a test command even if the control plane sends one", async context => {
+  const { client, waitPeer, adapter, scratch } = await harness(context);
+  const root = await realpath(scratch);
+  const path = "/usr/bin:/bin";
+  const branchName = "orbyt/reviewer-test";
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8",
+    env: { PATH: path, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" } });
+  git("init", "--template=", "-b", branchName);
+  git("-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "commit", "--allow-empty", "-m", "base");
+  Object.assign(adapter, {
+    artifactEnvironment: { path, env: {} },
+    isProcessTreeExited: async () => true,
+    inspect: async () => ({ status: "stopped", localExecId: "local", outcome: "succeeded", processTreeExitedAt: proof,
+      workspace: { root, directory: root, branchName } }),
+  });
+  client.start();
+  const peer = await waitPeer();
+  await until(() => find(peer.received, "RESUME"));
+  peer.send("RUN_OFFER", { ...offer, role: "reviewer" });
+  await until(() => find(peer.received, "RUN_ACCEPT"));
+  peer.send("RUN_START", { runId: "run", fence: 1, snapshot: { ...snapshot, role: "reviewer",
+    baseCommit: git("rev-parse", "HEAD").trim(), testCommand: "touch reviewer-test-ran" } });
+  const terminal = await until(() => peer.received.find(frame => frame.type === "RUN_EVENT" && frame.payload.kind === "terminal"));
+  assert.equal(terminal.payload.data.outcome, "succeeded");
+  assert.equal(terminal.payload.data.hasCommits, false);
+  assert.equal(terminal.payload.data.testSummary, undefined);
+  assert.ok(peer.received.some(frame => frame.type === "RUN_EVENT" && frame.payload.kind === "diff"));
+  await assert.rejects(access(join(root, "reviewer-test-ran")), { code: "ENOENT" });
+});
+
+test("test-command process cleanup rejects non-ESRCH errors without throwing from the exit callback", async context => {
+  const scratch = await mkdtemp(join(tmpdir(), "orbyt-test-command-"));
+  context.after(() => rm(scratch, { recursive: true, force: true }));
+  const failure = Object.assign(new Error("fixture kill failed"), { code: "EPERM" });
+  context.mock.method(process, "kill", () => { throw failure; });
+  await assert.rejects(runWorkspaceTest({ root: scratch, directory: scratch, branchName: "fixture" }, "exit 0", "/usr/bin:/bin", {}, 3), failure);
 });
 
 test("WebSocket handshake, heartbeat, idempotent START, dropped ACK replay and CANCEL", async context => {

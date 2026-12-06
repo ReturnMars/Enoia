@@ -47,7 +47,8 @@ import {
   validateProposedTransition,
   type Task,
 } from "./commands";
-import { resolveBoundCommit } from "./chat-repository";
+import { resolveDispatchBase } from "./run-dispatch";
+import { GitAdapterError } from "@orbyt/git-adapter";
 import type { OrbytTransaction } from "./guards";
 import type { OrbytService } from "./service";
 
@@ -491,7 +492,7 @@ async function setStatus(
   return row!;
 }
 
-async function prepareDispatchRevision(actor: ChatActor, row: ChatProposal) {
+async function prepareDispatchRevision(service: OrbytService, actor: ChatActor, row: ChatProposal) {
   if (row.status !== "pending" || row.expiresAt.getTime() <= Date.now())
     return null;
   const { action, projectId } = payloadOf(row);
@@ -500,12 +501,12 @@ async function prepareDispatchRevision(actor: ChatActor, row: ChatProposal) {
   await assertChatProject(actor, projectId);
   const binding = await projectBinding(db, projectId, false);
   if (!binding) return null;
-  const { repoId, baseBranch } = binding;
-  const revision = await resolveBoundCommit(repoId, baseBranch).then(
+  const { repoId, repoUrl, baseBranch, updatedAt } = binding;
+  const revision = await resolveDispatchBase(service, binding).then(
     (baseCommit) => ({ baseCommit }),
     (error: unknown) => ({ error }),
   );
-  return { repoId, baseBranch, revision };
+  return { repoId, repoUrl, baseBranch, updatedAt, revision };
 }
 
 export async function confirmProposal(
@@ -514,7 +515,7 @@ export async function confirmProposal(
   id: string,
 ) {
   const observed = await ownedProposal(actor, id, db, false);
-  const preparation = await prepareDispatchRevision(actor, observed);
+  const preparation = await prepareDispatchRevision(service, actor, observed);
   const result = await db.transaction(async (tx) => {
     await lockWorkspace(tx, actor);
     const row = await ownedProposal(actor, id, tx, true);
@@ -579,12 +580,20 @@ export async function confirmProposal(
         );
       if (
         preparation?.repoId !== binding.repoId ||
-        preparation.baseBranch !== binding.baseBranch
+        preparation.baseBranch !== binding.baseBranch || preparation.repoUrl !== binding.repoUrl ||
+        preparation.updatedAt.getTime() !== binding.updatedAt.getTime()
       ) {
         await setStatus(tx, id, "conflict");
         return { error: stale() };
       }
-      if ("error" in preparation.revision) throw preparation.revision.error;
+      if ("error" in preparation.revision) {
+        const error = preparation.revision.error;
+        if (error instanceof GitAdapterError) {
+          const status = error.code === "GIT_KEY_UNAVAILABLE" ? 503 : error.code === "GIT_ACCESS_DENIED" ? 403 : 502;
+          throw new ChatRouteError(status, error.code, error.message);
+        }
+        throw error;
+      }
       dispatch = { binding, baseCommit: preparation.revision.baseCommit };
     }
     const command =

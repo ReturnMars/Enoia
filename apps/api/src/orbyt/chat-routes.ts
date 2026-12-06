@@ -11,6 +11,7 @@ import { z } from "zod";
 import type { ApiEnvironment } from "../api-environment";
 import db from "../database";
 import { chatSessionsTable as sessions } from "../database/orbyt-schema";
+import { ExecutionError } from "./access";
 import { ChatError } from "./chat-core";
 import {
   assertChatScope,
@@ -122,7 +123,7 @@ const schedulerStatus = {
 } as const satisfies Record<SchedulerErrorCode, number>;
 
 async function chatFailure(error: unknown) {
-  if (error instanceof ChatRouteError)
+  if (error instanceof ChatRouteError || error instanceof ExecutionError)
     return { status: error.status, code: error.code, message: error.message };
   if (error instanceof ModelDestinationError)
     return { status: 422 as const, code: error.code, message: error.message };

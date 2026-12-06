@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { HttpBindings, Http2Bindings } from "@hono/node-server";
+import { GitAdapterError, parseGitHubRepoUrl } from "@orbyt/git-adapter";
 import {
   ProtocolFrameError,
   cancelReasonSchema,
@@ -10,7 +11,7 @@ import {
   issueRuntimeNodeToken,
   type SchedulerErrorCode,
 } from "@orbyt/runtime-scheduler";
-import { and, asc, eq, inArray, ne, or } from "drizzle-orm";
+import { and, asc, eq, ne, or } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { createMiddleware } from "hono/factory";
 import { HTTPException } from "hono/http-exception";
@@ -25,7 +26,6 @@ import {
   ticketRunsTable as runs,
 } from "../database/orbyt-schema";
 import {
-  columnTable as columns,
   projectTable as projects,
   taskTable as tasks,
   userTable as users,
@@ -36,16 +36,22 @@ import {
   inspectForwardedFor,
   parseForwarded,
 } from "../utils/client-ip";
-import { roleHasWorkspacePermission } from "../utils/require-workspace-permission";
 import {
+  assertProjectActive,
   assertProjectVisible,
   canUpdateWorkspaceTasks,
+  ExecutionError,
   isWorkspaceManager,
   workspaceRole,
 } from "./access";
 import { BlockedDependencyError } from "./guards";
 import type { OrbytService } from "./service";
 import { createChatRoutes } from "./chat-routes";
+import { ChatRouteError } from "./chat-access";
+import { gitTarget } from "./delivery-service";
+import { publicRun } from "./pg-store";
+import { buildDispatchSnapshot, resolveDispatchBase } from "./run-dispatch";
+import { bindingInput, checkBindingProject, publicBinding, publicBindingFields, saveBinding, testGitInput } from "./project-binding";
 
 const id = z
   .string()
@@ -57,9 +63,13 @@ const createNode = z.strictObject({
   visibility: z.enum(["team", "personal", "shared"]),
   deploymentKind: z.enum(["managed", "local"]),
 });
-const dispatch = runSnapshotSchema
-  .omit({ runId: true, projectId: true, fence: true })
+const legacyDispatch = runSnapshotSchema
+  .omit({ runId: true, projectId: true, fence: true, taskKey: true, baseBranch: true, skillDigest: true,
+    permissionMode: true, testCommand: true, deliveryEnabled: true })
   .extend({ nodeId: id });
+const dispatch = z.union([z.strictObject({ taskId: id, nodeId: id, role: runSnapshotSchema.shape.role, agent: id.optional(),
+  baseCommit: z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i).optional(), allowedPathsHint: z.array(id).max(128).optional(),
+  testCommand: runSnapshotSchema.shape.testCommand, timeoutSec: runSnapshotSchema.shape.timeoutSec.optional() }), legacyDispatch]);
 const release = z.strictObject({
   reason: z.string().trim().min(1).max(1000),
   confirmedIsolated: z.literal(true),
@@ -73,16 +83,18 @@ const sequence = z.object({
     .pipe(z.number().int().max(2_147_483_647))
     .optional(),
 });
-const bindingInput = z.strictObject({
-  repoId: id,
-  repoUrl: z.string().trim().min(1).max(2048).nullable().optional(),
-  baseBranch: id.optional(),
-  readyColumnId: id,
-  inProgressColumnId: id,
-  inReviewColumnId: id,
-  doneColumnId: id,
-  blockedColumnId: id.nullable().optional(),
-});
+const pageLimit = (maximum: number) => z.string().regex(/^[1-9]\d{0,2}$/).transform(Number).pipe(z.int().max(maximum)).optional();
+const eventPage = sequence.extend({ limit: pageLimit(250) });
+const runsPage = z.object({ limit: pageLimit(100), cursor: z.string().regex(/^[\w-]{1,512}$/).optional() });
+const cursorSchema = z.tuple([z.iso.datetime({ precision: 6 }), id]);
+
+function parseRunCursor(value: string | undefined) {
+  if (!value) return undefined;
+  try {
+    const [timestamp, runId] = cursorSchema.parse(JSON.parse(Buffer.from(value, "base64url").toString()));
+    return { createdAt: timestamp, runId };
+  } catch { throw new ExecutionError(400, "INVALID_CURSOR"); }
+}
 
 const checked =
   <Output, Input>(schema: z.ZodType<Output, Input>) =>
@@ -113,6 +125,30 @@ type OrbytEnvironment = {
   Bindings: HttpBindings | Http2Bindings;
   Variables: ApiEnvironment["Variables"] & { orbytManager: boolean; orbytRole: string };
 };
+
+function executionError(error: Error, context: Context) {
+  if (error instanceof SchedulerError) return context.json({ code: error.code, message: error.detail ?? error.code,
+    ...(error instanceof BlockedDependencyError ? { blockingTaskIds: error.blockingTaskIds } : {}) }, schedulerStatus[error.code]);
+  if (error instanceof ExecutionError || error instanceof ChatRouteError) return context.json({ code: error.code, message: error.message }, error.status);
+  if (error instanceof GitAdapterError) {
+    const status = error.code === "GIT_KEY_UNAVAILABLE" ? 503 : error.code === "GIT_ACCESS_DENIED" ? 403 :
+      ["GIT_PROVIDER_FAILED", "GIT_DESTINATION_FORBIDDEN", "GIT_CREDENTIAL_DECRYPT_FAILED"].includes(error.code) ? 502 : 400;
+    return context.json({ code: error.code, message: error.message }, status);
+  }
+  if (error instanceof ProtocolFrameError) return context.json({ code: error.code, message: "Invalid dispatch frame" }, 400);
+  if (error instanceof HTTPException) return httpExceptionResponse(error);
+  console.error("Orbyt API request failed");
+  return context.json({ code: "INTERNAL_ERROR", message: "Internal Server Error" }, 500);
+}
+
+export function createRuntimeBundleRoutes(service: OrbytService) {
+  const trusted = createTrustedProxyMatcher();
+  return new Hono<OrbytEnvironment>().onError(executionError).post("/runs/:runId/bundle", async context => {
+    const auth = await service.scheduler.authenticateHandshake(context.req.header("authorization"));
+    if (!canIssueRuntimeToken(context, trusted)) throw new ExecutionError(403, "HTTPS_REQUIRED");
+    return context.json(await service.delivery.upload(context.req.param("runId"), context.req.raw, auth), 201);
+  });
+}
 
 const loopbackPeer = /^(?:127\.0\.0\.1|::1|::ffff:(?:127\.0\.0\.1|7f00:1))$/i;
 
@@ -258,7 +294,7 @@ async function scopedRun(workspaceId: string, runId: string) {
 }
 
 export function createOrbytRoutes(service: OrbytService) {
-  const { store, scheduler, bus } = service;
+  const { store, scheduler, bus, delivery } = service;
   const isTrustedProxy = createTrustedProxyMatcher();
   const access = createMiddleware<OrbytEnvironment>(async (context, next) => {
     if (context.get("apiKey"))
@@ -273,30 +309,7 @@ export function createOrbytRoutes(service: OrbytService) {
     await next();
   });
   return new Hono<OrbytEnvironment>()
-    .onError((error, context) => {
-      if (error instanceof SchedulerError)
-        return context.json(
-          {
-            code: error.code,
-            message: error.detail ?? error.code,
-            ...(error instanceof BlockedDependencyError
-              ? { blockingTaskIds: error.blockingTaskIds }
-              : {}),
-          },
-          schedulerStatus[error.code],
-        );
-      if (error instanceof ProtocolFrameError)
-        return context.json(
-          { code: error.code, message: "Invalid dispatch frame" },
-          400,
-        );
-      if (error instanceof HTTPException) return httpExceptionResponse(error);
-      console.error("Orbyt API request failed");
-      return context.json(
-        { code: "INTERNAL_ERROR", message: "Internal Server Error" },
-        500,
-      );
-    })
+    .onError(executionError)
     .route("/workspaces/:workspaceId/chat", createChatRoutes(service))
     .use("/workspaces/:workspaceId/*", access)
     .get("/workspaces/:workspaceId/runtimes", async (context) => {
@@ -314,9 +327,8 @@ export function createOrbytRoutes(service: OrbytService) {
     .get("/workspaces/:workspaceId/runtimes/stream", (context) => {
       const { workspaceId } = context.req.param();
       const userId = context.get("userId");
-      context.header("Cache-Control", "no-cache, no-transform");
       context.header("X-Accel-Buffering", "no");
-      return streamSSE(context, async (stream) => {
+      const response = streamSSE(context, async (stream) => {
         let finish!: () => void;
         const done = new Promise<void>((resolve) => {
           finish = resolve;
@@ -379,6 +391,9 @@ export function createOrbytRoutes(service: OrbytService) {
           pending.clear();
         }
       });
+      context.header("Cache-Control", "no-cache, no-transform");
+      response.headers.set("Cache-Control", "no-cache, no-transform");
+      return response;
     })
     .post(
       "/workspaces/:workspaceId/runtimes",
@@ -488,8 +503,11 @@ export function createOrbytRoutes(service: OrbytService) {
         if (!await canUpdateWorkspaceTasks(workspaceId, context.get("orbytRole")))
           throw new SchedulerError("FORBIDDEN", "Task update permission is required to dispatch runs");
         const { nodeId, ...input } = context.req.valid("json");
+        if (input.role === "reviewer" && "testCommand" in input && input.testCommand)
+          throw new ExecutionError(400, "REVIEWER_TEST_COMMAND_FORBIDDEN");
         const [task] = await db
-          .select({ projectId: tasks.projectId })
+          .select({ id: tasks.id, projectId: tasks.projectId, title: tasks.title, description: tasks.description,
+            number: tasks.number, projectArchivedAt: projects.archivedAt })
           .from(tasks)
           .innerJoin(projects, eq(projects.id, tasks.projectId))
           .where(
@@ -499,25 +517,97 @@ export function createOrbytRoutes(service: OrbytService) {
             ),
           );
         const [node] = await db
-          .select({ nodeId: nodes.nodeId })
+          .select({ nodeId: nodes.nodeId, agents: nodes.agents, visibility: nodes.visibility, ownerUserId: nodes.ownerUserId })
           .from(nodes)
           .where(
             and(eq(nodes.workspaceId, workspaceId), eq(nodes.nodeId, nodeId)),
           );
         if (!task || !node) throw new SchedulerError("NOT_FOUND");
+        const actorUserId = context.get("userId");
+        await assertProjectVisible(actorUserId, task.projectId);
+        assertProjectActive(task.projectArchivedAt);
+        if (node.visibility === "personal" && node.ownerUserId !== actorUserId) throw new SchedulerError("FORBIDDEN");
+        const runId = randomUUID();
+        const [binding] = "promptBundle" in input ? [] : await db.select().from(bindings).where(eq(bindings.projectId, task.projectId));
+        const prepare = async () => {
+          if ("promptBundle" in input) return { ...input, projectId: task.projectId, runId, permissionMode: "deny" as const };
+          if (!binding) throw new SchedulerError("INVALID_STATE", "Project repository binding required");
+          const agent = input.agent ?? [...node.agents].sort()[0];
+          return buildDispatchSnapshot(db, binding, task, { ...input, runId, agent, baseCommit: input.baseCommit ?? await resolveDispatchBase(service, binding) });
+        };
+        const snapshot = await prepare();
         const result = await scheduler.dispatchRun({
           nodeId,
-          actorUserId: context.get("userId"),
-          snapshot: {
-            ...input,
-            projectId: task.projectId,
-            runId: randomUUID(),
-          },
+          actorUserId, snapshot, ...(binding ? { bindingRevision: binding.updatedAt.getTime() } : {}),
         });
         bus.publish(workspaceId, nodeId);
-        return context.json(result, 201);
+        const run = publicRun(result.run);
+        return context.json({ run, snapshot: { ...run.snapshot, fence: run.fence } }, 201);
       },
     )
+    .get("/workspaces/:workspaceId/tasks/:taskId/runs", validator("query", checked(runsPage)), async context => {
+      const { workspaceId, taskId } = context.req.param();
+      const { limit, cursor } = context.req.valid("query");
+      const { runs, next } = await store.listTaskRuns(workspaceId, taskId, context.get("userId"), limit ?? 25, parseRunCursor(cursor));
+      return context.json({ runs, hasMore: next !== null, nextCursor: next ? Buffer.from(JSON.stringify(next)).toString("base64url") : null });
+    })
+    .get("/workspaces/:workspaceId/runs/:runId/events", validator("query", checked(eventPage)), async context => {
+      const { workspaceId, runId } = context.req.param();
+      const { afterSeq = 0, limit = 100 } = context.req.valid("query");
+      const result = await store.readRun(workspaceId, runId, context.get("userId"), afterSeq, limit);
+      return context.json({ events: result.events, lastAckedSeq: result.run.lastAckedSeq,
+        hasMore: (result.events.at(-1)?.seq ?? afterSeq) < result.run.lastAckedSeq, runStatus: result.run.status });
+    })
+    .get("/workspaces/:workspaceId/runs/:runId/stream", validator("query", checked(sequence)), async context => {
+      const { workspaceId, runId } = context.req.param();
+      const userId = context.get("userId");
+      const afterSeq = context.req.valid("query").afterSeq ?? 0;
+      const lastId = context.req.header("last-event-id");
+      let cursor = Math.max(afterSeq, lastId === undefined ? 0 : checked(sequence)({ afterSeq: lastId }).afterSeq ?? 0);
+      const options = { requireActiveProject: true };
+      await store.readRun(workspaceId, runId, userId, cursor, 0, options);
+      context.header("X-Accel-Buffering", "no");
+      const response = streamSSE(context, async stream => {
+        let dirty = true;
+        let stopped = false;
+        let wake: (() => void) | undefined;
+        let state = "";
+        const notify = () => { dirty = true; wake?.(); };
+        const finish = () => { stopped = true; wake?.(); };
+        const unsubscribe = bus.subscribeRuns(workspaceId, change => change === null ? finish() : notify());
+        const heartbeat = setInterval(notify, 15_000).unref();
+        stream.onAbort(finish);
+        try {
+          while (!stopped && !stream.aborted) {
+            if (!dirty) await new Promise<void>(resolve => { wake = resolve; });
+            wake = undefined;
+            if (stopped || stream.aborted) break;
+            dirty = false;
+            await workspaceRole(workspaceId, userId);
+            const next = await store.readRun(workspaceId, runId, userId, cursor, 100, options);
+            for (const event of next.events) {
+              await stream.writeSSE({ id: String(event.seq), event: "run_event", data: JSON.stringify(event) });
+              cursor = event.seq;
+            }
+            if (next.events.length > 0 && cursor < next.run.lastAckedSeq) { dirty = true; continue; }
+            const current = JSON.stringify({ run: next.run, delivery: next.delivery });
+            if (current !== state) {
+              state = current;
+              await stream.writeSSE({ event: "run_state", data: current });
+            } else if (!next.events.length) await stream.write(": keepalive\n\n");
+          }
+        } catch (error) {
+          if (!(error instanceof SchedulerError || error instanceof ExecutionError) && !stream.aborted) console.error("Orbyt run stream failed");
+        } finally { unsubscribe(); clearInterval(heartbeat); }
+      });
+      context.header("Cache-Control", "no-cache, no-transform");
+      response.headers.set("Cache-Control", "no-cache, no-transform");
+      return response;
+    })
+    .post("/workspaces/:workspaceId/runs/:runId/retry-delivery", async context => {
+      const { workspaceId, runId } = context.req.param();
+      return context.json({ delivery: await delivery.retry(workspaceId, runId, context.get("userId")) });
+    })
     .get(
       "/workspaces/:workspaceId/runs/:runId",
       validator("query", checked(sequence)),
@@ -553,12 +643,14 @@ export function createOrbytRoutes(service: OrbytService) {
       async (context) => {
         const { workspaceId, runId } = context.req.param();
         const { nodeId } = await scopedRun(workspaceId, runId);
-        const run = await scheduler.releaseRunLock(
+        const userId = context.get("userId");
+        await scheduler.releaseRunLock(
           runId,
-          context.get("userId"),
+          userId,
           context.req.valid("json").reason,
         );
         if (nodeId) bus.publish(workspaceId, nodeId);
+        const { run } = await store.readRun(workspaceId, runId, userId, 0, 0);
         return context.json({ run });
       },
     )
@@ -578,7 +670,7 @@ export function createOrbytRoutes(service: OrbytService) {
         if (!project) throw new SchedulerError("NOT_FOUND");
         await assertProjectVisible(context.get("userId"), projectId);
         const [binding] = await db
-          .select()
+          .select(publicBindingFields)
           .from(bindings)
           .where(
             and(
@@ -586,7 +678,7 @@ export function createOrbytRoutes(service: OrbytService) {
               eq(bindings.projectId, projectId),
             ),
           );
-        return context.json({ binding: binding ?? null });
+        return context.json({ binding: binding ? { ...binding, ...publicBinding(binding) } : null });
       },
     )
     .put(
@@ -594,69 +686,24 @@ export function createOrbytRoutes(service: OrbytService) {
       validator("json", checked(bindingInput)),
       async (context) => {
         const { workspaceId, projectId } = context.req.param();
-        const userId = context.get("userId");
-        const input = context.req.valid("json");
-        const binding = await db.transaction(async (tx) => {
-          const [project] = await tx
-            .select({ id: projects.id })
-            .from(projects)
-            .where(
-              and(
-                eq(projects.id, projectId),
-                eq(projects.workspaceId, workspaceId),
-              ),
-            )
-            .for("no key update");
-          if (!project) throw new SchedulerError("NOT_FOUND");
-          await assertProjectVisible(userId, projectId, tx);
-          const role = await workspaceRole(workspaceId, userId, tx);
-          if (
-            !isWorkspaceManager(role) &&
-            !(await roleHasWorkspacePermission(
-              workspaceId,
-              role,
-              { project: ["update"] },
-              tx,
-            ))
-          ) {
-            throw new SchedulerError("FORBIDDEN");
-          }
-          const ids = new Set([
-            input.readyColumnId,
-            input.inProgressColumnId,
-            input.inReviewColumnId,
-            input.doneColumnId,
-          ]);
-          if (input.blockedColumnId) ids.add(input.blockedColumnId);
-          const valid = await tx
-            .select({ id: columns.id })
-            .from(columns)
-            .where(
-              and(
-                eq(columns.projectId, projectId),
-                inArray(columns.id, [...ids]),
-              ),
-            )
-            .orderBy(asc(columns.id))
-            .for("key share");
-          if (valid.length !== ids.size)
-            throw new HTTPException(400, {
-              message: "Binding columns must belong to the project",
-            });
-          const values = {
-            ...input,
-            repoUrl: input.repoUrl ?? null,
-            baseBranch: input.baseBranch ?? "main",
-            blockedColumnId: input.blockedColumnId ?? null,
-          };
-          const [saved] = await tx
-            .insert(bindings)
-            .values({ workspaceId, projectId, ...values })
-            .onConflictDoUpdate({ target: bindings.projectId, set: values })
-            .returning();
-          return saved!;
-        });
-        return context.json({ binding });
+        return context.json({ binding: await saveBinding(workspaceId, projectId, context.get("userId"), context.req.valid("json")) });
       },
-    );
+    )
+    .post("/workspaces/:workspaceId/projects/:projectId/binding/test-git", validator("json", checked(testGitInput)), async context => {
+      const { workspaceId, projectId } = context.req.param();
+      await checkBindingProject(workspaceId, projectId, context.get("userId"), context.get("orbytRole"), true);
+      const input = context.req.valid("json");
+      const [binding] = await db.select().from(bindings).where(eq(bindings.projectId, projectId));
+      if (!binding && (!input.repoUrl || !input.gitAuthToken)) throw new SchedulerError("NOT_FOUND");
+      if (input.repoUrl && !input.gitAuthToken && binding?.gitCredentialCiphertext &&
+        parseGitHubRepoUrl(input.repoUrl).normalizedRepoUrl !== binding.repoUrl)
+        throw new ExecutionError(400, "GIT_CREDENTIAL_REQUIRED_ON_REPO_CHANGE");
+      const target = gitTarget({ ...binding, workspaceId, projectId, repoUrl: input.repoUrl ?? binding?.repoUrl ?? null,
+        baseBranch: input.baseBranch ?? binding?.baseBranch ?? "main", gitAuthMode: input.gitAuthMode ?? binding?.gitAuthMode ?? "pat",
+        gitCredentialKeyId: binding?.gitCredentialKeyId ?? null, gitCredentialNonce: binding?.gitCredentialNonce ?? null,
+        gitCredentialTag: binding?.gitCredentialTag ?? null, gitCredentialCiphertext: binding?.gitCredentialCiphertext ?? null,
+        gitCredentialMask: binding?.gitCredentialMask ?? null }, input.gitAuthToken);
+      await delivery.adapter.verifyAccess(target);
+      return context.json({ ok: true as const, repoUrl: target.repoUrl, baseBranch: target.baseBranch });
+    });
 }

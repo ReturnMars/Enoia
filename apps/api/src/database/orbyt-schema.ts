@@ -171,6 +171,11 @@ export const ticketRunsTable = pgTable(
       table.workspaceId,
       table.status,
     ),
+    index("ticket_runs_task_created_idx").on(
+      table.taskId,
+      table.createdAt.desc(),
+      table.runId.desc(),
+    ),
     index("ticket_runs_unreleased_node_status_idx")
       .on(table.nodeId, table.status)
       .where(sql`${table.releasedAt} is null`),
@@ -184,6 +189,52 @@ export const ticketRunsTable = pgTable(
     ),
     check("ticket_runs_fence_check", sql`${table.fence} >= 0`),
     check("ticket_runs_last_acked_seq_check", sql`${table.lastAckedSeq} >= 0`),
+  ],
+);
+
+export const runDeliveriesTable = pgTable(
+  "run_deliveries",
+  {
+    deliveryId: text("delivery_id").$defaultFn(createId).primaryKey(),
+    runId: text("run_id").notNull()
+      .references(() => ticketRunsTable.runId, { onDelete: "cascade" }),
+    fence: integer("fence").notNull(),
+    workspaceId: text("workspace_id").notNull()
+      .references(() => workspaceTable.id, { onDelete: "cascade" }),
+    projectId: text("project_id").notNull(),
+    taskId: text("task_id").notNull()
+      .references(() => taskTable.id, { onDelete: "cascade" }),
+    provider: text("provider", { enum: ["github"] }).notNull().default("github"),
+    repoOwner: text("repo_owner").notNull(),
+    repoName: text("repo_name").notNull(),
+    baseBranch: text("base_branch").notNull(),
+    headBranch: text("head_branch").notNull(),
+    baseCommit: text("base_commit").notNull(),
+    headCommit: text("head_commit").notNull(),
+    status: text("status", { enum: ["pending", "pushed", "pr_created", "failed"] })
+      .notNull().default("pending"),
+    pushedAt: timestamp("pushed_at", { mode: "date" }),
+    prNumber: integer("pr_number"),
+    prUrl: text("pr_url"),
+    externalLinkId: text("external_link_id"),
+    errorCode: text("error_code"),
+    errorMessage: text("error_message"),
+    createdAt: timestamp("created_at", { mode: "date" }).default(utcNow).notNull(),
+    updatedAt: timestamp("updated_at", { mode: "date" }).default(utcNow)
+      .$onUpdate(() => new Date()).notNull(),
+  },
+  (table) => [
+    foreignKey({
+      name: "run_deliveries_workspace_project_fk",
+      columns: [table.workspaceId, table.projectId],
+      foreignColumns: [projectTable.workspaceId, projectTable.id],
+    }).onDelete("cascade"),
+    unique("run_deliveries_run_fence_unique").on(table.runId, table.fence),
+    index("run_deliveries_task_created_idx").on(table.taskId, table.createdAt),
+    index("run_deliveries_workspace_status_idx").on(table.workspaceId, table.status),
+    check("run_deliveries_fence_check", sql`${table.fence} >= 1`),
+    check("run_deliveries_provider_check", sql`${table.provider} in ('github')`),
+    check("run_deliveries_status_check", sql`${table.status} in ('pending', 'pushed', 'pr_created', 'failed')`),
   ],
 );
 
@@ -416,6 +467,14 @@ export const projectOrbytBindingsTable = pgTable(
     repoId: text("repo_id").notNull(),
     repoUrl: text("repo_url"),
     baseBranch: text("base_branch").notNull().default("main"),
+    gitProvider: text("git_provider", { enum: ["github"] }),
+    gitAuthMode: text("git_auth_mode", { enum: ["pat", "github_app"] }),
+    gitCredentialKeyId: text("git_credential_key_id"),
+    gitCredentialNonce: text("git_credential_nonce"),
+    gitCredentialTag: text("git_credential_tag"),
+    gitCredentialCiphertext: text("git_credential_ciphertext"),
+    gitCredentialMask: text("git_credential_mask"),
+    gitPrDraft: boolean("git_pr_draft").notNull().default(false),
     readyColumnId: text("ready_column_id")
       .notNull()
       .references(() => columnTable.id, { onDelete: "restrict" }),
@@ -450,6 +509,9 @@ export const projectOrbytBindingsTable = pgTable(
       table.workspaceId,
       table.repoId,
     ),
+    check("project_orbyt_bindings_git_provider_check", sql`${table.gitProvider} is null or ${table.gitProvider} in ('github')`),
+    check("project_orbyt_bindings_git_auth_mode_check", sql`${table.gitAuthMode} is null or ${table.gitAuthMode} in ('pat', 'github_app')`),
+    check("project_orbyt_bindings_git_credential_check", sql`num_nonnulls(${table.gitCredentialKeyId}, ${table.gitCredentialNonce}, ${table.gitCredentialTag}, ${table.gitCredentialCiphertext}, ${table.gitCredentialMask}) in (0, 5)`),
   ],
 );
 
@@ -457,6 +519,8 @@ export type RuntimeNode = typeof runtimeNodesTable.$inferSelect;
 export type NewRuntimeNode = typeof runtimeNodesTable.$inferInsert;
 export type TicketRun = typeof ticketRunsTable.$inferSelect;
 export type NewTicketRun = typeof ticketRunsTable.$inferInsert;
+export type RunDelivery = typeof runDeliveriesTable.$inferSelect;
+export type NewRunDelivery = typeof runDeliveriesTable.$inferInsert;
 export type RunEvent = typeof runEventsTable.$inferSelect;
 export type NewRunEvent = typeof runEventsTable.$inferInsert;
 export type ChatSession = typeof chatSessionsTable.$inferSelect;

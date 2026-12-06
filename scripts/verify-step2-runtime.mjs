@@ -203,6 +203,7 @@ await runSafely(async (signal) => {
             },
           ),
         ).DATABASE_URL,
+      { allowVerificationDatabase: true },
     );
     pool = new Pool({
       connectionString: databaseUrl,
@@ -400,7 +401,7 @@ await runSafely(async (signal) => {
       repoId,
       baseCommit: "fixture",
       promptBundle: "probe",
-      allowedPathsHint: [],
+      allowedPathsHint: ["secret=fixture-only"],
       timeoutSec: 180,
       agent: agentName,
     });
@@ -1199,6 +1200,13 @@ await runSafely(async (signal) => {
         released.run.releaseEvidence?.source === "human" &&
         released.run.releaseEvidence.actorUserId === owner.user.id,
       "Manual release did not record human evidence",
+    );
+    check(
+      released.run.snapshot.permissionMode === "deny" &&
+        released.run.snapshot.allowedPathsHint[0] === "[REDACTED]" &&
+        !Object.hasOwn(released.run.snapshot, "promptBundle") &&
+        Object.hasOwn(released.run, "resultSummary") && released.run.delivery === null,
+      "Manual release did not return the public Run shape or legacy dispatch did not default to deny",
     );
     check(
       (await listNode(local)).activeRunCount === 0 &&

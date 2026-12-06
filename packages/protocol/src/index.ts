@@ -1,5 +1,8 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { diffDataSchema, isSafeRunEventData, terminalDeliveryFields, testResultDataSchema, usageDataSchema } from "./step4-events.ts";
+
+export * from "./step4-events.ts";
 
 export const MAX_FRAME_BYTES = 262_144;
 export const MAX_EVENT_DATA_BYTES = MAX_FRAME_BYTES - 4096;
@@ -14,6 +17,7 @@ const int4 = z.int().max(MAX_PROTOCOL_INTEGER);
 const positive = int4.positive();
 const nonnegative = int4.nonnegative();
 export const runtimeRoleSchema = z.enum(["architect", "developer", "reviewer", "qa"]);
+export const permissionModeSchema = z.enum(["deny", "reads", "allow"]);
 export const processExitTimestampSchema = z.iso.datetime({ offset: true })
   .refine(value => Number.isFinite(Date.parse(value)));
 export const terminalOutcomeSchema = z.enum(["succeeded", "failed", "cancelled", "timed_out", "reconcile_required"]);
@@ -27,6 +31,9 @@ const offer = run.extend({ taskId: id, role: runtimeRoleSchema, repoId: id, agen
 export const runSnapshotSchema = offer.extend({
   fence: positive, projectId: id, baseCommit: id, promptBundle: z.string().min(1),
   allowedPathsHint: z.array(id), skillVersion: id.optional(),
+  taskKey: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/).optional(), baseBranch: id.optional(),
+  skillDigest: z.string().regex(/^(?:sha256:)?[a-f0-9]{64}$/).optional(), permissionMode: permissionModeSchema.optional(),
+  testCommand: id.optional(), deliveryEnabled: z.boolean().optional(),
 });
 export const resumeRunSchema = fenced.extend({
   localExecId: id.nullable(), lastSeq: nonnegative, processAlive: z.boolean(),
@@ -34,7 +41,12 @@ export const resumeRunSchema = fenced.extend({
 });
 export const terminalDataSchema = z.looseObject({
   outcome: terminalOutcomeSchema, processTreeExitedAt: processExitTimestampSchema.nullable().optional(),
+  ...terminalDeliveryFields,
 });
+export type TerminalData = z.infer<typeof terminalDataSchema>;
+
+const legacyEventData = z.strictObject({ phase: z.string().optional(), text: z.string().optional() });
+const structuredEvents = { diff: diffDataSchema, test_result: testResultDataSchema, usage: usageDataSchema };
 type JsonValue = z.infer<ReturnType<typeof z.json>>;
 function isJsonValue(value: unknown): boolean {
   if (value === null || typeof value === "string" || typeof value === "boolean") return true;
@@ -55,6 +67,13 @@ export const runEventSchema = run.extend({
 }).superRefine((event, context) => {
   if (event.kind === "terminal" && !terminalDataSchema.safeParse(event.data).success) {
     context.addIssue({ code: "custom", path: ["data"], message: "Invalid terminal outcome or exit timestamp" });
+  }
+  if (event.kind in structuredEvents && !legacyEventData.safeParse(event.data).success &&
+    !structuredEvents[event.kind as keyof typeof structuredEvents].safeParse(event.data).success) {
+    context.addIssue({ code: "custom", path: ["data"], message: "Invalid structured event data" });
+  }
+  if (!isSafeRunEventData(event.data)) {
+    context.addIssue({ code: "custom", path: ["data"], message: "Host paths and credentials are not allowed in events" });
   }
   if (Buffer.byteLength(JSON.stringify(event.data), "utf8") > MAX_EVENT_DATA_BYTES) {
     context.addIssue({ code: "custom", path: ["data"], message: "Event data exceeds byte limit" });

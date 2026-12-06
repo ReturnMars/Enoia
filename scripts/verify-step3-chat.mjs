@@ -239,6 +239,7 @@ await runSafely(async (signal) => {
             },
           ),
         ).DATABASE_URL,
+      { allowVerificationDatabase: true },
     );
     pool = new Pool({
       connectionString: databaseUrl,
@@ -795,6 +796,10 @@ await runSafely(async (signal) => {
       user: owner,
       body: { name: "Ready" },
     });
+    const blockedColumn = await http(`/api/column/${projectA.id}`, {
+      user: owner,
+      body: { name: "Blocked" },
+    });
     const done = column("done");
     const repoId = `${marker}-repository`;
     const git = (...args) =>
@@ -834,6 +839,7 @@ await runSafely(async (signal) => {
         inProgressColumnId: column("in-progress").id,
         inReviewColumnId: column("in-review").id,
         doneColumnId: done.id,
+        blockedColumnId: blockedColumn.id,
       },
     });
     const task = (project, title, status = "to-do") =>

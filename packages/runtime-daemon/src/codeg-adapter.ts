@@ -5,10 +5,11 @@ import { createServer } from "node:net";
 import { isAbsolute, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import type { RunSnapshot, TerminalOutcome } from "@orbyt/protocol";
+import { limitRunLog, type RunSnapshot, type TerminalOutcome } from "@orbyt/protocol";
 import type { CodegAdapter, LocalRunEvent, LocalRunIdentity, LocalRunState } from "./index.ts";
 import { RunLedger, hasCode, isPid, object, type RunLedgerRecord } from "./run-ledger.ts";
-import { createRunWorktree } from "./worktree.ts";
+import { prepareRunWorktree } from "./worktree.ts";
+import { agentEnvironment, validateAgentPath, type RunWorkspace } from "./git-artifacts.ts";
 
 type CodegRequest = (method: string, body?: unknown) => Promise<unknown>;
 type Fault = "launch_failed" | "query_failed" | "cancel_unconfirmed" | "server_disappeared" | "process_group_unconfirmed";
@@ -18,6 +19,7 @@ export interface ManagedCodegOptions {
   readonly ledgerDirectory: string;
   readonly groupBoundAgent: string;
   readonly agentPath?: string;
+  readonly passEnvironment?: readonly string[];
   readonly isolateWorktree?: boolean;
   readonly prepare?: (post: CodegRequest) => Promise<void>;
   readonly onFault?: (fault: Fault) => void;
@@ -135,6 +137,7 @@ interface ActiveRun {
   directory?: string;
   request?: CodegRequest;
   finish?: Promise<LocalRunState>;
+  workspace?: RunWorkspace;
 }
 
 function running(runId: string): LocalRunState {
@@ -156,6 +159,7 @@ function resultOutcome(result: unknown): Exclude<TerminalOutcome, "reconcile_req
 }
 
 export class ManagedCodegAdapter implements CodegAdapter {
+  readonly artifactEnvironment: NonNullable<CodegAdapter["artifactEnvironment"]>;
   readonly #options: ManagedCodegOptions;
   readonly #ledger: RunLedger;
   readonly #active = new Map<string, ActiveRun>();
@@ -166,6 +170,8 @@ export class ManagedCodegAdapter implements CodegAdapter {
     }
     if (process.platform !== "darwin" && process.platform !== "linux") throw new Error("Managed Codeg requires macOS or Linux");
     this.#options = options;
+    this.artifactEnvironment = { path: validateAgentPath(options.agentPath ?? process.env.PATH ?? "/usr/bin:/bin"),
+      env: agentEnvironment(options.passEnvironment) };
     this.#ledger = new RunLedger(options.ledgerDirectory);
   }
 
@@ -217,8 +223,9 @@ export class ManagedCodegAdapter implements CodegAdapter {
       const token = randomBytes(32).toString("hex");
       if (active.superseded) return this.#finish(active, false);
       if (snapshot.agent !== undefined && snapshot.agent !== this.#options.groupBoundAgent) return this.#finish(active, false, "launch_failed");
-      const executionRoot = this.#options.isolateWorktree
-        ? await createRunWorktree(workspace, join(this.#options.ledgerDirectory, "worktrees"), snapshot) : workspace;
+      if (this.#options.isolateWorktree) active.workspace = await prepareRunWorktree(workspace,
+        join(this.#options.ledgerDirectory, "worktrees"), snapshot, this.artifactEnvironment.path);
+      const executionRoot = active.workspace?.root ?? workspace;
       if (active.superseded) return this.#finish(active, false);
       const guardian = new Guardian(() => {
         if (active.start || active.finish) return;
@@ -229,7 +236,7 @@ export class ManagedCodegAdapter implements CodegAdapter {
       active.guardian = guardian;
       await this.#update(active, { sessionPgid: guardian.pid });
       const { pid } = await guardian.request("launch", { binary: this.#options.binary, directory, home, port, token,
-        path: this.#options.agentPath ?? "/usr/bin:/bin" }, "server");
+        path: this.artifactEnvironment.path, inherited: JSON.stringify(this.artifactEnvironment.env) }, "server");
       if (!isPid(pid)) throw new Error("Codeg guardian did not report server PID");
       await this.#update(active, { serverPid: pid });
       const http = (method: string, body?: unknown, timeout = startingLimitMs) => fetch(`http://127.0.0.1:${port}/api/${method}`, {
@@ -265,7 +272,7 @@ export class ManagedCodegAdapter implements CodegAdapter {
       await guardian.request("deadline", { timeoutMs }, "armed");
       if ((await this.#ledger.read(snapshot))?.state !== "starting" || active.superseded) return this.#finish(active, false);
       const started = object(await request("cli_run_start", { runId, workspace: executionRoot, agent: this.#options.groupBoundAgent,
-        prompt: [{ type: "text", text: snapshot.promptBundle }], permissions: "deny", timeoutMs }));
+        prompt: [{ type: "text", text: snapshot.promptBundle }], permissions: snapshot.permissionMode ?? (snapshot.role === "reviewer" ? "reads" : "allow"), timeoutMs }));
       if (started.runId !== runId || typeof started.connectionId !== "string" || guardian.exited) throw new Error("Codeg start not confirmed");
       await this.#update(active, { state: "running" });
       const current = await this.#ledger.read(snapshot);
@@ -359,10 +366,31 @@ export class ManagedCodegAdapter implements CodegAdapter {
       || typeof done !== "boolean" || typeof gap !== "boolean") throw new Error("Invalid Codeg event batch");
     const normalized: LocalRunEvent[] = [];
     const sequences = events.map((event: unknown) => {
-      const { seq, type, text } = object(event);
+      const fields = object(event);
+      const { seq, type } = fields;
       if (typeof seq !== "number" || !Number.isSafeInteger(seq) || seq <= after || seq > next) throw new Error("Invalid Codeg event sequence");
-      if (type === "message_delta" && typeof text === "string") normalized.push({ kind: "log", data: { text } });
-      if (type === "init" || type === "session") normalized.push({ kind: "phase", data: { phase: type } });
+      if (typeof type === "string" && ["init", "session", "plan", "message_delta", "tool_call", "tool_call_update", "notice", "error"].includes(type)) {
+        const phase = ["init", "session", "plan"].includes(type);
+        const data: LocalRunEvent["data"] = phase ? { phase: type, sourceSeq: seq } : { eventType: type, sourceSeq: seq };
+        let truncated = false;
+        for (const key of ["text", "title", "status", "kind", "toolCallId", "tool_call_id", "sessionId", "session_id", "message", "code"]) {
+          const value = fields[key];
+          if (typeof value !== "string") continue;
+          const limited = limitRunLog(value.slice(0, 8192), active.workspace ? [active.workspace.root, active.workspace.directory] : []);
+          data[key] = limited.text;
+          truncated ||= limited.truncated || value.length > 8192;
+        }
+        if (type === "plan" && Array.isArray(fields.entries)) {
+          data.entries = fields.entries.slice(0, 32).flatMap(value => {
+            if (!value || typeof value !== "object" || Array.isArray(value)) return [];
+            const { content, priority, status } = object(value);
+            return [Object.fromEntries(Object.entries({ content, priority, status }).flatMap(([key, field]) =>
+              typeof field === "string" ? [[key, limitRunLog(field.slice(0, 512)).text]] : []))];
+          });
+          truncated ||= fields.entries.length > 32;
+        }
+        normalized.push({ kind: phase ? "phase" : "log", data, truncated });
+      }
       return seq;
     });
     return { sequences, events: normalized, next, done, gap };
@@ -416,7 +444,7 @@ export class ManagedCodegAdapter implements CodegAdapter {
           await this.#update(active, { state: "stopped", processTreeExitedAt: new Date().toISOString(),
             ...(settledOutcome !== undefined ? { outcome: settledOutcome } : {}) });
           const result = await this.#readOnly({ runId: orbytRunId, fence });
-          if (!active.superseded) return result;
+          if (!active.superseded) return result.status === "stopped" && active.workspace ? { ...result, workspace: active.workspace } : result;
         }
       }
       await this.#ledger.requireReconciliation(orbytRunId);

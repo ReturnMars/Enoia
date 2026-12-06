@@ -1,5 +1,5 @@
 import { lookup } from "node:dns/promises";
-import { BlockList, isIP } from "node:net";
+import { OutboundDestinationError, resolveOutboundDestination } from "@orbyt/chat-orchestrator";
 import {
   ChatError,
   MAX_MODEL_RESPONSE_BYTES,
@@ -8,7 +8,6 @@ import {
   type HttpFetch,
 } from "./chat-core";
 import { Agent, fetch, type RequestInit as UndiciInit } from "undici";
-import { isDisallowedAddress } from "../utils/assert-public-destination";
 import { withoutOutboundTelemetry } from "../utils/sensitive-outbound";
 
 export class ModelDestinationError extends Error {
@@ -18,137 +17,14 @@ export class ModelDestinationError extends Error {
   }
 }
 
-function bare(host: string) {
-  return host
-    .replace(/^\[|\]$/g, "")
-    .replace(/\.$/, "")
-    .toLowerCase();
-}
-
-function address(value: string) {
-  const host = bare(value);
-  if (host.includes("%")) throw new ModelDestinationError();
-  if (isIP(host) !== 6) return host;
-  const canonical = bare(new URL(`http://[${host}]`).hostname);
-  const mapped = /^::ffff:([\da-f]+):([\da-f]+)$/.exec(canonical);
-  if (!mapped) return canonical;
-  const high = Number.parseInt(mapped[1]!, 16);
-  const low = Number.parseInt(mapped[2]!, 16);
-  return `${high >> 8}.${high & 255}.${low >> 8}.${low & 255}`;
-}
-
-function allowedDestinations() {
-  const hosts = new Set<string>();
-  const ips = new BlockList();
-  for (const item of (process.env.ORBYT_MODEL_SSRF_ALLOWLIST ?? "").split(
-    ",",
-  )) {
-    const entry = item.trim();
-    if (!entry) continue;
-    const [host, prefix, extra] = entry.split("/");
-    const literal = bare(host!);
-    const version = isIP(literal);
-    if (!version) {
-      if (prefix !== undefined || !/^[a-z\d-]+(?:\.[a-z\d-]+)*$/i.test(literal))
-        throw new ModelDestinationError();
-      hosts.add(literal);
-    } else {
-      const ip = address(literal);
-      const family = isIP(ip) === 6 ? "ipv6" : "ipv4";
-      if (prefix === undefined) ips.addAddress(ip, family);
-      else {
-        const bits =
-          Number(prefix) - (version === 6 && family === "ipv4" ? 96 : 0);
-        if (
-          extra !== undefined ||
-          !/^\d+$/.test(prefix) ||
-          bits < 0 ||
-          bits > (family === "ipv6" ? 128 : 32)
-        )
-          throw new ModelDestinationError();
-        ips.addSubnet(ip, bits, family);
-      }
-    }
-  }
-  return { hosts, ips };
-}
-
-function publicAddress(ip: string) {
-  if (isDisallowedAddress(ip)) return false;
-  if (isIP(ip) === 4) {
-    const [first, second, third] = ip.split(".").map(Number);
-    return (
-      first! < 224 &&
-      !(
-        first === 192 &&
-        ((second === 0 && (third === 0 || third === 2)) ||
-          (second === 88 && third === 99))
-      ) &&
-      !(
-        first === 198 &&
-        (second === 18 || second === 19 || (second === 51 && third === 100))
-      ) &&
-      !(first === 203 && second === 0 && third === 113)
-    );
-  }
-  if (isIP(ip) !== 6) return false;
-  const firstWord = Number.parseInt(ip.split(":", 1)[0]!, 16);
-  return (firstWord & 0xe000) === 0x2000 && !/^2001:db8:/.test(ip);
-}
-
 async function destination(baseUrl: string, signal: AbortSignal) {
-  let url: URL;
   try {
-    if (
-      !/^https?:\/\//i.test(baseUrl) ||
-      /[\s\\]/.test(baseUrl) ||
-      /\[[^\]]*%/.test(baseUrl.split("/", 3)[2] ?? "")
-    )
-      throw new Error();
-    url = new URL(baseUrl);
-    if (url.username || url.password || url.hash || url.search)
-      throw new Error();
-  } catch {
-    throw new ModelDestinationError();
+    return await resolveOutboundDestination(baseUrl, signal, process.env.ORBYT_MODEL_SSRF_ALLOWLIST ?? "", "model",
+      hostname => lookup(hostname, { all: true }));
+  } catch (error) {
+    if (error instanceof OutboundDestinationError) throw new ModelDestinationError();
+    throw error;
   }
-  signal.throwIfAborted();
-  const hostname = bare(url.hostname);
-  const literal = isIP(hostname);
-  const { hosts, ips } = allowedDestinations();
-  const records = literal
-    ? [{ address: hostname, family: literal }]
-    : await new Promise<Awaited<ReturnType<typeof lookupAll>>>(
-        (resolve, reject) => {
-          const onAbort = () => reject(signal.reason);
-          signal.addEventListener("abort", onAbort, { once: true });
-          void lookupAll(url.hostname)
-            .then(resolve, reject)
-            .finally(() => {
-              signal.removeEventListener("abort", onAbort);
-            });
-        },
-      ).catch(() => {
-        if (signal.aborted) throw signal.reason;
-        throw new ModelDestinationError();
-      });
-  signal.throwIfAborted();
-  if (
-    !records.length ||
-    records.some((record) => {
-      const ip = address(record.address);
-      return (
-        !hosts.has(hostname) &&
-        !ips.check(ip, isIP(ip) === 6 ? "ipv6" : "ipv4") &&
-        !publicAddress(ip)
-      );
-    })
-  )
-    throw new ModelDestinationError();
-  return { url, records };
-}
-
-function lookupAll(hostname: string) {
-  return lookup(hostname, { all: true });
 }
 
 export async function validateModelBaseUrl(baseUrl: string) {

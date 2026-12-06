@@ -1,19 +1,22 @@
 import { randomUUID } from "node:crypto";
 import { arch, platform } from "node:os";
+import { setTimeout as wait } from "node:timers/promises";
 import WebSocket, { type ClientOptions, type RawData } from "ws";
 import { DEFAULT_OFFLINE_TIMEOUT_MS, DEFAULT_RECONNECT_MAX_DELAY_MS, MAX_FRAME_BYTES, PROTOCOL_VERSION,
-  ProtocolFrameError, parseRuntimeFrame, processExitTimestampSchema, serializeRuntimeFrame,
+  ProtocolFrameError, limitTerminalDelivery, parseRuntimeFrame, processExitTimestampSchema, serializeRuntimeFrame,
   type CancelReason, type RejectReason, type ResumeRun, type RunEvent, type RunSnapshot, type RuntimeMessage,
-  type TerminalOutcome } from "@orbyt/protocol";
+  type TerminalDelivery, type TerminalOutcome } from "@orbyt/protocol";
 import { EventBufferStore } from "./event-buffer.ts";
 import { RepositoryResolutionError, resolveRepositoryRootRealpath } from "./repo-whitelist.ts";
 import type { CodegAdapter, LocalRunIdentity, LocalRunState, RepositoryMapping } from "./index.ts";
+import { bundleDigest, collectGitArtifacts, runWorkspaceTest } from "./git-artifacts.ts";
 
 export type RuntimeWebSocketFactory = (url: URL, options: ClientOptions) => WebSocket;
-export type RuntimeDaemonFault = "transport" | "protocol" | "repository" | "adapter" | "persistence";
+export type RuntimeDaemonFault = "transport" | "protocol" | "repository" | "adapter" | "persistence" | "artifacts";
 export type RuntimeRevokedEvent = { source: "http"; code: 401 } | { source: "websocket"; code: 4003 };
 export interface RuntimeDaemonOptions {
   controlPlaneWsUrl: string | URL;
+  controlPlaneHttpUrl?: string | URL;
   token: string;
   nodeId?: string;
   agents: readonly string[];
@@ -39,13 +42,15 @@ export function reconnectDelayMs(attempt: number, base = 250, max = DEFAULT_RECO
 type Body = { [Kind in RuntimeMessage["type"]]: Pick<Extract<RuntimeMessage, { type: Kind }>, "type" | "payload"> }[RuntimeMessage["type"]];
 type Offer = Extract<RuntimeMessage, { type: "RUN_OFFER" }>["payload"];
 type Session = {
-  socket: WebSocket; epoch: number; ready: boolean; offers: Map<string, Offer>;
+  socket: WebSocket; epoch: number; ready: boolean; resumed?: boolean; offers: Map<string, Offer>;
   inbound: Promise<void>; heartbeat?: NodeJS.Timeout; welcomeTimer: NodeJS.Timeout;
 };
 type Run = {
   identity: LocalRunIdentity; deadline: number; cursor: number;
   work: Promise<void>; state: LocalRunState | null; timer?: NodeJS.Timeout; finished: boolean;
   starting?: Promise<void>; adapterInvoked?: boolean;
+  finalizing?: boolean;
+  snapshot?: RunSnapshot;
 };
 
 function rawFrame(raw: RawData): Uint8Array {
@@ -60,6 +65,7 @@ const reconcile = { status: "reconcile_required" } as const;
 export class RuntimeDaemonClient {
   readonly #options: RuntimeDaemonOptions;
   readonly #url: URL;
+  readonly #httpUrl: URL;
   readonly #base: number;
   readonly #max: number;
   readonly #pollInterval: number;
@@ -84,6 +90,10 @@ export class RuntimeDaemonClient {
     }
     this.#options = options;
     this.#url = url;
+    const http = options.controlPlaneHttpUrl === undefined ? new URL("/", url.href.replace(/^wss:/, "https:")) : new URL(options.controlPlaneHttpUrl);
+    if (!(http.protocol === "https:" || (http.protocol === "http:" && ["127.0.0.1", "[::1]"].includes(http.hostname))) ||
+      http.username || http.password || http.search || http.hash) throw new Error("Unsafe control plane HTTP URL");
+    this.#httpUrl = http;
     this.#base = options.baseReconnectDelayMs ?? 250;
     this.#max = options.maxReconnectDelayMs ?? DEFAULT_RECONNECT_MAX_DELAY_MS;
     this.#pollInterval = options.pollIntervalMs ?? 250;
@@ -186,6 +196,7 @@ export class RuntimeDaemonClient {
       if (fence === undefined) continue;
       if (buffered?.terminal && buffered.ackedSeq === buffered.lastSeq && buffered.terminal.outcome !== "reconcile_required") continue;
       let state = active?.state ?? reconcile;
+      if (active?.finalizing && state.status === "stopped" && state.localExecId) state = { status: "running", localExecId: state.localExecId };
       if (buffered?.terminal) {
         const { outcome, processTreeExitedAt } = buffered.terminal;
         state = outcome !== "reconcile_required" && processTreeExitedAt
@@ -194,8 +205,10 @@ export class RuntimeDaemonClient {
         state = await this.#options.adapter.inspect({ runId, fence }).catch(() => { this.#fault("adapter"); return reconcile; });
         if (state.status === "running") this.#track({ runId, fence }, Infinity, state);
         else if (state.status === "stopped" && processExitTimestampSchema.safeParse(state.processTreeExitedAt).success) {
+          const missingArtifacts = state.outcome === "succeeded" && !!this.#options.adapter.artifactEnvironment;
           await this.#options.eventBuffer.append(runId, fence, "terminal", {
-            outcome: state.outcome ?? "failed", processTreeExitedAt: state.processTreeExitedAt,
+            outcome: missingArtifacts ? "failed" : state.outcome ?? "failed", processTreeExitedAt: state.processTreeExitedAt,
+            ...(missingArtifacts ? { errorCode: "ARTIFACT_COLLECTION_INTERRUPTED" } : {}),
           });
         }
       }
@@ -273,7 +286,9 @@ export class RuntimeDaemonClient {
     if (frame.type === "WELCOME") return this.#welcome(session, frame.payload);
     if (frame.sessionEpoch !== session.epoch || !session.ready) throw new ProtocolFrameError("INVALID_FRAME");
     switch (frame.type) {
-      case "RESUME_ACK": return this.#resolveReconciliation(frame.payload.resolvedRunIds);
+      case "RESUME_ACK":
+        session.resumed = true;
+        return this.#resolveReconciliation(frame.payload.resolvedRunIds);
       case "RUN_OFFER": return this.#offer(session, frame.payload);
       case "RUN_START": return this.#startRun(session, frame.payload.snapshot);
       case "RUN_CANCEL": {
@@ -303,6 +318,7 @@ export class RuntimeDaemonClient {
     const offer = session.offers.get(runId);
     session.offers.delete(runId);
     const run = this.#track({ runId, fence }, snapshot.timeoutSec * 1000, null);
+    run.snapshot = snapshot;
     run.adapterInvoked = false;
     const failBeforeStart = () => this.#settle(run, {
       status: "stopped", localExecId: "", outcome: "failed", processTreeExitedAt: this.#clock().toISOString(),
@@ -371,7 +387,7 @@ export class RuntimeDaemonClient {
               this.#stream(await eventBuffer.append(runId, fence, event.kind, event.data, event.truncated));
             } catch (error) {
               if (!(error instanceof ProtocolFrameError) && !(error instanceof Error && error.name === "ZodError")) throw error;
-              this.#stream(await eventBuffer.append(runId, fence, event.kind, { message: "Codeg event exceeds frame limit or is invalid" }, true));
+              this.#stream(await eventBuffer.append(runId, fence, "log", { message: "Codeg event exceeds frame limit or is invalid" }, true));
             }
           }
           run.cursor = batch.next;
@@ -398,9 +414,66 @@ export class RuntimeDaemonClient {
       ? state.outcome === "timed_out" ? state.outcome : requestedOutcome ?? state.outcome ?? "failed"
       : "reconcile_required";
     run.state = proof ? state : reconcile;
+    run.finalizing = true;
     if (!proof) this.#uncertain.add(runId);
-    this.#stream(await this.#options.eventBuffer.append(runId, fence, "terminal", { outcome, processTreeExitedAt: proof }));
+    let delivery: TerminalDelivery = {};
+    if (proof && state.status === "stopped" && state.workspace && run.snapshot && this.#options.adapter.artifactEnvironment) {
+      delivery = await this.#artifacts(run.snapshot, state.workspace, outcome);
+    }
+    this.#stream(await this.#options.eventBuffer.append(runId, fence, "terminal", { outcome, processTreeExitedAt: proof, ...delivery }));
     this.#forget(run);
+  }
+
+  async #artifacts(snapshot: RunSnapshot, workspace: NonNullable<Extract<LocalRunState, { status: "stopped" }>["workspace"]>, outcome: TerminalOutcome) {
+    const { runId, fence } = snapshot;
+    const { adapter, token, eventBuffer } = this.#options;
+    const delivery: TerminalDelivery = { branchName: workspace.branchName };
+    if (!await adapter.isProcessTreeExited?.(snapshot)) return delivery;
+    const { path, env } = adapter.artifactEnvironment!;
+    try {
+      const artifacts = await collectGitArtifacts(workspace, snapshot, outcome, path);
+      const diff = limitTerminalDelivery({ diffSummary: artifacts.diffSummary }, [token]).diffSummary!;
+      Object.assign(delivery, { headCommit: artifacts.headCommit, hasCommits: artifacts.hasCommits, diffSummary: diff });
+      this.#stream(await eventBuffer.append(runId, fence, "diff", diff, Boolean(diff.patchTruncated || diff.filesTruncated)));
+      if (snapshot.role !== "reviewer" && snapshot.testCommand && outcome === "succeeded") {
+        try {
+          const result = await runWorkspaceTest(workspace, snapshot.testCommand, path, env, snapshot.timeoutSec);
+          const test = limitTerminalDelivery({ testSummary: result }, [token]).testSummary!;
+          delivery.testSummary = test;
+          this.#stream(await eventBuffer.append(runId, fence, "test_result", test, test.outputTruncated));
+        } catch { delivery.errorCode = "TEST_EXECUTION_FAILED"; }
+      }
+      if (artifacts.bundle) {
+        const { bundle, headCommit, branchName } = artifacts;
+        const sha = bundleDigest(bundle);
+        try {
+          const signal = AbortSignal.timeout(30_000);
+          const url = new URL(`/api/runtime/v1/runs/${encodeURIComponent(runId)}/bundle`, this.#httpUrl);
+          const body = new Uint8Array(bundle);
+          for (;;) {
+            signal.throwIfAborted();
+            const session = this.#session;
+            if (session?.resumed) {
+              const response = await fetch(url, { method: "POST", redirect: "error", signal,
+                headers: { authorization: `Bearer ${token}`, "content-type": "application/octet-stream", "content-length": String(body.byteLength),
+                  "X-Orbyt-Session-Epoch": String(session.epoch), "X-Orbyt-Run-Fence": String(fence), "X-Orbyt-Head-Branch": branchName,
+                  "X-Orbyt-Head-Commit": headCommit, "X-Orbyt-Bundle-Sha256": sha }, body }).catch(() => null);
+              await response?.body?.cancel();
+              if (response?.ok) break;
+              if (this.#session === session) throw new Error("Bundle upload rejected");
+            }
+            await wait(250, undefined, { signal });
+          }
+          Object.assign(delivery, { bundleSha256: sha, bundleBytes: bundle.byteLength });
+        } catch { delivery.errorCode = "BUNDLE_UPLOAD_FAILED"; }
+      } else if (artifacts.bundleError) delivery.errorCode = "BUNDLE_CREATE_FAILED";
+    } catch {
+      this.#fault("artifacts");
+      delivery.errorCode = "ARTIFACT_COLLECTION_FAILED";
+    }
+    delivery.usage = { available: false, reason: "runtime_core_unreported" };
+    this.#stream(await eventBuffer.append(runId, fence, "usage", delivery.usage));
+    return limitTerminalDelivery(delivery, [token]);
   }
 
   #forget(run: Run) {

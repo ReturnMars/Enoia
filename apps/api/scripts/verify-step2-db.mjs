@@ -469,7 +469,7 @@ try {
       ),
     ).DATABASE_URL;
   const pool = new pg.Pool({
-    connectionString: requireLocalDatabaseUrl(databaseUrl),
+    connectionString: requireLocalDatabaseUrl(databaseUrl, { allowVerificationDatabase: true }),
     connectionTimeoutMillis: 5_000,
     statement_timeout: 5_000,
     max: 2,

@@ -11,6 +11,7 @@ import {
   type ChatModelConfig,
 } from "../database/orbyt-schema";
 import { workspaceTable } from "../database/schema";
+import { ExecutionError } from "./access";
 import { chatContext } from "./chat-context";
 import {
   decryptApiKey,
@@ -18,6 +19,7 @@ import {
   OpenAICompatibleAdapter,
 } from "./chat-core";
 import * as chatMessages from "./chat-messages";
+import * as chatProposals from "./chat-proposals";
 import { repositoryEntries } from "./chat-repository";
 import { createOrbytRoutes } from "./routes";
 import { createOrbytService } from "./service";
@@ -136,6 +138,14 @@ it("rejects client-supplied proposal payload overrides", async () => {
   );
   expect(response.status).toBe(400);
   expect(await response.json()).toMatchObject({ code: "BAD_REQUEST" });
+});
+
+it("preserves the archived-project error from proposal confirmation", async () => {
+  vi.spyOn(chatProposals, "confirmProposal")
+    .mockRejectedValueOnce(new ExecutionError(403, "PROJECT_ARCHIVED"));
+  const response = await request("/proposals/proposal-test/confirm", "session", { method: "POST" });
+  expect(response.status).toBe(403);
+  expect(await response.json()).toEqual({ code: "PROJECT_ARCHIVED", message: "PROJECT_ARCHIVED" });
 });
 
 it("rejects NUL in model configs before inserting", async () => {

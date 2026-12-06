@@ -6,3 +6,4 @@ export * from "./orchestrator.ts";
 export * from "./proposals.ts";
 export * from "./providers/index.ts";
 export * from "./tools.ts";
+export { isDisallowedAddress, OutboundDestinationError, resolveOutboundDestination } from "./outbound-destination.ts";

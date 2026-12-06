@@ -32,7 +32,7 @@ export interface TicketRunRecord {
   nodeId: string | null;
   initiatedBy: string;
   role: RunSnapshot["role"];
-  snapshot: Omit<RunSnapshot, "fence">;
+  snapshot: Omit<RunSnapshot, "fence"> & { fence?: RunSnapshot["fence"] };
   status: "queued" | "offered" | "running" | "interrupted" | TerminalOutcome;
   fence: number;
   leaseExpiresAt: Date | null;
@@ -41,6 +41,9 @@ export interface TicketRunRecord {
   releaseEvidence: RunReleaseEvidence | null;
   localExecId: string | null;
   lastAckedSeq: number;
+  resultSummary: unknown;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 export type RunEventRecord = RunEvent & { payloadHash: string; createdAt: Date };
@@ -48,6 +51,7 @@ export interface DispatchRequest {
   nodeId: string;
   actorUserId: string;
   snapshot: Omit<RunSnapshot, "fence">;
+  bindingRevision?: number;
 }
 export interface DispatchResult { run: TicketRunRecord; snapshot: RunSnapshot }
 export type BlockingDependencyCheck = { blocked: false } | { blocked: true; blockingTaskIds: readonly string[] };

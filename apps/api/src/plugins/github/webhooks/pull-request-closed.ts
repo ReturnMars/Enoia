@@ -1,4 +1,5 @@
 import { withIntegrationLink } from "../services/with-integration-link";
+import { ownsGithubDeliveryBranch, syncDeliveredPr } from "../../../orbyt/github-delivery-webhook";
 import { and, eq } from "drizzle-orm";
 import db from "../../../database";
 import { externalLinkTable } from "../../../database/schema";
@@ -35,6 +36,7 @@ type PRClosedPayload = {
 
 export async function handlePullRequestClosed(payload: PRClosedPayload) {
   const { pull_request } = payload;
+  await syncDeliveredPr(payload.repository, pull_request);
 
   const integrations = await findAllIntegrationsByRepo(payload);
 
@@ -86,7 +88,7 @@ export async function handlePullRequestClosed(payload: PRClosedPayload) {
           }),
         );
 
-        if (pull_request.merged) {
+        if (pull_request.merged && !await ownsGithubDeliveryBranch(database, integration.projectId, pull_request.head.ref)) {
           const allTaskPRs = await database.query.externalLinkTable.findMany({
             where: and(
               eq(externalLinkTable.taskId, task.id),

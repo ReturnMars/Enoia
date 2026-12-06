@@ -45,6 +45,7 @@
     "@modelcontextprotocol/server": "2.4.0",
     "@octokit/webhooks": "^14.2.0",
     "@orbyt/chat-orchestrator": "workspace:*",
+    "@orbyt/git-adapter": "workspace:*",
     "@orbyt/protocol": "workspace:*",
     "@orbyt/runtime-scheduler": "workspace:*",
     "@oslojs/encoding": "^1.1.0",

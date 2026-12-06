@@ -1,4 +1,6 @@
 import { withIntegrationTask } from "../services/integration-task-scope";
+import { redactRunEventText } from "@orbyt/protocol";
+import { ownsGithubDeliveryBranch, syncDeliveredPr } from "../../../orbyt/github-delivery-webhook";
 import { publishEvent } from "../../../events";
 import type { GitHubConfig } from "../config";
 import { createExternalLink, findExternalLink } from "../services/link-manager";
@@ -34,12 +36,13 @@ type PROpenedPayload = {
 
 export async function handlePullRequestOpened(payload: PROpenedPayload) {
   const { pull_request, repository } = payload;
+  const managedProjects = await syncDeliveredPr(repository, pull_request);
 
   const integrations = await findAllIntegrationsByRepo(payload);
 
   const candidates = [];
   for (const integration of integrations) {
-    if (!integration.project) {
+    if (!integration.project || managedProjects.has(integration.projectId)) {
       continue;
     }
 
@@ -81,6 +84,7 @@ export async function handlePullRequestOpened(payload: PROpenedPayload) {
         database,
       });
       if (currentTask?.id !== task.id) return;
+      const managed = await ownsGithubDeliveryBranch(database, integration.projectId, branchName);
       if (
         await findExternalLink(
           integration.id,
@@ -97,7 +101,7 @@ export async function handlePullRequestOpened(payload: PROpenedPayload) {
           resourceType: "pull_request",
           externalId: pull_request.number.toString(),
           url: pull_request.html_url,
-          title: pull_request.title,
+          title: managed ? redactRunEventText(pull_request.title) : pull_request.title,
           metadata: {
             state: pull_request.state,
             draft: pull_request.draft,
@@ -116,6 +120,7 @@ export async function handlePullRequestOpened(payload: PROpenedPayload) {
         }),
       );
 
+      if (managed) return;
       const targetStatus = await resolveTargetStatus(
         integration.projectId,
         "pr_opened",

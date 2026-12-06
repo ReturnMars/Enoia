@@ -244,10 +244,11 @@ export class InMemoryRuntimeStore implements RuntimeSchedulerStore {
     }
     const { node, task } = this.#dispatchable(request);
     if (this.#runs.has(snapshot.runId)) throw new SchedulerError("INVALID_STATE", "Run ID already used");
+    const now = new Date();
     const run: TicketRunRecord = { runId: snapshot.runId, taskId: task.taskId, projectId: task.projectId, workspaceId: task.workspaceId,
       nodeId: node.nodeId, initiatedBy: request.actorUserId, role: snapshot.role, snapshot: structuredClone(snapshot),
       status: "queued", fence: 0, leaseExpiresAt: null, releasedAt: null, releaseReason: null, releaseEvidence: null,
-      localExecId: null, lastAckedSeq: 0 };
+      localExecId: null, lastAckedSeq: 0, resultSummary: null, createdAt: now, updatedAt: now };
     this.#runs.set(run.runId, run);
     return structuredClone(run);
   }

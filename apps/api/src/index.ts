@@ -62,9 +62,10 @@ import { registerPublicRoutes } from "./public-routes";
 import { authenticatedApiMiddleware } from "./utils/authenticated-api-middleware";
 import { registerWebSocketRoutes } from "./ws/routes";
 import { createOrbytService } from "./orbyt/service";
+import { createRuntimeBundleRoutes } from "./orbyt/routes";
 import { registerRuntimeWebSocket } from "./orbyt/ws-gateway";
 
-export function createApp() {
+export function createApp(orbytOptions?: Parameters<typeof createOrbytService>[0]) {
   const app = new Hono<AppEnvironment>();
   app.use("*", clientIpMiddleware());
 
@@ -101,8 +102,9 @@ export function createApp() {
 
   const nodeWs = createNodeWebSocket({ app });
   const { upgradeWebSocket } = nodeWs;
-  const orbyt = createOrbytService();
+  const orbyt = createOrbytService(orbytOptions);
   const { injectWebSocket, close } = registerRuntimeWebSocket(app, orbyt.scheduler, nodeWs, MAX_WEBSOCKET_MESSAGE_BYTES);
+  const runtimeBundleApi = app.route("/api/runtime/v1", createRuntimeBundleRoutes(orbyt));
   const stopOrbyt = async () => { close(); await orbyt.stop(); };
   const corsOriginSource = [
     process.env.CORS_ORIGINS,
@@ -397,6 +399,7 @@ export function createApp() {
     invitationPublicApi,
     publicProjectApi,
     tangledWebhookApi,
+    runtimeBundleApi,
     ...authenticatedRoutes,
   };
 }
@@ -532,7 +535,7 @@ if (isMainModule) {
 
 type ClientRoutes = Omit<
   ReturnType<typeof createApp>,
-  "app" | "api" | "injectWebSocket" | "startOrbyt" | "stopOrbyt"
+  "app" | "api" | "runtimeBundleApi" | "injectWebSocket" | "startOrbyt" | "stopOrbyt"
 >;
 
 export type AppType = ClientRoutes[keyof ClientRoutes];

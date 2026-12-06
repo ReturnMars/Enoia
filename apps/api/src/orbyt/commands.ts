@@ -1,5 +1,4 @@
 import type { ProposalAction } from "./chat-core";
-import { runSnapshotSchema } from "@orbyt/protocol";
 import { SchedulerError } from "@orbyt/runtime-scheduler";
 import { and, eq } from "drizzle-orm";
 import {
@@ -39,13 +38,13 @@ import {
   type ChatActor,
   type ChatReader,
 } from "./chat-access";
-import { safeSummary } from "./chat-repository";
 import {
   assertTasksHaveNoUnreleasedRuns,
   assertTaskTransitionAllowedByOrbytBinding,
   type OrbytTransaction,
 } from "./guards";
 import type { OrbytService } from "./service";
+import { buildDispatchSnapshot } from "./run-dispatch";
 
 export type Task = typeof tasks.$inferSelect;
 type TransitionArgs = Extract<
@@ -53,7 +52,6 @@ type TransitionArgs = Extract<
   { name: "propose_transition_task" }
 >["args"];
 export { createTaskTx, createTaskRelationTx, transitionTaskTx };
-const queuedSnapshot = runSnapshotSchema.omit({ fence: true });
 
 export async function readDispatchNode(
   database: ChatReader,
@@ -288,20 +286,12 @@ export async function queueRunTx(
       "INVALID_STATE",
       "Runtime does not advertise the requested agent",
     );
-  const snapshot = queuedSnapshot.parse({
+  const snapshot = await buildDispatchSnapshot(tx, binding, task, {
     runId,
-    projectId: task.projectId,
-    taskId: task.id,
-    repoId: binding.repoId,
     baseCommit,
     role: args.role,
-    timeoutSec: args.timeoutSec ?? 1800,
+    ...(args.timeoutSec === undefined ? {} : { timeoutSec: args.timeoutSec }),
     agent,
-    allowedPathsHint: [],
-    promptBundle: JSON.stringify({
-      title: safeSummary(task.title, 250),
-      description: safeSummary(task.description ?? "", 12_000),
-    }),
   });
   const request = {
     nodeId: node.nodeId,

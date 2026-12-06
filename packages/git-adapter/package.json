@@ -1,0 +1,17 @@
+{
+  "name": "@orbyt/git-adapter",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.test.json",
+    "test": "node --test test/*.test.ts"
+  },
+  "dependencies": {
+    "@orbyt/chat-orchestrator": "workspace:*",
+    "undici": "^8.12.3",
+    "zod": "4.6.7"
+  }
+}

@@ -1,9 +1,12 @@
-import { and, asc, count, eq, gt, inArray, isNotNull, isNull, lte, max, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lte, max, sql } from "drizzle-orm";
 import {
   processExitTimestampSchema,
+  redactRunEventText,
   runEventSchema,
   runSnapshotSchema,
+  terminalDeliveryFields,
   terminalDataSchema,
+  terminalOutcomeSchema,
   type ResumeRun,
   type TerminalOutcome,
 } from "@orbyt/protocol";
@@ -26,6 +29,7 @@ import {
   ticketRunsTable as runs,
   runEventsTable as events,
   projectOrbytBindingsTable as bindings,
+  runDeliveriesTable as deliveries,
   type TicketRun,
   type RunEvent,
 } from "../database/orbyt-schema";
@@ -35,6 +39,7 @@ import {
   taskTable as tasks,
 } from "../database/schema";
 import {
+  assertProjectActive,
   assertProjectVisible,
   canUpdateWorkspaceTasks,
   isWorkspaceManager,
@@ -44,6 +49,7 @@ import {
   assertTaskDependenciesSatisfied,
   type OrbytTransaction,
 } from "./guards";
+import { publicDelivery, type DeliveryService } from "./delivery-service";
 
 const queuedSnapshot = runSnapshotSchema.omit({ fence: true });
 const releaseEvidence = z.discriminatedUnion("source", [
@@ -62,8 +68,10 @@ const eventPayload = z.object({
   data: z.record(z.string(), z.json()),
   truncated: z.boolean().optional(),
 });
+const resultSummary = z.object({ outcome: terminalOutcomeSchema, processTreeExitedAt: processExitTimestampSchema.nullable().optional(),
+  ...terminalDeliveryFields });
 
-function runRecord({ resultSummary: _resultSummary, ...row }: TicketRun) {
+function runRecord(row: TicketRun) {
   return {
     ...row,
     snapshot:
@@ -74,9 +82,13 @@ function runRecord({ resultSummary: _resultSummary, ...row }: TicketRun) {
   } satisfies TicketRunRecord;
 }
 
-function eventRecord(
-  row: RunEvent,
-): Omit<RunEventRecord, "data"> & { data: Record<string, unknown> } {
+export function publicRun(run: TicketRunRecord, delivery: ReturnType<typeof publicDelivery> = null) {
+  const { promptBundle: _promptBundle, testCommand: _testCommand, ...snapshot } = run.snapshot;
+  return { ...run, snapshot: { ...snapshot, allowedPathsHint: snapshot.allowedPathsHint.map(path => redactRunEventText(path)) },
+    resultSummary: run.resultSummary === null ? null : { ...resultSummary.parse(run.resultSummary), delivery }, delivery };
+}
+
+function eventRecord(row: RunEvent): Omit<RunEventRecord, "data"> & { data: Record<string, unknown> } {
   return {
     ...runEventSchema.parse({
       runId: row.runId,
@@ -113,6 +125,7 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
       workspaceId: string,
       nodeId: string,
     ) => void,
+    private readonly deliveryService?: DeliveryService,
   ) {}
 
   async findNodeByTokenId(tokenId: string) {
@@ -197,7 +210,7 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
         ),
       );
     const [project] = await (lockProject
-      ? projectQuery.for("key share")
+      ? projectQuery.for("share")
       : projectQuery);
     const task = await this.lockTask(tx, taskId);
     if (!project || task.projectId !== projectId)
@@ -206,6 +219,7 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
     if (!await canUpdateWorkspaceTasks(node.workspaceId, role, tx))
       throw new SchedulerError("FORBIDDEN", "Task update permission is required to dispatch runs");
     await assertProjectVisible(request.actorUserId, projectId, tx);
+    assertProjectActive(project.archivedAt);
     if (
       node.visibility === "personal" &&
       node.ownerUserId !== request.actorUserId
@@ -226,7 +240,6 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
             )
         : [];
     if (
-      project.archivedAt ||
       task.status === "archived" ||
       current?.isFinal ||
       (binding && task.columnId !== binding.readyColumnId)
@@ -246,6 +259,9 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
         "INVALID_STATE",
         "Repository does not match project binding",
       );
+    if (request.snapshot.baseBranch && (!binding || request.snapshot.baseBranch !== binding.baseBranch ||
+      (request.bindingRevision !== undefined && request.bindingRevision !== binding.updatedAt.getTime())))
+      throw new SchedulerError("INVALID_STATE", "Project binding changed while preparing dispatch");
     return binding;
   }
 
@@ -369,6 +385,7 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
         releasedAt: now,
         releaseReason: reason,
         releaseEvidence: { source: "not_started" } satisfies RunReleaseEvidence,
+        resultSummary: { outcome: "cancelled", delivery: null },
       })
       .where(
         and(
@@ -476,7 +493,7 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
     tx: OrbytTransaction,
     run: TicketRun,
     outcome: TerminalOutcome,
-    options?: { fromResumePromotion?: boolean },
+    options?: { fromResumePromotion?: boolean; strictProgress?: boolean },
   ) {
     const binding = await this.binding(tx, run.projectId);
     if (!binding) return;
@@ -486,7 +503,7 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
         : binding.blockedColumnId;
     if (!destination) return;
     const fromColumnIds = [binding.inProgressColumnId];
-    if (options?.fromResumePromotion && binding.blockedColumnId !== null)
+    if (options?.fromResumePromotion && !options.strictProgress && binding.blockedColumnId !== null)
       fromColumnIds.push(binding.blockedColumnId);
     await this.moveTask(tx, run, destination, fromColumnIds);
   }
@@ -500,6 +517,8 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
       RunReleaseEvidence,
       { source: "daemon_event" | "daemon_resume" }
     > | null,
+    deferMove = false,
+    moveOutcome = outcome,
   ) {
     await tx
       .update(runs)
@@ -509,7 +528,7 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
         ...(evidence ? { releasedAt: now, releaseEvidence: evidence } : {}),
       })
       .where(eq(runs.runId, run.runId));
-    if (evidence) await this.moveAfterTerminal(tx, run, outcome);
+    if (evidence && !deferMove) await this.moveAfterTerminal(tx, run, moveOutcome);
   }
 
   async reconcileSession(
@@ -558,10 +577,11 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
               .update(runs)
               .set({ localExecId: report.localExecId })
               .where(eq(runs.runId, run.runId));
+            const waitingForTerminal = report.lastSeq > run.lastAckedSeq;
             await this.settle(tx, run, "failed", now, {
               source: "daemon_resume",
               processTreeExitedAt: report.processTreeExitedAt,
-            });
+            }, waitingForTerminal && queuedSnapshot.parse(stripFence(run.snapshot)).skillDigest !== undefined);
           } else if (
             report?.state === "running" &&
             report.processAlive &&
@@ -635,6 +655,8 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
         });
       let ackedSeq = run.lastAckedSeq;
       let terminalHandled = false;
+      let automatic = false;
+      let discardBundle = false;
       let releaseSource = releaseEvidence
         .nullable()
         .parse(run.releaseEvidence)?.source;
@@ -650,19 +672,25 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
           ackedSeq = next.seq;
           if (next.kind !== "terminal") continue;
           terminalHandled = true;
-          const { outcome, processTreeExitedAt } = terminalDataSchema.parse(
+          const terminal = terminalDataSchema.parse(
             eventPayload.parse(next.payload).data,
           );
+          const { outcome, processTreeExitedAt } = terminal;
           const proof = outcome !== "reconcile_required" && processTreeExitedAt;
+          const canApply = !released || Boolean(proof && releaseSource === "daemon_resume");
+          const result = canApply ? await this.deliveryService?.recordTerminal(tx, run, terminal) : undefined;
+          automatic ||= Boolean(result?.automatic);
+          discardBundle ||= canApply && !result?.deferMove;
+          const moveOutcome = result?.failed ? "failed" : outcome;
           if (!released) {
             await this.settle(
               tx,
               run,
               outcome,
-              event.createdAt,
+              next.createdAt,
               proof
                 ? { source: "daemon_event", processTreeExitedAt: proof }
-                : null,
+                : null, result?.deferMove, moveOutcome,
             );
             released = Boolean(proof);
           } else if (proof && releaseSource === "daemon_resume") {
@@ -683,8 +711,9 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
                 and(eq(runs.taskId, run.taskId), gt(runs.fence, run.fence)),
               )
               .limit(1);
-            if (!successor)
-              await this.moveAfterTerminal(tx, run, outcome, { fromResumePromotion: true });
+            if (!successor && !result?.deferMove)
+              await this.moveAfterTerminal(tx, run, moveOutcome, { fromResumePromotion: true,
+                strictProgress: queuedSnapshot.parse(stripFence(run.snapshot)).skillDigest !== undefined });
             releaseSource = "daemon_event";
           }
           retired = true;
@@ -699,13 +728,16 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
       return {
         ackedSeq,
         retired,
-        changedWorkspaceId: terminalHandled ? run.workspaceId : null,
+        changedWorkspaceId: ackedSeq !== run.lastAckedSeq || terminalHandled ? run.workspaceId : null,
+        automatic, discardBundle,
       };
     });
     if (!result) return null;
-    const { changedWorkspaceId, ...receipt } = result;
+    const { changedWorkspaceId, automatic, discardBundle, ...receipt } = result;
     if (changedWorkspaceId)
       this.nodeChanged?.(changedWorkspaceId, session.nodeId);
+    if (changedWorkspaceId && automatic) this.deliveryService?.trigger(changedWorkspaceId, event.runId);
+    if (discardBundle && !automatic) void this.deliveryService?.discard(event.runId, event.fence);
     return receipt;
   }
 
@@ -822,7 +854,7 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
   ) {
     if (!reason.trim())
       throw new SchedulerError("INVALID_STATE", "Release reason required");
-    return this.database.transaction(async (tx) => {
+    const releasedRun = await this.database.transaction(async (tx) => {
       const [identity] = await tx
         .select({ nodeId: runs.nodeId })
         .from(runs)
@@ -857,6 +889,8 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
       if (run.nodeId) await this.syncNodeSlots(tx, run.nodeId);
       return runRecord(released!);
     });
+    await this.deliveryService?.discard(releasedRun.runId, releasedRun.fence);
+    return releasedRun;
   }
 
   async readRun(
@@ -864,23 +898,56 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
     runId: string,
     userId: string,
     afterSeq: number,
+    limit?: number,
+    options?: { requireActiveProject: boolean },
   ) {
     return this.database.transaction(
       async (tx) => {
-        const [run] = await tx
-          .select()
+        const [entry] = await tx
+          .select({ run: runs, projectArchivedAt: projects.archivedAt })
           .from(runs)
+          .innerJoin(projects, eq(projects.id, runs.projectId))
           .where(and(eq(runs.workspaceId, workspaceId), eq(runs.runId, runId)));
-        if (!run) throw new SchedulerError("NOT_FOUND");
+        if (!entry) throw new SchedulerError("NOT_FOUND");
+        const { run, projectArchivedAt } = entry;
         await assertProjectVisible(userId, run.projectId, tx);
-        const rows = await tx
+        if (options?.requireActiveProject) assertProjectActive(projectArchivedAt);
+        const [delivery] = await tx.select().from(deliveries).where(eq(deliveries.runId, runId))
+          .orderBy(desc(deliveries.fence)).limit(1);
+        const query = tx
           .select()
           .from(events)
-          .where(and(eq(events.runId, runId), gt(events.seq, afterSeq)))
+          .where(and(eq(events.runId, runId), gt(events.seq, afterSeq), lte(events.seq, run.lastAckedSeq)))
           .orderBy(asc(events.seq));
-        return { run: runRecord(run), events: rows.map(eventRecord) };
+        const rows = await (limit === undefined ? query : query.limit(limit));
+        return { run: publicRun(runRecord(run), publicDelivery(delivery)), delivery: publicDelivery(delivery), events: rows.map(eventRecord) };
       },
       { isolationLevel: "repeatable read", accessMode: "read only" },
     );
   }
+
+  async listTaskRuns(workspaceId: string, taskId: string, userId: string, limit: number, cursor?: { createdAt: string; runId: string }) {
+    return this.database.transaction(async tx => {
+      const [task] = await tx.select({ projectId: tasks.projectId }).from(tasks).innerJoin(projects, eq(projects.id, tasks.projectId))
+        .where(and(eq(tasks.id, taskId), eq(projects.workspaceId, workspaceId)));
+      if (!task) throw new SchedulerError("NOT_FOUND");
+      await assertProjectVisible(userId, task.projectId, tx);
+      const rows = await tx.select({ run: runs, cursorTime: sql<string>`to_char(${runs.createdAt}, 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')` })
+        .from(runs).where(and(eq(runs.workspaceId, workspaceId), eq(runs.taskId, taskId), cursor ?
+          sql`(${runs.createdAt}, ${runs.runId}) < (${cursor.createdAt}::timestamp, ${cursor.runId})` : undefined))
+        .orderBy(desc(runs.createdAt), desc(runs.runId)).limit(limit + 1);
+      const window = rows.slice(0, limit);
+      const delivered = window.length ? await tx.selectDistinctOn([deliveries.runId]).from(deliveries)
+        .where(inArray(deliveries.runId, window.map(({ run }) => run.runId))).orderBy(asc(deliveries.runId), desc(deliveries.fence)) : [];
+      const byRun = new Map(delivered.map(delivery => [delivery.runId, delivery]));
+      const last = window.at(-1);
+      const next = rows.length > limit && last ? [last.cursorTime, last.run.runId] : null;
+      return { runs: window.map(({ run }) => publicRun(runRecord(run), publicDelivery(byRun.get(run.runId)))), next };
+    }, { isolationLevel: "repeatable read", accessMode: "read only" });
+  }
+}
+
+function stripFence(value: unknown) {
+  if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).filter(([key]) => key !== "fence"));
+  return value;
 }
