@@ -1,4 +1,5 @@
 import { fork, spawn, type ChildProcess } from "node:child_process";
+import { join } from "node:path";
 import process from "node:process";
 import { isPid, object } from "./run-ledger.ts";
 import { agentEnvironment } from "./git-artifacts.ts";
@@ -54,7 +55,9 @@ function guard() {
         if (notice !== "ready") return stop("server_exit");
         codeg = spawn(binary, [], {
           cwd: directory,
-          env: { ...env, PATH: path, HOME: home, TMPDIR: directory, CODEG_DATA_DIR: directory, CODEG_HOST: "127.0.0.1",
+          env: { ...env, PATH: path, HOME: home, TMPDIR: directory, CODEG_DATA_DIR: directory,
+            XDG_DATA_HOME: join(directory, "xdg-data"), XDG_STATE_HOME: join(directory, "xdg-state"), XDG_CACHE_HOME: join(directory, "xdg-cache"),
+            CODEG_HOST: "127.0.0.1",
             CODEG_BRIDGE_PORTS: "off", CODEG_SUPERVISED: "1", CODEG_ORBYT_MANAGED: "1", CODEG_PORT: String(port), CODEG_TOKEN: token },
           stdio: "ignore",
         });

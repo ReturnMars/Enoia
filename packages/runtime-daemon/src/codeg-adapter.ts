@@ -5,11 +5,11 @@ import { createServer } from "node:net";
 import { isAbsolute, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { limitRunLog, type RunSnapshot, type TerminalOutcome } from "@orbyt/protocol";
+import { redactRunEventText, type RunSnapshot, type TerminalOutcome } from "@orbyt/protocol";
 import type { CodegAdapter, LocalRunEvent, LocalRunIdentity, LocalRunState } from "./index.ts";
 import { RunLedger, hasCode, isPid, object, type RunLedgerRecord } from "./run-ledger.ts";
 import { prepareRunWorktree } from "./worktree.ts";
-import { agentEnvironment, validateAgentPath, type RunWorkspace } from "./git-artifacts.ts";
+import { agentEnvironment, validateAgentHome, validateAgentPath, type RunWorkspace } from "./git-artifacts.ts";
 
 type CodegRequest = (method: string, body?: unknown) => Promise<unknown>;
 type Fault = "launch_failed" | "query_failed" | "cancel_unconfirmed" | "server_disappeared" | "process_group_unconfirmed";
@@ -17,8 +17,10 @@ type Fault = "launch_failed" | "query_failed" | "cancel_unconfirmed" | "server_d
 export interface ManagedCodegOptions {
   readonly binary: string;
   readonly ledgerDirectory: string;
+  readonly stateDirectory?: string;
   readonly groupBoundAgent: string;
   readonly agentPath?: string;
+  readonly agentHome?: string;
   readonly passEnvironment?: readonly string[];
   readonly isolateWorktree?: boolean;
   readonly prepare?: (post: CodegRequest) => Promise<void>;
@@ -130,7 +132,7 @@ export class Guardian {
 
 interface ActiveRun {
   record: RunLedgerRecord;
-  claim: Promise<string | undefined>;
+  claim: Promise<{ workspace: string; agentHome: string | undefined } | undefined>;
   start?: Promise<LocalRunState>;
   superseded?: Promise<void>;
   guardian?: Guardian;
@@ -138,6 +140,7 @@ interface ActiveRun {
   request?: CodegRequest;
   finish?: Promise<LocalRunState>;
   workspace?: RunWorkspace;
+  redactPaths?: readonly string[];
 }
 
 function running(runId: string): LocalRunState {
@@ -170,9 +173,16 @@ export class ManagedCodegAdapter implements CodegAdapter {
     }
     if (process.platform !== "darwin" && process.platform !== "linux") throw new Error("Managed Codeg requires macOS or Linux");
     this.#options = options;
+    this.#validateAgentHome();
     this.artifactEnvironment = { path: validateAgentPath(options.agentPath ?? process.env.PATH ?? "/usr/bin:/bin"),
       env: agentEnvironment(options.passEnvironment) };
     this.#ledger = new RunLedger(options.ledgerDirectory);
+  }
+
+  #validateAgentHome() {
+    const { agentHome, ledgerDirectory, stateDirectory } = this.#options;
+    return agentHome === undefined ? undefined : validateAgentHome(agentHome,
+      stateDirectory === undefined ? [ledgerDirectory] : [ledgerDirectory, stateDirectory]);
   }
 
   readLedger(identity: LocalRunIdentity) {
@@ -198,15 +208,16 @@ export class ManagedCodegAdapter implements CodegAdapter {
   async #claim(record: RunLedgerRecord, worktree: string) {
     const workspace = await realpath(worktree);
     if (!(await stat(workspace)).isDirectory()) throw new Error("Run worktree must be a directory");
-    return await this.#ledger.claim(record) ? workspace : undefined;
+    const agentHome = this.#validateAgentHome();
+    return await this.#ledger.claim(record) ? { workspace, agentHome } : undefined;
   }
 
   async #start(active: ActiveRun, snapshot: RunSnapshot): Promise<LocalRunState> {
-    const workspace = await active.claim.catch(error => {
+    const claim = await active.claim.catch(error => {
       this.#active.delete(snapshot.runId);
       throw error;
     });
-    if (!workspace) {
+    if (!claim) {
       this.#active.delete(snapshot.runId);
       const existing = await this.#ledger.read(snapshot);
       if (existing && existing.fence <= snapshot.fence && existing.state !== "stopped") {
@@ -214,17 +225,22 @@ export class ManagedCodegAdapter implements CodegAdapter {
       }
       return existing?.fence === snapshot.fence ? stopped(existing) : reconcile;
     }
+    const { workspace, agentHome } = claim;
     try {
       const directory = await mkdtemp(join(this.#options.ledgerDirectory, "session-"));
       active.directory = directory;
-      const home = join(directory, "home");
-      await mkdir(home, { mode: 0o700 });
+      const home = agentHome ?? join(directory, "home");
+      const directories = ["xdg-data", "xdg-state", "xdg-cache"].map(name => join(directory, name));
+      if (agentHome === undefined) directories.push(home);
+      await Promise.all(directories.map(path => mkdir(path, { mode: 0o700 })));
+      const redactPaths = [agentHome, this.#options.agentHome].filter(path => path !== undefined);
+      active.redactPaths = redactPaths;
       const port = await loopbackPort();
       const token = randomBytes(32).toString("hex");
       if (active.superseded) return this.#finish(active, false);
       if (snapshot.agent !== undefined && snapshot.agent !== this.#options.groupBoundAgent) return this.#finish(active, false, "launch_failed");
-      if (this.#options.isolateWorktree) active.workspace = await prepareRunWorktree(workspace,
-        join(this.#options.ledgerDirectory, "worktrees"), snapshot, this.artifactEnvironment.path);
+      if (this.#options.isolateWorktree) active.workspace = { ...await prepareRunWorktree(workspace,
+        join(this.#options.ledgerDirectory, "worktrees"), snapshot, this.artifactEnvironment.path), redactPaths };
       const executionRoot = active.workspace?.root ?? workspace;
       if (active.superseded) return this.#finish(active, false);
       const guardian = new Guardian(() => {
@@ -364,6 +380,7 @@ export class ManagedCodegAdapter implements CodegAdapter {
     if (active.superseded) throw new Error("Codeg event stream unavailable for this run and fence");
     if (!Array.isArray(events) || typeof next !== "number" || !Number.isSafeInteger(next) || next < after
       || typeof done !== "boolean" || typeof gap !== "boolean") throw new Error("Invalid Codeg event batch");
+    const redactPaths = [...(active.redactPaths ?? []), ...(active.workspace ? [active.workspace.root, active.workspace.directory] : [])];
     const normalized: LocalRunEvent[] = [];
     const sequences = events.map((event: unknown) => {
       const fields = object(event);
@@ -376,16 +393,16 @@ export class ManagedCodegAdapter implements CodegAdapter {
         for (const key of ["text", "title", "status", "kind", "toolCallId", "tool_call_id", "sessionId", "session_id", "message", "code"]) {
           const value = fields[key];
           if (typeof value !== "string") continue;
-          const limited = limitRunLog(value.slice(0, 8192), active.workspace ? [active.workspace.root, active.workspace.directory] : []);
-          data[key] = limited.text;
-          truncated ||= limited.truncated || value.length > 8192;
+          const safe = redactRunEventText(value, redactPaths);
+          data[key] = safe.slice(0, 8192);
+          truncated ||= safe.length > 8192;
         }
         if (type === "plan" && Array.isArray(fields.entries)) {
           data.entries = fields.entries.slice(0, 32).flatMap(value => {
             if (!value || typeof value !== "object" || Array.isArray(value)) return [];
             const { content, priority, status } = object(value);
             return [Object.fromEntries(Object.entries({ content, priority, status }).flatMap(([key, field]) =>
-              typeof field === "string" ? [[key, limitRunLog(field.slice(0, 512)).text]] : []))];
+              typeof field === "string" ? [[key, redactRunEventText(field, redactPaths).slice(0, 512)]] : []))];
           });
           truncated ||= fields.entries.length > 32;
         }

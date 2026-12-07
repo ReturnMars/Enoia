@@ -1,9 +1,12 @@
 import { execFile, spawn } from "node:child_process";
 import { createHash } from "node:crypto";
+import { lstatSync, realpathSync, statSync } from "node:fs";
 import { lstat, mkdir, mkdtemp, readFile, realpath, rm } from "node:fs/promises";
-import { isAbsolute, join, resolve } from "node:path";
+import { homedir, userInfo } from "node:os";
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import { limitDiffData, limitTestResultData, type DiffData, type RunSnapshot, type TerminalOutcome } from "@orbyt/protocol";
+import { hasCode } from "./run-ledger.ts";
 
 const execute = promisify(execFile);
 export const maxBundleBytes = 16 * 1024 * 1024;
@@ -23,6 +26,62 @@ export function validateAgentPath(path: string) {
   return path;
 }
 
+function entry(path: string) {
+  try { return lstatSync(path); }
+  catch (error) { if (hasCode(error, "ENOENT")) return undefined; throw error; }
+}
+
+function directoryAllowingMissing(path: string): string {
+  if (entry(path)) {
+    const canonical = realpathSync.native(path);
+    if (!statSync(canonical).isDirectory()) throw new Error("Expected a directory");
+    return canonical;
+  }
+  return join(directoryAllowingMissing(dirname(path)), basename(path));
+}
+
+function containsDirectory(directory: string, candidate: string) {
+  const path = relative(directory, candidate);
+  return path !== ".." && !path.startsWith(`..${sep}`) && !isAbsolute(path);
+}
+
+export function validateAgentHome(agentHome: string, protectedDirectories: readonly string[] = []) {
+  if (!isAbsolute(agentHome) || /[\p{Cc}]/u.test(agentHome)) throw new Error("agentHome requires an absolute directory");
+  let home: string;
+  let hostHomePaths: string[];
+  let hostHomes: string[];
+  let protectedPaths: string[];
+  try {
+    home = realpathSync.native(agentHome);
+    if (!statSync(home).isDirectory()) throw new Error("Expected a directory");
+    hostHomePaths = [homedir(), userInfo().homedir].filter(isAbsolute).map(path => resolve(path));
+    hostHomes = hostHomePaths.map(directoryAllowingMissing);
+    protectedPaths = protectedDirectories.map(path => directoryAllowingMissing(resolve(path)));
+  } catch { throw new Error("Could not verify agentHome and its isolation from runtime state"); }
+  if (hostHomes.some(path => containsDirectory(home, path))) throw new Error("agentHome cannot be the host home or its ancestor");
+  if (protectedPaths.some(path => containsDirectory(home, path) || containsDirectory(path, home))) {
+    throw new Error("agentHome cannot overlap runtime state or ledger directories");
+  }
+  const requestedHome = resolve(agentHome);
+  let insideHostSensitiveDirectory: boolean;
+  try {
+    insideHostSensitiveDirectory = [...new Set([...hostHomes, ...hostHomePaths])].some(hostHome =>
+      [".ssh", ".aws", ".gnupg", ".config"].some(name => {
+        const directory = join(hostHome, name);
+        if (containsDirectory(directory, requestedHome) || containsDirectory(directory, home)) return true;
+        try { return containsDirectory(realpathSync.native(directory), home); }
+        catch (error) { if (hasCode(error, "ENOENT")) return false; throw error; }
+      }));
+  } catch { throw new Error("Could not verify agentHome isolation from host sensitive directories"); }
+  if (insideHostSensitiveDirectory) throw new Error("agentHome cannot be inside a host sensitive directory");
+  try {
+    const config = entry(join(home, ".config"));
+    const blocked = [".ssh", ".git-credentials", ".gitconfig", ".netrc", ".aws", ".gnupg", ".config/gh", ".config/git"];
+    if ((!config || config.isDirectory()) && !blocked.some(path => entry(join(home, path)))) return home;
+  } catch { throw new Error("Could not check agentHome for credential entries"); }
+  throw new Error("agentHome contains a prohibited credential or configuration entry");
+}
+
 export function isolatedGit(cwd: string, path: string, extra: NodeJS.ProcessEnv = {}) {
   return (args: string[], maxBuffer = 8 * 1024 * 1024) => execute("git", [
     "-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "core.autocrlf=false",
@@ -33,7 +92,12 @@ export function isolatedGit(cwd: string, path: string, extra: NodeJS.ProcessEnv 
     GIT_ATTR_NOSYSTEM: "1", ...extra }, timeout: 20_000, maxBuffer });
 }
 
-export interface RunWorkspace { readonly root: string; readonly directory: string; readonly branchName: string }
+export interface RunWorkspace {
+  readonly root: string;
+  readonly directory: string;
+  readonly branchName: string;
+  readonly redactPaths?: readonly string[];
+}
 
 export async function collectGitArtifacts(workspace: RunWorkspace, snapshot: RunSnapshot, outcome: TerminalOutcome, path: string) {
   const { root, directory, branchName } = workspace;
@@ -84,7 +148,7 @@ export async function collectGitArtifacts(workspace: RunWorkspace, snapshot: Run
     });
     const diffSummary = limitDiffData({ baseCommit, headCommit: finalHead, branchName, files, totalFiles: files.length,
       totalAdditions: files.reduce((total, file) => total + file.additions, 0), totalDeletions: files.reduce((total, file) => total + file.deletions, 0),
-      patchSummary: patch, patchTruncated }, [root, directory, objectDir]);
+      patchSummary: patch, patchTruncated }, [root, directory, objectDir, ...(workspace.redactPaths ?? [])]);
     const hasCommits = candidate && finalHead !== baseCommit;
     let bundle: Buffer | undefined;
     let bundleError = false;
@@ -113,7 +177,8 @@ export async function runWorkspaceTest(workspace: RunWorkspace, command: string,
   try {
     const started = Date.now();
     const child = spawn("/bin/sh", ["-c", command], { cwd: workspace.root, detached: true, stdio: ["ignore", "pipe", "pipe"],
-      env: { ...environment, PATH: path, HOME: home, TMPDIR: join(home, "tmp"), GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null",
+      env: { ...agentEnvironment(Object.keys(environment), environment), PATH: path, HOME: home, TMPDIR: join(home, "tmp"),
+        GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null",
         GIT_TERMINAL_PROMPT: "0", GIT_ALLOW_PROTOCOL: "", GIT_CONFIG_COUNT: "2",
         GIT_CONFIG_KEY_0: "core.hooksPath", GIT_CONFIG_VALUE_0: "/dev/null", GIT_CONFIG_KEY_1: "credential.helper", GIT_CONFIG_VALUE_1: "" } });
     const chunks: Buffer[] = [];
@@ -150,7 +215,8 @@ export async function runWorkspaceTest(workspace: RunWorkspace, command: string,
         child.once("close", resolveExit);
       });
       return limitTestResultData({ command, exitCode, passed: exitCode === 0, durationMs: Date.now() - started,
-        outputSummary: Buffer.concat(chunks).toString("utf8"), outputTruncated }, [workspace.root, workspace.directory, home]);
+        outputSummary: Buffer.concat(chunks).toString("utf8"), outputTruncated },
+      [workspace.root, workspace.directory, home, ...(workspace.redactPaths ?? [])]);
     } finally { clearTimeout(timer); }
   } finally { await rm(home, { recursive: true, force: true }); }
 }

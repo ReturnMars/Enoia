@@ -1,5 +1,5 @@
 ---
-verified: 2026-12-06
+verified: 2026-12-07
 ---
 
 # 开发与运行环境说明
@@ -80,6 +80,10 @@ pnpm run probe:runtime-core
 
 要求 macOS / Linux、Git、Node 及已构建的 `apps/runtime-core/target/debug/codeg-server`。真实模式另需已安装对应 CLI 和 ACP（`codex-acp` 或 `claude-agent-acp`）；探针默认使用隔离 Home，如需模型登录，`--agent-home` 指向提前准备的专用 Home，不使用宿主默认 Home，不从控制面传递凭据。用 `--acp-executable` 可指定绝对路径。
 
+实际运行 `orbyt-runtime-daemon` 时用 JSON 的 `agentPath` 指定工具所在的绝对目录（冒号分隔），用可选 `agentHome` 指定专用登录目录，可由 `ORBYT_RUNTIME_AGENT_HOME` 覆盖。Codeg 在有效 PATH 上优先找已经安装的 ACP（启动时可前置专用 HOME 下的 `~/.codeg/npm-global/bin`），然后找该 HOME 下的 `.local/bin`，最后检查 `npm prefix -g` 对应的 `bin`；`codex` / `claude_code` 不从 Codeg 的二进制下载缓存启动，也不在运行时自动安装。建议将 ACP 与 Node 都放入明确配置的 PATH，避免依赖 HOME 内的工具安装。
+
+Daemon 在启动和每次 Run 前核查 `agentHome`：解析成真实存在的绝对目录，拒绝宿主 HOME、其祖先或其 `.ssh`、`.aws`、`.gnupg`、`.config` 敏感子目录（含链接目标），也拒绝与状态/账本目录重叠。专用目录本身不得包含 `.ssh`、`.git-credentials`、`.gitconfig`、`.netrc`、`.aws`、`.gnupg`、`.config/gh`、`.config/git` 或链接形式的 `.config`。只有 Codeg 及其 Agent 子进程使用该 HOME；SQLite、实例锁、`CODEG_DATA_DIR`、XDG 数据/状态/缓存和 `TMPDIR` 按 Run 隔离。ACP 可在运行专属 `TMPDIR` 下再建工作区；路径过长时 Codeg 用短路径创建专属临时目录。Agent 登录状态、Codeg 内部按 HOME 保存的目录缓存及 macOS 上的 `codex-acp` 日志留在专用目录，不随单次 Run 自动清理；不能把该配置当作文件系统沙箱。Git 采集和工作树测试不会继承专用 HOME，仍禁用全局 Git 配置及凭据助手。
+
 ```bash
 pnpm -r --filter '@orbyt/runtime-daemon...' run build
 pnpm run probe:real-agent --agent codex --timeout-sec 30
@@ -138,6 +142,8 @@ pnpm run verify:step3-chat
 ### Orbyt 公网试跑（手动切换）
 
 从 [公网穿透试跑指南](../deploy/README.md) 获取云端 Nginx、FRP 和双 Runtime 节点模板。`pnpm run dev:public` 用独立本地 PostgreSQL 迁移后，启动仅绑定回环的 API 和同源网关，静态服务 Web 并透传 WebSocket、SSE；`pnpm run dev:public --self-test` 只使用临时回环端口，不需要 Docker、PostgreSQL 或 Rust。默认 `13000` 若已被参考实例占用，启动器会直接退出，既有公网环境不随模板交付而切换。
+
+公网启动器仅向 API 透传白名单内的可选设置，进程环境覆盖 `.env`，空值不传。Step 4 支持 `ORBYT_GIT_MASTER_KEY`（未设时由 API 回退至 `ORBYT_CHAT_MASTER_KEY`）、`ORBYT_GIT_SSRF_ALLOWLIST`（Git 出站仍兼容 `ORBYT_MODEL_SSRF_ALLOWLIST`）及 `ORBYT_BUNDLE_DIRECTORY`（未设时使用系统临时目录下的 Orbyt 专用目录）。这些值不会传给 Web 构建或迁移进程。
 
 ### 验证环境启停
 ```bash

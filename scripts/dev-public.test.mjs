@@ -183,30 +183,34 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     CORS_ORIGINS: defaultOrigin, KANEO_VERSION: "1.2.3",
   };
 
-  test("buildApiEnv forwards only whitelisted chat settings, preferring the process environment", () => {
+  test("buildApiEnv forwards only whitelisted chat and delivery settings, preferring the process environment", () => {
     const env = buildApiEnv({
       ...apiOptions,
       vars: {
         AUTH_SECRET: "fixture-auth", ORBYT_CHAT_MASTER_KEY: "file-fixture-key",
         ORBYT_MODEL_SSRF_ALLOWLIST: "file.example.test", ORBYT_CHAT_REPO_ID: "file-repo", FILE_ONLY: "unrelated",
+        ORBYT_GIT_MASTER_KEY: "file-delivery-fixture", ORBYT_GIT_SSRF_ALLOWLIST: "git.example.test",
       },
       processEnv: {
         ORBYT_CHAT_MASTER_KEY: "process-fixture-key", ORBYT_CHAT_REPO_ID: undefined,
         ORBYT_CHAT_REPO_ROOT: "/fixture/repo", PROCESS_ONLY: "unrelated",
+        ORBYT_GIT_MASTER_KEY: "process-delivery-fixture", ORBYT_BUNDLE_DIRECTORY: "/fixture/bundles",
       },
     });
 
     assert.deepEqual(env, {
       ...expectedApiEnv, ORBYT_CHAT_MASTER_KEY: "process-fixture-key", ORBYT_MODEL_SSRF_ALLOWLIST: "file.example.test",
       ORBYT_CHAT_REPO_ID: "file-repo", ORBYT_CHAT_REPO_ROOT: "/fixture/repo",
+      ORBYT_GIT_MASTER_KEY: "process-delivery-fixture", ORBYT_GIT_SSRF_ALLOWLIST: "git.example.test", ORBYT_BUNDLE_DIRECTORY: "/fixture/bundles",
     });
   });
 
-  test("buildApiEnv omits missing and empty chat settings without falling back from an empty override", () => {
+  test("buildApiEnv omits unset and empty optional settings without falling back from an empty override", () => {
     const env = buildApiEnv({
       ...apiOptions,
-      vars: { AUTH_SECRET: "fixture-auth", ORBYT_MODEL_SSRF_ALLOWLIST: "", ORBYT_CHAT_REPO_ID: "file-repo" },
-      processEnv: { ORBYT_CHAT_REPO_ID: "", ORBYT_CHAT_REPO_ROOT: undefined },
+      vars: { AUTH_SECRET: "fixture-auth", ORBYT_MODEL_SSRF_ALLOWLIST: "", ORBYT_CHAT_REPO_ID: "file-repo",
+        ORBYT_GIT_MASTER_KEY: "file-delivery-fixture", ORBYT_BUNDLE_DIRECTORY: "" },
+      processEnv: { ORBYT_CHAT_REPO_ID: "", ORBYT_CHAT_REPO_ROOT: undefined, ORBYT_GIT_MASTER_KEY: "" },
     });
 
     assert.deepEqual(env, expectedApiEnv);

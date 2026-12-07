@@ -38,6 +38,7 @@ export interface CodegAdapter {
 }
 
 export { ManagedCodegAdapter, type ManagedCodegOptions } from "./codeg-adapter.ts";
+export { validateAgentHome } from "./git-artifacts.ts";
 export { createRunWorktree } from "./worktree.ts";
 export * from "./repo-whitelist.ts";
 export * from "./event-buffer.ts";

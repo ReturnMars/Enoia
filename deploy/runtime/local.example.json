@@ -3,6 +3,7 @@
   "stateDirectory": "/Users/YOUR_USER/.local/state/orbyt/state-local",
   "codegBinary": "/Users/YOUR_USER/src/Orbyt/apps/runtime-core/target/debug/codeg-server",
   "agent": "codex",
+  "agentPath": "/Users/YOUR_USER/.vite-plus/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin",
   "maxConcurrency": 1,
   "repositories": {
     "orbyt": {

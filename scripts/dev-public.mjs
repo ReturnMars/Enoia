@@ -216,7 +216,8 @@ async function buildWeb(origin, outDir) {
 
 export function optionalChatEnv(vars, processEnv) {
   const env = {};
-  for (const name of ["ORBYT_CHAT_MASTER_KEY", "ORBYT_MODEL_SSRF_ALLOWLIST", "ORBYT_CHAT_REPO_ID", "ORBYT_CHAT_REPO_ROOT"]) {
+  for (const name of ["ORBYT_CHAT_MASTER_KEY", "ORBYT_MODEL_SSRF_ALLOWLIST", "ORBYT_CHAT_REPO_ID", "ORBYT_CHAT_REPO_ROOT",
+    "ORBYT_GIT_MASTER_KEY", "ORBYT_GIT_SSRF_ALLOWLIST", "ORBYT_BUNDLE_DIRECTORY"]) {
     const value = processEnv[name] ?? vars[name];
     if (value) env[name] = value;
   }

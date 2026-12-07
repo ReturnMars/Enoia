@@ -3,6 +3,7 @@
   "stateDirectory": "/var/lib/orbyt/state-managed",
   "codegBinary": "/opt/orbyt/bin/codeg-server",
   "agent": "codex",
+  "agentPath": "/opt/orbyt/bin:/usr/local/bin:/usr/bin:/bin",
   "maxConcurrency": 1,
   "repositories": {
     "orbyt": {

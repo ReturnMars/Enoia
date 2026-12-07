@@ -1,5 +1,5 @@
 ---
-verified: 2026-12-06
+verified: 2026-12-07
 ---
 
 # 未关闭事项（Backlog）
@@ -26,7 +26,7 @@ verified: 2026-12-06
 | --- | --- | --- | --- |
 | V-01 | `https://kaneo.sneezio.com` 业务注册、建项目、Webhook 与 `/api/mcp` 端到端手测 | 已实测容器健康检查与 HTTPS `200`（2026-12-04）；尚未完成登录注册、看板流转、本机 Codex 连 `/api/mcp` 的完整实测 | [development.md](development.md#二当前验证环境已部署并实测) |
 | V-02 | `https://orbyt.sneezio.com/main/`（NocoBase Studio CE 参考环境）接入本机 Runtime 体验观察 | 已实测 `/main/api/healthz` 返回 `200` 且已开启 `STUDIO_MY_AGENT_ENABLED=true`；尚未完成修改初始密码及挂载本机 Claude Code / Codex 体验 | [development.md](development.md#二当前验证环境已部署并实测) |
-| V-04 | Step 4 真实外部编码 Agent（`codex-acp` / `claude-agent-acp`）与真实 GitHub 仓库端到端交付手测及 Phase 1 出口门禁复盘 | Step 4（`R-06`）全栈代码、9 表迁移 `0081`、双端独立只读异构复审（P0 清零）、`verify:step4-execution`（含真实 30 秒超时与双 Codeg Worktree）及 30 秒诊断探针均已通过；待使用专用隔离 `--agent-home` 完成真实模型 `probe:real-agent`、真实 GitHub 仓库 PR 交付公网手测及 1 个真实内部小项目端到端交付复盘（此前继续禁止开放无人值守自动重试/改派；另非 Orbyt 入站 Webhook 依赖守卫留待后续完善） | [PRD](product/prd.md#r-06-多机-runtime-任务下发与-worktree-隔离执行) · [development.md](development.md#step-4-执行与交付实库回归) |
+| V-04 | Step 4 真实外部编码 Agent（`codex-acp` / `claude-agent-acp`）与真实 GitHub 仓库端到端交付手测及 Phase 1 出口门禁复盘 | Step 4（`R-06`）已完成全栈实现、双端独立只读异构复审（P0 清零）、`verify:step4-execution` 与 30 秒诊断探针；Daemon 专用 `agentHome` 和公网 API 交付配置透传已接线，已补齐宿主敏感子目录校验及 Nginx 模板的 Bundle 上传限额。仍待使用 `--agent-home` 完成真实模型 `probe:real-agent`，用真实浏览器与 GitHub 测试仓验证 PR 交付，并完成 1 个真实内部小项目端到端复盘。此前继续禁止无人值守自动重试/改派；非 Orbyt 入站 Webhook 依赖守卫留待后续完善。 | [PRD](product/prd.md#r-06-多机-runtime-任务下发与-worktree-隔离执行) · [development.md](development.md#step-4-执行与交付实库回归) |
 
 ---
 
