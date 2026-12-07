@@ -16,6 +16,7 @@ import {
   mergeRunEvents,
   runDetailQueryKey,
   shouldStreamRun,
+  taskAcceptanceQueryKey,
   taskRunsQueryKey,
   taskWorkflowStateQueryKey,
   upsertTaskRunInInfinitePages,
@@ -169,6 +170,9 @@ export function useRunStream({
         } else if (statusTransitioned && taskId) {
           void queryClient.invalidateQueries({
             queryKey: taskWorkflowStateQueryKey(workspaceId, taskId),
+          });
+          void queryClient.invalidateQueries({
+            queryKey: taskAcceptanceQueryKey(workspaceId, taskId),
           });
         }
 

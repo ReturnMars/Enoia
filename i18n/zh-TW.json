@@ -4328,7 +4328,8 @@
 				"releaseLock": "人工確認並釋放鎖",
 				"loadMoreRuns": "載入更多歷史 Run",
 				"retryLoadMoreRuns": "重試載入更多歷史 Run",
-				"retryLoad": "重試"
+				"retryLoad": "重試",
+				"backToLatestRun": "返回最新執行"
 			},
 			"status": {
 				"queued": "排隊中",
@@ -4470,7 +4471,9 @@
 				"noEligibleReviewBody": "目前沒有同時在線、具備空閒槽位且已對應目標儲存庫的 Runtime 節點。",
 				"sameAgentFallbackHint": "此目標與候選產出使用相同 Agent（或來源 Agent 未知），派發後將明確標記為同構降級。",
 				"qaReadOnlyBadge": "候選 QA 模式停用",
-				"qaNoTestHint": "綁定專案的候選 QA 執行處於唯讀模式，不接收自訂自測命令。"
+				"qaNoTestHint": "綁定專案的候選 QA 執行處於唯讀模式，不接收自訂自測命令。",
+				"repoMismatchBody": "目前候選來自儲存庫「{{candidateRepo}}」，與專案目前綁定的儲存庫「{{bindingRepo}}」不一致。需在新綁定儲存庫下重新產出候選後，才能派發審閱或 QA。",
+				"reloadLatestCandidate": "重新載入最新候選"
 			},
 			"cancelDialog": {
 				"title": "確認取消目前執行？",
@@ -4511,7 +4514,9 @@
 				"runDetailLoadFailed": "讀取此 Run 的詳情與事件日誌失敗。",
 				"heterogeneousNodeRequired": "專案已開啟嚴格異構審閱，請選擇執行與候選作者不同 Agent 的線上 Runtime 節點。",
 				"commitNotAvailable": "所選 Runtime 節點上無法取得該候選提交或 Bundle。",
-				"autoReviewP0LimitExceeded": "自動審閱 P0 打回已觸發熔斷閾值，請先檢視審閱發現並人工介入後再繼續。"
+				"autoReviewP0LimitExceeded": "自動審閱 P0 打回已觸發熔斷閾值，請先檢視審閱發現並人工介入後再繼續。",
+				"approvalRequired": "此操作需要人工審批權限：僅工作區擁有者、管理員或指定審批人可執行。",
+				"activeRunsExist": "此任務仍有活動或未釋放的執行記錄，請等待其完成或先釋放執行鎖。"
 			},
 			"toasts": {
 				"dispatched": "已派發至 Runtime 執行。",
@@ -4570,8 +4575,11 @@
 					"AUTO_DISPATCH_FAILED": "自動派發未能啟動下一工作流階段，請檢查節點狀態或手動派發。",
 					"WORKFLOW_TRANSITION_BLOCKED": "自動階段流轉被工作流守衛或審批門控攔截。",
 					"RUN_RECONCILED": "上一次審閱或 QA 執行在斷線對帳後結束，候選已標記失敗且未推進工作流。",
-					"RUN_LOCK_RELEASED": "上一次審閱或 QA 執行鎖已被人工釋放，候選已標記失敗且未推進工作流。"
-				}
+					"RUN_LOCK_RELEASED": "上一次審閱或 QA 執行鎖已被人工釋放，候選已標記失敗且未推進工作流。",
+					"HUMAN_REWORK_PENDING": "交付候選已被人工打回，正在嘗試自動派發研發返工。",
+					"REWORK_DISPATCH_FAILED": "自動派發研發返工失敗，請檢查 Runtime 節點狀態或在 Ready 欄位手動派發。"
+				},
+				"humanReworkTitle": "人工打回返工上下文"
 			},
 			"reviews": {
 				"title": "審閱與 QA 發現",
@@ -4607,7 +4615,149 @@
 					"parse_failed": "解析失敗",
 					"failed": "執行失敗"
 				}
-			}
+			},
+			"modeTabsLabel": "執行與驗收檢視",
+			"modes": {
+				"acceptance": "交付驗收台",
+				"runs": "執行與即時日誌"
+			},
+			"acceptance": {
+				"selectCandidateLabel": "選擇交付候選輪次",
+				"currentBadge": "目前",
+				"readOnlyBadge": "唯讀",
+				"historicalReadOnly": "歷史輪次 · 唯讀",
+				"historicalBannerText": "正在檢視歷史候選 {{selected}}（唯讀）。驗收通過或打回操作僅作用於目前候選 {{current}}。",
+				"revisionLabel": "修訂 #{{revision}}",
+				"unknownActor": "工作區成員",
+				"repoMismatchTitle": "專案儲存庫綁定已變更",
+				"repoMismatchBody": "此候選基於儲存庫「{{candidateRepo}}」產生，已與目前專案綁定儲存庫「{{bindingRepo}}」不一致。需在新綁定儲存庫下產生新候選後，才能恢復審閱或 QA 派發。",
+				"evidenceTabsLabel": "候選交付證據",
+				"emptyTitle": "尚無交付候選記錄",
+				"emptyDescription": "請先派發研發或架構師執行以產出候選提交與 PR，隨後即可在此審查程式碼 Diff、測試報告、審閱/QA 證據並執行人工驗收。",
+				"actions": {
+					"approve": "驗收通過",
+					"reject": "填寫原因打回",
+					"openPrWithNumber": "開啟 PR #{{number}}",
+					"reloadLatest": "重新載入最新狀態",
+					"switchToCurrent": "切回 {{current}}",
+					"closeAndReviewLatest": "關閉並檢視最新候選"
+				},
+				"tabs": {
+					"diff": "Diff 與變更檔案",
+					"handoff": "交接與測試報告",
+					"reviews": "審閱與 QA",
+					"decisions": "人工驗收記錄"
+				},
+				"diff": {
+					"loadingFullPatch": "正在從來源執行載入完整統一 Diff…",
+					"sourceRunUnavailable": "暫時無法從來源執行載入完整修補內容，以下顯示候選檔案變更統計。"
+				},
+				"handoff": {
+					"sourceRunTitle": "來源執行溯源",
+					"recordedAt": "登記時間：",
+					"reworkLabel": "返工來源：",
+					"summaryLabel": "研發完工交接摘要",
+					"testSummaryLabel": "候選自測摘要"
+				},
+				"reworkSource": {
+					"humanRejection": "人工打回",
+					"autoReview": "自動審閱 P0"
+				},
+				"decision": {
+					"approved": "驗收通過",
+					"rejected": "已打回",
+					"reworkTriggered": "已請求自動派發返工"
+				},
+				"decisions": {
+					"filterLabel": "篩選驗收記錄",
+					"selectedCandidate": "{{round}}（{{count}}）",
+					"allHistory": "全部輪次（{{count}}）",
+					"empty": "尚未記錄任何人工驗收決定。",
+					"noComment": "未填寫附加備註。"
+				},
+				"blockedReasons": {
+					"APPROVAL_REQUIRED": "僅具備審批權限的成員（{{roles}} 或指定審批人）可執行驗收通過或打回。",
+					"ACTIVE_RUNS_EXIST": "目前任務仍有活動或未釋放的執行鎖，請等待執行完成或釋放鎖後再提交驗收決定。",
+					"DEPENDENCY_BLOCKED": "存在未完成的前置阻塞任務，請先完成前置相依後再驗收通過至 Done。",
+					"CANDIDATE_NOT_ACCEPTABLE": "目前候選不處於可驗收或可打回的工作流階段或狀態。",
+					"TASK_ARCHIVED": "此任務已封存並處於唯讀狀態，已停用驗收操作。",
+					"PROJECT_NOT_BOUND": "請先設定專案 Runtime 綁定及必需的工作流欄位對應，再執行人工驗收。",
+					"STALE_CANDIDATE": "目前沒有可用於驗收的有效交付候選。",
+					"HUMAN_SESSION_REQUIRED": "驗收通過或打回操作需要互動式人類登入工作階段。"
+				},
+				"dialogs": {
+					"invalidNullChar": "輸入內容不能包含 NUL 控制字元。",
+					"commentTooLong": "備註長度不能超過 {{max}} 個字元。",
+					"targetDriftedTitle": "候選或任務狀態已變更",
+					"targetDriftedBody": "開啟對話框期間，交付候選或任務狀態已發生變化。請關閉後重新審查最新候選再做決定。"
+				},
+				"approveDialog": {
+					"title": "確認驗收通過",
+					"description": "確認目前候選已滿足獨立審閱、QA 驗收及任務驗收標準。",
+					"manualMergeTitle": "任務將流轉至 Done — 不會自動合併 PR",
+					"manualMergeBody": "驗收通過僅將任務推進至 Done 並清理暫存 Bundle，絕不會自動合併程式碼。請隨後前往 GitHub 手動合併 Pull Request。",
+					"commentLabel": "驗收備註（選填）",
+					"commentPlaceholder": "選填稽核備註，將永久記入不可竄改的驗收日誌。",
+					"commentHint": "將連同您的姓名快照、候選 SHA 與 PR 編號一併不可竄改保存。",
+					"submit": "確認驗收通過並標記 Done"
+				},
+				"rejectDialog": {
+					"title": "填寫原因打回候選",
+					"description": "任務將退回 Ready，單獨遞增人工打回計數（不影響自動審閱 P0 計數），並將您的打回原因注入下一輪研發執行的返工上下文。",
+					"reasonLabel": "打回原因",
+					"reasonPlaceholder": "請明確指出缺陷、未滿足的驗收標準或需調整的實作細節…",
+					"reasonHint": "必填（去除首尾空白後 1–4,000 字元），將作為非可信返工回饋傳給下一次研發執行。",
+					"reasonRequired": "請填寫非空的打回原因，以便研發明確修改目標。",
+					"reasonTooLong": "去除首尾空白後的打回原因不能超過 {{max}} 個字元。",
+					"autoDispatchLabel": "自動派發研發返工執行",
+					"autoDispatchHint": "優先選擇已對應此儲存庫且包含原 Agent 的線上空閒節點；若暫無可用節點，任務將停留在 Ready 等待手動派發。",
+					"submit": "確認打回並發起返工"
+				},
+				"approvedBanner": {
+					"title": "已驗收通過 — 任務已流轉至 Done（請手動合併 PR）",
+					"body": "Orbyt 不會自動合併 Pull Request。確認無誤後，請前往 GitHub 手動完成合併。",
+					"openPrWithNumber": "前往 GitHub 合併 PR #{{number}}",
+					"openPr": "前往 GitHub 合併 PR"
+				},
+				"rejectedBanner": {
+					"dispatchedTitle": "已打回候選 — 研發返工執行已自動派發",
+					"dispatchedBody": "您的打回原因已作為返工回饋附帶到新派發的研發執行中。",
+					"waitingTitle": "已打回候選 — 任務已退回 Ready，等待線上節點",
+					"skippedTitle": "已打回候選 — 任務已退回 Ready，等待手動派發",
+					"skippedBody": "您取消了自動派發返工，可隨時在 Ready 階段手動派發研發執行。",
+					"inspectRun": "前往「執行與即時日誌」檢視返工執行"
+				},
+				"timeline": {
+					"title": "全鏈路可追溯時間線",
+					"orderHint": "按時間正序貫通全部輪次",
+					"empty": "此任務尚未記錄任何執行、交付、審閱或驗收事件。",
+					"run": "派發執行",
+					"reworkRun": "發起返工執行",
+					"runReleased": "釋放執行鎖",
+					"delivery": "GitHub 交付",
+					"candidate": "登記交付候選",
+					"review": "獨立驗證結論",
+					"autoReworkRequested": "觸發自動 P0 返工",
+					"autoDispatchQueued": "已請求自動派發",
+					"circuitBreaker": "自動審閱熔斷觸發",
+					"humanDecision": "人工驗收決定",
+					"inspectRun": "檢視執行"
+				},
+				"errors": {
+					"loadTitle": "無法載入交付驗收台",
+					"loadFailed": "載入此任務的交付驗收詳情失敗。",
+					"reloadFailed": "無法重新載入最新驗收狀態，請重試。"
+				},
+				"toasts": {
+					"approved": "已驗收通過，任務已流轉至 Done（請前往 GitHub 手動合併 PR）。",
+					"approveFailed": "驗收通過失敗。",
+					"rejectedDispatched": "已打回候選，任務已退回 Ready 並自動派發研發返工。",
+					"rejectedWaiting": "已打回候選，任務已退回 Ready，等待線上 Runtime 節點。",
+					"rejectedSkipped": "已打回候選，任務已退回 Ready 等待手動派發。",
+					"rejectFailed": "打回候選失敗。"
+				}
+			},
+			"historicalRunBadge": "歷史執行"
 		},
 		"workflowErrors": {
 			"gates": {
@@ -4620,7 +4770,13 @@
 			"dependencyBlockedWithCount": "被 {{count}} 個未完成的前置任務阻塞（{{ids}}），請先完成相依任務後再推進。",
 			"projectArchived": "此專案已封存，無法修改任務狀態或內容。",
 			"workspaceArchived": "此工作區已封存，無法修改任務狀態或內容。",
-			"humanSessionRequired": "此工作流操作需要互動式人類登入工作階段。"
+			"humanSessionRequired": "此工作流操作需要互動式人類登入工作階段。",
+			"acceptanceCommandRequired": "此任務存在生效中的交付候選，請使用「交付驗收台」執行驗收通過或填寫原因打回，禁止直接拖曳或修改狀態。",
+			"staleStatusRevision": "此任務狀態已在其他工作階段中更新，請重新載入最新驗收狀態後再提交決定。",
+			"staleCandidate": "已有更新的交付候選取代目前檢視的版本，請重新整理後檢視最新候選。",
+			"candidateNotAcceptable": "目前候選所處階段或狀態不允許執行此驗收操作。",
+			"taskArchived": "此任務已封存，無法記錄新的驗收通過或打回決定。",
+			"projectNotBound": "此專案缺少必需的 Runtime 儲存庫或工作流欄位綁定設定。"
 		}
 	},
 	"invitations": {

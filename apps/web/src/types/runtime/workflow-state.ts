@@ -78,8 +78,12 @@ export type CandidateReviewFindings =
   | Record<string, unknown>;
 
 export type PendingReworkContext = {
+  source?: "auto_review" | "human_rejection";
   candidateId: string;
   summary: string;
+  reason?: string;
+  decisionId?: string;
+  rejectedBy?: string;
   p0: ReviewP0Finding[];
 };
 
@@ -120,6 +124,7 @@ export type TaskCandidate = {
   testSummary: RunTestResultData | null;
   status: TaskCandidateStatus;
   isCurrent: boolean;
+  repoMismatch?: boolean;
   createdAt: string;
   updatedAt: string;
 };
@@ -162,4 +167,5 @@ export type TaskWorkflowStateResponse = {
   reviews: CandidateReview[];
   availableDispatchRoles: RunRole[];
   eligibleReviewNodes: EligibleReviewNode[];
+  repoMismatch?: boolean;
 };

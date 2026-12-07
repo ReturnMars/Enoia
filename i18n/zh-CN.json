@@ -4328,7 +4328,8 @@
 				"releaseLock": "人工核实并释放锁",
 				"loadMoreRuns": "加载更多历史 Run",
 				"retryLoadMoreRuns": "重试加载更多历史 Run",
-				"retryLoad": "重试"
+				"retryLoad": "重试",
+				"backToLatestRun": "返回最新运行"
 			},
 			"status": {
 				"queued": "排队中",
@@ -4470,7 +4471,9 @@
 				"noEligibleReviewBody": "当前没有同时在线、具备空闲槽位且已映射目标仓库的 Runtime 节点。",
 				"sameAgentFallbackHint": "该目标与候选产出使用相同 Agent（或来源 Agent 未知），派发后将明确标记为同构降级。",
 				"qaReadOnlyBadge": "候选 QA 模式禁用",
-				"qaNoTestHint": "绑定项目的候选 QA 运行处于只读模式，不接收自定义自测命令。"
+				"qaNoTestHint": "绑定项目的候选 QA 运行处于只读模式，不接收自定义自测命令。",
+				"repoMismatchBody": "当前候选来自仓库「{{candidateRepo}}」，与项目当前绑定的仓库「{{bindingRepo}}」不一致。需在新绑定仓库下重新产出候选后，才能派发审阅或 QA。",
+				"reloadLatestCandidate": "刷新最新候选"
 			},
 			"cancelDialog": {
 				"title": "确认取消当前运行？",
@@ -4511,7 +4514,9 @@
 				"runDetailLoadFailed": "读取该 Run 的详情与事件日志失败。",
 				"heterogeneousNodeRequired": "项目已开启严格异构审阅，请选择运行与候选作者不同 Agent 的在线 Runtime 节点。",
 				"commitNotAvailable": "所选 Runtime 节点上无法获取该候选提交或 Bundle。",
-				"autoReviewP0LimitExceeded": "自动审阅 P0 打回已触发熔断阈值，请先查看审阅发现并人工介入后再继续。"
+				"autoReviewP0LimitExceeded": "自动审阅 P0 打回已触发熔断阈值，请先查看审阅发现并人工介入后再继续。",
+				"approvalRequired": "该操作需要人工审批权限：仅工作空间所有者、管理员或指定审批人可执行。",
+				"activeRunsExist": "该任务仍有活动或未释放的运行记录，请等待其完成或先释放执行锁。"
 			},
 			"toasts": {
 				"dispatched": "已派发至 Runtime 执行。",
@@ -4570,8 +4575,11 @@
 					"AUTO_DISPATCH_FAILED": "自动派发未能启动下一工作流阶段，请检查节点状态或手动派发。",
 					"WORKFLOW_TRANSITION_BLOCKED": "自动阶段流转被工作流守卫或审批门控拦截。",
 					"RUN_RECONCILED": "上一次审阅或 QA 运行在断线对账后结束，候选已标记失败且未推进工作流。",
-					"RUN_LOCK_RELEASED": "上一次审阅或 QA 执行锁已被人工释放，候选已标记失败且未推进工作流。"
-				}
+					"RUN_LOCK_RELEASED": "上一次审阅或 QA 执行锁已被人工释放，候选已标记失败且未推进工作流。",
+					"HUMAN_REWORK_PENDING": "交付候选已被人工打回，正在尝试自动派发研发返工。",
+					"REWORK_DISPATCH_FAILED": "自动派发研发返工失败，请检查 Runtime 节点状态或在 Ready 列手动派发。"
+				},
+				"humanReworkTitle": "人工打回返工上下文"
 			},
 			"reviews": {
 				"title": "审阅与 QA 发现",
@@ -4607,7 +4615,149 @@
 					"parse_failed": "解析失败",
 					"failed": "运行失败"
 				}
-			}
+			},
+			"modeTabsLabel": "执行与验收视图",
+			"modes": {
+				"acceptance": "交付验收台",
+				"runs": "运行与实时日志"
+			},
+			"acceptance": {
+				"selectCandidateLabel": "选择交付候选轮次",
+				"currentBadge": "当前",
+				"readOnlyBadge": "只读",
+				"historicalReadOnly": "历史轮次 · 只读",
+				"historicalBannerText": "正在查看历史候选 {{selected}}（只读）。验收通过或打回操作仅作用于当前候选 {{current}}。",
+				"revisionLabel": "修订 #{{revision}}",
+				"unknownActor": "工作空间成员",
+				"repoMismatchTitle": "项目仓库绑定已变更",
+				"repoMismatchBody": "该候选基于仓库「{{candidateRepo}}」生成，已与当前项目绑定仓库「{{bindingRepo}}」不一致。需在新绑定仓库下生成新候选后，才能恢复审阅或 QA 派发。",
+				"evidenceTabsLabel": "候选交付证据",
+				"emptyTitle": "暂无交付候选记录",
+				"emptyDescription": "请先派发研发或架构师运行以产出候选提交与 PR，随后即可在此审查代码 Diff、测试报告、审阅/QA 证据并执行人工验收。",
+				"actions": {
+					"approve": "验收通过",
+					"reject": "填写原因打回",
+					"openPrWithNumber": "打开 PR #{{number}}",
+					"reloadLatest": "刷新最新状态",
+					"switchToCurrent": "切回 {{current}}",
+					"closeAndReviewLatest": "关闭并查看最新候选"
+				},
+				"tabs": {
+					"diff": "Diff 与变更文件",
+					"handoff": "交接与测试报告",
+					"reviews": "审阅与 QA",
+					"decisions": "人工验收记录"
+				},
+				"diff": {
+					"loadingFullPatch": "正在从源运行加载完整统一 Diff…",
+					"sourceRunUnavailable": "暂时无法从源运行加载完整补丁内容，以下展示候选文件变更统计。"
+				},
+				"handoff": {
+					"sourceRunTitle": "源运行溯源",
+					"recordedAt": "登记时间：",
+					"reworkLabel": "返工来源：",
+					"summaryLabel": "研发完工交接摘要",
+					"testSummaryLabel": "候选自测摘要"
+				},
+				"reworkSource": {
+					"humanRejection": "人工打回",
+					"autoReview": "自动审阅 P0"
+				},
+				"decision": {
+					"approved": "验收通过",
+					"rejected": "已打回",
+					"reworkTriggered": "已请求自动派发返工"
+				},
+				"decisions": {
+					"filterLabel": "筛选验收记录",
+					"selectedCandidate": "{{round}}（{{count}}）",
+					"allHistory": "全部轮次（{{count}}）",
+					"empty": "暂未记录任何人工验收决定。",
+					"noComment": "未填写附加备注。"
+				},
+				"blockedReasons": {
+					"APPROVAL_REQUIRED": "仅具备审批权限的成员（{{roles}} 或指定审批人）可执行验收通过或打回。",
+					"ACTIVE_RUNS_EXIST": "当前任务仍有活动或未释放的运行锁，请等待运行完成或释放锁后再提交验收决定。",
+					"DEPENDENCY_BLOCKED": "存在未完成的前置阻塞任务，请先完成前置依赖后再验收通过至 Done。",
+					"CANDIDATE_NOT_ACCEPTABLE": "当前候选不处于可验收或可打回的工作流阶段或状态。",
+					"TASK_ARCHIVED": "该任务已归档并处于只读状态，已禁用验收操作。",
+					"PROJECT_NOT_BOUND": "请先配置项目 Runtime 绑定及必需的工作流列映射，再执行人工验收。",
+					"STALE_CANDIDATE": "当前没有可用于验收的有效交付候选。",
+					"HUMAN_SESSION_REQUIRED": "验收通过或打回操作需要交互式人类登录会话。"
+				},
+				"dialogs": {
+					"invalidNullChar": "输入内容不能包含 NUL 控制字符。",
+					"commentTooLong": "备注长度不能超过 {{max}} 个字符。",
+					"targetDriftedTitle": "候选或任务状态已变更",
+					"targetDriftedBody": "打开对话框期间，交付候选或任务状态已发生变化。请关闭后重新审查最新候选再做决定。"
+				},
+				"approveDialog": {
+					"title": "确认验收通过",
+					"description": "确认当前候选已满足独立审阅、QA 验收及任务验收标准。",
+					"manualMergeTitle": "任务将流转至 Done — 不会自动合并 PR",
+					"manualMergeBody": "验收通过仅将任务推进至 Done 并清理暂存 Bundle，绝不会自动合并代码。请随后前往 GitHub 手动合并 Pull Request。",
+					"commentLabel": "验收备注（可选）",
+					"commentPlaceholder": "可选填写审计备注，将永久记入不可篡改的验收日志。",
+					"commentHint": "将连同您的姓名快照、候选 SHA 与 PR 编号一并不可篡改保存。",
+					"submit": "确认验收通过并标记 Done"
+				},
+				"rejectDialog": {
+					"title": "填写原因打回候选",
+					"description": "任务将退回 Ready，单独递增人工打回计数（不影响自动审阅 P0 计数），并将您的打回原因注入下一轮研发运行的返工上下文。",
+					"reasonLabel": "打回原因",
+					"reasonPlaceholder": "请明确指出缺陷、未满足的验收标准或需调整的实现细节…",
+					"reasonHint": "必填（去除首尾空白后 1–4,000 字符），将作为非可信返工反馈传给下一次研发运行。",
+					"reasonRequired": "请填写非空的打回原因，以便研发明确修改目标。",
+					"reasonTooLong": "去除首尾空白后的打回原因不能超过 {{max}} 个字符。",
+					"autoDispatchLabel": "自动派发研发返工运行",
+					"autoDispatchHint": "优先选择已映射该仓库且包含原 Agent 的在线空闲节点；若暂无可用节点，任务将停留在 Ready 等待手动派发。",
+					"submit": "确认打回并发起返工"
+				},
+				"approvedBanner": {
+					"title": "已验收通过 — 任务已流转至 Done（请手动合并 PR）",
+					"body": "Orbyt 不会自动合并 Pull Request。确认无误后，请前往 GitHub 手动完成合并。",
+					"openPrWithNumber": "前往 GitHub 合并 PR #{{number}}",
+					"openPr": "前往 GitHub 合并 PR"
+				},
+				"rejectedBanner": {
+					"dispatchedTitle": "已打回候选 — 研发返工运行已自动派发",
+					"dispatchedBody": "您的打回原因已作为返工反馈附带到新派发的研发运行中。",
+					"waitingTitle": "已打回候选 — 任务已退回 Ready，等待在线节点",
+					"skippedTitle": "已打回候选 — 任务已退回 Ready，等待手动派发",
+					"skippedBody": "您取消了自动派发返工，可随时在 Ready 阶段手动派发研发运行。",
+					"inspectRun": "前往「运行与实时日志」查看返工运行"
+				},
+				"timeline": {
+					"title": "全链路可追溯时间线",
+					"orderHint": "按时间正序贯通全部轮次",
+					"empty": "该任务暂未记录任何运行、交付、审阅或验收事件。",
+					"run": "派发运行",
+					"reworkRun": "发起返工运行",
+					"runReleased": "释放运行锁",
+					"delivery": "GitHub 交付",
+					"candidate": "登记交付候选",
+					"review": "独立验证结论",
+					"autoReworkRequested": "触发自动 P0 返工",
+					"autoDispatchQueued": "已请求自动派发",
+					"circuitBreaker": "自动审阅熔断触发",
+					"humanDecision": "人工验收决定",
+					"inspectRun": "查看运行"
+				},
+				"errors": {
+					"loadTitle": "无法加载交付验收台",
+					"loadFailed": "加载该任务的交付验收详情失败。",
+					"reloadFailed": "无法重新加载最新验收状态，请重试。"
+				},
+				"toasts": {
+					"approved": "已验收通过，任务已流转至 Done（请前往 GitHub 手动合并 PR）。",
+					"approveFailed": "验收通过失败。",
+					"rejectedDispatched": "已打回候选，任务已退回 Ready 并自动派发研发返工。",
+					"rejectedWaiting": "已打回候选，任务已退回 Ready，等待在线 Runtime 节点。",
+					"rejectedSkipped": "已打回候选，任务已退回 Ready 等待手动派发。",
+					"rejectFailed": "打回候选失败。"
+				}
+			},
+			"historicalRunBadge": "历史运行"
 		},
 		"workflowErrors": {
 			"gates": {
@@ -4620,7 +4770,13 @@
 			"dependencyBlockedWithCount": "被 {{count}} 个未完成的前置任务阻塞（{{ids}}），请先完成依赖任务后再推进。",
 			"projectArchived": "该项目已归档，无法修改任务状态或内容。",
 			"workspaceArchived": "该工作空间已归档，无法修改任务状态或内容。",
-			"humanSessionRequired": "该工作流操作需要交互式人类登录会话。"
+			"humanSessionRequired": "该工作流操作需要交互式人类登录会话。",
+			"acceptanceCommandRequired": "该任务存在生效中的交付候选，请使用「交付验收台」执行验收通过或填写原因打回，禁止直接拖拽或修改状态。",
+			"staleStatusRevision": "该任务状态已在其他会话中更新，请重新加载最新验收状态后再提交决定。",
+			"staleCandidate": "已有更新的交付候选替代了当前查看的版本，请刷新后查看最新候选。",
+			"candidateNotAcceptable": "当前候选所处阶段或状态不允许执行该验收操作。",
+			"taskArchived": "该任务已归档，无法记录新的验收通过或打回决定。",
+			"projectNotBound": "该项目缺少必需的 Runtime 仓库或工作流列绑定配置。"
 		}
 	},
 	"invitations": {

@@ -18,6 +18,10 @@ export function taskWorkflowStateQueryKey(workspaceId: string, taskId: string) {
   return ["orbyt-task-workflow-state", workspaceId, taskId] as const;
 }
 
+export function taskAcceptanceQueryKey(workspaceId: string, taskId: string) {
+  return ["orbyt-task-acceptance", workspaceId, taskId] as const;
+}
+
 export function runDetailQueryKey(workspaceId: string, runId: string) {
   return ["orbyt-run-detail", workspaceId, runId] as const;
 }
@@ -452,6 +456,9 @@ export function invalidateTaskExecutionCaches(
     }),
     queryClient.invalidateQueries({
       queryKey: taskWorkflowStateQueryKey(workspaceId, taskId),
+    }),
+    queryClient.invalidateQueries({
+      queryKey: taskAcceptanceQueryKey(workspaceId, taskId),
     }),
     queryClient.invalidateQueries({ queryKey: ["task", taskId] }),
     queryClient.invalidateQueries({ queryKey: ["tasks", projectId] }),

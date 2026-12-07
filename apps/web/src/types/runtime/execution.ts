@@ -249,7 +249,10 @@ export type DispatchTaskRunRequest = {
   allowedPathsHint?: string[];
   testCommand?: string;
   timeoutSec?: number;
+  expectedCandidateId?: string;
 };
+
+export type DispatchTaskRunInput = DispatchTaskRunRequest;
 
 export type DispatchTaskRunResponse = {
   run: TaskRun;

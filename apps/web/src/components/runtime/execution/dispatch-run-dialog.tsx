@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
   AlertTriangleIcon,
@@ -5,6 +6,7 @@ import {
   GitBranchIcon,
   GitCommitHorizontalIcon,
   PlayIcon,
+  RefreshCwIcon,
   ServerIcon,
   ShieldAlertIcon,
   ShieldCheckIcon,
@@ -45,6 +47,7 @@ import {
   resolveRunExecutionErrorMessage,
 } from "@/hooks/mutations/runtime/runtime-error";
 import { useDispatchTaskRun } from "@/hooks/mutations/runtime/use-dispatch-task-run";
+import { taskAcceptanceQueryKey } from "@/hooks/queries/runtime/run-cache";
 import { useGetRuntimes } from "@/hooks/queries/runtime/use-get-runtimes";
 import { useGetTaskWorkflowState } from "@/hooks/queries/runtime/use-get-task-workflow-state";
 import { cn } from "@/lib/cn";
@@ -125,6 +128,7 @@ export function DispatchRunDialog({
   onDispatched,
 }: DispatchRunDialogProps) {
   const { t } = useTranslation();
+  const queryClient = useQueryClient();
   const runtimesQuery = useGetRuntimes(workspaceId, {
     enabled: open && Boolean(workspaceId),
     enableStream: false,
@@ -150,6 +154,9 @@ export function DispatchRunDialog({
   );
   const currentCandidate = workflowData?.currentCandidate ?? null;
   const workflowState = workflowData?.workflowState ?? null;
+  const repoMismatch = Boolean(
+    workflowData?.repoMismatch || currentCandidate?.repoMismatch,
+  );
 
   const [nodeId, setNodeId] = useState("");
   const [role, setRole] = useState<RunRole>("developer");
@@ -161,6 +168,9 @@ export function DispatchRunDialog({
     code?: string;
     message: string;
   } | null>(null);
+  const [reloadCandidateError, setReloadCandidateError] = useState<
+    string | null
+  >(null);
   const [timeoutError, setTimeoutError] = useState<string | null>(null);
 
   const nodeSelectId = useId();
@@ -261,12 +271,17 @@ export function DispatchRunDialog({
   // Reset form state when opening or switching tasks
   useEffect(() => {
     if (!open) {
+      setNodeId("");
+      setAgent("");
       setSubmitError(null);
+      setReloadCandidateError(null);
       setTimeoutError(null);
       return;
     }
     userSelectedNodeRef.current = false;
     userSelectedAgentRef.current = false;
+    setNodeId("");
+    setAgent("");
     const currentAvailableRoles = availableDispatchRolesRef.current;
     setRole(
       currentAvailableRoles.length > 0
@@ -277,6 +292,7 @@ export function DispatchRunDialog({
     setTestCommand("");
     setTimeoutSecText("1200");
     setSubmitError(null);
+    setReloadCandidateError(null);
     setTimeoutError(null);
   }, [open, taskId]);
 
@@ -351,7 +367,9 @@ export function DispatchRunDialog({
   const handleRoleChange = (nextRole: RunRole) => {
     if (!availableDispatchRoles.includes(nextRole)) return;
     setRole(nextRole);
-    setSubmitError(null);
+    if (submitError?.code !== "STALE_CANDIDATE") {
+      setSubmitError(null);
+    }
     if (isReadOnlyRole(nextRole)) {
       setTestCommand("");
     }
@@ -380,6 +398,7 @@ export function DispatchRunDialog({
       onlineNodes.filter(
         (node) =>
           node.activeRunCount < node.maxConcurrency &&
+          node.agents.length > 0 &&
           (!currentCandidate?.repoId ||
             node.repoIds.includes(currentCandidate.repoId)),
       ),
@@ -398,6 +417,47 @@ export function DispatchRunDialog({
     workflowStateQuery.isSuccess &&
     eligibleReviewNodes.length === 0;
 
+  const staleCandidateConflict = submitError?.code === "STALE_CANDIDATE";
+
+  const handleReloadLatestCandidate = async () => {
+    setReloadCandidateError(null);
+    try {
+      const [workflowResult] = await Promise.all([
+        workflowStateQuery.refetch(),
+        queryClient.invalidateQueries({
+          queryKey: taskAcceptanceQueryKey(workspaceId, taskId),
+        }),
+      ]);
+      if (
+        workflowResult.isError ||
+        workflowResult.isRefetchError ||
+        Boolean(workflowResult.error) ||
+        !workflowResult.data
+      ) {
+        setReloadCandidateError(
+          resolveRunExecutionErrorMessage(
+            workflowResult.error,
+            "tasks:execution.workflow.loadFailed",
+            "Failed to reload the latest candidate state. Try again.",
+            t,
+          ),
+        );
+        return;
+      }
+      setSubmitError(null);
+      setReloadCandidateError(null);
+    } catch (error) {
+      setReloadCandidateError(
+        resolveRunExecutionErrorMessage(
+          error,
+          "tasks:execution.workflow.loadFailed",
+          "Failed to reload the latest candidate state. Try again.",
+          t,
+        ),
+      );
+    }
+  };
+
   const submitDisabled =
     dispatchMutation.isPending ||
     workflowStateQuery.isLoading ||
@@ -405,7 +465,8 @@ export function DispatchRunDialog({
     noRolesAvailable ||
     !isCurrentRoleAllowed ||
     selectableNodeOptions.length === 0 ||
-    reviewNoEligibleNodes;
+    reviewNoEligibleNodes ||
+    staleCandidateConflict;
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -456,6 +517,9 @@ export function DispatchRunDialog({
           ...(agent.trim() ? { agent: agent.trim() } : {}),
           ...(parsedPaths.length > 0 ? { allowedPathsHint: parsedPaths } : {}),
           ...(trimmedTestCommand ? { testCommand: trimmedTestCommand } : {}),
+          ...(reviewMode && currentCandidate
+            ? { expectedCandidateId: currentCandidate.candidateId }
+            : {}),
           timeoutSec: parsedTimeout,
         },
       });
@@ -478,6 +542,12 @@ export function DispatchRunDialog({
           t,
         ),
       });
+      if (info.code === "STALE_CANDIDATE") {
+        void workflowStateQuery.refetch();
+        void queryClient.invalidateQueries({
+          queryKey: taskAcceptanceQueryKey(frozenWorkspaceId, frozenTaskId),
+        });
+      }
     }
   };
 
@@ -522,13 +592,74 @@ export function DispatchRunDialog({
 
             {submitError ? (
               <Alert
-                variant="error"
+                variant={staleCandidateConflict ? "warning" : "error"}
                 data-testid="dispatch-run-error"
                 data-error-code={submitError.code}
               >
                 <AlertTriangleIcon aria-hidden="true" />
-                <AlertDescription className="text-xs text-destructive-foreground">
-                  {submitError.message}
+                <AlertDescription className="flex flex-col gap-2 text-xs">
+                  <span
+                    className={
+                      staleCandidateConflict
+                        ? "text-warning-foreground"
+                        : "text-destructive-foreground"
+                    }
+                  >
+                    {submitError.message}
+                  </span>
+                  {reloadCandidateError ? (
+                    <p
+                      role="alert"
+                      data-testid="dispatch-reload-candidate-error"
+                      className="text-destructive-foreground"
+                    >
+                      {reloadCandidateError}
+                    </p>
+                  ) : null}
+                  {staleCandidateConflict ? (
+                    <div>
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="outline"
+                        data-testid="dispatch-reload-candidate-button"
+                        disabled={workflowStateQuery.isFetching}
+                        onClick={() => void handleReloadLatestCandidate()}
+                      >
+                        <RefreshCwIcon
+                          aria-hidden="true"
+                          className={cn(
+                            "size-3",
+                            workflowStateQuery.isFetching && "animate-spin",
+                          )}
+                        />
+                        {t("tasks:execution.dispatch.reloadLatestCandidate", {
+                          defaultValue: "Reload Latest Candidate",
+                        })}
+                      </Button>
+                    </div>
+                  ) : null}
+                </AlertDescription>
+              </Alert>
+            ) : null}
+
+            {repoMismatch ? (
+              <Alert
+                variant="warning"
+                data-testid="dispatch-repo-mismatch-alert"
+              >
+                <AlertTriangleIcon aria-hidden="true" />
+                <AlertTitle className="text-xs">
+                  {t("tasks:execution.acceptance.repoMismatchTitle", {
+                    defaultValue: "Project repository binding changed",
+                  })}
+                </AlertTitle>
+                <AlertDescription className="text-xs">
+                  {t("tasks:execution.dispatch.repoMismatchBody", {
+                    candidateRepo: currentCandidate?.repoId ?? "—",
+                    bindingRepo: binding?.repoId ?? "—",
+                    defaultValue: `The current candidate belongs to repository "${currentCandidate?.repoId ?? "—"}", which differs from the bound repository "${binding?.repoId ?? "—"}". Reviewer/QA dispatch is disabled until a new candidate is built on the rebound repository.`,
+                  })}
                 </AlertDescription>
               </Alert>
             ) : null}
@@ -818,7 +949,9 @@ export function DispatchRunDialog({
                         userSelectedAgentRef.current = false;
                         setNodeId(value);
                       }
-                      setSubmitError(null);
+                      if (submitError?.code !== "STALE_CANDIDATE") {
+                        setSubmitError(null);
+                      }
                     }}
                     disabled={dispatchMutation.isPending}
                   >

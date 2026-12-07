@@ -4328,7 +4328,8 @@
 				"releaseLock": "Verify & release lock",
 				"loadMoreRuns": "Load older runs",
 				"retryLoadMoreRuns": "Retry loading older runs",
-				"retryLoad": "Retry"
+				"retryLoad": "Retry",
+				"backToLatestRun": "Back to latest run"
 			},
 			"status": {
 				"queued": "Queued",
@@ -4470,7 +4471,9 @@
 				"noEligibleReviewBody": "No online Runtime node currently has free slots and the candidate repository mapped for review.",
 				"sameAgentFallbackHint": "This target uses the same agent as the candidate author (or an unknown author agent) and will be recorded as a same-agent fallback.",
 				"qaReadOnlyBadge": "Disabled for QA Candidate",
-				"qaNoTestHint": "Candidate QA runs execute in read-only mode without a custom self-test command."
+				"qaNoTestHint": "Candidate QA runs execute in read-only mode without a custom self-test command.",
+				"repoMismatchBody": "The current candidate belongs to repository \"{{candidateRepo}}\", which differs from the bound repository \"{{bindingRepo}}\". Reviewer/QA dispatch is disabled until a new candidate is built on the rebound repository.",
+				"reloadLatestCandidate": "Reload Latest Candidate"
 			},
 			"cancelDialog": {
 				"title": "Cancel active run?",
@@ -4511,7 +4514,9 @@
 				"runDetailLoadFailed": "Could not load details and events for this run.",
 				"heterogeneousNodeRequired": "Strict heterogeneous review is enabled. Select an online Runtime node with a different agent than the candidate author.",
 				"commitNotAvailable": "The candidate commit or bundle is not available on the selected Runtime node.",
-				"autoReviewP0LimitExceeded": "The automatic review P0 rejection circuit breaker has tripped. Inspect the review findings and intervene manually before continuing."
+				"autoReviewP0LimitExceeded": "The automatic review P0 rejection circuit breaker has tripped. Inspect the review findings and intervene manually before continuing.",
+				"approvalRequired": "Human approval permission is required for this decision. Only a workspace owner, admin, or designated approver can complete it.",
+				"activeRunsExist": "An active or unreleased run still exists on this task. Wait for completion or release its lock first."
 			},
 			"toasts": {
 				"dispatched": "Run dispatched to Runtime.",
@@ -4570,8 +4575,11 @@
 					"AUTO_DISPATCH_FAILED": "Automatic dispatch could not start the next workflow stage. Check node availability or dispatch manually.",
 					"WORKFLOW_TRANSITION_BLOCKED": "Automatic stage transition was blocked by workflow guards or approval gates.",
 					"RUN_RECONCILED": "Previous review or QA run was reconciled after disconnect. Candidate marked failed without advancing workflow.",
-					"RUN_LOCK_RELEASED": "Previous review or QA lock was manually released. Candidate marked failed without advancing workflow."
-				}
+					"RUN_LOCK_RELEASED": "Previous review or QA lock was manually released. Candidate marked failed without advancing workflow.",
+					"HUMAN_REWORK_PENDING": "Candidate rejected by human acceptance. Dispatching developer rework run.",
+					"REWORK_DISPATCH_FAILED": "Automatic developer rework dispatch failed. Inspect Runtime nodes or dispatch manually from Ready."
+				},
+				"humanReworkTitle": "Human rejection rework context"
 			},
 			"reviews": {
 				"title": "Review & QA Findings",
@@ -4607,7 +4615,149 @@
 					"parse_failed": "Parse Failed",
 					"failed": "Failed"
 				}
-			}
+			},
+			"modeTabsLabel": "Execution and acceptance views",
+			"modes": {
+				"acceptance": "Delivery & Acceptance",
+				"runs": "Runs & Live Logs"
+			},
+			"acceptance": {
+				"selectCandidateLabel": "Select delivery candidate round",
+				"currentBadge": "Current",
+				"readOnlyBadge": "Read-only",
+				"historicalReadOnly": "Historical · Read-only",
+				"historicalBannerText": "Viewing historical candidate {{selected}} (read-only). Approval and rejection decisions apply to current candidate {{current}}.",
+				"revisionLabel": "rev #{{revision}}",
+				"unknownActor": "Workspace member",
+				"repoMismatchTitle": "Project repository binding changed",
+				"repoMismatchBody": "This candidate was generated from repository \"{{candidateRepo}}\", which no longer matches the current project binding \"{{bindingRepo}}\". Reviewer/QA dispatch is blocked until a new candidate is built on the rebound repository.",
+				"evidenceTabsLabel": "Candidate delivery evidence",
+				"emptyTitle": "No delivery candidate recorded yet",
+				"emptyDescription": "Dispatch a Developer or Architect run to produce a candidate commit and PR, then review the Diff, QA report, and acceptance controls here.",
+				"actions": {
+					"approve": "Approve Acceptance",
+					"reject": "Reject with Reason",
+					"openPrWithNumber": "Open PR #{{number}}",
+					"reloadLatest": "Reload Latest",
+					"switchToCurrent": "Jump to {{current}}",
+					"closeAndReviewLatest": "Close & Review Latest"
+				},
+				"tabs": {
+					"diff": "Diff & Changed Files",
+					"handoff": "Handoff & Test Report",
+					"reviews": "Reviews & QA",
+					"decisions": "Human Decisions"
+				},
+				"diff": {
+					"loadingFullPatch": "Loading full unified patch from source run…",
+					"sourceRunUnavailable": "Full unified patch could not be loaded from the source run. Showing candidate file statistics."
+				},
+				"handoff": {
+					"sourceRunTitle": "Source Run Provenance",
+					"recordedAt": "Recorded:",
+					"reworkLabel": "Rework of:",
+					"summaryLabel": "Developer Handoff Summary",
+					"testSummaryLabel": "Candidate Self-Test Summary"
+				},
+				"reworkSource": {
+					"humanRejection": "Human rejection",
+					"autoReview": "Auto-review P0"
+				},
+				"decision": {
+					"approved": "Approved",
+					"rejected": "Rejected",
+					"reworkTriggered": "Rework auto-dispatch requested"
+				},
+				"decisions": {
+					"filterLabel": "Filter acceptance decisions",
+					"selectedCandidate": "{{round}} ({{count}})",
+					"allHistory": "All Rounds ({{count}})",
+					"empty": "No human acceptance decisions have been recorded yet.",
+					"noComment": "No note attached."
+				},
+				"blockedReasons": {
+					"APPROVAL_REQUIRED": "Only authorized approvers ({{roles}} or designated approver) can approve or reject delivery.",
+					"ACTIVE_RUNS_EXIST": "Wait for active or unreleased runs to finish (or release their lock) before recording an acceptance decision.",
+					"DEPENDENCY_BLOCKED": "Approval is blocked by incomplete prerequisite tasks. Complete upstream blockers before marking Done.",
+					"CANDIDATE_NOT_ACCEPTABLE": "The current candidate is not in an acceptable stage or status for approval or rejection.",
+					"TASK_ARCHIVED": "This task is archived and read-only; acceptance decisions are disabled.",
+					"PROJECT_NOT_BOUND": "Configure the project Runtime binding and required workflow columns before recording acceptance decisions.",
+					"STALE_CANDIDATE": "No active delivery candidate is currently available for acceptance.",
+					"HUMAN_SESSION_REQUIRED": "An interactive human session is required to approve or reject delivery."
+				},
+				"dialogs": {
+					"invalidNullChar": "Input cannot contain NUL control characters.",
+					"commentTooLong": "Comment must be at most {{max}} characters.",
+					"targetDriftedTitle": "Candidate or task status changed",
+					"targetDriftedBody": "The candidate or task status changed while this dialog was open. Close and inspect the latest candidate before deciding."
+				},
+				"approveDialog": {
+					"title": "Approve delivery acceptance",
+					"description": "Confirm that the selected candidate satisfies review, QA, and task acceptance criteria.",
+					"manualMergeTitle": "Task moves to Done — PR is NOT auto-merged",
+					"manualMergeBody": "Approving transitions this task to Done and discards staged bundles only. You must still merge the GitHub Pull Request manually on GitHub.",
+					"commentLabel": "Acceptance note (optional)",
+					"commentPlaceholder": "Optional audit note recorded in the immutable acceptance log.",
+					"commentHint": "Stored immutably alongside your name, candidate SHA, and PR reference.",
+					"submit": "Approve & Mark Done"
+				},
+				"rejectDialog": {
+					"title": "Reject candidate with reason",
+					"description": "Moves the task back to Ready, increments human rejections independently of auto-review P0 counts, and forwards your reason to the next developer run.",
+					"reasonLabel": "Rejection reason",
+					"reasonPlaceholder": "Describe concrete defects, missing acceptance criteria, or required behavior changes...",
+					"reasonHint": "1–4,000 characters required. Passed as untrusted rework feedback to the next developer run.",
+					"reasonRequired": "Enter a non-empty rejection reason so the developer knows what to fix.",
+					"reasonTooLong": "Rejection reason must be at most {{max}} characters after trimming.",
+					"autoDispatchLabel": "Automatically dispatch developer rework run",
+					"autoDispatchHint": "Prefers an online node mapped to this repo with the original agent. If none is free, the task stays in Ready.",
+					"submit": "Reject & Request Rework"
+				},
+				"approvedBanner": {
+					"title": "Delivery approved — task transitioned to Done (manual PR merge required)",
+					"body": "Orbyt never auto-merges pull requests. Open the PR on GitHub when you are ready to merge.",
+					"openPrWithNumber": "Open PR #{{number}} on GitHub to Merge",
+					"openPr": "Open PR on GitHub to Merge"
+				},
+				"rejectedBanner": {
+					"dispatchedTitle": "Candidate rejected — developer rework run dispatched",
+					"dispatchedBody": "Your rejection reason has been attached as rework feedback to the newly dispatched developer run.",
+					"waitingTitle": "Candidate rejected — task moved to Ready awaiting an online node",
+					"skippedTitle": "Candidate rejected — task moved to Ready for manual rework",
+					"skippedBody": "Automatic rework dispatch was unchecked. Dispatch a developer run from Ready when you are ready.",
+					"inspectRun": "View rework run in Runs & Live Logs"
+				},
+				"timeline": {
+					"title": "Full-Lifecycle Traceable Timeline",
+					"orderHint": "Chronological across all rounds",
+					"empty": "No execution, delivery, review, or acceptance events have been recorded for this task yet.",
+					"run": "Run dispatched",
+					"reworkRun": "Rework run started",
+					"runReleased": "Run lock released",
+					"delivery": "GitHub delivery",
+					"candidate": "Candidate recorded",
+					"review": "Independent verification",
+					"autoReworkRequested": "Automatic P0 rework requested",
+					"autoDispatchQueued": "Auto-dispatch queued",
+					"circuitBreaker": "Automatic review circuit breaker tripped",
+					"humanDecision": "Human acceptance decision",
+					"inspectRun": "Inspect run"
+				},
+				"errors": {
+					"loadTitle": "Could not load delivery acceptance console",
+					"loadFailed": "Failed to load delivery acceptance details for this task.",
+					"reloadFailed": "Could not reload the latest acceptance state. Try again."
+				},
+				"toasts": {
+					"approved": "Delivery accepted. Task moved to Done (merge the PR manually on GitHub).",
+					"approveFailed": "Could not approve acceptance.",
+					"rejectedDispatched": "Candidate rejected. Task moved to Ready and developer rework run dispatched.",
+					"rejectedWaiting": "Candidate rejected. Task moved to Ready and waiting for an online Runtime node.",
+					"rejectedSkipped": "Candidate rejected. Task moved to Ready for manual rework dispatch.",
+					"rejectFailed": "Could not reject candidate."
+				}
+			},
+			"historicalRunBadge": "Historical"
 		},
 		"workflowErrors": {
 			"gates": {
@@ -4620,7 +4770,13 @@
 			"dependencyBlockedWithCount": "Blocked by {{count}} incomplete prerequisite task(s) ({{ids}}). Complete them before advancing this task.",
 			"projectArchived": "This project is archived and its tasks cannot be modified.",
 			"workspaceArchived": "This workspace is archived and its tasks cannot be modified.",
-			"humanSessionRequired": "An interactive human session is required for this workflow action."
+			"humanSessionRequired": "An interactive human session is required for this workflow action.",
+			"acceptanceCommandRequired": "This task has an active delivery candidate. Use the Delivery Acceptance Console to approve or reject it instead of dragging or changing status directly.",
+			"staleStatusRevision": "The task status changed in another session. Reload the latest acceptance state before submitting your decision.",
+			"staleCandidate": "A newer delivery candidate has superseded the one you viewed. Reload to inspect the latest candidate.",
+			"candidateNotAcceptable": "The current candidate is not in an acceptable stage or status for this decision.",
+			"taskArchived": "This task is archived and cannot accept new approval or rejection decisions.",
+			"projectNotBound": "This project is missing required Runtime repository or workflow column bindings."
 		}
 	},
 	"invitations": {

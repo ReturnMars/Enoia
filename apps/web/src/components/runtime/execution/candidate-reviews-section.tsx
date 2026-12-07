@@ -24,10 +24,14 @@ import type {
 import { formatRelativeTimestamp, shortSha } from "./run-event-utils";
 import { RunRoleBadge } from "./run-status-badge";
 
+type CandidateReviewTarget = Pick<TaskCandidate, "candidateId" | "headCommit">;
+
 type CandidateReviewsSectionProps = {
   reviews: readonly CandidateReview[];
-  candidates: readonly TaskCandidate[];
-  currentCandidate: TaskCandidate | null;
+  candidates: readonly CandidateReviewTarget[];
+  currentCandidate: CandidateReviewTarget | null;
+  hideScopeFilter?: boolean;
+  embedded?: boolean;
 };
 
 type ReviewScopeFilter = "current" | "all";
@@ -147,6 +151,8 @@ export function CandidateReviewsSection({
   reviews,
   candidates,
   currentCandidate,
+  hideScopeFilter = false,
+  embedded = false,
 }: CandidateReviewsSectionProps) {
   const { t } = useTranslation();
 
@@ -190,83 +196,89 @@ export function CandidateReviewsSection({
   }, [currentCandidateId, currentCandidateReviewCount]);
 
   const visibleReviews =
-    scopeFilter === "current" && currentCandidate
+    !hideScopeFilter && scopeFilter === "current" && currentCandidate
       ? currentCandidateReviews
       : reviews;
 
-  if (reviews.length === 0 && !currentCandidate) {
+  if (reviews.length === 0 && !currentCandidate && !embedded) {
     return null;
   }
 
   return (
     <section
       data-testid="candidate-reviews-section"
-      className="space-y-2.5 rounded-xl border border-border bg-card p-3.5"
+      className={cn(
+        "space-y-2.5",
+        !embedded && "rounded-xl border border-border bg-card p-3.5",
+      )}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2.5">
-        <div className="flex min-w-0 items-center gap-2">
-          <ClipboardCheckIcon
-            aria-hidden="true"
-            className="size-3.5 shrink-0 text-muted-foreground"
-          />
-          <h3 className="text-xs font-semibold text-foreground">
-            {t("tasks:execution.reviews.title", {
-              defaultValue: "Review & QA Findings",
-            })}
-          </h3>
-          <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
-            ({visibleReviews.length}
-            {scopeFilter === "current" &&
-            reviews.length !== visibleReviews.length
-              ? `/${reviews.length}`
-              : ""}
-            )
-          </span>
-        </div>
-
-        {hasMultipleCandidates ? (
-          <div
-            role="group"
-            aria-label={t("tasks:execution.reviews.filterGroupLabel", {
-              defaultValue: "Filter review history",
-            })}
-            className="inline-flex items-center rounded-lg border border-border bg-muted/40 p-0.5"
-          >
-            <button
-              type="button"
-              data-testid="reviews-filter-current"
-              aria-pressed={scopeFilter === "current"}
-              onClick={() => setScopeFilter("current")}
-              className={cn(
-                "rounded-md px-2 py-1 text-[11px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                scopeFilter === "current"
-                  ? "bg-background text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {t("tasks:execution.reviews.filterCurrent", {
-                defaultValue: "Current Candidate",
+      {!embedded ? (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2.5">
+          <div className="flex min-w-0 items-center gap-2">
+            <ClipboardCheckIcon
+              aria-hidden="true"
+              className="size-3.5 shrink-0 text-muted-foreground"
+            />
+            <h3 className="text-xs font-semibold text-foreground">
+              {t("tasks:execution.reviews.title", {
+                defaultValue: "Review & QA Findings",
               })}
-            </button>
-            <button
-              type="button"
-              data-testid="reviews-filter-all"
-              aria-pressed={scopeFilter === "all"}
-              onClick={() => setScopeFilter("all")}
-              className={cn(
-                "rounded-md px-2 py-1 text-[11px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                scopeFilter === "all"
-                  ? "bg-background text-foreground shadow-xs"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {t("tasks:execution.reviews.filterAll", {
-                defaultValue: "All History",
-              })}
-            </button>
+            </h3>
+            <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
+              ({visibleReviews.length}
+              {!hideScopeFilter &&
+              scopeFilter === "current" &&
+              reviews.length !== visibleReviews.length
+                ? `/${reviews.length}`
+                : ""}
+              )
+            </span>
           </div>
-        ) : null}
-      </div>
+
+          {!hideScopeFilter && hasMultipleCandidates ? (
+            <div
+              role="group"
+              aria-label={t("tasks:execution.reviews.filterGroupLabel", {
+                defaultValue: "Filter review history",
+              })}
+              className="inline-flex items-center rounded-lg border border-border bg-muted/40 p-0.5"
+            >
+              <button
+                type="button"
+                data-testid="reviews-filter-current"
+                aria-pressed={scopeFilter === "current"}
+                onClick={() => setScopeFilter("current")}
+                className={cn(
+                  "rounded-md px-2 py-1 text-[11px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  scopeFilter === "current"
+                    ? "bg-background text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {t("tasks:execution.reviews.filterCurrent", {
+                  defaultValue: "Current Candidate",
+                })}
+              </button>
+              <button
+                type="button"
+                data-testid="reviews-filter-all"
+                aria-pressed={scopeFilter === "all"}
+                onClick={() => setScopeFilter("all")}
+                className={cn(
+                  "rounded-md px-2 py-1 text-[11px] font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                  scopeFilter === "all"
+                    ? "bg-background text-foreground shadow-xs"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {t("tasks:execution.reviews.filterAll", {
+                  defaultValue: "All History",
+                })}
+              </button>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
 
       {visibleReviews.length === 0 ? (
         <p

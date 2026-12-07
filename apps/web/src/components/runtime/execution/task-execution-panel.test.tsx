@@ -69,6 +69,7 @@ const mocks = vi.hoisted(() => ({
   getProjectBinding: vi.fn(),
   getTaskRuns: vi.fn(),
   getTaskWorkflowState: vi.fn(),
+  getTaskAcceptance: vi.fn(),
   getRunDetail: vi.fn(),
   getRunEvents: vi.fn(),
   getRuntimes: vi.fn(),
@@ -152,6 +153,11 @@ vi.mock("@/fetchers/runtime/get-task-workflow-state", () => ({
   getTaskWorkflowState: (...args: unknown[]) =>
     mocks.getTaskWorkflowState(...args),
   default: (...args: unknown[]) => mocks.getTaskWorkflowState(...args),
+}));
+
+vi.mock("@/fetchers/runtime/get-task-acceptance", () => ({
+  getTaskAcceptance: (...args: unknown[]) => mocks.getTaskAcceptance(...args),
+  default: (...args: unknown[]) => mocks.getTaskAcceptance(...args),
 }));
 
 vi.mock("@/fetchers/runtime/get-run-detail", () => ({
@@ -403,6 +409,45 @@ beforeEach(() => {
     reviews: [],
     availableDispatchRoles: ["architect", "developer"],
     eligibleReviewNodes: [],
+  });
+  mocks.getTaskAcceptance.mockResolvedValue({
+    task: {
+      id: "task-1",
+      title: "Task 1",
+      status: "ready",
+      columnId: "col-ready",
+      statusRevision: 1,
+      stage: "ready",
+    },
+    binding: null,
+    workflow: null,
+    workflowState: {
+      workspaceId: "ws-1",
+      projectId: "proj-1",
+      taskId: "task-1",
+      currentCandidateId: null,
+      autoReviewRejectCount: 0,
+      humanRejectCount: 0,
+      circuitBreakerTripped: false,
+      circuitBreakerReason: null,
+      pendingReworkContext: null,
+      lastAutoDispatchKey: null,
+      waitingReason: null,
+      updatedAt: null,
+    },
+    permissions: {
+      canApprove: false,
+      canReject: false,
+      requiredApproverRoles: ["owner", "admin"],
+      blockedReason: "STALE_CANDIDATE",
+    },
+    currentCandidate: null,
+    candidates: [],
+    decisions: [],
+    timeline: [],
+    availableDispatchRoles: ["architect", "developer"],
+    eligibleReviewNodes: [],
+    repoMismatch: false,
   });
   mocks.getRunDetail.mockResolvedValue(null);
   mocks.getRuntimes.mockResolvedValue([ONLINE_NODE, DRAINING_NODE]);

@@ -47,6 +47,7 @@ export type RuntimeNodeResponse = {
 
 export type RuntimeStreamState = "connecting" | "live" | "reconnecting";
 
+export * from "./runtime/acceptance";
 export * from "./runtime/execution";
 export * from "./runtime/workflow";
 export * from "./runtime/workflow-state";
