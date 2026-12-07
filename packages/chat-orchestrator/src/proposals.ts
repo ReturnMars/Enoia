@@ -29,8 +29,10 @@ export interface ProjectBindingFingerprint {
   readonly repoUrl: string | null;
   readonly baseBranch: string;
   readonly readyColumnId: string;
+  readonly backlogColumnId?: string | null;
   readonly inProgressColumnId: string;
   readonly inReviewColumnId: string;
+  readonly humanAcceptanceColumnId?: string | null;
   readonly doneColumnId: string;
   readonly blockedColumnId: string | null;
   readonly updatedAt: string | Date;
@@ -83,9 +85,11 @@ function bindingTuple(binding: ProjectBindingFingerprint | null) {
     binding.repoId,
     binding.repoUrl,
     binding.baseBranch,
+    binding.backlogColumnId ?? null,
     binding.readyColumnId,
     binding.inProgressColumnId,
     binding.inReviewColumnId,
+    binding.humanAcceptanceColumnId ?? null,
     binding.doneColumnId,
     binding.blockedColumnId,
     iso(binding.updatedAt),

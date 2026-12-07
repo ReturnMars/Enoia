@@ -1,5 +1,7 @@
 import { and, asc, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
+import type { WorkflowActor } from "@orbyt/workflow-engine";
+import { assertWorkflowTransition } from "../../orbyt/guards";
 import db from "../../database";
 import { columnTable, projectTable, taskTable } from "../../database/schema";
 import { publishEvent } from "../../events";
@@ -28,6 +30,7 @@ async function importTasks(
   projectId: string,
   tasksToImport: ImportTask[],
   currentUserId?: string,
+  actor: WorkflowActor = { kind: "integration" },
 ) {
   const project = await db.query.projectTable.findFirst({
     where: eq(projectTable.id, projectId),
@@ -119,6 +122,7 @@ async function importTasks(
           column?.id ?? null,
         );
 
+        await assertWorkflowTransition(tx, { projectId, fromColumnId: null, toColumnId: column?.id ?? null, actor });
         const [task] = await tx
           .insert(taskTable)
           .values({

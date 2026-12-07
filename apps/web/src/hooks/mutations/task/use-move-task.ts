@@ -4,6 +4,7 @@ import { invalidateMyWork } from "@/lib/invalidate-my-work";
 import { invalidateTaskRelations } from "@/lib/invalidate-task-relations";
 import { useTranslation } from "react-i18next";
 import moveTask from "@/fetchers/task/move-task";
+import { resolveTaskWorkflowErrorMessage } from "@/lib/task-workflow-error";
 import { toast } from "@/lib/toast";
 
 export function useMoveTask() {
@@ -50,7 +51,7 @@ export function useMoveTask() {
     },
     onError: (error) => {
       toast.error(
-        error instanceof Error ? error.message : t("tasks:move.error"),
+        resolveTaskWorkflowErrorMessage(error, t("tasks:move.error"), t),
       );
     },
   });

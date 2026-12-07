@@ -106,7 +106,8 @@ export async function collectGitArtifacts(workspace: RunWorkspace, snapshot: Run
   const original = isolatedGit(root, path);
   const headCommit = (await original(["rev-parse", "--verify", "HEAD^{commit}"])).stdout.trim();
   if (!fullCommit.test(headCommit)) throw new Error("Invalid worktree head");
-  const candidate = outcome === "succeeded" && snapshot.role !== "reviewer";
+  const candidate = outcome === "succeeded" && snapshot.role !== "reviewer" && snapshot.role !== "qa" &&
+    snapshot.permissionMode !== "reads" && snapshot.permissionMode !== "deny";
   if (candidate) {
     if ((await original(["symbolic-ref", "HEAD"])).stdout.trim() !== ref) throw new Error("Run switched off its worktree branch");
     await original(["merge-base", "--is-ancestor", baseCommit, headCommit]);

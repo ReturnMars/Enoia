@@ -3,6 +3,7 @@ import { CopyPlusIcon } from "lucide-react";
 import { invalidateMyWork } from "@/lib/invalidate-my-work";
 import { useTranslation } from "react-i18next";
 import duplicateTask from "@/fetchers/task/duplicate-task";
+import { resolveTaskWorkflowErrorMessage } from "@/lib/task-workflow-error";
 import { toast } from "@/lib/toast";
 
 export function useDuplicateTask() {
@@ -26,7 +27,7 @@ export function useDuplicateTask() {
     },
     onError: (error) => {
       toast.error(
-        error instanceof Error ? error.message : t("tasks:duplicate.error"),
+        resolveTaskWorkflowErrorMessage(error, t("tasks:duplicate.error"), t),
       );
     },
   });

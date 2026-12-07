@@ -29,7 +29,8 @@ import {
 } from "../validate-task-fields";
 import { claimTaskNumber } from "./claim-task-numbers";
 import { nextTaskPosition } from "./next-task-position";
-import type { OrbytTransaction } from "../../orbyt/guards";
+import { assertWorkflowTransition, type OrbytTransaction } from "../../orbyt/guards";
+import type { WorkflowActor } from "@orbyt/workflow-engine";
 
 type CustomFieldInput = {
   fieldId: string;
@@ -55,6 +56,7 @@ function deduplicateCustomFields(
 type CreateTaskInput = {
   projectId: string;
   currentUserId: string;
+  actor: WorkflowActor;
   userId?: string;
   title: string;
   status: string;
@@ -72,6 +74,7 @@ export async function createTaskTx(
   {
     projectId,
     currentUserId,
+    actor,
     userId,
     title,
     status,
@@ -193,6 +196,7 @@ export async function createTaskTx(
     });
 
   const taskNumber = await claimTaskNumber(projectId, tx);
+  await assertWorkflowTransition(tx, { projectId, fromColumnId: null, toColumnId: column?.id ?? null, actor });
   const workspaceId = await getProjectWorkspaceId(projectId, tx);
   const nextPosition = await nextTaskPosition(
     tx,

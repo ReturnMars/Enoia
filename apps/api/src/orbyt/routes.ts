@@ -18,6 +18,7 @@ import { HTTPException } from "hono/http-exception";
 import { streamSSE } from "hono/streaming";
 import { validator } from "hono/validator";
 import { z } from "zod";
+import { roleSchema, roleTemplateRollbackSchema, roleTemplateUpdateSchema, roleToolConstraints, workflowIdSchema, workflowUpdateSchema } from "@orbyt/workflow-engine";
 import type { ApiEnvironment } from "../api-environment";
 import db from "../database";
 import {
@@ -52,12 +53,10 @@ import { gitTarget } from "./delivery-service";
 import { publicRun } from "./pg-store";
 import { buildDispatchSnapshot, resolveDispatchBase } from "./run-dispatch";
 import { bindingInput, checkBindingProject, publicBinding, publicBindingFields, saveBinding, testGitInput } from "./project-binding";
+import { authorizeWorkflowScope, listRoleTemplates, readWorkflowView, saveProjectWorkflow, saveRoleTemplate } from "./workflow-settings";
+import { isWriteRequest, workflowRequestActor } from "./workflow-actor";
 
-const id = z
-  .string()
-  .min(1)
-  .max(255)
-  .refine((value) => value.trim() === value);
+const id = workflowIdSchema;
 const createNode = z.strictObject({
   name: z.string().trim().min(1).max(150),
   visibility: z.enum(["team", "personal", "shared"]),
@@ -65,6 +64,7 @@ const createNode = z.strictObject({
 });
 const legacyDispatch = runSnapshotSchema
   .omit({ runId: true, projectId: true, fence: true, taskKey: true, baseBranch: true, skillDigest: true,
+    templateSource: true, templateVersion: true, templateRevisionId: true,
     permissionMode: true, testCommand: true, deliveryEnabled: true })
   .extend({ nodeId: id });
 const dispatch = z.union([z.strictObject({ taskId: id, nodeId: id, role: runSnapshotSchema.shape.role, agent: id.optional(),
@@ -146,7 +146,7 @@ export function createRuntimeBundleRoutes(service: OrbytService) {
   return new Hono<OrbytEnvironment>().onError(executionError).post("/runs/:runId/bundle", async context => {
     const auth = await service.scheduler.authenticateHandshake(context.req.header("authorization"));
     if (!canIssueRuntimeToken(context, trusted)) throw new ExecutionError(403, "HTTPS_REQUIRED");
-    return context.json(await service.delivery.upload(context.req.param("runId"), context.req.raw, auth), 201);
+    return context.json(await service.delivery.upload(checked(id)(context.req.param("runId")), context.req.raw, auth), 201);
   });
 }
 
@@ -297,21 +297,34 @@ export function createOrbytRoutes(service: OrbytService) {
   const { store, scheduler, bus, delivery } = service;
   const isTrustedProxy = createTrustedProxyMatcher();
   const access = createMiddleware<OrbytEnvironment>(async (context, next) => {
+    if (isWriteRequest(context.req.method) && workflowRequestActor(context).kind !== "human")
+      throw new ExecutionError(403, "HUMAN_SESSION_REQUIRED");
     if (context.get("apiKey"))
       throw new SchedulerError(
         "FORBIDDEN",
         "Orbyt endpoints require a user session",
       );
-    const workspaceId = context.req.param("workspaceId")!;
+    const workspaceId = checked(id)(context.req.param("workspaceId"));
     const role = await workspaceRole(workspaceId, context.get("userId"));
     context.set("orbytRole", role);
     context.set("orbytManager", isWorkspaceManager(role));
+    await next();
+  });
+  const settingsActor = (context: Context<OrbytEnvironment>) => ({
+    workspaceId: checked(id)(context.req.param("workspaceId")), userId: context.get("userId"),
+  });
+  const validatePathIds = createMiddleware<OrbytEnvironment>(async (context, next) => {
+    for (const value of Object.values(context.req.param())) checked(id)(value);
     await next();
   });
   return new Hono<OrbytEnvironment>()
     .onError(executionError)
     .route("/workspaces/:workspaceId/chat", createChatRoutes(service))
     .use("/workspaces/:workspaceId/*", access)
+    .use("/workspaces/:workspaceId/projects/:projectId/*", validatePathIds)
+    .use("/workspaces/:workspaceId/runtimes/:nodeId/*", validatePathIds)
+    .use("/workspaces/:workspaceId/runs/:runId/*", validatePathIds)
+    .use("/workspaces/:workspaceId/tasks/:taskId/*", validatePathIds)
     .get("/workspaces/:workspaceId/runtimes", async (context) => {
       const userId = context.get("userId");
       const manager = context.get("orbytManager");
@@ -503,7 +516,7 @@ export function createOrbytRoutes(service: OrbytService) {
         if (!await canUpdateWorkspaceTasks(workspaceId, context.get("orbytRole")))
           throw new SchedulerError("FORBIDDEN", "Task update permission is required to dispatch runs");
         const { nodeId, ...input } = context.req.valid("json");
-        if (input.role === "reviewer" && "testCommand" in input && input.testCommand)
+        if ("testCommand" in input && input.testCommand && !roleToolConstraints(input.role).allowTestCommand)
           throw new ExecutionError(400, "REVIEWER_TEST_COMMAND_FORBIDDEN");
         const [task] = await db
           .select({ id: tasks.id, projectId: tasks.projectId, title: tasks.title, description: tasks.description,
@@ -658,17 +671,7 @@ export function createOrbytRoutes(service: OrbytService) {
       "/workspaces/:workspaceId/projects/:projectId/binding",
       async (context) => {
         const { workspaceId, projectId } = context.req.param();
-        const [project] = await db
-          .select({ id: projects.id })
-          .from(projects)
-          .where(
-            and(
-              eq(projects.id, projectId),
-              eq(projects.workspaceId, workspaceId),
-            ),
-          );
-        if (!project) throw new SchedulerError("NOT_FOUND");
-        await assertProjectVisible(context.get("userId"), projectId);
+        await checkBindingProject(workspaceId, projectId, context.get("userId"), context.get("orbytRole"));
         const [binding] = await db
           .select(publicBindingFields)
           .from(bindings)
@@ -689,6 +692,55 @@ export function createOrbytRoutes(service: OrbytService) {
         return context.json({ binding: await saveBinding(workspaceId, projectId, context.get("userId"), context.req.valid("json")) });
       },
     )
+    .get("/workspaces/:workspaceId/projects/:projectId/workflow", async context => {
+      const actor = settingsActor(context);
+      const { projectId } = context.req.param();
+      await authorizeWorkflowScope(actor, projectId);
+      return context.json(await readWorkflowView(db, actor.workspaceId, projectId));
+    })
+    .put("/workspaces/:workspaceId/projects/:projectId/workflow", validator("json", checked(workflowUpdateSchema)), async context => {
+      const actor = settingsActor(context);
+      const { projectId } = context.req.param();
+      const input = context.req.valid("json");
+      return context.json({ workflow: await db.transaction(tx => saveProjectWorkflow(tx, actor, projectId, input)) });
+    })
+    .get("/workspaces/:workspaceId/role-templates", async context => {
+      const actor = settingsActor(context);
+      await authorizeWorkflowScope(actor, null);
+      return context.json({ templates: await listRoleTemplates(db, { workspaceId: actor.workspaceId, projectId: null }) });
+    })
+    .put("/workspaces/:workspaceId/role-templates/:role", validator("json", checked(roleTemplateUpdateSchema)), async context => {
+      const actor = settingsActor(context);
+      const role = checked(roleSchema)(context.req.param("role"));
+      const input = context.req.valid("json");
+      return context.json({ revision: await db.transaction(tx => saveRoleTemplate(tx, actor, null, role, input)) });
+    })
+    .post("/workspaces/:workspaceId/role-templates/:role/rollback", validator("json", checked(roleTemplateRollbackSchema)), async context => {
+      const actor = settingsActor(context);
+      const role = checked(roleSchema)(context.req.param("role"));
+      const input = context.req.valid("json");
+      return context.json({ revision: await db.transaction(tx => saveRoleTemplate(tx, actor, null, role, input)) });
+    })
+    .get("/workspaces/:workspaceId/projects/:projectId/role-templates", async context => {
+      const actor = settingsActor(context);
+      const { projectId } = context.req.param();
+      await authorizeWorkflowScope(actor, projectId);
+      return context.json({ templates: await listRoleTemplates(db, { workspaceId: actor.workspaceId, projectId }) });
+    })
+    .put("/workspaces/:workspaceId/projects/:projectId/role-templates/:role", validator("json", checked(roleTemplateUpdateSchema)), async context => {
+      const actor = settingsActor(context);
+      const { projectId } = context.req.param();
+      const role = checked(roleSchema)(context.req.param("role"));
+      const input = context.req.valid("json");
+      return context.json({ revision: await db.transaction(tx => saveRoleTemplate(tx, actor, projectId, role, input)) });
+    })
+    .post("/workspaces/:workspaceId/projects/:projectId/role-templates/:role/rollback", validator("json", checked(roleTemplateRollbackSchema)), async context => {
+      const actor = settingsActor(context);
+      const { projectId } = context.req.param();
+      const role = checked(roleSchema)(context.req.param("role"));
+      const input = context.req.valid("json");
+      return context.json({ revision: await db.transaction(tx => saveRoleTemplate(tx, actor, projectId, role, input)) });
+    })
     .post("/workspaces/:workspaceId/projects/:projectId/binding/test-git", validator("json", checked(testGitInput)), async context => {
       const { workspaceId, projectId } = context.req.param();
       await checkBindingProject(workspaceId, projectId, context.get("userId"), context.get("orbytRole"), true);

@@ -23,11 +23,11 @@ import {
 } from "vite-plus/test";
 import { ChatApiError } from "@/fetchers/chat/chat-http";
 import { chatQueryKeys } from "@/hooks/queries/chat/chat-query-keys";
-import type {
-  ChatMessagesResponse,
-  ChatScope,
-  Proposal,
-} from "@/types/chat";
+import {
+  projectRoleTemplatesQueryKey,
+  projectWorkflowQueryKey,
+} from "@/hooks/queries/runtime/workflow-cache";
+import type { ChatMessagesResponse, ChatScope, Proposal } from "@/types/chat";
 import { ProposalCard } from "./proposal-card";
 
 function resolveTranslation(
@@ -316,9 +316,9 @@ describe("ProposalCard", () => {
     expect(
       await within(card).findByTestId("proposal-receipt-prop-1"),
     ).toBeInTheDocument();
-    expect(within(card).getByTestId("proposal-status-prop-1")).toHaveTextContent(
-      "Executed",
-    );
+    expect(
+      within(card).getByTestId("proposal-status-prop-1"),
+    ).toHaveTextContent("Executed");
     expect(
       within(card).getByRole("link", { name: "task-created-1" }),
     ).toHaveAttribute(
@@ -330,9 +330,9 @@ describe("ProposalCard", () => {
     const updatedCache = queryClient.getQueryData<
       InfiniteData<ChatMessagesResponse, number>
     >(chatQueryKeys.messages(WORKSPACE_ID, "sess-1"));
-    expect(
-      updatedCache?.pages[1]?.messages[0]?.proposals[0]?.status,
-    ).toBe("executed");
+    expect(updatedCache?.pages[1]?.messages[0]?.proposals[0]?.status).toBe(
+      "executed",
+    );
 
     const invalidatedKeys = invalidateSpy.mock.calls.map(
       (call) => call[0]?.queryKey,
@@ -377,7 +377,9 @@ describe("ProposalCard", () => {
       "proposal-transition-column-prop-trans-1",
     );
     await waitFor(() =>
-      expect(transitionColumn).toHaveTextContent("Column: In Review (in-review)"),
+      expect(transitionColumn).toHaveTextContent(
+        "Column: In Review (in-review)",
+      ),
     );
     expect(transitionColumn).toHaveTextContent("col-review-2");
     // P0-3: empty string description explicitly disclosed as "Clear description"
@@ -531,9 +533,9 @@ describe("ProposalCard", () => {
     const updatedCache = queryClient.getQueryData<
       InfiniteData<ChatMessagesResponse, number>
     >(chatQueryKeys.messages(WORKSPACE_ID, "sess-1"));
-    expect(
-      updatedCache?.pages[0]?.messages[0]?.proposals[0]?.status,
-    ).toBe("conflict");
+    expect(updatedCache?.pages[0]?.messages[0]?.proposals[0]?.status).toBe(
+      "conflict",
+    );
   });
 
   it("handles 410 PROPOSAL_EXPIRED by transitioning to expired state", async () => {
@@ -678,9 +680,7 @@ describe("ProposalCard", () => {
     const colBadge = await screen.findByTestId(
       "proposal-task-column-status-t-long-col",
     );
-    await waitFor(() =>
-      expect(colBadge).toHaveTextContent("TAIL-MARKER-123"),
-    );
+    await waitFor(() => expect(colBadge).toHaveTextContent("TAIL-MARKER-123"));
     expect(colBadge).toHaveTextContent(veryLongColumnName);
     expect(colBadge.className).toContain("whitespace-normal");
     expect(colBadge.className).toContain("[overflow-wrap:anywhere]");
@@ -726,9 +726,7 @@ describe("ProposalCard", () => {
     expect(
       within(card).getByRole("button", { name: /Confirm & apply/i }),
     ).toBeDisabled();
-    expect(
-      within(card).getByRole("button", { name: "Cancel" }),
-    ).toBeEnabled();
+    expect(within(card).getByRole("button", { name: "Cancel" })).toBeEnabled();
 
     // When column query fails -> show explicit unresolved disclosure & re-enable Confirm
     deferred.reject?.(new Error("Columns service unavailable"));
@@ -825,9 +823,7 @@ describe("ProposalCard", () => {
     );
     // While hydrating proposal, Confirm is disabled and resolving badge is visible
     expect(
-      within(card).getByTestId(
-        "proposal-transition-column-prop-global-live-1",
-      ),
+      within(card).getByTestId("proposal-transition-column-prop-global-live-1"),
     ).toHaveTextContent("Target column: resolving…");
     expect(
       within(card).getByRole("button", { name: /Confirm & apply/i }),
@@ -902,9 +898,7 @@ describe("ProposalCard", () => {
     expect(
       within(card).getByRole("button", { name: /Confirm & apply/i }),
     ).toBeDisabled();
-    expect(
-      within(card).getByRole("button", { name: "Cancel" }),
-    ).toBeEnabled();
+    expect(within(card).getByRole("button", { name: "Cancel" })).toBeEnabled();
 
     // On GET /proposals/:id failure: explicit unresolved Target project row stays visible & Confirm re-enables
     hydrationDeferred.reject?.(new Error("Proposal hydration failed"));
@@ -917,5 +911,338 @@ describe("ProposalCard", () => {
     expect(
       within(card).getByRole("button", { name: /Confirm & apply/i }),
     ).toBeEnabled();
+  });
+
+  it("renders complete informed-consent preview (both gates incl. Disabled, exact approverUserIds, full >300-char template without truncation), receipt, cache invalidation, and errors for propose_update_workflow", async () => {
+    const longTemplate = `# Reviewer Checklist\n${"Verify strict boundary checks and migration rollback steps. ".repeat(6)}TAIL_GUARDRAIL_SENTINEL_350`;
+    expect(longTemplate.length).toBeGreaterThan(300);
+
+    const workflowProposal = baseProposal({
+      proposalId: "prop-wf-1",
+      payload: {
+        name: "propose_update_workflow",
+        args: {
+          projectId: PROJECT_ID,
+          workflow: {
+            templateKey: "custom",
+            expectedVersion: 1,
+            config: {
+              autoReviewOnInReview: true,
+              autoQaAfterReview: false,
+              maxAutoReviewRejections: 3,
+              requireHeterogeneousReview: true,
+              autoReworkOnReject: true,
+              enforceDependencyLock: true,
+              approvalGates: [
+                {
+                  transition: "human_acceptance_to_done",
+                  approverRoles: ["owner", "admin"],
+                  approverUserIds: ["user-alice-42"],
+                },
+              ],
+            },
+          },
+          roleTemplates: {
+            reviewer: {
+              overrideMode: "override",
+              content: longTemplate,
+              changeNote: "Tighten security checklist",
+            },
+            qa: {
+              overrideMode: "inherit",
+            },
+          },
+        },
+      },
+    });
+
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
+    });
+    const invalidateSpy = vi.spyOn(queryClient, "invalidateQueries");
+
+    const { rerender } = render(
+      <QueryClientProvider client={queryClient}>
+        <ProposalCard
+          workspaceId={WORKSPACE_ID}
+          proposal={workflowProposal}
+          projectName="Orbyt Platform"
+        />
+      </QueryClientProvider>,
+    );
+
+    const card = screen.getByTestId("proposal-card-prop-wf-1");
+    expect(
+      within(card).getByTestId("proposal-workflow-preview-prop-wf-1"),
+    ).toBeInTheDocument();
+    expect(
+      within(card).getByTestId("proposal-target-project-prop-wf-1"),
+    ).toHaveTextContent("Orbyt Platform");
+    expect(
+      within(card).getByTestId("proposal-workflow-rules-prop-wf-1"),
+    ).toHaveTextContent(/Max rejections: 3/i);
+
+    // P0-1(A): BOTH canonical gates are explicitly disclosed, flagging disabled backlog_to_ready with warning
+    const disabledGate = within(card).getByTestId(
+      "proposal-workflow-gate-backlog_to_ready",
+    );
+    expect(disabledGate).toHaveAttribute("data-gate-enabled", "false");
+    expect(
+      within(disabledGate).getByTestId(
+        "proposal-workflow-gate-status-backlog_to_ready",
+      ),
+    ).toHaveTextContent("Disabled");
+    expect(disabledGate).toHaveTextContent(/Approval gate will be disabled/i);
+
+    const enabledGate = within(card).getByTestId(
+      "proposal-workflow-gate-human_acceptance_to_done",
+    );
+    expect(enabledGate).toHaveAttribute("data-gate-enabled", "true");
+    expect(
+      within(enabledGate).getByTestId(
+        "proposal-workflow-gate-status-human_acceptance_to_done",
+      ),
+    ).toHaveTextContent("Enabled");
+
+    // P0-1(B): Exact approverUserIds are displayed individually (not collapsed to count)
+    expect(
+      within(enabledGate).getByTestId(
+        "proposal-workflow-gate-user-human_acceptance_to_done-user-alice-42",
+      ),
+    ).toHaveTextContent("user-alice-42");
+
+    // Swapping approver A -> approver B with same count (1) renders visibly distinct approver ID
+    const swappedApproverProposal = baseProposal({
+      proposalId: "prop-wf-swap",
+      payload: {
+        name: "propose_update_workflow",
+        args: {
+          projectId: PROJECT_ID,
+          workflow: {
+            templateKey: "custom",
+            expectedVersion: 1,
+            config: {
+              autoReviewOnInReview: true,
+              autoQaAfterReview: false,
+              maxAutoReviewRejections: 3,
+              requireHeterogeneousReview: true,
+              autoReworkOnReject: true,
+              enforceDependencyLock: true,
+              approvalGates: [
+                {
+                  transition: "human_acceptance_to_done",
+                  approverRoles: ["owner", "admin"],
+                  approverUserIds: ["user-mallory-99"],
+                },
+              ],
+            },
+          },
+        },
+      },
+    });
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <ProposalCard
+          workspaceId={WORKSPACE_ID}
+          proposal={swappedApproverProposal}
+        />
+      </QueryClientProvider>,
+    );
+    expect(
+      screen.getByTestId(
+        "proposal-workflow-gate-user-human_acceptance_to_done-user-mallory-99",
+      ),
+    ).toHaveTextContent("user-mallory-99");
+    expect(
+      screen.queryByTestId(
+        "proposal-workflow-gate-user-human_acceptance_to_done-user-alice-42",
+      ),
+    ).toBeNull();
+
+    // Restore original proposal for full template & confirm assertions
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <ProposalCard
+          workspaceId={WORKSPACE_ID}
+          proposal={workflowProposal}
+          projectName="Orbyt Platform"
+        />
+      </QueryClientProvider>,
+    );
+    const restoredCard = screen.getByTestId("proposal-card-prop-wf-1");
+
+    expect(
+      within(restoredCard).getByTestId("proposal-role-change-reviewer"),
+    ).toHaveTextContent(/Tighten security checklist/i);
+    expect(
+      within(restoredCard).getByTestId("proposal-role-change-qa"),
+    ).toHaveTextContent(/Reset to inherit/i);
+
+    // P0-1(C): Full >300-char template including tail sentinel is rendered immediately with NO expand button
+    expect(
+      within(restoredCard).queryByRole("button", {
+        name: /Show full template/i,
+      }),
+    ).toBeNull();
+    const fullContentEl = within(restoredCard).getByTestId(
+      "proposal-role-content-reviewer",
+    );
+    expect(fullContentEl.textContent).toBe(longTemplate);
+    expect(fullContentEl.textContent).toContain("TAIL_GUARDRAIL_SENTINEL_350");
+
+    // 1. Handle 409 WORKFLOW_VERSION_CONFLICT gracefully
+    mocks.confirmProposal.mockRejectedValueOnce(
+      new ChatApiError(409, "Workflow conflict", {
+        code: "WORKFLOW_VERSION_CONFLICT",
+      }),
+    );
+    fireEvent.click(
+      within(restoredCard).getByRole("button", { name: /Confirm & apply/i }),
+    );
+    const conflictErr = await within(restoredCard).findByTestId(
+      "proposal-error-prop-wf-1",
+    );
+    expect(conflictErr).toHaveAttribute(
+      "data-error-code",
+      "WORKFLOW_VERSION_CONFLICT",
+    );
+
+    // 2. Confirm successfully -> displays receipt + link & invalidates workflow/template caches
+    const receipt = {
+      type: "update_workflow" as const,
+      projectId: PROJECT_ID,
+      workflowVersion: 2,
+      roleTemplateRevisions: [
+        { role: "reviewer" as const, revisionId: "rev-r2", version: 2 },
+        { role: "qa" as const, revisionId: "rev-q1", version: 1 },
+      ],
+    };
+    mocks.confirmProposal.mockResolvedValueOnce({
+      proposal: { ...workflowProposal, status: "executed", receipt },
+      receipt,
+    });
+
+    fireEvent.click(
+      within(restoredCard).getByRole("button", { name: /Confirm & apply/i }),
+    );
+
+    expect(
+      await within(restoredCard).findByTestId(
+        "proposal-workflow-version-prop-wf-1",
+      ),
+    ).toHaveTextContent("Workflow v2");
+    expect(
+      within(restoredCard).getByTestId("proposal-role-revision-reviewer"),
+    ).toHaveTextContent("reviewer v2");
+    expect(
+      within(restoredCard).getByTestId("proposal-role-revision-qa"),
+    ).toHaveTextContent("qa v1");
+    expect(
+      within(restoredCard).getByTestId(
+        "proposal-workflow-settings-link-prop-wf-1",
+      ),
+    ).toHaveAttribute(
+      "href",
+      `/dashboard/settings/projects/${PROJECT_ID}/orbyt-workflow`,
+    );
+
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: projectWorkflowQueryKey(WORKSPACE_ID, PROJECT_ID),
+    });
+    expect(invalidateSpy).toHaveBeenCalledWith({
+      queryKey: projectRoleTemplatesQueryKey(WORKSPACE_ID, PROJECT_ID),
+    });
+
+    // 3. Also verify HUMAN_SESSION_REQUIRED error message rendering
+    const secondProposal = baseProposal({
+      proposalId: "prop-wf-2",
+      payload: workflowProposal.payload,
+    });
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <ProposalCard workspaceId={WORKSPACE_ID} proposal={secondProposal} />
+      </QueryClientProvider>,
+    );
+    mocks.confirmProposal.mockRejectedValueOnce(
+      new ChatApiError(403, "Human session required", {
+        code: "HUMAN_SESSION_REQUIRED",
+      }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Confirm & apply/i }));
+    const humanErr = await screen.findByTestId("proposal-error-prop-wf-2");
+    expect(humanErr).toHaveAttribute(
+      "data-error-code",
+      "HUMAN_SESSION_REQUIRED",
+    );
+    expect(humanErr.textContent).toMatch(/interactive human session/i);
+  });
+
+  it("renders an explicit workflow rules & approval gates unchanged notice when propose_update_workflow modifies only roleTemplates", () => {
+    const developerTemplate =
+      "# Developer Role Override\nAlways run targeted Vitest tests before pushing.\nVerify full payload disclosure.";
+    const roleOnlyProposal = baseProposal({
+      proposalId: "prop-wf-roles-only",
+      payload: {
+        name: "propose_update_workflow",
+        args: {
+          projectId: PROJECT_ID,
+          roleTemplates: {
+            developer: {
+              overrideMode: "override",
+              content: developerTemplate,
+              changeNote: "Clarify developer test workflow",
+            },
+          },
+        },
+      },
+    });
+
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
+    });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <ProposalCard
+          workspaceId={WORKSPACE_ID}
+          proposal={roleOnlyProposal}
+          projectName="Orbyt Platform"
+        />
+      </QueryClientProvider>,
+    );
+
+    const card = screen.getByTestId("proposal-card-prop-wf-roles-only");
+    expect(
+      within(card).getByTestId("proposal-workflow-preview-prop-wf-roles-only"),
+    ).toBeInTheDocument();
+    expect(
+      within(card).queryByTestId("proposal-workflow-rules-prop-wf-roles-only"),
+    ).toBeNull();
+
+    const unchangedNotice = within(card).getByTestId(
+      "proposal-workflow-rules-unchanged-prop-wf-roles-only",
+    );
+    expect(unchangedNotice).toHaveTextContent(
+      "Workflow rules & approval gates unchanged",
+    );
+    expect(unchangedNotice).toHaveTextContent("Unchanged");
+
+    expect(
+      within(card).getByTestId(
+        "proposal-workflow-templates-prop-wf-roles-only",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(card).getByTestId("proposal-role-change-developer"),
+    ).toHaveTextContent(/Clarify developer test workflow/i);
+    expect(
+      within(card).getByTestId("proposal-role-content-developer").textContent,
+    ).toBe(developerTemplate);
   });
 });

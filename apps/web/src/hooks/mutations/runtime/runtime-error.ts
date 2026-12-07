@@ -14,23 +14,37 @@ export function extractRuntimeErrorInfo(error: unknown): {
   code?: string;
   message: string;
   blockingTaskIds?: string[];
+  gate?: string;
 } {
   const status = getHttpStatus(error);
   const code = getHttpCode(error);
   const message = error instanceof Error ? error.message.trim() : "";
+  const gate =
+    error instanceof HttpError
+      ? error.gate
+      : typeof error === "object" &&
+          error !== null &&
+          "gate" in error &&
+          typeof (error as { gate: unknown }).gate === "string"
+        ? (error as { gate: string }).gate
+        : undefined;
   const blockingTaskIds =
     error instanceof RuntimeApiError
       ? error.blockingTaskIds
-      : typeof error === "object" &&
-          error !== null &&
-          "blockingTaskIds" in error &&
-          Array.isArray((error as { blockingTaskIds: unknown }).blockingTaskIds)
-        ? ((error as { blockingTaskIds: unknown[] }).blockingTaskIds.filter(
-            (id): id is string => typeof id === "string",
-          ) as string[])
-        : undefined;
+      : error instanceof HttpError
+        ? error.blockingTaskIds
+        : typeof error === "object" &&
+            error !== null &&
+            "blockingTaskIds" in error &&
+            Array.isArray(
+              (error as { blockingTaskIds: unknown }).blockingTaskIds,
+            )
+          ? ((error as { blockingTaskIds: unknown[] }).blockingTaskIds.filter(
+              (id): id is string => typeof id === "string",
+            ) as string[])
+          : undefined;
 
-  return { status, code, message, blockingTaskIds };
+  return { status, code, message, blockingTaskIds, gate };
 }
 
 function getHttpStatus(error: unknown): number | undefined {
@@ -253,8 +267,7 @@ export function resolveProjectBindingErrorMessage(
       });
     case "BINDING_COLUMNS_DUPLICATE":
       return translate("settings:projectRuntime.errors.columnsDuplicate", {
-        defaultValue:
-          "All five workflow stages must be mapped to distinct columns.",
+        defaultValue: "All mapped workflow stages must use distinct columns.",
       });
     case "BINDING_COLUMNS_INVALID":
       return translate("settings:projectRuntime.errors.columnsInvalid", {
@@ -312,6 +325,11 @@ export function resolveProjectBindingErrorMessage(
         defaultValue:
           "This workspace is archived and cannot execute or modify runs.",
       });
+    case "HUMAN_SESSION_REQUIRED":
+      return translate("settings:projectRuntime.errors.humanSessionRequired", {
+        defaultValue:
+          "An interactive human session is required to modify Orbyt settings.",
+      });
     default:
       break;
   }
@@ -320,6 +338,59 @@ export function resolveProjectBindingErrorMessage(
     return translate("settings:projectRuntime.errors.forbidden", {
       defaultValue:
         "You need project management permission to update Runtime settings.",
+    });
+  }
+
+  return message || translate(fallbackKey, { defaultValue: fallbackDefault });
+}
+
+export function resolveWorkflowSettingsErrorMessage(
+  error: unknown,
+  fallbackKey: string,
+  fallbackDefault: string,
+  translate: TranslateFn = defaultTranslate,
+): string {
+  const { status, code, message } = extractRuntimeErrorInfo(error);
+
+  switch (code) {
+    case "WORKFLOW_VERSION_CONFLICT":
+      return translate("settings:orbytWorkflow.errors.versionConflict", {
+        defaultValue:
+          "This workflow was updated by another session. Reload the latest configuration before saving again.",
+      });
+    case "WORKFLOW_APPROVER_NOT_MEMBER":
+      return translate("settings:orbytWorkflow.errors.approverNotMember", {
+        defaultValue:
+          "One or more selected approvers are not members of this workspace.",
+      });
+    case "HUMAN_SESSION_REQUIRED":
+      return translate("settings:projectRuntime.errors.humanSessionRequired", {
+        defaultValue:
+          "An interactive human session is required to modify Orbyt settings.",
+      });
+    case "PROJECT_ARCHIVED":
+      return translate("settings:orbytWorkflow.errors.projectArchived", {
+        defaultValue:
+          "This project is archived and its workflow or role templates cannot be modified.",
+      });
+    case "WORKSPACE_ARCHIVED":
+      return translate("settings:orbytWorkflow.errors.workspaceArchived", {
+        defaultValue:
+          "This workspace is archived and its workflow or role templates cannot be modified.",
+      });
+    case "NOT_FOUND":
+      return translate("settings:orbytWorkflow.errors.notFound", {
+        defaultValue:
+          "The requested workflow resource or template revision could not be found.",
+      });
+    default:
+      break;
+  }
+
+  if (status === 403 && isGenericForbiddenMessage(message)) {
+    return translate("settings:orbytWorkflow.errors.forbidden", {
+      defaultValue:
+        "You do not have permission to update workflow or role template settings.",
     });
   }
 

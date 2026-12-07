@@ -3015,8 +3015,9 @@
 			},
 			"columnsSection": {
 				"title": "工作流階段欄位對應",
-				"description": "將 Orbyt 的 5 個執行生命週期階段分別綁定至專案內互不相同的欄位。",
-				"needFiveColumns": "目前專案僅有 {{count}} 個欄位。請先於「專案工作流」建立至少 5 個不同欄位後再儲存。"
+				"description": "將 5 個必填執行階段欄位及可選的 Backlog / 人工驗收欄位分別綁定至專案內互不相同的欄位。",
+				"needFiveColumns": "目前專案僅有 {{count}} 個欄位。請先於「專案工作流」建立至少 5 個不同欄位後再儲存。",
+				"workflowLink": "工作流與門控"
 			},
 			"columns": {
 				"ready": "待派發（Ready）",
@@ -3029,7 +3030,13 @@
 				"doneHint": "終態完成欄位（此欄位任務不會被派發）。",
 				"blocked": "已阻塞（Blocked）",
 				"blockedHint": "執行失敗、逾時或 GitHub 交付失敗時任務會移入此欄位。",
-				"selectPlaceholder": "請選擇欄位"
+				"selectPlaceholder": "請選擇欄位",
+				"backlog": "Backlog",
+				"backlogHint": "可選的 Ready 前置待辦欄位，用於啟用 Backlog → Ready 人工審批門控追蹤。",
+				"humanAcceptance": "人工驗收",
+				"humanAcceptanceHint": "可選的 Done 前置驗收欄位。即使未綁定，進入 Done 的人工審批門控仍預設嚴格攔截。",
+				"optionalTag": "可選",
+				"unmappedOption": "不綁定 / 無"
 			},
 			"gitSection": {
 				"title": "GitHub 受控交付憑證",
@@ -3064,12 +3071,12 @@
 				"repoIdNoAbsolutePath": "請填寫邏輯白名單識別碼（如 orbyt-web），禁止填寫主機絕對路徑。",
 				"repoUrlInvalid": "請輸入有效的 GitHub 倉庫網址。",
 				"baseBranchRequired": "請輸入基準分支名稱（如 main）。",
-				"columnsRequired": "請為全部 5 個工作流階段選擇對應欄位。",
+				"columnsRequired": "請為全部 5 個必填工作流階段選擇對應欄位。",
 				"tokenInvalid": "GitHub PAT 僅能包含不含空白的可列印 ASCII 字元。"
 			},
 			"errors": {
 				"activeRunsExist": "此專案目前存在尚未釋放的 Run，暫不可修改倉庫、基準分支或核心工作流欄位對應。",
-				"columnsDuplicate": "5 個工作流階段必須對應至專案內互不相同的欄位。",
+				"columnsDuplicate": "所有已對應的工作流階段必須綁定至專案內互不相同的欄位。",
 				"columnsInvalid": "所選欄位包含不屬於此專案的無效欄位。",
 				"repositoryRequired": "儲存或測試 GitHub 憑證前，請先填寫 GitHub 倉庫網址。",
 				"credentialRequired": "請先輸入 GitHub PAT 或儲存有效憑證後再測試連線。",
@@ -3081,12 +3088,223 @@
 				"projectArchived": "此專案已封存，無法修改 Runtime 綁定設定。",
 				"forbidden": "需要專案更新權限或工作空間管理權限才可修改 Runtime 綁定。",
 				"loadTitle": "無法載入 Runtime 綁定設定",
-				"loadFailed": "載入此專案的 Runtime 綁定或工作流欄位清單失敗。"
+				"loadFailed": "載入此專案的 Runtime 綁定或工作流欄位清單失敗。",
+				"humanSessionRequired": "修改 Orbyt 設定需要互動式人類登入工作階段。"
 			},
 			"toasts": {
 				"saved": "專案 Runtime 綁定已儲存。",
 				"saveFailed": "儲存專案 Runtime 綁定失敗。",
 				"testFailed": "GitHub 連線測試失敗。"
+			}
+		},
+		"orbytWorkflow": {
+			"navTitle": "Orbyt 工作流",
+			"pageTitle": "Orbyt 工作流與角色範本",
+			"title": "Orbyt 工作流與角色範本",
+			"subtitle": "為此專案設定雙軌工作流預設、人工審批門控、前置相依鎖與角色範本覆寫。",
+			"subtitleWithProject": "為 {{name}} 設定雙軌工作流預設、人工審批門控、前置相依鎖與角色範本覆寫。",
+			"readOnlyNote": "你目前僅對此專案的 Orbyt 工作流與角色範本擁有唯讀權限，請聯絡工作區擁有者、管理員或專案管理員進行修改。",
+			"tabs": {
+				"workflow": "工作流與審批門控",
+				"templates": "角色範本"
+			},
+			"stages": {
+				"backlog": "Backlog",
+				"ready": "Ready",
+				"inProgress": "執行中",
+				"inReview": "審閱中",
+				"humanAcceptance": "人工驗收",
+				"done": "已完成",
+				"blocked": "已阻塞"
+			},
+			"mappingSummary": {
+				"title": "七階段欄位對應總覽",
+				"description": "工作流審批門控與前置相依鎖會依據「Runtime 執行」設定中綁定的專案欄位生效。",
+				"configureBinding": "編輯欄位對應",
+				"unboundTitle": "尚未設定專案 Runtime 欄位綁定",
+				"unboundBody": "你現在可以先儲存工作流規則，但人工審批門控與相依鎖僅於「Runtime 執行」設定完成欄位綁定後才正式生效。",
+				"goToRuntime": "前往設定 Runtime 綁定",
+				"unmapped": "未綁定",
+				"partialMappingHint": "可選階段（{{stages}}）目前未綁定。即使未對應「人工驗收」欄位，任何流轉進入 Done 的操作仍會受到嚴格的人工審批門控保護。"
+			},
+			"presets": {
+				"sectionTitle": "工作流預設",
+				"sectionDescription": "選擇內建雙軌預設，或切換至「自訂」以精細調整每道審批門控與審閱策略。",
+				"readOnlyPreviewNotice": "目前顯示「{{preset}}」預設的唯讀規則預覽。切換至「自訂」即可單獨調整門控或策略。",
+				"customizeCta": "依此預設自訂",
+				"standard": {
+					"title": "Standard（標準流）",
+					"badge": "0→1 架構優先",
+					"description": "啟用串行相依鎖、兩道人工審批門控、自動審閱、自動 QA 驗收與自動返工。"
+				},
+				"fast": {
+					"title": "Fast（快速流）",
+					"badge": "1→100 快速迭代",
+					"description": "啟用串行相依鎖、兩道人工審批門控、自動審閱與自動返工；略過自動 QA。"
+				},
+				"custom": {
+					"title": "Custom（自訂）",
+					"badge": "彈性客製",
+					"description": "自訂相依鎖、人工審批門控、指定審批成員以及自動審閱退回上限。"
+				}
+			},
+			"gates": {
+				"sectionTitle": "前置相依鎖與人工審批門控",
+				"sectionDescription": "專案完成欄位綁定後，將於所有任務狀態流轉、匯入、複製及對話提案確認入口同步強制驗證。",
+				"dependencyLockLabel": "0→1 串行前置相依鎖",
+				"dependencyLockHint": "當任務存在尚未進入 Done 的前置阻塞（blocks）任務時，阻止其推進至 Ready 或派發執行（回傳 409 DEPENDENCY_BLOCKED）。",
+				"backlogToReadyTitle": "Backlog → Ready 人工審批門控",
+				"backlogToReadyHint": "要求具備審批權的人類成員核准任務自 Backlog（或新建入口）進入 Ready。",
+				"humanAcceptanceToDoneTitle": "人工驗收 → Done 終態審批門控",
+				"humanAcceptanceToDoneHint": "要求具備審批權的人類成員最終拍板進入 Done；AI Agent 與 MCP 權杖一律攔截。",
+				"approverRolesLabel": "允許審批的工作區角色",
+				"roles": {
+					"owner": "工作區擁有者 (Owner)",
+					"admin": "工作區管理員 (Admin)"
+				},
+				"approverUsersLabel": "額外指定審批成員（可選）",
+				"selectedCount": "已選 {{count}} 人",
+				"removeApprover": "移除 {{name}}",
+				"filterMembersPlaceholder": "篩選工作區成員…",
+				"noMatchingMembers": "找不到符合的工作區成員。",
+				"selectedCountWithLimit": "已選 {{count}} / {{max}} 人"
+			},
+			"reviewPolicy": {
+				"sectionTitle": "審閱與自動化策略",
+				"sectionDescription": "設定自動獨立審閱、QA 驗收、退回返工與防空轉熔斷上限。",
+				"step6NoticeTitle": "專案策略已儲存 —— 執行期自動排程將於 Phase 2 Step 6 啟用",
+				"step6NoticeBody": "目前儲存會立即寫入專案策略設定；進入審閱自動派發、QA 自動流轉、退回自動返工與熔斷掛起將於 Phase 2 Step 6 正式啟用。",
+				"autoReviewLabel": "進入審閱欄時自動派發獨立審閱",
+				"autoReviewHint": "當任務進入 In Review 欄時，自動排隊全新唯讀上下文的 Reviewer 執行。",
+				"autoQaLabel": "審閱通過後自動派發 QA 驗收",
+				"autoQaHint": "Standard（0→1）預設啟用，Fast（1→100）預設停用。",
+				"autoReworkLabel": "發現 P0 缺陷退回時自動返工",
+				"autoReworkHint": "自動將審閱退回的任務交回 Developer 返工，直到達最大自動退回次數。",
+				"maxRejectionsLabel": "自動審閱最大退回次數（熔斷上限）",
+				"maxRejectionsHint": "0–100 的整數（預設 2）。超過上限將自動流轉至 Blocked 掛起，等待人工介入。",
+				"heterogeneousLabel": "強制要求異質模型獨立審閱",
+				"heterogeneousHint": "關閉時，無異質模型可用仍允許單模型審閱並顯示明確降級標記；開啟時，若無不同模型家族將嚴格阻止同模型審閱。"
+			},
+			"meta": {
+				"savedVersion": "目前版本：v{{version}}",
+				"notConfigured": "尚未儲存（首次儲存將建立 v1）"
+			},
+			"conflict": {
+				"title": "工作流版本衝突"
+			},
+			"actions": {
+				"save": "儲存工作流",
+				"reloadLatest": "重新載入最新版本",
+				"retry": "重試"
+			},
+			"validation": {
+				"gateApproverRequired": "已啟用的審批門控至少需選擇一個審批角色或指定審批成員。",
+				"maxRejectionsRange": "請輸入 0 到 100 之間的整數。",
+				"gateApproversMax": "單一審批門控最多可指定 {{max}} 名顯式審批成員。"
+			},
+			"errors": {
+				"loadTitle": "無法載入工作流設定",
+				"loadFailed": "載入此專案的 Orbyt 工作流設定失敗。",
+				"versionConflict": "此工作流已被其他工作階段更新，請先重新載入最新版本後再儲存。",
+				"approverNotMember": "所選審批人中包含非此工作區成員。",
+				"projectArchived": "此專案已封存，無法修改其工作流或角色範本。",
+				"workspaceArchived": "此工作區已封存，無法修改其工作流或角色範本。",
+				"notFound": "找不到目標工作流資源或範本修訂版本。",
+				"forbidden": "你沒有權限修改工作流或角色範本設定。"
+			},
+			"toasts": {
+				"saved": "工作流設定已儲存（v{{version}}）。",
+				"saveFailed": "儲存專案工作流設定失敗。"
+			}
+		},
+		"roleTemplates": {
+			"workspace": {
+				"navTitle": "角色範本",
+				"pageTitle": "工作區角色範本",
+				"title": "工作區角色範本",
+				"subtitle": "定義工作區層級角色契約覆寫；若專案未單獨覆寫，則自動繼承此處範本。",
+				"subtitleWithWorkspace": "為 {{name}} 定義工作區層級角色契約覆寫；各專案在未單獨覆寫時將自動繼承。",
+				"readOnlyNote": "僅工作區擁有者與管理員可編輯工作區層級角色範本，你目前為唯讀存取。",
+				"loadWorkspaceErrorTitle": "無法解析目前工作區",
+				"roleCheckError": "無法驗證你的工作區角色，確認權限前暫無法編輯。"
+			},
+			"roles": {
+				"architect": {
+					"name": "架構師 (Architect)",
+					"description": "負責業務藍圖、介面契約與初始專案骨架設計。"
+				},
+				"developer": {
+					"name": "研發 (Developer)",
+					"description": "於獨立 Worktree 中完成受控變更與針對性單元測試。"
+				},
+				"reviewer": {
+					"name": "獨立審閱 (Reviewer)",
+					"description": "全新空白唯讀上下文審閱，產出 P0/P1/P2 三級審閱單。"
+				},
+				"qa": {
+					"name": "測試驗收 (QA)",
+					"description": "唯讀程式碼並執行受控測試指令，產出正反向驗收證據。"
+				}
+			},
+			"sources": {
+				"builtin": "內建預設",
+				"workspace": "工作區覆寫",
+				"project": "專案覆寫"
+			},
+			"meta": {
+				"effectiveSource": "目前生效來源：",
+				"baselineVersion": "內建基線 v{{version}}",
+				"overriddenAtScope": "已於{{scope}}層覆寫（v{{version}}）",
+				"inheritingFrom": "目前繼承自：{{source}}"
+			},
+			"constraints": {
+				"title": "強制工具層安全邊界（不可覆寫）",
+				"notice": "由 Orbyt 控制面與 Runtime 強制執行。角色範本 Markdown 無法覆寫、放寬或繞過以下安全規則。",
+				"readOnlyYes": "工作區權限：嚴格唯讀",
+				"readOnlyNo": "工作區權限：受控讀寫",
+				"testAllowed": "測試指令：允許",
+				"testForbidden": "測試指令：禁止",
+				"deliveryAllowed": "分支 / PR 交付：允許",
+				"deliveryForbidden": "分支 / PR 交付：禁止",
+				"mergeForbidden": "自動合併 PR：嚴禁"
+			},
+			"editor": {
+				"contentLabel": "角色契約 Markdown",
+				"projectHint": "儲存將新增一筆不可變的專案層級修訂版本，覆寫工作區與內建預設範本。",
+				"workspaceHint": "儲存將新增一筆不可變的工作區層級修訂版本，供所有未單獨覆寫的專案繼承。",
+				"changeNoteLabel": "變更說明（可選）",
+				"changeNotePlaceholder": "簡述此次儲存覆寫或重設繼承的原因"
+			},
+			"actions": {
+				"saveOverride": "儲存覆寫版本",
+				"resetToInherit": "重設為繼承",
+				"retry": "重試"
+			},
+			"history": {
+				"title": "不可變版本歷史",
+				"description": "所有修訂皆為唯增不改的不可變紀錄；回滾會複製目標版本內容並建立新的遞增版本號。",
+				"empty": "此作用域尚無已儲存修訂，儲存覆寫後將建立 v1。",
+				"active": "目前生效",
+				"modeOverride": "覆寫",
+				"modeInherit": "繼承",
+				"rollbackTo": "回滾至 v{{version}}",
+				"rollbackNote": "回滾至 v{{version}}"
+			},
+			"validation": {
+				"contentRequired": "角色範本 Markdown 內容不能為空。",
+				"contentTooLong": "角色範本內容不能超過 {{max}} 個字元。"
+			},
+			"errors": {
+				"loadTitle": "無法載入角色範本",
+				"loadFailed": "載入此作用域的角色範本失敗。"
+			},
+			"toasts": {
+				"savedOverride": "已儲存 {{role}} 覆寫範本為 v{{version}}。",
+				"saveFailed": "儲存角色範本失敗。",
+				"resetInherit": "{{role}} 已重設為繼承上層範本（記錄為 v{{version}}）。",
+				"resetFailed": "重設角色範本繼承失敗。",
+				"rolledBack": "已回滾至 v{{fromVersion}}（建立新版本 v{{newVersion}}）。",
+				"rollbackFailed": "回滾角色範本失敗。"
 			}
 		}
 	},
@@ -4146,7 +4364,8 @@
 			"meta": {
 				"agent": "Agent：",
 				"createdAt": "開始時間：",
-				"fence": "Fence #{{fence}}"
+				"fence": "Fence #{{fence}}",
+				"template": "範本來源："
 			},
 			"usage": {
 				"title": "Token 用量",
@@ -4287,6 +4506,19 @@
 				"deliveryRetryFailed": "重試 GitHub 交付失敗。",
 				"loadEventsFailed": "載入更多執行事件失敗。"
 			}
+		},
+		"workflowErrors": {
+			"gates": {
+				"backlogToReady": "Backlog → Ready",
+				"humanAcceptanceToDone": "人工驗收 → Done",
+				"generic": "受保護的工作流流轉"
+			},
+			"approvalRequired": "「{{gate}}」需要人工審批：僅工作區擁有者、管理員或指定審批人可執行此狀態流轉。",
+			"dependencyBlocked": "存在未完成的前置阻塞任務，請先完成相依任務後再推進。",
+			"dependencyBlockedWithCount": "被 {{count}} 個未完成的前置任務阻塞（{{ids}}），請先完成相依任務後再推進。",
+			"projectArchived": "此專案已封存，無法修改任務狀態或內容。",
+			"workspaceArchived": "此工作區已封存，無法修改任務狀態或內容。",
+			"humanSessionRequired": "此工作流操作需要互動式人類登入工作階段。"
 		}
 	},
 	"invitations": {
@@ -4672,7 +4904,10 @@
 				"noTasks": "找不到相符的任務。",
 				"listProjectsTitle": "已列出 {{count}} 個專案",
 				"noProjects": "目前工作空間尚無可見專案。",
-				"noDiffSummary": "該次執行尚未記錄程式碼差異摘要。"
+				"noDiffSummary": "該次執行尚未記錄程式碼差異摘要。",
+				"projectWorkflowTitle": "專案工作流設定",
+				"workflowUnconfigured": "未設定",
+				"workflowNotSavedHint": "此專案尚未儲存 Orbyt 工作流規則。"
 			},
 			"personalError": {
 				"title": "個人模型呼叫失敗，未回退團隊額度",
@@ -4683,7 +4918,8 @@
 				"types": {
 					"createTasks": "建立 {{count}} 筆任務",
 					"transitionTask": "更新 / 流轉任務狀態",
-					"dispatchRun": "派發 Runtime 執行"
+					"dispatchRun": "派發 Runtime 執行",
+					"updateWorkflow": "更新工作流與角色範本"
 				},
 				"status": {
 					"pendingCountdown": "待確認 · {{time}}",
@@ -4732,10 +4968,41 @@
 					"relationsLinked": "已關聯 {{count}} 條相依",
 					"openTask": "檢視任務",
 					"openRuntimes": "檢視 Runtimes",
-					"queuedBadge": "已排隊"
+					"queuedBadge": "已排隊",
+					"workflowVersion": "工作流 v{{version}}",
+					"openWorkflowSettings": "前往 Orbyt 工作流設定"
 				},
 				"confirmFailed": "確認執行提案失敗。",
-				"cancelFailed": "取消提案失敗。"
+				"cancelFailed": "取消提案失敗。",
+				"workflow": {
+					"rulesHeading": "工作流規則變更",
+					"initialVersion": "初始版本",
+					"dependencyLockOn": "相依鎖：開啟",
+					"dependencyLockOff": "相依鎖：關閉",
+					"autoReviewOn": "自動審閱：開啟",
+					"autoReviewOff": "自動審閱：關閉",
+					"autoQaOn": "自動 QA：開啟",
+					"autoQaOff": "自動 QA：關閉",
+					"autoReworkOn": "自動返工：開啟",
+					"autoReworkOff": "自動返工：關閉",
+					"maxRejections": "最大退回：{{count}} 次",
+					"heterogeneousStrict": "異質審閱：嚴格要求",
+					"heterogeneousOptional": "異質審閱：允許降級提示",
+					"approvalGatesLabel": "人工審批門控",
+					"noApprovalGates": "未啟用人工審批門控。",
+					"explicitApproversCount": "+{{count}} 名指定成員",
+					"templatesHeading": "角色範本變更",
+					"modeOverride": "專案覆寫",
+					"modeInherit": "重設為繼承",
+					"changeNote": "變更說明：{{note}}",
+					"expandTemplate": "展開完整範本（{{chars}} 字元）",
+					"collapseTemplate": "收合預覽",
+					"gateEnabled": "已啟用",
+					"gateDisabled": "已停用",
+					"gateDisabledWarning": "此審批門控將被停用 —— 對應狀態流轉不再要求人工審批。",
+					"rulesUnchanged": "工作流規則與審批門控維持不變",
+					"unchangedBadge": "未變更"
+				}
 			},
 			"deleteDialog": {
 				"title": "刪除此對話工作階段？",
@@ -4778,7 +5045,11 @@
 				"offerTimeout": "等待 Runtime 節點確認派發逾時。",
 				"invalidState": "目前狀態下無法套用此操作。",
 				"badRequest": "請求參數無效，請檢查後重試。",
-				"generic": "操作失敗，請稍後重試。"
+				"generic": "操作失敗，請稍後重試。",
+				"humanSessionRequired": "確認此提案需要互動式人類登入工作階段。",
+				"projectArchived": "此專案已封存，目前為唯讀狀態。",
+				"workflowVersionConflict": "此提案等待確認期間專案工作流已變更，請讓助手重新產生提案。",
+				"workflowApproverNotMember": "提案中指定的部分審批人非此工作區成員。"
 			}
 		}
 	},

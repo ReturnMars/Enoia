@@ -3,10 +3,11 @@ import {
   isJsonContentType,
   isLegacyRequest,
 } from "@modelcontextprotocol/server";
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import { HTTPException } from "hono/http-exception";
-import { auth } from "../auth";
 import { apiRouter, createRoute, jsonResponse } from "../openapi";
+import { getUserSession } from "../utils/get-user-session";
+import { classifyAuthorizationHeader } from "../utils/interactive-auth";
 import { type BanState, isBanActive } from "../utils/user-ban";
 import {
   beginMcpAuthorization,
@@ -45,15 +46,10 @@ const internalApiUrl = (
 async function validateBearerToken(
   req: Request,
 ): Promise<{ userId: string; token: string } | null> {
-  const authHeader = req.headers.get("authorization");
-  if (!authHeader) return null;
-  const match = authHeader.match(/^Bearer\s+(\S+)$/i);
-  if (!match?.[1]) return null;
-  const token = match[1];
-
-  const headers = new Headers();
-  headers.set("authorization", `Bearer ${token}`);
-  const session = await auth.api.getSession({ headers });
+  const authorization = classifyAuthorizationHeader(req.headers);
+  if (authorization.kind !== "bearer") return null;
+  const { token } = authorization;
+  const session = await getUserSession(req.headers);
 
   if (!session?.user?.id) return null;
   if (isBanActive(session.user as BanState)) return null;
@@ -297,6 +293,15 @@ mcp.get("/.well-known/oauth-authorization-server/api", (c) =>
   }),
 );
 
+const localDispatch = new WeakMap<Context, typeof fetch>();
+
+export function registerMcpDispatch(router: typeof mcp, dispatch: typeof fetch) {
+  router.use("/mcp", async (context, next) => {
+    localDispatch.set(context, dispatch);
+    await next();
+  });
+}
+
 mcp.all("/mcp", async (c) => {
   const authResult = await validateBearerToken(c.req.raw);
   if (!authResult) {
@@ -324,13 +329,14 @@ mcp.all("/mcp", async (c) => {
   }
 
   await mcpRequestBounds(c, async () => {});
+  const dispatch = localDispatch.get(c);
 
   if (
     !(await isLegacyRequest(c.req.raw.clone(), undefined, {
       maxRequestBodySize: MCP_BODY_BYTES,
     }))
   ) {
-    const modern = createModernMcpHandler(authResult.token, internalApiUrl);
+    const modern = createModernMcpHandler(authResult.token, internalApiUrl, dispatch);
     return modern.fetch(c.req.raw);
   }
 
@@ -340,7 +346,7 @@ mcp.all("/mcp", async (c) => {
     sessionIdGenerator: undefined,
     maxRequestBodySize: MCP_BODY_BYTES,
   });
-  const server = createMcpServerForUser(authResult.token, internalApiUrl);
+  const server = createMcpServerForUser(authResult.token, internalApiUrl, dispatch);
   await server.connect(transport);
   return transport.handleRequest(c.req.raw);
 });

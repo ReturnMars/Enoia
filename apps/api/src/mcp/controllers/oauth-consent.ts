@@ -1,7 +1,9 @@
 import { HTTPException } from "hono/http-exception";
 import { publishEvent } from "../../events";
 import type { z } from "../../openapi";
+import { isMcpDispatch, isNonInteractiveSession } from "../../orbyt/workflow-actor";
 import { getUserSession } from "../../utils/get-user-session";
+import { classifyAuthorizationHeader } from "../../utils/interactive-auth";
 import {
   consumeAuthorizationRequest,
   createAuthCode,
@@ -114,8 +116,12 @@ export async function decideMcpAuthorizationRequest(params: {
     throwOAuthError(403, "invalid_origin");
   }
 
+  if (isMcpDispatch() || classifyAuthorizationHeader(params.headers).kind === "malformed") {
+    throwOAuthError(403, "access_denied");
+  }
   const session = await getUserSession(params.headers);
   if (!session?.user?.id) throwOAuthError(401, "unauthorized");
+  if (isNonInteractiveSession(session.session)) throwOAuthError(403, "access_denied");
 
   const request = await getAuthorizationRequest(params.requestId);
   if (!request) throwOAuthError(404, "invalid_or_expired_request");

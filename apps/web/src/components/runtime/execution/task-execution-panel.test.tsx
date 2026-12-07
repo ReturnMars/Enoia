@@ -1545,4 +1545,50 @@ describe("TaskExecutionPanel", () => {
       );
     });
   });
+
+  it("displays immutable run template provenance (templateSource, templateVersion, skillVersion) when present on snapshot", async () => {
+    const runWithProvenance = makeRun({
+      runId: "run-prov-1",
+      status: "succeeded",
+      snapshot: {
+        runId: "run-prov-1",
+        taskId: "task-1",
+        projectId: "proj-1",
+        role: "reviewer",
+        repoId: "orbyt-core",
+        baseCommit: "1111111111111111111111111111111111111111",
+        timeoutSec: 1800,
+        allowedPathsHint: [],
+        agent: "codex",
+        fence: 1,
+        templateSource: "project",
+        templateVersion: 3,
+        templateRevisionId: "rev-proj-3",
+        skillVersion: "sha256:0123456789abcdef",
+      },
+    });
+    mocks.getTaskRuns.mockResolvedValue({
+      runs: [runWithProvenance],
+      hasMore: false,
+      nextCursor: null,
+    });
+    mocks.getRunDetail.mockResolvedValue({
+      run: runWithProvenance,
+      delivery: null,
+      events: [],
+    });
+
+    renderPanel();
+
+    const provenance = await screen.findByTestId("run-template-provenance");
+    expect(
+      within(provenance).getByTestId("run-template-source-badge"),
+    ).toHaveTextContent("Project");
+    expect(
+      within(provenance).getByTestId("run-template-version"),
+    ).toHaveTextContent("v3");
+    expect(
+      within(provenance).getByTestId("run-skill-version"),
+    ).toHaveTextContent("sha256:0123456789abcdef");
+  });
 });

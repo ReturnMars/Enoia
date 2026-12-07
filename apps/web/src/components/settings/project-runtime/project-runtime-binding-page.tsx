@@ -1,4 +1,4 @@
-import { useParams } from "@tanstack/react-router";
+import { Link, useParams } from "@tanstack/react-router";
 import {
   AlertTriangleIcon,
   CheckCircle2Icon,
@@ -51,22 +51,28 @@ import { useGetColumns } from "@/hooks/queries/column/use-get-columns";
 import useGetProject from "@/hooks/queries/project/use-get-project";
 import { useGetProjectBinding } from "@/hooks/queries/runtime/use-get-project-binding";
 import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
+import { isWorkspaceManagerRole } from "@/hooks/queries/chat/use-ai-models-workspace";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { cn } from "@/lib/cn";
 import { toast } from "@/lib/toast";
 import type { GitAuthMode, ProjectOrbytBinding } from "@/types/runtime";
 
 type ColumnStageKey =
+  | "backlogColumnId"
   | "readyColumnId"
   | "inProgressColumnId"
   | "inReviewColumnId"
+  | "humanAcceptanceColumnId"
   | "doneColumnId"
   | "blockedColumnId";
 
 type AuthModeSelection = "none" | GitAuthMode;
 
+const UNMAPPED_COLUMN_VALUE = "__orbyt_unmapped__";
+
 const COLUMN_STAGES: readonly {
   key: ColumnStageKey;
+  required: boolean;
   labelKey: string;
   defaultLabel: string;
   hintKey: string;
@@ -74,15 +80,27 @@ const COLUMN_STAGES: readonly {
   slugHints: readonly string[];
 }[] = [
   {
+    key: "backlogColumnId",
+    required: false,
+    labelKey: "settings:projectRuntime.columns.backlog",
+    defaultLabel: "Backlog",
+    hintKey: "settings:projectRuntime.columns.backlogHint",
+    defaultHint:
+      "Optional triage column before Ready. Enables Backlog → Ready approval gate tracking.",
+    slugHints: ["backlog", "planned", "triage"],
+  },
+  {
     key: "readyColumnId",
+    required: true,
     labelKey: "settings:projectRuntime.columns.ready",
     defaultLabel: "Ready",
     hintKey: "settings:projectRuntime.columns.readyHint",
     defaultHint: "Tasks in this column can be dispatched to Runtime.",
-    slugHints: ["ready", "to-do", "todo", "backlog"],
+    slugHints: ["ready", "to-do", "todo"],
   },
   {
     key: "inProgressColumnId",
+    required: true,
     labelKey: "settings:projectRuntime.columns.inProgress",
     defaultLabel: "In Progress",
     hintKey: "settings:projectRuntime.columns.inProgressHint",
@@ -91,6 +109,7 @@ const COLUMN_STAGES: readonly {
   },
   {
     key: "inReviewColumnId",
+    required: true,
     labelKey: "settings:projectRuntime.columns.inReview",
     defaultLabel: "In Review",
     hintKey: "settings:projectRuntime.columns.inReviewHint",
@@ -98,7 +117,18 @@ const COLUMN_STAGES: readonly {
     slugHints: ["in-review", "review", "pr"],
   },
   {
+    key: "humanAcceptanceColumnId",
+    required: false,
+    labelKey: "settings:projectRuntime.columns.humanAcceptance",
+    defaultLabel: "Human Acceptance",
+    hintKey: "settings:projectRuntime.columns.humanAcceptanceHint",
+    defaultHint:
+      "Optional sign-off column before Done. Even when unmapped, the Done approval gate stays fail-closed.",
+    slugHints: ["human-acceptance", "acceptance", "uat", "sign-off"],
+  },
+  {
     key: "doneColumnId",
+    required: true,
     labelKey: "settings:projectRuntime.columns.done",
     defaultLabel: "Done",
     hintKey: "settings:projectRuntime.columns.doneHint",
@@ -107,6 +137,7 @@ const COLUMN_STAGES: readonly {
   },
   {
     key: "blockedColumnId",
+    required: true,
     labelKey: "settings:projectRuntime.columns.blocked",
     defaultLabel: "Blocked",
     hintKey: "settings:projectRuntime.columns.blockedHint",
@@ -166,13 +197,33 @@ export function ProjectRuntimeBindingPage({
 }: {
   projectId?: string;
 } = {}) {
-  const { t } = useTranslation();
   const { projectId: routeProjectId } = useParams({ strict: false });
   const projectId = explicitProjectId ?? routeProjectId ?? "";
 
   const { data: workspace, isLoading: isWorkspaceLoading } =
     useActiveWorkspace();
   const workspaceId = workspace?.id ?? "";
+
+  return (
+    <ProjectRuntimeBindingPageInner
+      key={`${workspaceId}:${projectId}`}
+      workspaceId={workspaceId}
+      projectId={projectId}
+      isWorkspaceLoading={isWorkspaceLoading}
+    />
+  );
+}
+
+function ProjectRuntimeBindingPageInner({
+  workspaceId,
+  projectId,
+  isWorkspaceLoading,
+}: {
+  workspaceId: string;
+  projectId: string;
+  isWorkspaceLoading: boolean;
+}) {
+  const { t } = useTranslation();
 
   const { data: project } = useGetProject({ id: projectId, workspaceId });
   const columnsQuery = useGetColumns(projectId);
@@ -182,8 +233,8 @@ export function ProjectRuntimeBindingPage({
   const updateBinding = useUpdateProjectBinding(workspaceId, projectId);
   const testGit = useTestProjectBindingGit(workspaceId, projectId);
 
-  const { canUpdateProjects } = useWorkspacePermission();
-  const canEdit = canUpdateProjects();
+  const { canUpdateProjects, role } = useWorkspacePermission();
+  const canEdit = canUpdateProjects() || isWorkspaceManagerRole(role);
 
   const existingBinding: ProjectOrbytBinding | null =
     bindingQuery.data?.binding ?? null;
@@ -192,9 +243,11 @@ export function ProjectRuntimeBindingPage({
   const [repoUrl, setRepoUrl] = useState("");
   const [baseBranch, setBaseBranch] = useState("main");
   const [columnMap, setColumnMap] = useState<Record<ColumnStageKey, string>>({
+    backlogColumnId: "",
     readyColumnId: "",
     inProgressColumnId: "",
     inReviewColumnId: "",
+    humanAcceptanceColumnId: "",
     doneColumnId: "",
     blockedColumnId: "",
   });
@@ -297,9 +350,11 @@ export function ProjectRuntimeBindingPage({
       setRepoUrl(existingBinding.repoUrl ?? "");
       setBaseBranch(existingBinding.baseBranch || "main");
       setColumnMap({
+        backlogColumnId: existingBinding.backlogColumnId ?? "",
         readyColumnId: existingBinding.readyColumnId,
         inProgressColumnId: existingBinding.inProgressColumnId,
         inReviewColumnId: existingBinding.inReviewColumnId,
+        humanAcceptanceColumnId: existingBinding.humanAcceptanceColumnId ?? "",
         doneColumnId: existingBinding.doneColumnId,
         blockedColumnId: existingBinding.blockedColumnId,
       });
@@ -313,7 +368,10 @@ export function ProjectRuntimeBindingPage({
 
     if (!isColumnsLoading) {
       const used = new Set<string>();
-      const pickColumn = (slugHints: readonly string[]) => {
+      const pickColumn = (
+        slugHints: readonly string[],
+        allowFallback: boolean,
+      ) => {
         const matched = columns.find(
           (col) =>
             !used.has(col.id) &&
@@ -325,6 +383,9 @@ export function ProjectRuntimeBindingPage({
           used.add(matched.id);
           return matched.id;
         }
+        if (!allowFallback) {
+          return "";
+        }
         const fallback = columns.find((col) => !used.has(col.id));
         if (fallback) {
           used.add(fallback.id);
@@ -333,15 +394,50 @@ export function ProjectRuntimeBindingPage({
         return "";
       };
 
+      const stageByKey = new Map(
+        COLUMN_STAGES.map((stage) => [stage.key, stage]),
+      );
+      // Assign required stages first so 5-column boards never lose a required slot to an optional stage
+      const readyColumnId = pickColumn(
+        stageByKey.get("readyColumnId")!.slugHints,
+        true,
+      );
+      const inProgressColumnId = pickColumn(
+        stageByKey.get("inProgressColumnId")!.slugHints,
+        true,
+      );
+      const inReviewColumnId = pickColumn(
+        stageByKey.get("inReviewColumnId")!.slugHints,
+        true,
+      );
+      const doneColumnId = pickColumn(
+        stageByKey.get("doneColumnId")!.slugHints,
+        true,
+      );
+      const blockedColumnId = pickColumn(
+        stageByKey.get("blockedColumnId")!.slugHints,
+        true,
+      );
+      const backlogColumnId = pickColumn(
+        stageByKey.get("backlogColumnId")!.slugHints,
+        false,
+      );
+      const humanAcceptanceColumnId = pickColumn(
+        stageByKey.get("humanAcceptanceColumnId")!.slugHints,
+        false,
+      );
+
       setRepoId("");
       setRepoUrl("");
       setBaseBranch("main");
       setColumnMap({
-        readyColumnId: pickColumn(COLUMN_STAGES[0].slugHints),
-        inProgressColumnId: pickColumn(COLUMN_STAGES[1].slugHints),
-        inReviewColumnId: pickColumn(COLUMN_STAGES[2].slugHints),
-        doneColumnId: pickColumn(COLUMN_STAGES[3].slugHints),
-        blockedColumnId: pickColumn(COLUMN_STAGES[4].slugHints),
+        backlogColumnId,
+        readyColumnId,
+        inProgressColumnId,
+        inReviewColumnId,
+        humanAcceptanceColumnId,
+        doneColumnId,
+        blockedColumnId,
       });
       setAuthMode("none");
       setGitPrDraft(false);
@@ -394,8 +490,9 @@ export function ProjectRuntimeBindingPage({
   );
 
   const handleColumnChange = (stage: ColumnStageKey, value: string | null) => {
-    if (!value) return;
-    setColumnMap((prev) => ({ ...prev, [stage]: value }));
+    if (value === null) return;
+    const normalized = value === UNMAPPED_COLUMN_VALUE ? "" : value;
+    setColumnMap((prev) => ({ ...prev, [stage]: normalized }));
     setFieldErrors((prev) => ({ ...prev, columns: undefined }));
     setSubmitError(null);
   };
@@ -483,6 +580,10 @@ export function ProjectRuntimeBindingPage({
     if (rawToken) {
       payload.gitAuthToken = rawToken;
     }
+
+    // Clear the uncontrolled DOM password field synchronously before network I/O
+    // so plaintext PAT never lingers in live DOM `.value` on success or error paths.
+    clearPatInput();
 
     try {
       const outcome = await testGit.submitTest(payload);
@@ -573,20 +674,22 @@ export function ProjectRuntimeBindingPage({
       );
     }
 
-    const missingColumn = COLUMN_STAGES.some((stage) => !columnMap[stage.key]);
+    const missingColumn = COLUMN_STAGES.some(
+      (stage) => stage.required && !columnMap[stage.key],
+    );
     if (missingColumn) {
       nextErrors.columns = t(
         "settings:projectRuntime.validation.columnsRequired",
         {
-          defaultValue: "Select a column for all five workflow stages.",
+          defaultValue:
+            "Select a column for all five required workflow stages.",
         },
       );
     } else if (hasDuplicateColumns) {
       nextErrors.columns = t(
         "settings:projectRuntime.errors.columnsDuplicate",
         {
-          defaultValue:
-            "All five workflow stages must be mapped to distinct columns.",
+          defaultValue: "All mapped workflow stages must use distinct columns.",
         },
       );
     }
@@ -647,18 +750,24 @@ export function ProjectRuntimeBindingPage({
 
     try {
       const outcome = await updateBinding.submitUpdate({
-        repoId: trimmedRepoId,
-        repoUrl: trimmedRepoUrl ? trimmedRepoUrl : null,
-        baseBranch: trimmedBranch,
-        readyColumnId: columnMap.readyColumnId,
-        inProgressColumnId: columnMap.inProgressColumnId,
-        inReviewColumnId: columnMap.inReviewColumnId,
-        doneColumnId: columnMap.doneColumnId,
-        blockedColumnId: columnMap.blockedColumnId,
-        gitAuthMode: effectiveAuthMode,
-        ...(ephemeralToken ? { gitAuthToken: ephemeralToken } : {}),
-        ...(clearGitCredential ? { clearGitCredential: true } : {}),
-        gitPrDraft,
+        workspaceId,
+        projectId,
+        body: {
+          repoId: trimmedRepoId,
+          repoUrl: trimmedRepoUrl ? trimmedRepoUrl : null,
+          baseBranch: trimmedBranch,
+          backlogColumnId: columnMap.backlogColumnId || null,
+          readyColumnId: columnMap.readyColumnId,
+          inProgressColumnId: columnMap.inProgressColumnId,
+          inReviewColumnId: columnMap.inReviewColumnId,
+          humanAcceptanceColumnId: columnMap.humanAcceptanceColumnId || null,
+          doneColumnId: columnMap.doneColumnId,
+          blockedColumnId: columnMap.blockedColumnId,
+          gitAuthMode: effectiveAuthMode,
+          ...(ephemeralToken ? { gitAuthToken: ephemeralToken } : {}),
+          ...(clearGitCredential ? { clearGitCredential: true } : {}),
+          gitPrDraft,
+        },
       });
 
       if (outcome.stale) return;
@@ -937,9 +1046,27 @@ export function ProjectRuntimeBindingPage({
                 "settings:projectRuntime.columnsSection.description",
                 {
                   defaultValue:
-                    "Map all five Orbyt execution lifecycle stages to distinct columns in this project.",
+                    "Map the five required execution stages and optional Backlog / Human Acceptance stages to distinct columns in this project.",
                 },
               )}
+              action={
+                projectId ? (
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    render={
+                      <Link
+                        to="/dashboard/settings/projects/$projectId/orbyt-workflow"
+                        params={{ projectId }}
+                      />
+                    }
+                  >
+                    {t("settings:projectRuntime.columnsSection.workflowLink", {
+                      defaultValue: "Workflow & Gates",
+                    })}
+                  </Button>
+                ) : null
+              }
             >
               <SettingsCard className="divide-y-0 space-y-4 p-4">
                 {columns.length < 5 ? (
@@ -963,7 +1090,7 @@ export function ProjectRuntimeBindingPage({
                     <AlertDescription className="text-xs text-destructive-foreground">
                       {t("settings:projectRuntime.errors.columnsDuplicate", {
                         defaultValue:
-                          "All five workflow stages must be mapped to distinct columns.",
+                          "All mapped workflow stages must use distinct columns.",
                       })}
                     </AlertDescription>
                   </Alert>
@@ -986,16 +1113,34 @@ export function ProjectRuntimeBindingPage({
                       ? columnById.get(value)
                       : undefined;
                     const selectId = `binding-col-${stage.key}`;
+                    const stageLabel = t(stage.labelKey, {
+                      defaultValue: stage.defaultLabel,
+                    });
+                    const unmappedLabel = t(
+                      "settings:projectRuntime.columns.unmappedOption",
+                      { defaultValue: "Unmapped / None" },
+                    );
+                    const selectValue = stage.required
+                      ? value
+                      : value || UNMAPPED_COLUMN_VALUE;
 
                     return (
                       <div key={stage.key} className="space-y-1.5">
-                        <Label htmlFor={selectId}>
-                          {t(stage.labelKey, {
-                            defaultValue: stage.defaultLabel,
-                          })}
-                        </Label>
+                        <div className="flex items-center justify-between gap-2">
+                          <Label htmlFor={selectId}>{stageLabel}</Label>
+                          {!stage.required ? (
+                            <Badge variant="outline" size="sm">
+                              {t(
+                                "settings:projectRuntime.columns.optionalTag",
+                                {
+                                  defaultValue: "Optional",
+                                },
+                              )}
+                            </Badge>
+                          ) : null}
+                        </div>
                         <Select
-                          value={value}
+                          value={selectValue}
                           onValueChange={(next) =>
                             handleColumnChange(stage.key, next)
                           }
@@ -1004,20 +1149,28 @@ export function ProjectRuntimeBindingPage({
                           <SelectTrigger
                             id={selectId}
                             aria-invalid={isDuplicate}
-                            aria-label={t(stage.labelKey, {
-                              defaultValue: stage.defaultLabel,
-                            })}
+                            aria-label={stageLabel}
                           >
                             <SelectValue
-                              placeholder={t(
-                                "settings:projectRuntime.columns.selectPlaceholder",
-                                { defaultValue: "Select column" },
-                              )}
+                              placeholder={
+                                stage.required
+                                  ? t(
+                                      "settings:projectRuntime.columns.selectPlaceholder",
+                                      { defaultValue: "Select column" },
+                                    )
+                                  : unmappedLabel
+                              }
                             >
-                              {selectedCol?.name}
+                              {selectedCol?.name ??
+                                (!stage.required ? unmappedLabel : undefined)}
                             </SelectValue>
                           </SelectTrigger>
                           <SelectContent>
+                            {!stage.required ? (
+                              <SelectItem value={UNMAPPED_COLUMN_VALUE}>
+                                {unmappedLabel}
+                              </SelectItem>
+                            ) : null}
                             {columns.map((column) => (
                               <SelectItem key={column.id} value={column.id}>
                                 {column.name}

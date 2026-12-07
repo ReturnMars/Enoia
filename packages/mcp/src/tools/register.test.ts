@@ -33,6 +33,17 @@ function createServerMock() {
 }
 
 describe("registerTools", () => {
+  it("lists workspaces through the native read API without a browser session", async () => {
+    const { server, tools } = createServerMock();
+    const client = { json: vi.fn().mockResolvedValue([{ id: "workspace-fixture" }]) };
+    registerTools(server as never, { client: client as never });
+
+    const result = await tools.get("list_workspaces")?.handler({});
+
+    expect(client.json).toHaveBeenCalledWith("/api/workspace", { method: "GET" });
+    expect(result?.isError).not.toBe(true);
+  });
+
   it("registers the MCP tools", () => {
     const { server, tools } = createServerMock();
     const client = { json: vi.fn() };

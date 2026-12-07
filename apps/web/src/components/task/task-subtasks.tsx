@@ -23,6 +23,7 @@ import useGetTaskRelations from "@/hooks/queries/task-relation/use-get-task-rela
 import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
 import { useGetActiveWorkspaceUsers } from "@/hooks/queries/workspace-users/use-get-active-workspace-users";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
+import { resolveTaskWorkflowErrorMessage } from "@/lib/task-workflow-error";
 import { toast } from "@/lib/toast";
 import queryClient from "@/query-client";
 import type Task from "@/types/task";
@@ -260,8 +261,15 @@ export default function TaskSubtasks({
 
       setNewTitle("");
       setIsAdding(false);
-    } catch {
-      toast.error(t("tasks:subtasks.createError"));
+    } catch (error) {
+      toast.error(
+        resolveTaskWorkflowErrorMessage(
+          error,
+          t("tasks:subtasks.createError"),
+          t,
+          { preferFallbackForUnknown: true },
+        ),
+      );
     }
   };
 

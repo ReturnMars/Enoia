@@ -1,10 +1,10 @@
 ---
-verified: 2026-12-06
+verified: 2026-12-07
 ---
 
 # Run 执行与交付接口
 
-浏览器接口的前缀为 `/api/orbyt/workspaces/:workspaceId`，使用 Better Auth 会话（Cookie 或 Bearer）。Run/绑定读取均检查工作空间成员资格与项目可见性；创建 Run 还需 `task:update` 与目标节点使用权；修改/测试绑定需管理者或 `project:update`；重试交付需管理者，或仍有 `task:update` 的 Run 发起人。REST 路由纳入 API 的 `AppType`；SSE 的数据结构按下文解析，节点上传不属于浏览器 RPC。
+浏览器接口的前缀为 `/api/orbyt/workspaces/:workspaceId`，使用 Better Auth 会话（Cookie 或 Bearer）。写入仅接受交互会话，不接受 API Key、MCP 或设备流会话（`403 HUMAN_SESSION_REQUIRED`）。Run/绑定读取均检查工作空间成员资格与项目可见性；创建 Run 还需 `task:update` 与目标节点使用权；修改/测试绑定需管理者或 `project:update`；重试交付需管理者，或仍有 `task:update` 的 Run 发起人。REST 路由纳入 API 的 `AppType`；SSE 的数据结构按下文解析，节点上传不属于浏览器 RPC。
 
 不存在的工作空间返回 `404 NOT_FOUND`。已归档工作空间拒绝成员访问前缀下的所有接口；已归档项目拒绝派发 Run、修改或测试绑定、重试交付和订阅 Run SSE。归档拦截在解密凭据及发起 GitHub 请求之前执行。
 
@@ -22,7 +22,7 @@ verified: 2026-12-06
 | `POST /runs/:runId/release` | `{reason,confirmedIsolated:true}` | `200 {run}`；仅按既有人工安全释放契约使用，提交后清理该 `(runId, fence)` 残留的暂存 bundle |
 
 - `Run`：`runId, workspaceId, projectId, taskId, nodeId, initiatedBy, role, status, fence, localExecId, leaseExpiresAt, releasedAt, releaseReason, releaseEvidence, lastAckedSeq, createdAt, updatedAt, snapshot, resultSummary, delivery`。状态为 `queued/offered/running/interrupted/reconcile_required/succeeded/failed/cancelled/timed_out`；时间使用 ISO 字符串，尚无值的数据库字段为 `null`。`releaseEvidence` 为 `null` 或 `source`（`not_started`、`human`、`daemon_event`、`daemon_resume`）及相应人工原因或 `processTreeExitedAt`。
-- `Snapshot`：`runId, taskId, projectId, role, repoId, baseCommit, timeoutSec, allowedPathsHint`，以及可选 `agent, fence, taskKey, baseBranch, skillVersion, skillDigest, permissionMode, deliveryEnabled`。`allowedPathsHint` 脱敏，不返回 `promptBundle` 或快照中的 `testCommand`；人工释放返回相同公开 Run 结构。新请求的 `baseCommit` 是完整 SHA；缺省先读本地绑定，再尝试凭据授权的远端分支。旧 `repoId/baseCommit/promptBundle/allowedPathsHint/timeoutSec` 调用仍兼容，显式按 `deny` 派发，不启用交付。
+- `Snapshot`：`runId, taskId, projectId, role, repoId, baseCommit, timeoutSec, allowedPathsHint`，以及可选 `agent, fence, taskKey, baseBranch, templateSource, templateVersion, templateRevisionId, skillVersion, skillDigest, permissionMode, deliveryEnabled`。`allowedPathsHint` 脱敏，不返回 `promptBundle` 或快照中的 `testCommand`；人工释放返回相同公开 Run 结构。新请求的 `baseCommit` 是完整 SHA；缺省先读本地绑定，再尝试凭据授权的远端分支。旧 `repoId/baseCommit/promptBundle/allowedPathsHint/timeoutSec` 调用仍兼容，显式按 `deny` 派发，不启用交付。
 - `Event`：`runId, seq, fence, kind, data, payloadHash, createdAt, truncated?`。`phase/log` 为结构化状态与脱敏文本（兼容旧文本字段）；`diff` 含 `baseCommit, headCommit?, branchName?, files[{path,status,additions,deletions}], totalFiles, totalAdditions, totalDeletions, patchSummary, patchTruncated?, filesTruncated?`；`test_result` 含 `command, exitCode`（进程被终止时为 `null`）、`passed, durationMs?, outputSummary, outputTruncated?`；`usage` 至少含 `available`，无计量时为 `{available:false,reason:"runtime_core_unreported"}`；`terminal` 包含 `outcome, processTreeExitedAt?` 及适用的产物摘要。
 - `resultSummary`：`null` 或 `outcome, processTreeExitedAt?, branchName?, headCommit?, hasCommits?, bundleSha256?, bundleBytes?, diffSummary?, testSummary?, usage?, errorCode?, errorMessage?, delivery`。任务执行结果和交付状态分开：Run 可以是 `succeeded` 而交付为 `failed`。
 - `Delivery`：`null` 或 `deliveryId, runId, fence, workspaceId, projectId, taskId, provider, repoOwner, repoName, baseBranch, headBranch, baseCommit, headCommit, status, pushedAt, prNumber, prUrl, externalLinkId, errorCode, errorMessage, createdAt, updatedAt`。`status` 为 `pending/pushed/pr_created/failed`，`pushedAt` 为已确认推送的 UTC 时间，PR 失败后仍保留；尚未赋值的推送时间、PR 和错误字段为 `null`。
@@ -48,7 +48,7 @@ verified: 2026-12-06
 
 ## 执行、交付与移列守卫
 
-Runtime 使用独立工作树、`orbyt/<taskKey>-<runShortId>` 分支（短 ID 包含 run 哈希与 fence），确认 Agent/Codeg 整组退出后才采集，成功的非审阅 Run 可补建标准提交。受控派单为审阅分配 `reads`，为其他角色分配 `allow`；`reviewer` 不得提交 `testCommand`，Runtime 即使收到也不执行。其他角色的测试命令在隔离环境中最多运行 120 秒且不超过 Run 配置的时长；退出码记录在事件里，不改写 Agent 的执行结论。配置可指定 `agentPath`、`controlPlaneHttpUrl`、`passEnvironment`；后者只透传语言、时区、终端和 CI 等安全辅助环境。Codeg 自己生成的 `CODEG_CLI`、`CODEG_CLI_CALLER` 是本地 CLI 路径与归因标识，不是宿主继承的凭据。工作树和净化环境不是隔离恶意代码的操作系统沙箱；节点与任务测试命令必须来自受信任的操作者。
+Runtime 使用独立工作树、`orbyt/<taskKey>-<runShortId>` 分支（短 ID 包含 run 哈希与 fence），确认 Agent/Codeg 整组退出后才采集。受控派单为 `reviewer`、`qa` 分配 `reads`，不补建候选提交或启用交付；`architect`、`developer` 使用 `allow`。`reviewer` 传入 `testCommand` 返回 `400 REVIEWER_TEST_COMMAND_FORBIDDEN`，Runtime 即使收到也不执行。其他角色的测试命令在隔离环境中最多运行 120 秒且不超过 Run 配置的时长；退出码记录在事件里，不改写 Agent 的执行结论。配置可指定 `agentPath`、`controlPlaneHttpUrl`、`passEnvironment`；后者只透传语言、时区、终端和 CI 等安全辅助环境。Codeg 自己生成的 `CODEG_CLI`、`CODEG_CLI_CALLER` 是本地 CLI 路径与归因标识，不是宿主继承的凭据。工作树和净化环境不是隔离恶意代码的操作系统沙箱；节点与任务测试命令必须来自受信任的操作者。
 
 允许交付且有有效新提交时，必须先上传再发终态。控制面只向绑定仓库推同一目标分支，不强推、不推基准或保护分支、不合并；同 SHA 幂等，异 SHA 拒绝。单进程内同一交付合并并发调用，短事务核对权限与绑定，Git/GitHub 请求均在事务外执行。推送成功立即持久化 `pushedAt`；此后即使 GitHub 创建 PR 失败且暂存 bundle 已丢失，重试也直接查找或创建 PR，不查 bundle、不再推送。推送前失败则仍须保留有效暂存；交付未完成时，仓库标识、URL 或基准分支漂移会拒绝重试。已创建 PR 的交付通过权限校验后原样返回，不受后续绑定变化影响。
 

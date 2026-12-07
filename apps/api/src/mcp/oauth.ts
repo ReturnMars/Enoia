@@ -3,6 +3,7 @@ import { createId } from "@paralleldrive/cuid2";
 import { and, eq, gt } from "drizzle-orm";
 import db from "../database";
 import { sessionTable, userTable } from "../database/schema";
+import { mcpSessionPrefix } from "../orbyt/workflow-actor";
 import { notBannedCondition } from "../utils/user-ban";
 import { consumeState, getState, putState } from "./oauth-store";
 
@@ -151,7 +152,7 @@ export async function exchangeCode(
     const sessionToken = randomUUID();
     const expiresIn = 30 * 24 * 60 * 60;
     await tx.insert(sessionTable).values({
-      id: createId(),
+      id: `${mcpSessionPrefix}${createId()}`,
       token: sessionToken,
       userId: stored.userId,
       expiresAt: new Date(Date.now() + expiresIn * 1000),

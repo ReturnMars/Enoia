@@ -1,6 +1,7 @@
 import { and, asc, eq, isNotNull, notInArray } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import { assertTasksHaveNoUnreleasedRuns } from "../../orbyt/guards";
+import { assertTasksHaveNoUnreleasedRuns, assertWorkflowTransition } from "../../orbyt/guards";
+import type { WorkflowActor } from "@orbyt/workflow-engine";
 import createActivities from "../../activity/controllers/create-activities";
 import db from "../../database";
 import {
@@ -17,7 +18,7 @@ import { assertProjectAccess } from "../../project-access/assert-project-access"
 import { filterUsersWithProjectAccess } from "../../project-access/filter-users-with-project-access";
 import { claimTaskNumber } from "./claim-task-numbers";
 import { nextTaskPosition } from "./next-task-position";
-import { assertTaskTransitionAllowedByOrbytBinding } from "./resolve-task-status-column";
+import { resolveTaskStatusColumn } from "./resolve-task-status-column";
 
 function isSameProjectMove(
   sourceProjectId: string,
@@ -71,11 +72,13 @@ async function moveTask({
   destinationProjectId,
   destinationStatus,
   currentUserId,
+  actor,
 }: {
   taskId: string;
   destinationProjectId: string;
   destinationStatus?: string;
   currentUserId: string;
+  actor: WorkflowActor;
 }) {
   const existingTask = await db.query.taskTable.findFirst({
     where: eq(taskTable.id, taskId),
@@ -150,6 +153,9 @@ async function moveTask({
     await tx.select({ id: taskTable.id }).from(taskTable)
       .where(eq(taskTable.id, taskId)).for("update");
     await assertTasksHaveNoUnreleasedRuns(tx, [taskId]);
+    if (await resolveTaskStatusColumn(tx, destinationProjectId, resolvedColumn.slug) !== resolvedColumn.id)
+      throw new HTTPException(409, { message: "Destination column changed; retry the move" });
+    await assertWorkflowTransition(tx, { taskId, projectId: destinationProjectId, fromColumnId: null, toColumnId: resolvedColumn.id, actor });
 
     const [updatedTask] = await tx
       .update(taskTable)
@@ -173,7 +179,6 @@ async function moveTask({
         message: "Task was moved concurrently, please try again",
       });
     }
-    await assertTaskTransitionAllowedByOrbytBinding(tx, taskId, destinationProjectId, resolvedColumn.id);
 
     let movedTask = updatedTask;
     const assigneeId = updatedTask.userId;

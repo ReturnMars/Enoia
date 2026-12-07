@@ -13,22 +13,21 @@ import { Hono } from "hono";
 import { compress } from "hono/compress";
 import { cors } from "hono/cors";
 import { HTTPException } from "hono/http-exception";
-import { auth } from "./auth";
-import { forwardAuthRequest } from "./utils/forward-auth-request";
+import { forwardAuthRequest, interactiveAuthRejection } from "./utils/forward-auth-request";
 import { organizationRoutes } from "./auth-openapi";
 import config from "./config";
 import { getDatabase } from "./database";
 import { apiErrorSchema } from "./errors/api-error-schema";
 import { httpExceptionResponse } from "./errors/http-exception-response";
 import { notFoundResponse } from "./errors/not-found-response";
-import { withJsonRateLimit } from "./errors/rate-limit-response";
 import { validationHook } from "./errors/validation-error";
 import { prepareDatabaseStartup } from "./database/prepare-database-startup";
 import { waitForDatabase } from "./database/wait-for-database";
 import { stopActiveImports } from "./import/runs/stop-active-imports";
 import { stopActiveRequestLeases } from "./database/with-request-lease";
 import { isPendingLabelDeletionError } from "./label/is-pending-label-deletion-error";
-import mcpRoutes, { mcpWellKnownRoutes } from "./mcp";
+import mcpRoutes, { mcpWellKnownRoutes, registerMcpDispatch } from "./mcp";
+import { dispatchMcpRequest } from "./orbyt/workflow-actor";
 import { migrateColumns } from "./migrations/column-migration";
 import { createRoute, z } from "./openapi";
 import {
@@ -340,6 +339,7 @@ export function createApp(orbytOptions?: Parameters<typeof createOrbytService>[0
           description: "Redirects the browser to the web app device screen",
         },
         200: { description: "Device authorization payload from Better Auth" },
+        403: { description: "An interactive user session is required" },
         429: apiKeyRateLimited.ref,
       },
     }),
@@ -350,6 +350,8 @@ export function createApp(orbytOptions?: Parameters<typeof createOrbytService>[0
       // Top-level browser tab / address bar (not `fetch()` / XHR from the SPA).
       // Optional `ui=1` forces redirect when Sec-Fetch-* headers are missing (e.g. some clients).
       if (forceUiRedirect || secFetchDest === "document") {
+        const denial = await interactiveAuthRejection(c);
+        if (denial) return denial;
         const clientUrl = (
           process.env.KANEO_CLIENT_URL || "http://localhost:5173"
         ).replace(/\/$/, "");
@@ -359,7 +361,7 @@ export function createApp(orbytOptions?: Parameters<typeof createOrbytService>[0
         }
         return c.redirect(deviceUrl.toString(), 302);
       }
-      return withJsonRateLimit(await auth.handler(c.req.raw));
+      return forwardAuthRequest(c);
     },
   );
 
@@ -369,6 +371,8 @@ export function createApp(orbytOptions?: Parameters<typeof createOrbytService>[0
     forwardAuthRequest,
   );
 
+  registerMcpDispatch(api, async (input, init) =>
+    dispatchMcpRequest(new Request(input, init), request => app.fetch(request)));
   api.route("/", mcpRoutes);
 
   api.use("*", authenticatedApiMiddleware);

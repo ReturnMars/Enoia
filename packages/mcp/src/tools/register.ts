@@ -85,11 +85,11 @@ export function registerTools(
     {
       ...readOnly,
       description:
-        "List workspaces (Better Auth organizations) the signed-in user can access.",
+        "List workspaces the signed-in user can access.",
       inputSchema: z.object({}),
     },
     async () =>
-      run(() => client.json("/api/auth/organization/list", { method: "GET" })),
+      run(() => client.json("/api/workspace", { method: "GET" })),
   );
 
   registerTool(

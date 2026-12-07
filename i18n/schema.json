@@ -13050,12 +13050,16 @@
 								},
 								"needFiveColumns": {
 									"type": "string"
+								},
+								"workflowLink": {
+									"type": "string"
 								}
 							},
 							"required": [
 								"title",
 								"description",
-								"needFiveColumns"
+								"needFiveColumns",
+								"workflowLink"
 							]
 						},
 						"columns": {
@@ -13094,6 +13098,24 @@
 								},
 								"selectPlaceholder": {
 									"type": "string"
+								},
+								"backlog": {
+									"type": "string"
+								},
+								"backlogHint": {
+									"type": "string"
+								},
+								"humanAcceptance": {
+									"type": "string"
+								},
+								"humanAcceptanceHint": {
+									"type": "string"
+								},
+								"optionalTag": {
+									"type": "string"
+								},
+								"unmappedOption": {
+									"type": "string"
 								}
 							},
 							"required": [
@@ -13107,7 +13129,13 @@
 								"doneHint",
 								"blocked",
 								"blockedHint",
-								"selectPlaceholder"
+								"selectPlaceholder",
+								"backlog",
+								"backlogHint",
+								"humanAcceptance",
+								"humanAcceptanceHint",
+								"optionalTag",
+								"unmappedOption"
 							]
 						},
 						"gitSection": {
@@ -13299,6 +13327,9 @@
 								},
 								"loadFailed": {
 									"type": "string"
+								},
+								"humanSessionRequired": {
+									"type": "string"
 								}
 							},
 							"required": [
@@ -13315,7 +13346,8 @@
 								"projectArchived",
 								"forbidden",
 								"loadTitle",
-								"loadFailed"
+								"loadFailed",
+								"humanSessionRequired"
 							]
 						},
 						"toasts": {
@@ -13351,6 +13383,877 @@
 						"columns",
 						"gitSection",
 						"actions",
+						"validation",
+						"errors",
+						"toasts"
+					]
+				},
+				"orbytWorkflow": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"navTitle": {
+							"type": "string"
+						},
+						"pageTitle": {
+							"type": "string"
+						},
+						"title": {
+							"type": "string"
+						},
+						"subtitle": {
+							"type": "string"
+						},
+						"subtitleWithProject": {
+							"type": "string"
+						},
+						"readOnlyNote": {
+							"type": "string"
+						},
+						"tabs": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"workflow": {
+									"type": "string"
+								},
+								"templates": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"workflow",
+								"templates"
+							]
+						},
+						"stages": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"backlog": {
+									"type": "string"
+								},
+								"ready": {
+									"type": "string"
+								},
+								"inProgress": {
+									"type": "string"
+								},
+								"inReview": {
+									"type": "string"
+								},
+								"humanAcceptance": {
+									"type": "string"
+								},
+								"done": {
+									"type": "string"
+								},
+								"blocked": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"backlog",
+								"ready",
+								"inProgress",
+								"inReview",
+								"humanAcceptance",
+								"done",
+								"blocked"
+							]
+						},
+						"mappingSummary": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"description": {
+									"type": "string"
+								},
+								"configureBinding": {
+									"type": "string"
+								},
+								"unboundTitle": {
+									"type": "string"
+								},
+								"unboundBody": {
+									"type": "string"
+								},
+								"goToRuntime": {
+									"type": "string"
+								},
+								"unmapped": {
+									"type": "string"
+								},
+								"partialMappingHint": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"title",
+								"description",
+								"configureBinding",
+								"unboundTitle",
+								"unboundBody",
+								"goToRuntime",
+								"unmapped",
+								"partialMappingHint"
+							]
+						},
+						"presets": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"sectionTitle": {
+									"type": "string"
+								},
+								"sectionDescription": {
+									"type": "string"
+								},
+								"readOnlyPreviewNotice": {
+									"type": "string"
+								},
+								"customizeCta": {
+									"type": "string"
+								},
+								"standard": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"title": {
+											"type": "string"
+										},
+										"badge": {
+											"type": "string"
+										},
+										"description": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"title",
+										"badge",
+										"description"
+									]
+								},
+								"fast": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"title": {
+											"type": "string"
+										},
+										"badge": {
+											"type": "string"
+										},
+										"description": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"title",
+										"badge",
+										"description"
+									]
+								},
+								"custom": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"title": {
+											"type": "string"
+										},
+										"badge": {
+											"type": "string"
+										},
+										"description": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"title",
+										"badge",
+										"description"
+									]
+								}
+							},
+							"required": [
+								"sectionTitle",
+								"sectionDescription",
+								"readOnlyPreviewNotice",
+								"customizeCta",
+								"standard",
+								"fast",
+								"custom"
+							]
+						},
+						"gates": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"sectionTitle": {
+									"type": "string"
+								},
+								"sectionDescription": {
+									"type": "string"
+								},
+								"dependencyLockLabel": {
+									"type": "string"
+								},
+								"dependencyLockHint": {
+									"type": "string"
+								},
+								"backlogToReadyTitle": {
+									"type": "string"
+								},
+								"backlogToReadyHint": {
+									"type": "string"
+								},
+								"humanAcceptanceToDoneTitle": {
+									"type": "string"
+								},
+								"humanAcceptanceToDoneHint": {
+									"type": "string"
+								},
+								"approverRolesLabel": {
+									"type": "string"
+								},
+								"roles": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"owner": {
+											"type": "string"
+										},
+										"admin": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"owner",
+										"admin"
+									]
+								},
+								"approverUsersLabel": {
+									"type": "string"
+								},
+								"selectedCount": {
+									"type": "string"
+								},
+								"removeApprover": {
+									"type": "string"
+								},
+								"filterMembersPlaceholder": {
+									"type": "string"
+								},
+								"noMatchingMembers": {
+									"type": "string"
+								},
+								"selectedCountWithLimit": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"sectionTitle",
+								"sectionDescription",
+								"dependencyLockLabel",
+								"dependencyLockHint",
+								"backlogToReadyTitle",
+								"backlogToReadyHint",
+								"humanAcceptanceToDoneTitle",
+								"humanAcceptanceToDoneHint",
+								"approverRolesLabel",
+								"roles",
+								"approverUsersLabel",
+								"selectedCount",
+								"removeApprover",
+								"filterMembersPlaceholder",
+								"noMatchingMembers",
+								"selectedCountWithLimit"
+							]
+						},
+						"reviewPolicy": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"sectionTitle": {
+									"type": "string"
+								},
+								"sectionDescription": {
+									"type": "string"
+								},
+								"step6NoticeTitle": {
+									"type": "string"
+								},
+								"step6NoticeBody": {
+									"type": "string"
+								},
+								"autoReviewLabel": {
+									"type": "string"
+								},
+								"autoReviewHint": {
+									"type": "string"
+								},
+								"autoQaLabel": {
+									"type": "string"
+								},
+								"autoQaHint": {
+									"type": "string"
+								},
+								"autoReworkLabel": {
+									"type": "string"
+								},
+								"autoReworkHint": {
+									"type": "string"
+								},
+								"maxRejectionsLabel": {
+									"type": "string"
+								},
+								"maxRejectionsHint": {
+									"type": "string"
+								},
+								"heterogeneousLabel": {
+									"type": "string"
+								},
+								"heterogeneousHint": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"sectionTitle",
+								"sectionDescription",
+								"step6NoticeTitle",
+								"step6NoticeBody",
+								"autoReviewLabel",
+								"autoReviewHint",
+								"autoQaLabel",
+								"autoQaHint",
+								"autoReworkLabel",
+								"autoReworkHint",
+								"maxRejectionsLabel",
+								"maxRejectionsHint",
+								"heterogeneousLabel",
+								"heterogeneousHint"
+							]
+						},
+						"meta": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"savedVersion": {
+									"type": "string"
+								},
+								"notConfigured": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"savedVersion",
+								"notConfigured"
+							]
+						},
+						"conflict": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"title"
+							]
+						},
+						"actions": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"save": {
+									"type": "string"
+								},
+								"reloadLatest": {
+									"type": "string"
+								},
+								"retry": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"save",
+								"reloadLatest",
+								"retry"
+							]
+						},
+						"validation": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"gateApproverRequired": {
+									"type": "string"
+								},
+								"maxRejectionsRange": {
+									"type": "string"
+								},
+								"gateApproversMax": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"gateApproverRequired",
+								"maxRejectionsRange",
+								"gateApproversMax"
+							]
+						},
+						"errors": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"loadTitle": {
+									"type": "string"
+								},
+								"loadFailed": {
+									"type": "string"
+								},
+								"versionConflict": {
+									"type": "string"
+								},
+								"approverNotMember": {
+									"type": "string"
+								},
+								"projectArchived": {
+									"type": "string"
+								},
+								"workspaceArchived": {
+									"type": "string"
+								},
+								"notFound": {
+									"type": "string"
+								},
+								"forbidden": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"loadTitle",
+								"loadFailed",
+								"versionConflict",
+								"approverNotMember",
+								"projectArchived",
+								"workspaceArchived",
+								"notFound",
+								"forbidden"
+							]
+						},
+						"toasts": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"saved": {
+									"type": "string"
+								},
+								"saveFailed": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"saved",
+								"saveFailed"
+							]
+						}
+					},
+					"required": [
+						"navTitle",
+						"pageTitle",
+						"title",
+						"subtitle",
+						"subtitleWithProject",
+						"readOnlyNote",
+						"tabs",
+						"stages",
+						"mappingSummary",
+						"presets",
+						"gates",
+						"reviewPolicy",
+						"meta",
+						"conflict",
+						"actions",
+						"validation",
+						"errors",
+						"toasts"
+					]
+				},
+				"roleTemplates": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"workspace": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"navTitle": {
+									"type": "string"
+								},
+								"pageTitle": {
+									"type": "string"
+								},
+								"title": {
+									"type": "string"
+								},
+								"subtitle": {
+									"type": "string"
+								},
+								"subtitleWithWorkspace": {
+									"type": "string"
+								},
+								"readOnlyNote": {
+									"type": "string"
+								},
+								"loadWorkspaceErrorTitle": {
+									"type": "string"
+								},
+								"roleCheckError": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"navTitle",
+								"pageTitle",
+								"title",
+								"subtitle",
+								"subtitleWithWorkspace",
+								"readOnlyNote",
+								"loadWorkspaceErrorTitle",
+								"roleCheckError"
+							]
+						},
+						"roles": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"architect": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"name": {
+											"type": "string"
+										},
+										"description": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"name",
+										"description"
+									]
+								},
+								"developer": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"name": {
+											"type": "string"
+										},
+										"description": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"name",
+										"description"
+									]
+								},
+								"reviewer": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"name": {
+											"type": "string"
+										},
+										"description": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"name",
+										"description"
+									]
+								},
+								"qa": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"name": {
+											"type": "string"
+										},
+										"description": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"name",
+										"description"
+									]
+								}
+							},
+							"required": [
+								"architect",
+								"developer",
+								"reviewer",
+								"qa"
+							]
+						},
+						"sources": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"builtin": {
+									"type": "string"
+								},
+								"workspace": {
+									"type": "string"
+								},
+								"project": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"builtin",
+								"workspace",
+								"project"
+							]
+						},
+						"meta": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"effectiveSource": {
+									"type": "string"
+								},
+								"baselineVersion": {
+									"type": "string"
+								},
+								"overriddenAtScope": {
+									"type": "string"
+								},
+								"inheritingFrom": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"effectiveSource",
+								"baselineVersion",
+								"overriddenAtScope",
+								"inheritingFrom"
+							]
+						},
+						"constraints": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"notice": {
+									"type": "string"
+								},
+								"readOnlyYes": {
+									"type": "string"
+								},
+								"readOnlyNo": {
+									"type": "string"
+								},
+								"testAllowed": {
+									"type": "string"
+								},
+								"testForbidden": {
+									"type": "string"
+								},
+								"deliveryAllowed": {
+									"type": "string"
+								},
+								"deliveryForbidden": {
+									"type": "string"
+								},
+								"mergeForbidden": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"title",
+								"notice",
+								"readOnlyYes",
+								"readOnlyNo",
+								"testAllowed",
+								"testForbidden",
+								"deliveryAllowed",
+								"deliveryForbidden",
+								"mergeForbidden"
+							]
+						},
+						"editor": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"contentLabel": {
+									"type": "string"
+								},
+								"projectHint": {
+									"type": "string"
+								},
+								"workspaceHint": {
+									"type": "string"
+								},
+								"changeNoteLabel": {
+									"type": "string"
+								},
+								"changeNotePlaceholder": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"contentLabel",
+								"projectHint",
+								"workspaceHint",
+								"changeNoteLabel",
+								"changeNotePlaceholder"
+							]
+						},
+						"actions": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"saveOverride": {
+									"type": "string"
+								},
+								"resetToInherit": {
+									"type": "string"
+								},
+								"retry": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"saveOverride",
+								"resetToInherit",
+								"retry"
+							]
+						},
+						"history": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"description": {
+									"type": "string"
+								},
+								"empty": {
+									"type": "string"
+								},
+								"active": {
+									"type": "string"
+								},
+								"modeOverride": {
+									"type": "string"
+								},
+								"modeInherit": {
+									"type": "string"
+								},
+								"rollbackTo": {
+									"type": "string"
+								},
+								"rollbackNote": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"title",
+								"description",
+								"empty",
+								"active",
+								"modeOverride",
+								"modeInherit",
+								"rollbackTo",
+								"rollbackNote"
+							]
+						},
+						"validation": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"contentRequired": {
+									"type": "string"
+								},
+								"contentTooLong": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"contentRequired",
+								"contentTooLong"
+							]
+						},
+						"errors": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"loadTitle": {
+									"type": "string"
+								},
+								"loadFailed": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"loadTitle",
+								"loadFailed"
+							]
+						},
+						"toasts": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"savedOverride": {
+									"type": "string"
+								},
+								"saveFailed": {
+									"type": "string"
+								},
+								"resetInherit": {
+									"type": "string"
+								},
+								"resetFailed": {
+									"type": "string"
+								},
+								"rolledBack": {
+									"type": "string"
+								},
+								"rollbackFailed": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"savedOverride",
+								"saveFailed",
+								"resetInherit",
+								"resetFailed",
+								"rolledBack",
+								"rollbackFailed"
+							]
+						}
+					},
+					"required": [
+						"workspace",
+						"roles",
+						"sources",
+						"meta",
+						"constraints",
+						"editor",
+						"actions",
+						"history",
 						"validation",
 						"errors",
 						"toasts"
@@ -13418,7 +14321,9 @@
 				"adminSettings",
 				"adminWebhooks",
 				"aiModels",
-				"projectRuntime"
+				"projectRuntime",
+				"orbytWorkflow",
+				"roleTemplates"
 			]
 		},
 		"navigation": {
@@ -18237,12 +19142,16 @@
 								},
 								"fence": {
 									"type": "string"
+								},
+								"template": {
+									"type": "string"
 								}
 							},
 							"required": [
 								"agent",
 								"createdAt",
-								"fence"
+								"fence",
+								"template"
 							]
 						},
 						"usage": {
@@ -18829,6 +19738,59 @@
 						"errors",
 						"toasts"
 					]
+				},
+				"workflowErrors": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"gates": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"backlogToReady": {
+									"type": "string"
+								},
+								"humanAcceptanceToDone": {
+									"type": "string"
+								},
+								"generic": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"backlogToReady",
+								"humanAcceptanceToDone",
+								"generic"
+							]
+						},
+						"approvalRequired": {
+							"type": "string"
+						},
+						"dependencyBlocked": {
+							"type": "string"
+						},
+						"dependencyBlockedWithCount": {
+							"type": "string"
+						},
+						"projectArchived": {
+							"type": "string"
+						},
+						"workspaceArchived": {
+							"type": "string"
+						},
+						"humanSessionRequired": {
+							"type": "string"
+						}
+					},
+					"required": [
+						"gates",
+						"approvalRequired",
+						"dependencyBlocked",
+						"dependencyBlockedWithCount",
+						"projectArchived",
+						"workspaceArchived",
+						"humanSessionRequired"
+					]
 				}
 			},
 			"required": [
@@ -18881,7 +19843,8 @@
 				"datePicker",
 				"dateFilter",
 				"timeTracking",
-				"execution"
+				"execution",
+				"workflowErrors"
 			]
 		},
 		"invitations": {
@@ -20487,6 +21450,15 @@
 								},
 								"noDiffSummary": {
 									"type": "string"
+								},
+								"projectWorkflowTitle": {
+									"type": "string"
+								},
+								"workflowUnconfigured": {
+									"type": "string"
+								},
+								"workflowNotSavedHint": {
+									"type": "string"
 								}
 							},
 							"required": [
@@ -20502,7 +21474,10 @@
 								"noTasks",
 								"listProjectsTitle",
 								"noProjects",
-								"noDiffSummary"
+								"noDiffSummary",
+								"projectWorkflowTitle",
+								"workflowUnconfigured",
+								"workflowNotSavedHint"
 							]
 						},
 						"personalError": {
@@ -20541,12 +21516,16 @@
 										},
 										"dispatchRun": {
 											"type": "string"
+										},
+										"updateWorkflow": {
+											"type": "string"
 										}
 									},
 									"required": [
 										"createTasks",
 										"transitionTask",
-										"dispatchRun"
+										"dispatchRun",
+										"updateWorkflow"
 									]
 								},
 								"status": {
@@ -20735,6 +21714,12 @@
 										},
 										"queuedBadge": {
 											"type": "string"
+										},
+										"workflowVersion": {
+											"type": "string"
+										},
+										"openWorkflowSettings": {
+											"type": "string"
 										}
 									},
 									"required": [
@@ -20742,7 +21727,9 @@
 										"relationsLinked",
 										"openTask",
 										"openRuntimes",
-										"queuedBadge"
+										"queuedBadge",
+										"workflowVersion",
+										"openWorkflowSettings"
 									]
 								},
 								"confirmFailed": {
@@ -20750,6 +21737,122 @@
 								},
 								"cancelFailed": {
 									"type": "string"
+								},
+								"workflow": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"rulesHeading": {
+											"type": "string"
+										},
+										"initialVersion": {
+											"type": "string"
+										},
+										"dependencyLockOn": {
+											"type": "string"
+										},
+										"dependencyLockOff": {
+											"type": "string"
+										},
+										"autoReviewOn": {
+											"type": "string"
+										},
+										"autoReviewOff": {
+											"type": "string"
+										},
+										"autoQaOn": {
+											"type": "string"
+										},
+										"autoQaOff": {
+											"type": "string"
+										},
+										"autoReworkOn": {
+											"type": "string"
+										},
+										"autoReworkOff": {
+											"type": "string"
+										},
+										"maxRejections": {
+											"type": "string"
+										},
+										"heterogeneousStrict": {
+											"type": "string"
+										},
+										"heterogeneousOptional": {
+											"type": "string"
+										},
+										"approvalGatesLabel": {
+											"type": "string"
+										},
+										"noApprovalGates": {
+											"type": "string"
+										},
+										"explicitApproversCount": {
+											"type": "string"
+										},
+										"templatesHeading": {
+											"type": "string"
+										},
+										"modeOverride": {
+											"type": "string"
+										},
+										"modeInherit": {
+											"type": "string"
+										},
+										"changeNote": {
+											"type": "string"
+										},
+										"expandTemplate": {
+											"type": "string"
+										},
+										"collapseTemplate": {
+											"type": "string"
+										},
+										"gateEnabled": {
+											"type": "string"
+										},
+										"gateDisabled": {
+											"type": "string"
+										},
+										"gateDisabledWarning": {
+											"type": "string"
+										},
+										"rulesUnchanged": {
+											"type": "string"
+										},
+										"unchangedBadge": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"rulesHeading",
+										"initialVersion",
+										"dependencyLockOn",
+										"dependencyLockOff",
+										"autoReviewOn",
+										"autoReviewOff",
+										"autoQaOn",
+										"autoQaOff",
+										"autoReworkOn",
+										"autoReworkOff",
+										"maxRejections",
+										"heterogeneousStrict",
+										"heterogeneousOptional",
+										"approvalGatesLabel",
+										"noApprovalGates",
+										"explicitApproversCount",
+										"templatesHeading",
+										"modeOverride",
+										"modeInherit",
+										"changeNote",
+										"expandTemplate",
+										"collapseTemplate",
+										"gateEnabled",
+										"gateDisabled",
+										"gateDisabledWarning",
+										"rulesUnchanged",
+										"unchangedBadge"
+									]
 								}
 							},
 							"required": [
@@ -20760,7 +21863,8 @@
 								"actions",
 								"receipt",
 								"confirmFailed",
-								"cancelFailed"
+								"cancelFailed",
+								"workflow"
 							]
 						},
 						"deleteDialog": {
@@ -20900,6 +22004,18 @@
 								},
 								"generic": {
 									"type": "string"
+								},
+								"humanSessionRequired": {
+									"type": "string"
+								},
+								"projectArchived": {
+									"type": "string"
+								},
+								"workflowVersionConflict": {
+									"type": "string"
+								},
+								"workflowApproverNotMember": {
+									"type": "string"
 								}
 							},
 							"required": [
@@ -20932,7 +22048,11 @@
 								"offerTimeout",
 								"invalidState",
 								"badRequest",
-								"generic"
+								"generic",
+								"humanSessionRequired",
+								"projectArchived",
+								"workflowVersionConflict",
+								"workflowApproverNotMember"
 							]
 						}
 					},

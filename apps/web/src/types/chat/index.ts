@@ -1,3 +1,13 @@
+import type {
+  ApprovalGateTransition,
+  ApproverRole,
+  UpdateProjectWorkflowRequest,
+  UpdateRoleTemplateRequest,
+  WorkflowColumnsMap,
+  WorkflowConfig,
+  WorkflowTemplateKey,
+} from "@/types/runtime";
+
 export type IsoDate = string;
 
 export type ModelSource = "team" | "personal";
@@ -141,6 +151,24 @@ export type ToolResult =
         status: string;
         diffSummary: string | null;
       };
+    }
+  | {
+      name: "get_project_workflow";
+      data: {
+        projectId: string;
+        columns: WorkflowColumnsMap | null;
+        templateKey: WorkflowTemplateKey | null;
+        version: number | null;
+        config:
+          | (Omit<WorkflowConfig, "approvalGates"> & {
+              approvalGates: {
+                transition: ApprovalGateTransition;
+                approverRoles: ApproverRole[];
+                approverUserCount: number;
+              }[];
+            })
+          | null;
+      };
     };
 
 export type ToolResultEvent = {
@@ -169,7 +197,11 @@ export type ProposedTask = {
   relationType?: "blocks" | "subtask";
 };
 
-export type ProposalDispatchRole = "architect" | "developer" | "reviewer" | "qa";
+export type ProposalDispatchRole =
+  | "architect"
+  | "developer"
+  | "reviewer"
+  | "qa";
 
 export type ProposalAction =
   | {
@@ -196,6 +228,16 @@ export type ProposalAction =
         timeoutSec?: number;
         role: ProposalDispatchRole;
       };
+    }
+  | {
+      name: "propose_update_workflow";
+      args: {
+        projectId: string;
+        workflow?: UpdateProjectWorkflowRequest;
+        roleTemplates?: Partial<
+          Record<ProposalDispatchRole, UpdateRoleTemplateRequest>
+        >;
+      };
     };
 
 export type ProposalReceipt =
@@ -213,6 +255,16 @@ export type ProposalReceipt =
       taskId: string;
       nodeId: string;
       status: "queued";
+    }
+  | {
+      type: "update_workflow";
+      projectId: string;
+      workflowVersion: number | null;
+      roleTemplateRevisions: {
+        role: ProposalDispatchRole;
+        revisionId: string;
+        version: number;
+      }[];
     };
 
 export type Proposal = {

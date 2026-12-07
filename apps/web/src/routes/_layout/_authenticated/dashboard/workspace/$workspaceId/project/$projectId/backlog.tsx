@@ -26,6 +26,7 @@ import { useGetTasks } from "@/hooks/queries/task/use-get-tasks";
 import { useBoardSort } from "@/hooks/use-board-sort";
 import { sortTasks } from "@/lib/sort-tasks";
 import { countBacklogTasks } from "@/lib/task-filters/count-tasks";
+import { resolveTaskWorkflowErrorMessage } from "@/lib/task-workflow-error";
 import { toast } from "@/lib/toast";
 import type { TaskLayout } from "@/store/user-preferences";
 import type { ProjectWithTasks } from "@/types/project";
@@ -120,8 +121,15 @@ function RouteComponent() {
         }),
         { icon: SquareKanbanIcon },
       );
-    } catch {
-      toast.error(t("tasks:bulk.moveToBoardError"));
+    } catch (error) {
+      toast.error(
+        resolveTaskWorkflowErrorMessage(
+          error,
+          t("tasks:bulk.moveToBoardError"),
+          t,
+          { preferFallbackForUnknown: true },
+        ),
+      );
     }
   };
 

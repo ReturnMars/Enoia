@@ -15,12 +15,18 @@ if (observeEnv) {
 }
 
 createServer((request, response) => {
-  request.resume();
+  let body = "";
+  if (observeEnv && request.url === "/api/cli_run_start") {
+    request.setEncoding("utf8");
+    request.on("data", chunk => { body += chunk; });
+  } else request.resume();
   request.once("end", () => {
     let data = {};
     if (request.url === "/api/cli_run_reserve") data = { runId: "fixture-run" };
     if (request.url === "/api/cli_run_start") {
-      if (!observeEnv) {
+      if (observeEnv) {
+        writeFileSync(join(process.env.CODEG_DATA_DIR, "permissions.json"), JSON.stringify(JSON.parse(body).permissions));
+      } else {
         const agent = spawn(process.execPath, [fixture, marker], { env: { PATH: process.env.PATH }, stdio: ["pipe", "ignore", "ignore"] });
         agent.stdin.end(`${JSON.stringify({ method: "session/prompt" })}\n`);
       }

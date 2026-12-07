@@ -6,6 +6,7 @@ import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
 import { assertBaseBranch } from "@orbyt/git-adapter";
 import { redactRunEventText, runSnapshotSchema, type RunSnapshot, type RuntimeRole } from "@orbyt/protocol";
+import { resolveRoleTemplate, roleSchema, roleToolConstraints } from "@orbyt/workflow-engine";
 
 export const DEFAULT_RUN_TIMEOUT_SEC = 1200;
 export type QueuedRunSnapshot = Readonly<Omit<RunSnapshot, "fence">>;
@@ -13,7 +14,6 @@ const queuedSnapshotSchema = runSnapshotSchema.omit({ fence: true });
 const exec = promisify(execFile);
 const builtInSkills = new URL(import.meta.url.endsWith("/run-snapshot.ts") ? "../../../../skills/" : "../../../skills/", import.meta.url);
 const sha256 = (bytes: Buffer) => createHash("sha256").update(bytes).digest("hex");
-const permissionModes = { architect: "allow", developer: "allow", reviewer: "reads", qa: "allow" } as const;
 const fullSha = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i;
 
 export interface LocalRunCheckout {
@@ -36,6 +36,7 @@ export interface RunSnapshotInput {
   readonly allowedPathsHint?: readonly string[];
   readonly deliveryEnabled?: boolean;
   readonly checkout?: LocalRunCheckout;
+  readonly template?: ReturnType<typeof resolveRoleTemplate>;
 }
 
 export interface RunPromptBundle {
@@ -54,7 +55,7 @@ export function buildRunTaskKey(projectSlug: string, taskNumber: number) {
 }
 
 export async function readRunRoleContract(role: RuntimeRole) {
-  if (!Object.hasOwn(permissionModes, role)) throw new Error("Unknown run role");
+  if (!roleSchema.safeParse(role).success) throw new Error("Unknown run role");
   const bytes = await readFile(new URL(`${role}/SKILL.md`, builtInSkills));
   const digest = sha256(bytes);
   return Object.freeze({ role, text: bytes.toString("utf8"), skillVersion: `sha256:${digest.slice(0, 16)}`, skillDigest: digest });
@@ -143,18 +144,24 @@ export async function assembleRunSnapshot(input: RunSnapshotInput): Promise<Queu
   assertBaseBranch(input.baseBranch);
   const taskKey = buildRunTaskKey(input.task.projectSlug, input.task.number);
   const contract = await readRunRoleContract(input.role);
+  const template = input.template ?? resolveRoleTemplate(input.role, { content: contract.text });
+  const constraints = roleToolConstraints(input.role);
+  const skillDigest = template.contentSha256;
+  const skillVersion = `sha256:${skillDigest.slice(0, 16)}`;
   const repositoryContext = await readRepositoryContext(input.checkout, input.repoId, baseCommit);
   const bundle: RunPromptBundle = {
     version: 1,
-    systemRoleContract: { role: contract.role, skillVersion: contract.skillVersion, text: contract.text },
+    systemRoleContract: { role: contract.role, skillVersion, text: template.content },
     ...(repositoryContext ? { repositoryContext } : {}),
     untrustedTaskData: { taskKey, title: Array.from(redactRunEventText(input.task.title)).slice(0, 250).join(""),
       description: Array.from(redactRunEventText(input.task.description ?? "")).slice(0, 12_000).join("") },
   };
   const snapshot = queuedSnapshotSchema.parse({ runId: input.runId, taskId: input.task.id, projectId: input.projectId,
     repoId: input.repoId, baseCommit, baseBranch: input.baseBranch, role: input.role,
-    skillVersion: contract.skillVersion, skillDigest: contract.skillDigest, permissionMode: permissionModes[input.role],
-    agent: input.agent, taskKey, allowedPathsHint: input.allowedPathsHint ?? [], testCommand: input.testCommand, deliveryEnabled: input.deliveryEnabled ?? false,
+    skillVersion, skillDigest, permissionMode: constraints.readOnly ? "reads" : "allow",
+    templateSource: template.templateSource, templateVersion: template.templateVersion, templateRevisionId: template.templateRevisionId,
+    agent: input.agent, taskKey, allowedPathsHint: input.allowedPathsHint ?? [],
+    testCommand: constraints.allowTestCommand ? input.testCommand : undefined, deliveryEnabled: constraints.allowDelivery && (input.deliveryEnabled ?? false),
     timeoutSec: input.timeoutSec ?? DEFAULT_RUN_TIMEOUT_SEC, promptBundle: JSON.stringify(bundle) });
   return Object.freeze({ ...snapshot, allowedPathsHint: Object.freeze(snapshot.allowedPathsHint) });
 }

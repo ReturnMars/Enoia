@@ -10,6 +10,7 @@ import {
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { SchedulerError } from "@orbyt/runtime-scheduler";
 import { z } from "zod";
+import { roleSchema, workflowProposalSchema } from "@orbyt/workflow-engine";
 import db from "../database";
 import {
   chatProposalsTable as proposals,
@@ -51,6 +52,7 @@ import { resolveDispatchBase } from "./run-dispatch";
 import { GitAdapterError } from "@orbyt/git-adapter";
 import type { OrbytTransaction } from "./guards";
 import type { OrbytService } from "./service";
+import { authorizeWorkflowScope, projectWorkflowFingerprint, saveProjectWorkflow, saveRoleTemplate } from "./workflow-settings";
 
 export const chatId = z
   .string()
@@ -85,6 +87,7 @@ const description = z
   .max(12_000)
   .refine((value) => !value.includes("\u0000"));
 const proposalInputs = z.discriminatedUnion("name", [
+  z.strictObject({ name: z.literal("propose_update_workflow"), args: workflowProposalSchema }),
   z.strictObject({
     name: z.literal("propose_create_tasks"),
     args: z.strictObject({
@@ -244,6 +247,11 @@ async function buildTarget(
   action: ProposalAction,
   lock: boolean,
 ) {
+  if (action.name === "propose_update_workflow") {
+    const { projectId } = action.args;
+    if (scope.kind !== "global" && scope.projectId !== projectId) throw forbidden();
+    return { projectId, task: null, fingerprint: await projectWorkflowFingerprint(database, { workspaceId: actor.workspaceId, projectId }) };
+  }
   const task =
     action.name === "propose_create_tasks"
       ? null
@@ -323,7 +331,9 @@ async function assertProposalPermission(
   action: ProposalAction,
   tx: OrbytTransaction,
 ) {
-  if (action.name === "propose_create_tasks") {
+  if (action.name === "propose_update_workflow") {
+    await authorizeWorkflowScope(actor, action.args.projectId, tx, tx);
+  } else if (action.name === "propose_create_tasks") {
     await assertChatTaskPermission(actor, "create", tx);
     if (
       scope.kind === "task" ||
@@ -353,6 +363,19 @@ function validAction(action: ProposalAction) {
       throw badRequest();
   }
   return result.data;
+}
+
+async function applyWorkflowProposal(tx: OrbytTransaction, actor: ChatActor, args: z.output<typeof workflowProposalSchema>) {
+  const workflow = args.workflow && await saveProjectWorkflow(tx, actor, args.projectId, args.workflow);
+  const revisions = [];
+  for (const role of roleSchema.options) {
+    const input = args.roleTemplates?.[role];
+    if (!input) continue;
+    const { revisionId, version } = await saveRoleTemplate(tx, actor, args.projectId, role, input);
+    revisions.push({ role, revisionId, version });
+  }
+  return { receipt: { type: "update_workflow" as const, projectId: args.projectId, workflowVersion: workflow?.version ?? null,
+    roleTemplateRevisions: revisions }, afterCommit: undefined };
 }
 
 export const chatProposalCreator: ProposalCreator = {
@@ -522,6 +545,7 @@ export async function confirmProposal(
     const { action, scope, projectId } = payloadOf(row);
     const status =
       action.name === "propose_dispatch_run" ? (202 as const) : (200 as const);
+    if (action.name === "propose_update_workflow") await assertProposalPermission(actor, scope, action, tx);
     if (row.status !== "pending" || row.expiresAt.getTime() <= Date.now()) {
       await assertChatProject(actor, projectId, tx);
     }
@@ -539,7 +563,7 @@ export async function confirmProposal(
         body: { proposal: proposalSummary(row), receipt: row.receipt },
         status,
       };
-    await assertProposalPermission(actor, scope, action, tx);
+    if (action.name !== "propose_update_workflow") await assertProposalPermission(actor, scope, action, tx);
     if (action.name === "propose_create_tasks")
       await lockTaskRelationGraph(tx, actor.workspaceId);
     const node =
@@ -606,7 +630,9 @@ export async function confirmProposal(
           )
         : action.name === "propose_transition_task"
           ? await transitionProposedTask(tx, actor, target.task!, action.args)
-          : await queueRunTx(
+          : action.name === "propose_update_workflow"
+            ? await applyWorkflowProposal(tx, actor, action.args)
+            : await queueRunTx(
               service,
               tx,
               actor,

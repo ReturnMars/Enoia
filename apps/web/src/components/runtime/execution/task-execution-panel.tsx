@@ -6,6 +6,7 @@ import {
   ChevronRightIcon,
   CpuIcon,
   FileCode2Icon,
+  FileTextIcon,
   GitBranchIcon,
   GitCommitHorizontalIcon,
   GitPullRequestIcon,
@@ -22,6 +23,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { SectionHeader } from "@/components/task/sections/section-header";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Collapsible,
@@ -776,6 +778,69 @@ export function TaskExecutionPanel({
                       <span className="font-mono text-[11px] text-foreground">
                         {shortSha(headCommit)}
                       </span>
+                    </div>
+                  ) : null}
+
+                  {activeRun.snapshot.templateSource ||
+                  typeof activeRun.snapshot.templateVersion === "number" ||
+                  activeRun.snapshot.skillVersion ? (
+                    <div
+                      data-testid="run-template-provenance"
+                      className="flex min-w-0 flex-wrap items-center gap-1.5 text-muted-foreground @lg/exec:col-span-2"
+                    >
+                      <FileTextIcon
+                        aria-hidden="true"
+                        className="size-3.5 shrink-0"
+                      />
+                      <span className="shrink-0">
+                        {t("tasks:execution.meta.template", {
+                          defaultValue: "Template:",
+                        })}
+                      </span>
+                      {activeRun.snapshot.templateSource ? (
+                        <Badge
+                          variant={
+                            activeRun.snapshot.templateSource === "project"
+                              ? "success"
+                              : activeRun.snapshot.templateSource ===
+                                  "workspace"
+                                ? "info"
+                                : "secondary"
+                          }
+                          size="sm"
+                          data-testid="run-template-source-badge"
+                        >
+                          {t(
+                            `settings:roleTemplates.sources.${activeRun.snapshot.templateSource}`,
+                            {
+                              defaultValue:
+                                activeRun.snapshot.templateSource === "project"
+                                  ? "Project"
+                                  : activeRun.snapshot.templateSource ===
+                                      "workspace"
+                                    ? "Workspace"
+                                    : "Built-in",
+                            },
+                          )}
+                        </Badge>
+                      ) : null}
+                      {typeof activeRun.snapshot.templateVersion ===
+                      "number" ? (
+                        <span
+                          data-testid="run-template-version"
+                          className="font-mono text-[11px] text-foreground tabular-nums"
+                        >
+                          v{activeRun.snapshot.templateVersion}
+                        </span>
+                      ) : null}
+                      {activeRun.snapshot.skillVersion ? (
+                        <code
+                          data-testid="run-skill-version"
+                          className="truncate rounded bg-muted px-1.5 py-0.5 font-mono text-[10px] text-foreground/85"
+                        >
+                          {activeRun.snapshot.skillVersion}
+                        </code>
+                      ) : null}
                     </div>
                   ) : null}
                 </div>

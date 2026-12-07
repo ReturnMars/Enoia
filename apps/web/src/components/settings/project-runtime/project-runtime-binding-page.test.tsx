@@ -7,6 +7,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import type { ReactNode } from "react";
 import {
   afterEach,
   beforeEach,
@@ -61,10 +62,52 @@ const mocks = vi.hoisted(() => ({
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
   canUpdateProjects: true,
+  columns: [
+    { id: "col-ready", name: "Ready", slug: "ready", isFinal: false },
+    {
+      id: "col-progress",
+      name: "In Progress",
+      slug: "in-progress",
+      isFinal: false,
+    },
+    {
+      id: "col-review",
+      name: "In Review",
+      slug: "in-review",
+      isFinal: false,
+    },
+    { id: "col-done", name: "Done", slug: "done", isFinal: true },
+    { id: "col-blocked", name: "Blocked", slug: "blocked", isFinal: false },
+  ] as Array<{ id: string; name: string; slug: string; isFinal: boolean }>,
 }));
 
 vi.mock("@tanstack/react-router", () => ({
   useParams: () => ({ projectId: "proj-1" }),
+  Link: ({
+    to,
+    params,
+    children,
+    className,
+    ...rest
+  }: {
+    to: string;
+    params?: Record<string, string>;
+    children?: ReactNode;
+    className?: string;
+    [key: string]: unknown;
+  }) => {
+    let href = to;
+    if (params) {
+      for (const [k, v] of Object.entries(params)) {
+        href = href.replace(`$${k}`, encodeURIComponent(v));
+      }
+    }
+    return (
+      <a href={href} className={className} {...rest}>
+        {children}
+      </a>
+    );
+  },
 }));
 
 vi.mock("@/lib/i18n", () => ({
@@ -103,23 +146,7 @@ vi.mock("@/hooks/queries/project/use-get-project", () => ({
 
 vi.mock("@/hooks/queries/column/use-get-columns", () => ({
   useGetColumns: () => ({
-    data: [
-      { id: "col-ready", name: "Ready", slug: "ready", isFinal: false },
-      {
-        id: "col-progress",
-        name: "In Progress",
-        slug: "in-progress",
-        isFinal: false,
-      },
-      {
-        id: "col-review",
-        name: "In Review",
-        slug: "in-review",
-        isFinal: false,
-      },
-      { id: "col-done", name: "Done", slug: "done", isFinal: true },
-      { id: "col-blocked", name: "Blocked", slug: "blocked", isFinal: false },
-    ],
+    data: mocks.columns,
     isLoading: false,
   }),
 }));
@@ -193,6 +220,23 @@ function renderPage(projectId = "proj-1", providedQueryClient?: QueryClient) {
 
 beforeEach(() => {
   mocks.canUpdateProjects = true;
+  mocks.columns = [
+    { id: "col-ready", name: "Ready", slug: "ready", isFinal: false },
+    {
+      id: "col-progress",
+      name: "In Progress",
+      slug: "in-progress",
+      isFinal: false,
+    },
+    {
+      id: "col-review",
+      name: "In Review",
+      slug: "in-review",
+      isFinal: false,
+    },
+    { id: "col-done", name: "Done", slug: "done", isFinal: true },
+    { id: "col-blocked", name: "Blocked", slug: "blocked", isFinal: false },
+  ];
   mocks.getProjectBinding.mockResolvedValue({ binding: EXISTING_BINDING });
   mocks.updateProjectBinding.mockResolvedValue({ binding: EXISTING_BINDING });
   mocks.testProjectBindingGit.mockResolvedValue({
@@ -219,12 +263,24 @@ describe("ProjectRuntimeBindingPage", () => {
     expect(patInput.type).toBe("password");
     expect(patInput.getAttribute("autocomplete")).toBe("off");
 
-    // 1. Test connectivity with synthetic PAT -> never enters MutationCache or QueryCache
+    // 1. Test connectivity with synthetic PAT -> clears input synchronously & never enters MutationCache or QueryCache
     fireEvent.change(patInput, { target: { value: testSecretToken } });
+    expect(patInput.value).toBe(testSecretToken);
     fireEvent.click(
       screen.getByRole("button", { name: /Test GitHub connectivity/i }),
     );
+    expect(patInput.value).toBe("");
     await screen.findByTestId("test-git-success");
+    expect(mocks.testProjectBindingGit).toHaveBeenCalledWith(
+      "ws-1",
+      "proj-1",
+      expect.objectContaining({
+        gitAuthMode: "pat",
+        gitAuthToken: testSecretToken,
+      }),
+    );
+    expect(patInput.value).toBe("");
+    expect(container.innerHTML).not.toContain(testSecretToken);
     expect(
       JSON.stringify(queryClient.getMutationCache().getAll()),
     ).not.toContain(testSecretToken);
@@ -764,5 +820,210 @@ describe("ProjectRuntimeBindingPage", () => {
       binding: ProjectOrbytBinding | null;
     }>(projectBindingQueryKey("ws-1", "proj-1"));
     expect(cachedAfterSlowGet?.binding?.repoId).toBe("orbyt-saved-newer");
+  });
+
+  it("supports optional Backlog and Human Acceptance 7-column binding, unbinding to null, and duplicate validation", async () => {
+    mocks.columns = [
+      { id: "col-backlog", name: "Backlog", slug: "backlog", isFinal: false },
+      { id: "col-ready", name: "Ready", slug: "ready", isFinal: false },
+      {
+        id: "col-progress",
+        name: "In Progress",
+        slug: "in-progress",
+        isFinal: false,
+      },
+      {
+        id: "col-review",
+        name: "In Review",
+        slug: "in-review",
+        isFinal: false,
+      },
+      {
+        id: "col-acceptance",
+        name: "Human Acceptance",
+        slug: "human-acceptance",
+        isFinal: false,
+      },
+      { id: "col-done", name: "Done", slug: "done", isFinal: true },
+      { id: "col-blocked", name: "Blocked", slug: "blocked", isFinal: false },
+    ];
+    mocks.getProjectBinding.mockResolvedValueOnce({
+      binding: {
+        ...EXISTING_BINDING,
+        backlogColumnId: "col-backlog",
+        humanAcceptanceColumnId: "col-acceptance",
+      },
+    });
+    mocks.updateProjectBinding.mockResolvedValueOnce({
+      binding: {
+        ...EXISTING_BINDING,
+        backlogColumnId: null,
+        humanAcceptanceColumnId: "col-acceptance",
+      },
+    });
+
+    renderPage();
+    await screen.findByDisplayValue("orbyt-core");
+
+    // 1. Selecting Ready for Backlog causes duplicate validation across optional + required stages
+    const backlogTrigger = screen.getByRole("combobox", { name: /^Backlog$/i });
+    fireEvent.click(backlogTrigger, { detail: 1 });
+    const readyOption = await screen.findByRole("option", { name: /^Ready$/i });
+    fireEvent.pointerDown(readyOption);
+    fireEvent.mouseDown(readyOption);
+    fireEvent.pointerUp(readyOption);
+    fireEvent.mouseUp(readyOption);
+    fireEvent.click(readyOption, { detail: 1 });
+
+    expect(
+      await screen.findByTestId("duplicate-columns-alert"),
+    ).toBeInTheDocument();
+    expect(backlogTrigger).toHaveAttribute("aria-invalid", "true");
+    fireEvent.click(
+      screen.getByRole("button", { name: /Save Runtime binding/i }),
+    );
+    expect(mocks.updateProjectBinding).not.toHaveBeenCalled();
+
+    // 2. Unbind Backlog by selecting "Unmapped / None" -> sends backlogColumnId: null while keeping humanAcceptanceColumnId
+    fireEvent.click(backlogTrigger, { detail: 1 });
+    const unmappedOption = await screen.findByRole("option", {
+      name: /Unmapped \/ None/i,
+    });
+    fireEvent.pointerDown(unmappedOption);
+    fireEvent.mouseDown(unmappedOption);
+    fireEvent.pointerUp(unmappedOption);
+    fireEvent.mouseUp(unmappedOption);
+    fireEvent.click(unmappedOption, { detail: 1 });
+
+    expect(screen.queryByTestId("duplicate-columns-alert")).toBeNull();
+    fireEvent.click(
+      screen.getByRole("button", { name: /Save Runtime binding/i }),
+    );
+
+    await waitFor(() => {
+      expect(mocks.updateProjectBinding).toHaveBeenCalledWith(
+        "ws-1",
+        "proj-1",
+        expect.objectContaining({
+          backlogColumnId: null,
+          humanAcceptanceColumnId: "col-acceptance",
+          readyColumnId: "col-ready",
+          doneColumnId: "col-done",
+        }),
+      );
+    });
+  });
+
+  it("surfaces HUMAN_SESSION_REQUIRED and BINDING_COLUMNS_INVALID errors cleanly", async () => {
+    renderPage();
+    await screen.findByDisplayValue("orbyt-core");
+
+    mocks.updateProjectBinding.mockRejectedValueOnce(
+      new RuntimeApiError(403, "Human session required", {
+        code: "HUMAN_SESSION_REQUIRED",
+      }),
+    );
+    fireEvent.click(
+      screen.getByRole("button", { name: /Save Runtime binding/i }),
+    );
+    const err = await screen.findByTestId("project-binding-submit-error");
+    expect(err).toHaveAttribute("data-error-code", "HUMAN_SESSION_REQUIRED");
+    expect(err.textContent).toMatch(/interactive human session/i);
+  });
+
+  it("P1-1: refetches invalidated project binding upon remount despite global refetchOnMount: false", async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: {
+          retry: false,
+          refetchOnMount: false,
+          refetchOnWindowFocus: false,
+        },
+        mutations: { retry: false },
+      },
+    });
+
+    const first = renderPage("proj-1", queryClient);
+    expect(await screen.findByDisplayValue("orbyt-core")).toBeInTheDocument();
+    expect(mocks.getProjectBinding).toHaveBeenCalledTimes(1);
+    first.unmount();
+
+    mocks.getProjectBinding.mockResolvedValueOnce({
+      binding: {
+        ...EXISTING_BINDING,
+        repoId: "orbyt-refetched-fresh",
+        updatedAt: "2026-12-07T12:00:00.000Z",
+      },
+    });
+    await queryClient.invalidateQueries({
+      queryKey: projectBindingQueryKey("ws-1", "proj-1"),
+    });
+
+    renderPage("proj-1", queryClient);
+    await waitFor(() => {
+      expect(mocks.getProjectBinding).toHaveBeenCalledTimes(2);
+    });
+    expect(
+      await screen.findByDisplayValue("orbyt-refetched-fresh"),
+    ).toBeInTheDocument();
+  });
+
+  it("clears live DOM PAT input immediately on Test GitHub connectivity submit on both success and error paths", async () => {
+    const patSuccess = "github_pat_TEST_CLEAR_SUCCESS_111111";
+    const patError = "github_pat_TEST_CLEAR_ERROR_222222";
+    const { container } = renderPage();
+
+    const patInput = (await screen.findByLabelText(
+      /Fine-grained GitHub PAT/i,
+    )) as HTMLInputElement;
+    const testBtn = screen.getByRole("button", {
+      name: /Test GitHub connectivity/i,
+    });
+
+    // 1. Success path: live DOM .value clears synchronously upon click and stays "" after resolution
+    fireEvent.change(patInput, { target: { value: patSuccess } });
+    expect(patInput.value).toBe(patSuccess);
+
+    fireEvent.click(testBtn);
+    expect(patInput.value).toBe("");
+
+    await screen.findByTestId("test-git-success");
+    expect(mocks.testProjectBindingGit).toHaveBeenNthCalledWith(
+      1,
+      "ws-1",
+      "proj-1",
+      expect.objectContaining({
+        gitAuthMode: "pat",
+        gitAuthToken: patSuccess,
+      }),
+    );
+    expect(patInput.value).toBe("");
+    expect(patInput.getAttribute("value")).toBeNull();
+    expect(container.innerHTML).not.toContain(patSuccess);
+
+    // 2. Error path: live DOM .value clears synchronously upon click and stays "" after rejection
+    mocks.testProjectBindingGit.mockRejectedValueOnce(
+      new RuntimeApiError(403, "Access denied", { code: "GIT_ACCESS_DENIED" }),
+    );
+    fireEvent.change(patInput, { target: { value: patError } });
+    expect(patInput.value).toBe(patError);
+
+    fireEvent.click(testBtn);
+    expect(patInput.value).toBe("");
+
+    const errBanner = await screen.findByTestId("test-git-error");
+    expect(errBanner).toHaveAttribute("data-error-code", "GIT_ACCESS_DENIED");
+    expect(mocks.testProjectBindingGit).toHaveBeenNthCalledWith(
+      2,
+      "ws-1",
+      "proj-1",
+      expect.objectContaining({
+        gitAuthMode: "pat",
+        gitAuthToken: patError,
+      }),
+    );
+    expect(patInput.value).toBe("");
+    expect(patInput.getAttribute("value")).toBeNull();
+    expect(container.innerHTML).not.toContain(patError);
   });
 });

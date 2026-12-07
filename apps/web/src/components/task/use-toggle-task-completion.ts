@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import getColumns from "@/fetchers/column/get-columns";
 import { useUpdateTaskStatus } from "@/hooks/mutations/task/use-update-task-status";
+import { resolveTaskWorkflowErrorMessage } from "@/lib/task-workflow-error";
 import { toast } from "@/lib/toast";
 import queryClient from "@/query-client";
 import type Task from "@/types/task";
@@ -27,9 +28,11 @@ export function useToggleTaskCompletion() {
       await updateTaskStatus({ ...task, status: nextColumn.slug });
     } catch (error) {
       toast.error(
-        error instanceof Error
-          ? error.message
-          : t("tasks:popover.status.updateError"),
+        resolveTaskWorkflowErrorMessage(
+          error,
+          t("tasks:popover.status.updateError"),
+          t,
+        ),
       );
     }
   };

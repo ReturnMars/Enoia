@@ -40,7 +40,7 @@ import {
 } from "./chat-access";
 import {
   assertTasksHaveNoUnreleasedRuns,
-  assertTaskTransitionAllowedByOrbytBinding,
+  assertWorkflowTransition,
   type OrbytTransaction,
 } from "./guards";
 import type { OrbytService } from "./service";
@@ -124,6 +124,7 @@ export async function createProposedTasks(
       await createTaskTx(tx, {
         projectId: args.projectId,
         currentUserId: actor.userId,
+        actor: { kind: "human", userId: actor.userId },
         userId: assignee?.id,
         title: task.title.trim(),
         status,
@@ -166,12 +167,8 @@ export async function createProposedTasks(
     }
   }
   for (const { createdTask } of created.values())
-    await assertTaskTransitionAllowedByOrbytBinding(
-      tx,
-      createdTask.id,
-      args.projectId,
-      createdTask.columnId,
-    );
+    await assertWorkflowTransition(tx, { taskId: createdTask.id, projectId: args.projectId, fromColumnId: null,
+      toColumnId: createdTask.columnId, actor: { kind: "human", userId: actor.userId } });
   return {
     receipt: {
       type: "create_tasks" as const,
@@ -231,7 +228,7 @@ export async function transitionProposedTask(
   ) {
     await assertTasksHaveNoUnreleasedRuns(tx, [before.id]);
   }
-  const after = await transitionTaskTx(tx, before, changes);
+  const after = await transitionTaskTx(tx, before, changes, { kind: "human", userId: actor.userId });
   await recordTaskMutation(tx, before, changes, actor.userId);
   return {
     receipt: {

@@ -12,6 +12,7 @@ import {
 import type { z } from "../../openapi";
 import type { patchTaskBody } from "../schema";
 import { transitionTaskTx } from "./resolve-task-status-column";
+import type { WorkflowActor } from "@orbyt/workflow-engine";
 import {
   publishTaskMutation,
   recordTaskMutation,
@@ -26,6 +27,7 @@ export async function patchTask(
   workspaceId: string,
   actorId: string,
   input: z.infer<typeof patchTaskBody>,
+  actor: WorkflowActor,
 ) {
   const { startDate, dueDate, userId, ...fields } = input;
   const changes = {
@@ -75,7 +77,7 @@ export async function patchTask(
       await assertAssignableUser(changes.userId, workspaceId, project.id, tx);
     }
 
-    const after = await transitionTaskTx(tx, before, changes);
+    const after = await transitionTaskTx(tx, before, changes, actor);
     await recordTaskMutation(tx, before, changes, actorId);
     return { before, after };
   });

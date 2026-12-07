@@ -5,16 +5,9 @@ import {
 } from "@/lib/parse-api-error-body";
 
 export class RuntimeApiError extends HttpError {
-  blockingTaskIds?: string[];
-
-  constructor(
-    status: number,
-    message: string,
-    details: ApiErrorDetails & { blockingTaskIds?: string[] } = {},
-  ) {
+  constructor(status: number, message: string, details: ApiErrorDetails = {}) {
     super(status, message, details);
     this.name = "RuntimeApiError";
-    this.blockingTaskIds = details.blockingTaskIds;
   }
 
   static override async fromResponse(
@@ -22,39 +15,11 @@ export class RuntimeApiError extends HttpError {
   ): Promise<RuntimeApiError> {
     const text = await response.text().catch(() => "");
     const parsed = parseApiErrorBody(text);
-    let blockingTaskIds: string[] | undefined;
-
-    if (text) {
-      try {
-        const raw: unknown = JSON.parse(text);
-        if (
-          raw &&
-          typeof raw === "object" &&
-          !Array.isArray(raw) &&
-          "blockingTaskIds" in raw &&
-          Array.isArray(
-            (raw as { blockingTaskIds: unknown }).blockingTaskIds,
-          ) &&
-          (raw as { blockingTaskIds: unknown[] }).blockingTaskIds.every(
-            (item) => typeof item === "string",
-          )
-        ) {
-          blockingTaskIds = (raw as { blockingTaskIds: string[] })
-            .blockingTaskIds;
-        }
-      } catch {
-        // Ignore non-JSON bodies
-      }
-    }
-
     const message =
       (parsed ? parsed.message : text).trim() ||
       `Request failed (${response.status})`;
 
-    return new RuntimeApiError(response.status, message, {
-      ...parsed,
-      ...(blockingTaskIds ? { blockingTaskIds } : {}),
-    });
+    return new RuntimeApiError(response.status, message, parsed ?? {});
   }
 }
 

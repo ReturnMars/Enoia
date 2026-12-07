@@ -1,4 +1,6 @@
 import { ChatError } from "./errors.ts";
+import { roleSchema, workflowProposalSchema } from "@orbyt/workflow-engine";
+import type { z } from "zod";
 
 type JsonSchema =
   | { type: "string"; minLength?: number; enum?: readonly string[] }
@@ -59,6 +61,14 @@ function object<
 const text = { type: "string" } as const;
 const nonEmpty = { type: "string", minLength: 1 } as const;
 const identifiers = { type: "array", items: nonEmpty } as const;
+const flag = { type: "boolean" } as const;
+const config = object({
+  autoReviewOnInReview: flag, autoQaAfterReview: flag, maxAutoReviewRejections: { type: "integer", minimum: 0 },
+  requireHeterogeneousReview: flag, autoReworkOnReject: flag, enforceDependencyLock: flag,
+  approvalGates: { type: "array", items: object({ transition: { type: "string", enum: ["backlog_to_ready", "human_acceptance_to_done"] },
+    approverRoles: { type: "array", items: { type: "string", enum: ["owner", "admin"] } }, approverUserIds: identifiers }, ["transition", "approverRoles"]) },
+}, ["autoReviewOnInReview", "autoQaAfterReview", "maxAutoReviewRejections", "requireHeterogeneousReview", "autoReworkOnReject", "enforceDependencyLock", "approvalGates"]);
+const templateUpdate = object({ overrideMode: { type: "string", enum: ["override", "inherit"] }, content: text, changeNote: text }, ["overrideMode"]);
 
 export interface ToolDefinition {
   readonly name: string;
@@ -97,6 +107,20 @@ const definitions = {
     policy: "ALLOW",
     description: "Get the sanitized diff summary of an accessible run.",
     inputSchema: object({ runId: nonEmpty }, ["runId"]),
+  },
+  get_project_workflow: {
+    policy: "ALLOW",
+    description: "Read the workflow configuration and column mapping of an accessible project in the current scope.",
+    inputSchema: object({ projectId: nonEmpty }, ["projectId"]),
+  },
+  propose_update_workflow: {
+    policy: "ASK",
+    description: "Request human confirmation to update a project's workflow, role templates, or both atomically. Only custom accepts config; only override accepts content.",
+    inputSchema: object({ projectId: nonEmpty,
+      workflow: object({ templateKey: { type: "string", enum: ["standard", "fast", "custom"] }, config,
+        expectedVersion: { type: "integer", minimum: 0 } }, ["templateKey"]),
+      roleTemplates: object(Object.fromEntries(roleSchema.options.map(role => [role, templateUpdate])), []),
+    }, ["projectId"]),
   },
   propose_create_tasks: {
     policy: "ASK",
@@ -170,7 +194,7 @@ export const chatTools: readonly ToolDefinition[] = Object.entries(
 
 type Definitions = typeof definitions;
 export type ToolName = keyof Definitions;
-export type ToolArgs<Name extends ToolName> = ValueOf<
+export type ToolArgs<Name extends ToolName> = Name extends "propose_update_workflow" ? z.output<typeof workflowProposalSchema> : ValueOf<
   Definitions[Name]["inputSchema"]
 >;
 type NamesWithPolicy<Policy extends ToolDefinition["policy"]> = {
@@ -246,6 +270,11 @@ export function parseChatToolCall(
     args = JSON.parse(argumentsJson);
   } catch {
     throw new ChatError("TOOL_INPUT_INVALID");
+  }
+  if (name === "propose_update_workflow") {
+    const result = workflowProposalSchema.safeParse(args);
+    if (!result.success) throw new ChatError("TOOL_INPUT_INVALID");
+    return { name, args: result.data };
   }
   const call = { name, args };
   if (

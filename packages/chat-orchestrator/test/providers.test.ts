@@ -58,7 +58,7 @@ test("OpenAI streams UTF-8 text and accumulates interleaved tool calls by index 
     const body = JSON.parse(String(init.body));
     assert.equal(body.stream, true);
     assert.equal(body.model, model.model);
-    assert.equal(body.tools.length, 7);
+    assert.equal(body.tools.length, 9);
     return sse(
       [
         ": keepalive\r\n\r\n",

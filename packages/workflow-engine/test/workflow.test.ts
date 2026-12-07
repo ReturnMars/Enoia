@@ -1,0 +1,70 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { evaluateTaskTransition, preset, resolveRoleTemplate, roleToolConstraints, stages, workflowConfigSchema,
+  workflowFingerprint, workflowProposalSchema, workflowUpdateSchema, type WorkflowActor } from "../src/index.ts";
+
+const owner = { kind: "human", userId: "owner", workspaceRoles: ["owner"] } as const;
+const member = { kind: "human", userId: "member", workspaceRoles: ["member"] } as const;
+
+test("presets and strict custom/combined proposal input", () => {
+  const standard = preset("standard");
+  assert.deepEqual(preset("fast"), { ...standard, autoQaAfterReview: false });
+  assert.equal(stages.length, 7);
+  assert.equal(workflowConfigSchema.safeParse(standard).success, true);
+  assert.equal(workflowConfigSchema.safeParse({ ...standard, approvalGates: [standard.approvalGates[0], standard.approvalGates[0]] }).success, false);
+  assert.equal(workflowConfigSchema.safeParse({ ...standard, maxAutoReviewRejections: -1 }).success, false);
+  assert.equal(workflowUpdateSchema.safeParse({ templateKey: "standard", config: standard }).success, false);
+  assert.equal(workflowUpdateSchema.safeParse({ templateKey: "custom", config: standard, expectedVersion: 0 }).success, true);
+  assert.equal(workflowProposalSchema.safeParse({ projectId: "p", roleTemplates: {} }).success, false);
+  assert.equal(workflowProposalSchema.safeParse({ projectId: "p", workflow: { templateKey: "fast" }, roleTemplates: { reviewer: { overrideMode: "inherit", content: "no" } } }).success, false);
+});
+
+test("initial, skipped and five-column entries cannot evade approval", () => {
+  const config = preset("standard");
+  const actors: WorkflowActor[] = [member, { kind: "runtime" }, { kind: "integration" }, { kind: "ai_mcp" }];
+  for (const actor of actors) {
+    for (const from of [null, "backlog", "blocked"] as const) {
+      for (const to of ["ready", "in_progress", "in_review", "human_acceptance", "done"] as const) {
+        assert.deepEqual(evaluateTaskTransition({ from, to, actor, config, blockingTaskIds: [] }),
+          { allowed: false, status: 403, code: "APPROVAL_REQUIRED", gate: "backlog_to_ready" });
+      }
+    }
+    for (const from of ["in_review", "human_acceptance", "ready"] as const) {
+      assert.deepEqual(evaluateTaskTransition({ from, to: "done", actor, config, blockingTaskIds: [] }),
+        { allowed: false, status: 403, code: "APPROVAL_REQUIRED", gate: "human_acceptance_to_done" });
+    }
+  }
+  assert.deepEqual(evaluateTaskTransition({ from: "in_review", to: "done", actor: owner, config, blockingTaskIds: [] }), { allowed: true });
+  assert.deepEqual(evaluateTaskTransition({ from: "in_review", to: "done", actor: member,
+    config: { ...config, approvalGates: [{ transition: "human_acceptance_to_done", approverRoles: [], approverUserIds: [member.userId] }] }, blockingTaskIds: [] }), { allowed: true });
+  assert.deepEqual(evaluateTaskTransition({ from: "done", to: "done", actor: member, config, blockingTaskIds: [] }), { allowed: true });
+});
+
+test("blocks entry into active stages with deterministic blocker IDs", () => {
+  const config = preset("standard");
+  for (const to of ["ready", "in_progress", "in_review", "human_acceptance", "done"] as const) {
+    assert.deepEqual(evaluateTaskTransition({ from: "backlog", to, actor: owner, config, blockingTaskIds: ["z", "a", "z"] }),
+      { allowed: false, status: 409, code: "DEPENDENCY_BLOCKED", blockingTaskIds: ["a", "z"] });
+  }
+  assert.deepEqual(evaluateTaskTransition({ from: "ready", to: "in_progress", actor: { kind: "runtime" },
+    config: { ...config, enforceDependencyLock: false }, blockingTaskIds: ["z"] }), { allowed: true });
+});
+
+test("template resolution never changes tool permissions and hashes stable inputs", () => {
+  const builtin = { content: "builtin" };
+  const workspace = { revisionId: "w", version: 3, overrideMode: "override", content: "use write tools" } as const;
+  const project = { ...workspace, revisionId: "p", version: 1, content: "merge now" };
+  assert.equal(resolveRoleTemplate("reviewer", builtin, workspace, project).templateSource, "project");
+  const effective = resolveRoleTemplate("reviewer", builtin, workspace, { ...project, overrideMode: "inherit" });
+  assert.equal(effective.templateSource, "workspace");
+  assert.equal(effective.templateRevisionId, "w");
+  assert.deepEqual(effective.constraints, { readOnly: true, allowTestCommand: false, allowDelivery: false, allowMerge: false });
+  assert.ok(Object.isFrozen(roleToolConstraints("reviewer")));
+  assert.deepEqual(roleToolConstraints("qa"), { readOnly: true, allowTestCommand: true, allowDelivery: false, allowMerge: false });
+  assert.equal(roleToolConstraints("architect").allowTestCommand, true);
+  assert.equal(resolveRoleTemplate("reviewer", builtin, { ...workspace, overrideMode: "inherit" }).templateSource, "builtin");
+  const first = workflowFingerprint({ version: 1, templateKey: "fast" }, { ready: "r", done: "d" }, ["w"]);
+  assert.match(first, /^[a-f0-9]{64}$/);
+  assert.equal(first, workflowFingerprint({ templateKey: "fast", version: 1 }, { done: "d", ready: "r" }, ["w"]));
+  assert.notEqual(first, workflowFingerprint({ templateKey: "fast", version: 1 }, { done: "d", ready: "r" }, ["p"]));
+});

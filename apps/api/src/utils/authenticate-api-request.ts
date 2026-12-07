@@ -4,6 +4,7 @@ import type { Context } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { apiKeyRejection } from "./api-key-rejection";
 import { getUserSession } from "./get-user-session";
+import { classifyAuthorizationHeader } from "./interactive-auth";
 import { type ApiKeyRateLimit, rateLimitHeaders } from "./rate-limit-headers";
 import { verifyApiKey } from "./verify-api-key";
 
@@ -33,36 +34,6 @@ async function getSession(headers: Headers) {
   }
 }
 
-async function getSessionFromBearerOnlyHeaders(c: Context) {
-  const headers = new Headers(c.req.raw.headers);
-  headers.delete("cookie");
-
-  return getSession(headers);
-}
-
-function parseBearerToken(authHeader: string | undefined): {
-  token: string | null;
-  malformed: boolean;
-} {
-  if (!authHeader) {
-    return { token: null, malformed: false };
-  }
-
-  if (!authHeader.match(/^Bearer\b/i)) {
-    return { token: null, malformed: false };
-  }
-
-  const match = authHeader.match(/^Bearer\s+(\S+)$/i);
-  if (!match) {
-    return { token: null, malformed: true };
-  }
-
-  return {
-    token: match[1] ?? null,
-    malformed: false,
-  };
-}
-
 function setRateLimitHeaders(c: Context, rateLimit: ApiKeyRateLimit | null) {
   if (rateLimit) c.set("apiKeyHeaders", rateLimitHeaders(rateLimit));
 }
@@ -88,10 +59,11 @@ function setApiKeyContext(c: Context, { key, rateLimit }: VerifiedApiKey) {
 }
 
 export async function authenticateApiRequest(c: Context): Promise<void> {
-  const { token, malformed } = parseBearerToken(c.req.header("Authorization"));
-  if (malformed) {
+  const authorization = classifyAuthorizationHeader(c.req.raw.headers);
+  if (authorization.kind === "malformed") {
     throw new HTTPException(401, { message: "Unauthorized" });
   }
+  const token = authorization.kind === "bearer" ? authorization.token : null;
 
   const apiKeyHeader = c.req.header("x-api-key")?.trim();
   if (!token && apiKeyHeader) {
@@ -112,7 +84,7 @@ export async function authenticateApiRequest(c: Context): Promise<void> {
     if (apiKeyResult) {
       throw apiKeyRejection(apiKeyResult);
     }
-    const sessionResult = await getSessionFromBearerOnlyHeaders(c);
+    const sessionResult = await getSession(c.req.raw.headers);
     if (sessionResult?.user && sessionResult.session) {
       c.set("user", sessionResult.user);
       c.set("session", sessionResult.session);
@@ -142,10 +114,11 @@ export async function resolveAssetBearerOrCookie(c: Context): Promise<{
   apiKeyId?: string;
   apiKeyPermissions?: Record<string, string[]> | null;
 }> {
-  const { token, malformed } = parseBearerToken(c.req.header("Authorization"));
-  if (malformed) {
+  const authorization = classifyAuthorizationHeader(c.req.raw.headers);
+  if (authorization.kind === "malformed") {
     throw new HTTPException(401, { message: "Unauthorized" });
   }
+  const token = authorization.kind === "bearer" ? authorization.token : null;
 
   const apiKeyHeader = c.req.header("x-api-key")?.trim();
   if (!token && apiKeyHeader) {
@@ -174,7 +147,7 @@ export async function resolveAssetBearerOrCookie(c: Context): Promise<{
     if (apiKeyResult) {
       throw apiKeyRejection(apiKeyResult);
     }
-    const sessionResult = await getSessionFromBearerOnlyHeaders(c);
+    const sessionResult = await getSession(c.req.raw.headers);
     if (sessionResult?.user?.id) {
       return { userId: sessionResult.user.id };
     }

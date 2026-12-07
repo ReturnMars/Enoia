@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { updateProjectBinding } from "@/fetchers/runtime/update-project-binding";
 import { projectBindingQueryKey } from "@/hooks/queries/runtime/run-cache";
+import { projectWorkflowQueryKey } from "@/hooks/queries/runtime/workflow-cache";
 import type {
   GetProjectBindingResponse,
   UpdateProjectBindingRequest,
@@ -14,16 +15,23 @@ import type {
 const latestBindingSaveSeqByScope = new Map<string, number>();
 let nextBindingSaveSeq = 0;
 
+export type SubmitProjectBindingUpdateInput = {
+  workspaceId: string;
+  projectId: string;
+  body: UpdateProjectBindingRequest;
+};
+
 /**
  * Updates a project's Runtime binding WITHOUT routing plaintext `gitAuthToken`
  * through TanStack Query's shared `MutationCache` (`variables` / `data`).
- * Locks cache writes to both the captured `(workspaceId, projectId)` and a
- * per-scope monotonic save sequence number so neither project switches nor
+ * Freezes `workspaceId` and `projectId` inside the submitted payload (never
+ * relying on mutable render closures) and locks cache writes to a per-scope
+ * monotonic save sequence number so neither workspace/project switches nor
  * A -> B -> A remounts can cause cross-contamination or rollback.
  */
 export function useUpdateProjectBinding(
-  workspaceId: string,
-  projectId: string,
+  activeWorkspaceId: string,
+  activeProjectId: string,
 ) {
   const queryClient = useQueryClient();
   const [isPending, setIsPending] = useState(false);
@@ -42,7 +50,7 @@ export function useUpdateProjectBinding(
       mountedRef.current = false;
       scopeGenRef.current += 1;
     };
-  }, [workspaceId, projectId]);
+  }, [activeWorkspaceId, activeProjectId]);
 
   const reset = useCallback(() => {
     scopeGenRef.current += 1;
@@ -51,14 +59,14 @@ export function useUpdateProjectBinding(
   }, []);
 
   const submitUpdate = useCallback(
-    async (
-      body: UpdateProjectBindingRequest,
-    ): Promise<{
+    async ({
+      workspaceId: targetWorkspaceId,
+      projectId: targetProjectId,
+      body,
+    }: SubmitProjectBindingUpdateInput): Promise<{
       stale: boolean;
       response?: UpdateProjectBindingResponse;
     }> => {
-      const targetWorkspaceId = workspaceId;
-      const targetProjectId = projectId;
       const scopeKey = `${targetWorkspaceId}:${targetProjectId}`;
       const requestGen = scopeGenRef.current;
 
@@ -94,6 +102,12 @@ export function useUpdateProjectBinding(
           queryClient.setQueryData<GetProjectBindingResponse>(targetQueryKey, {
             binding: response.binding,
           });
+          void queryClient.invalidateQueries({
+            queryKey: projectWorkflowQueryKey(
+              targetWorkspaceId,
+              targetProjectId,
+            ),
+          });
         }
 
         const isStale =
@@ -120,7 +134,7 @@ export function useUpdateProjectBinding(
         throw err;
       }
     },
-    [projectId, queryClient, workspaceId],
+    [queryClient],
   );
 
   return {

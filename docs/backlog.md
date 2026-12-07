@@ -25,7 +25,7 @@ verified: 2026-12-07
 | 编号 | 事项 | 现状与验证方法 | 依据 |
 | --- | --- | --- | --- |
 | V-01 | `https://kaneo.sneezio.com` 业务注册、建项目、Webhook 与 `/api/mcp` 端到端手测 | 已实测容器健康检查与 HTTPS `200`（2026-12-04）；尚未完成登录注册、看板流转、本机 Codex 连 `/api/mcp` 的完整实测 | [development.md](development.md#二当前验证环境已部署并实测) |
-| V-02 | `https://orbyt.sneezio.com/main/`（NocoBase Studio CE 参考环境）接入本机 Runtime 体验观察 | 已实测 `/main/api/healthz` 返回 `200` 且已开启 `STUDIO_MY_AGENT_ENABLED=true`；尚未完成修改初始密码及挂载本机 Claude Code / Codex 体验 | [development.md](development.md#二当前验证环境已部署并实测) |
+| V-02 | `https://nocobase.sneezio.com/main/`（NocoBase Studio CE 参考环境）接入本机 Runtime 体验观察 | 2026-12-07 已迁至本机 `127.0.0.1:15000` 并完成公网 `https://nocobase.sneezio.com/main/api/healthz` 与 `/main/` `HTTP/2 200` 实测（已开 `STUDIO_MY_AGENT_ENABLED=true`）；尚未完成强口令加固及挂载本机 Claude Code / Codex 体验 | [development.md](development.md#二当前验证环境已部署并实测) |
 | V-04 | Phase 1 出口门禁：1 个真实内部小项目端到端交付复盘（及 `claude-agent-acp` 可选探针） | **2026-12-07 已完成公网真实全闭环手测**：经 `https://orbyt.sneezio.com` 接入本机专用隔离 `agentHome` 的真实 `@agentclientprotocol/codex-acp` 与真实 GitHub 测试仓（`ReturnMars/orbyt-step4-sandbox`，单仓 Fine-grained PAT），依次通过单任务自动按 `skills/developer/SKILL.md` 改代码/自测 `exit 0`/自动创建真实 PR `#1` 并推进至 `In Review`、同仓库 2 任务并发生成独立 `git worktree` 与独立分支互不干扰，以及 30 秒硬超时彻底清理进程组 + 保留本地现场分支 + 自动转 `Blocked`；尚余 1 个真实内部小项目端到端交付复盘（达成 Phase 1 出口门禁准入 Phase 2）及可选的 `claude-agent-acp` 本机探针（此前继续禁止无人值守自动重试/改派；另非 Orbyt 入站 Webhook 依赖守卫留待后续完善）。 | [PRD](product/prd.md#r-06-多机-runtime-任务下发与-worktree-隔离执行) · [development.md](development.md#step-4-执行与交付实库回归) |
 
 ---
@@ -34,8 +34,8 @@ verified: 2026-12-07
 
 | 编号 | 事项 | 阶段与说明 | 依据 |
 | --- | --- | --- | --- |
-| R-07 | 自定义工作流引擎（0→1 串行依赖锁、审批门控、写审分离、打回熔断） | Phase 2 核心；沉淀于 `packages/workflow-engine` | [PRD](product/prd.md#r-07-自定义工作流引擎与-01-串行依赖锁) |
-| R-08 | 首批 4 类虚拟角色可覆盖版本化模板（架构师 / 研发 / 独立审阅 / 测试验收）、自动角色路由与对话配流程 | Phase 2 核心；在 Phase 1 静态 `skills/` 契约基础上开放界面覆盖、自动异构只读审阅与对话编排 | [PRD](product/prd.md#r-08-首批-4-类核心虚拟角色模板与规范注入) |
+| R-07 | 自定义工作流引擎（0→1 串行依赖锁、审批门控、写审分离、打回熔断） | Step 5 后端交付七列/五列映射、依赖锁、人工门控和配置 API；第二轮修复统一 Bearer 解析并收紧 OAuth 授权与原生会话端点；部署前需撤销未标记的旧设备会话；待复核修复、UI 联调、自动审阅/QA 派发、返工与打回熔断 | [PRD](product/prd.md#r-07-自定义工作流引擎与-01-串行依赖锁) |
+| R-08 | 首批 4 类虚拟角色可覆盖版本化模板（架构师 / 研发 / 独立审阅 / 测试验收）、自动角色路由与对话配流程 | Step 5 后端交付三层版本化模板、Run 快照来源和对话读/确认；第二轮补强 QA/deny 候选提交及 QA 交付防线、七列提案指纹；待复核修复、UI 联调及自动异构角色路由 | [PRD](product/prd.md#r-08-首批-4-类核心虚拟角色模板与规范注入) |
 | R-09 | 统一界面内嵌实时 Diff 审阅、结构化验收清单与一键通过/打回 | Phase 2 核心；取代人工跳终端查看 | [PRD](product/prd.md#r-09-结构化交付审阅与人工验收闭环) |
 | R-10 | 成本/Token 统计面板、多机并发配额与 IM 通知（仅验收/阻塞推送） | Phase 3；降噪与预算防爆 | [PRD](product/prd.md#r-10-可观测性token-统计与低噪通知) |
 | R-11 | 浏览器自动验收与测试环境预览集成（复用 Codeg 端口桥接与 `browser-agent`） | Phase 3；补齐反向挑刺验收最后一公里 | [PRD](product/prd.md#r-11-测试环境预览与浏览器自动验收) |

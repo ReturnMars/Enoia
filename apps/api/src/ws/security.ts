@@ -1,5 +1,6 @@
 import { HTTPException } from "hono/http-exception";
 import type { WSContext } from "hono/ws";
+import { classifyAuthorizationHeader } from "../utils/interactive-auth";
 
 export const MAX_WEBSOCKET_MESSAGE_BYTES = 64;
 
@@ -9,10 +10,9 @@ export function assertWebSocketOrigin(headers: Headers) {
     // Native clients may omit Origin, but must supply explicit credentials.
     // authenticateApiRequest still validates them and rejects invalid tokens;
     // a cookie alone must never bypass the browser-origin boundary.
-    if (
-      /^Bearer\s+\S+$/i.test(headers.get("authorization") ?? "") ||
-      headers.get("x-api-key")?.trim()
-    ) {
+    const authorization = classifyAuthorizationHeader(headers);
+    if (authorization.kind === "bearer" ||
+      (authorization.kind === "absent" && headers.get("x-api-key")?.trim())) {
       return;
     }
   } else {

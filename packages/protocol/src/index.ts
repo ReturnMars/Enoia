@@ -31,6 +31,8 @@ const offer = run.extend({ taskId: id, role: runtimeRoleSchema, repoId: id, agen
 export const runSnapshotSchema = offer.extend({
   fence: positive, projectId: id, baseCommit: id, promptBundle: z.string().min(1),
   allowedPathsHint: z.array(id), skillVersion: id.optional(),
+  templateSource: z.enum(["builtin", "workspace", "project"]).optional(),
+  templateVersion: positive.optional(), templateRevisionId: id.nullable().optional(),
   taskKey: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/).optional(), baseBranch: id.optional(),
   skillDigest: z.string().regex(/^(?:sha256:)?[a-f0-9]{64}$/).optional(), permissionMode: permissionModeSchema.optional(),
   testCommand: id.optional(), deliveryEnabled: z.boolean().optional(),

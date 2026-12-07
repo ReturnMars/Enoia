@@ -39,6 +39,7 @@ type Transport = {
   encrypted?: boolean;
   headers?: HeadersInit;
   trustedProxies?: string;
+  sessionId?: string | null;
 };
 
 function registerRuntime(transport: Transport) {
@@ -47,6 +48,7 @@ function registerRuntime(transport: Transport) {
     encrypted = false,
     headers,
     trustedProxies = "127.0.0.0/8,::1,10.0.0.0/24",
+    sessionId = "session-fixture",
   } = transport;
   const peer = "peer" in transport ? transport.peer : loopback;
   vi.stubEnv("TRUSTED_PROXIES", trustedProxies);
@@ -54,6 +56,14 @@ function registerRuntime(transport: Transport) {
     .use(clientIpMiddleware())
     .use(async (context, next) => {
       context.set("userId", node.ownerUserId);
+      context.set("session", sessionId === null ? null : {
+        id: sessionId,
+        userId: node.ownerUserId,
+        token: "fixture-session",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        expiresAt: new Date(Date.now() + 60_000),
+      });
       await next();
     })
     .route("/", createOrbytRoutes(createOrbytService()));
@@ -125,6 +135,14 @@ describe("runtime registration transport", () => {
   });
 
   afterEach(() => vi.unstubAllEnvs());
+
+  it.each([null, "orbyt-mcp:fixture", "orbyt-device:fixture"])("rejects non-interactive session %s before workspace checks", async (sessionId) => {
+    const response = await registerRuntime({ sessionId, headers: { "X-Actor-Kind": "human" } });
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ code: "HUMAN_SESSION_REQUIRED" });
+    expect(select).not.toHaveBeenCalled();
+    expect(insert).not.toHaveBeenCalled();
+  });
 
   it.each([
     { rows: [], status: 404, code: "NOT_FOUND" },

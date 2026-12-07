@@ -477,14 +477,15 @@ async function applyPage(
         : 0;
     const priority = current.prioritySeen ? null : extractIssuePriority(labels);
     const status = current.statusSeen ? null : extractIssueStatus(labels);
-    if (priority || status)
+    const destination = status ? await resolveImportedStatus(tx, project.id, status, task.status) : null;
+    const statusAllowed = destination && await workflowAllowsAutomation(tx, { taskId: task.id, projectId: project.id,
+      fromColumnId: task.columnId, toColumnId: destination.columnId }, "integration");
+    if (priority || statusAllowed)
       await tx
         .update(taskTable)
         .set({
           ...(priority ? { priority } : {}),
-          ...(status
-            ? await resolveImportedStatus(tx, project.id, status, task.status)
-            : {}),
+          ...(statusAllowed ? destination : {}),
         })
         .where(
           and(eq(taskTable.id, task.id), eq(taskTable.projectId, project.id)),
@@ -568,18 +569,23 @@ async function importIssue(
       .where(eq(externalLinkTable.id, link.id))
       .for("update");
     if (!linked) return null;
+    const destination = await resolveImportedStatus(tx, projectId, status, task.status);
+    const statusAllowed = await workflowAllowsAutomation(tx, { taskId: task.id, projectId, fromColumnId: task.columnId,
+      toColumnId: destination.columnId }, "integration");
     const [updated] = await tx
       .update(taskTable)
       .set({
         title: issue.title,
         description: formatTaskDescriptionFromIssue(issue.body, task.id),
-        ...(await resolveImportedStatus(tx, projectId, status, task.status)),
+        ...(statusAllowed ? destination : {}),
         ...(priority ? { priority } : {}),
       })
       .where(and(eq(taskTable.id, task.id), eq(taskTable.projectId, projectId)))
       .returning({ id: taskTable.id });
     return updated ? { id: updated.id, result: "updated" } : null;
   }
+  const destination = await resolveImportedStatus(tx, projectId, status);
+  if (!await workflowAllowsAutomation(tx, { projectId, fromColumnId: null, toColumnId: destination.columnId }, "integration")) return null;
   const number = await claimTaskNumber(projectId, tx);
   const [created] = await tx
     .insert(taskTable)
@@ -588,7 +594,7 @@ async function importIssue(
       userId: null,
       title: issue.title,
       description: formatTaskDescriptionFromIssue(issue.body),
-      ...(await resolveImportedStatus(tx, projectId, status)),
+      ...destination,
       priority: priority ?? "low",
       number,
     })
@@ -715,3 +721,4 @@ async function linkPull(
   });
   return task.id;
 }
+import { workflowAllowsAutomation } from "../../orbyt/guards";

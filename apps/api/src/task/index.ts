@@ -1,6 +1,7 @@
 import { withVerifiedStorageObject } from "../storage/cleanup-queue";
 import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
+import { workflowRequestActor } from "../orbyt/workflow-actor";
 import { requireEntitlement } from "../billing/require-entitlement-middleware";
 import db from "../database";
 import {
@@ -932,6 +933,7 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
       operation,
       value,
       userId,
+      actor: workflowRequestActor(c),
     });
 
     return c.json(result, 200);
@@ -960,7 +962,7 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
   .openapi(reorderTasksRoute, async (c) => {
     const { projectId, tasks, expectedTasks } = c.req.valid("json");
     return c.json(
-      await reorderTasks(projectId, tasks, c.get("userId"), expectedTasks),
+      await reorderTasks(projectId, tasks, c.get("userId"), expectedTasks, workflowRequestActor(c)),
       200,
     );
   })
@@ -993,6 +995,7 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
     const task = await createTask({
       projectId,
       currentUserId: c.get("userId"),
+      actor: workflowRequestActor(c),
       userId: userId,
       title,
       description,
@@ -1015,6 +1018,7 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
         taskId: id,
         title,
         currentUserId: c.get("userId"),
+        actor: workflowRequestActor(c),
         canUpdateTasks: await hasWorkspacePermission(c, { task: ["update"] }),
       }),
       200,
@@ -1053,6 +1057,7 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
       destinationProjectId,
       destinationStatus,
       currentUserId,
+      actor: workflowRequestActor(c),
     });
 
     return c.json(result, 200);
@@ -1096,6 +1101,7 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
       position,
       userId,
       currentUserId,
+      workflowRequestActor(c),
     );
 
     return c.json(task, 200);
@@ -1117,6 +1123,7 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
       c.get("workspaceId"),
       c.get("userId"),
       changes,
+      workflowRequestActor(c),
     );
     return c.json(task, 200);
   })
@@ -1132,7 +1139,7 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
     const { tasks } = c.req.valid("json");
     const currentUserId = c.get("userId");
 
-    const result = await importTasks(projectId, tasks, currentUserId);
+    const result = await importTasks(projectId, tasks, currentUserId, workflowRequestActor(c));
 
     return c.json(result, 200);
   })
@@ -1149,7 +1156,7 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
     const { status } = c.req.valid("json");
     const currentUserId = c.get("userId");
 
-    const task = await updateTaskStatus({ id, status, currentUserId });
+    const task = await updateTaskStatus({ id, status, currentUserId, actor: workflowRequestActor(c) });
 
     return c.json(task, 200);
   })

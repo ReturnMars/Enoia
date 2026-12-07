@@ -118,6 +118,7 @@ export async function handleIssueOpened(
           ),
           orderBy: (column, { asc }) => [asc(column.position)],
         });
+      if (!await workflowAllowsAutomation(tx, { projectId, fromColumnId: null, toColumnId: targetColumn?.id ?? null }, "integration")) return null;
       const number = await claimTaskNumber(projectId, tx);
       const [task] = await tx
         .insert(taskTable)
@@ -256,3 +257,4 @@ export async function handleIssueOpened(
     }
   }
 }
+import { workflowAllowsAutomation } from "../../../orbyt/guards";

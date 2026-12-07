@@ -6,6 +6,10 @@ import {
 import { cancelProposal, confirmProposal } from "@/fetchers/chat/proposals";
 import { chatQueryKeys } from "@/hooks/queries/chat/chat-query-keys";
 import { runtimesQueryKey } from "@/hooks/queries/runtime/runtime-cache";
+import {
+  projectRoleTemplatesQueryKey,
+  projectWorkflowQueryKey,
+} from "@/hooks/queries/runtime/workflow-cache";
 import type {
   ChatMessagesResponse,
   ConfirmProposalResponse,
@@ -156,6 +160,16 @@ export function useConfirmProposal(workspaceId: string) {
         });
         void queryClient.invalidateQueries({
           queryKey: runtimesQueryKey(workspaceId),
+        });
+      } else if (receipt.type === "update_workflow") {
+        void queryClient.invalidateQueries({
+          queryKey: projectWorkflowQueryKey(workspaceId, receipt.projectId),
+        });
+        void queryClient.invalidateQueries({
+          queryKey: projectRoleTemplatesQueryKey(
+            workspaceId,
+            receipt.projectId,
+          ),
         });
       }
     },

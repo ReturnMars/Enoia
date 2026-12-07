@@ -2,8 +2,10 @@ import { and, asc, eq, inArray, isNull, type SQL } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { SchedulerError } from "@orbyt/runtime-scheduler";
 import type db from "../database";
-import { projectOrbytBindingsTable as bindings, ticketRunsTable as runs } from "../database/orbyt-schema";
-import { columnTable, taskRelationTable, taskTable } from "../database/schema";
+import { projectOrbytBindingsTable as bindings, projectWorkflowsTable as workflows, ticketRunsTable as runs } from "../database/orbyt-schema";
+import { columnTable, projectTable, taskRelationTable, taskTable, workspaceTable, workspaceUserTable } from "../database/schema";
+import { evaluateTaskTransition, workflowConfigSchema, type WorkflowActor, type WorkflowStage } from "@orbyt/workflow-engine";
+import { splitRoles } from "../utils/split-roles";
 
 export type OrbytTransaction = Parameters<
   Parameters<typeof db.transaction>[0]
@@ -19,6 +21,16 @@ export async function assertTaskDependenciesSatisfied(
   tx: OrbytTransaction,
   taskId: string,
 ) {
+  const blockingTaskIds = await blockingTaskIdsFor(tx, taskId);
+  if (blockingTaskIds.length) throw new BlockedDependencyError(blockingTaskIds);
+}
+
+export async function assertDispatchDependencies(tx: OrbytTransaction, taskId: string, projectId: string) {
+  const [row] = await tx.select({ config: workflows.config }).from(workflows).where(eq(workflows.projectId, projectId));
+  if (!row || workflowConfigSchema.parse(row.config).enforceDependencyLock) await assertTaskDependenciesSatisfied(tx, taskId);
+}
+
+async function blockingTaskIdsFor(tx: OrbytTransaction, taskId: string) {
   const dependencies = await tx
     .select({
       id: taskTable.id,
@@ -37,7 +49,7 @@ export async function assertTaskDependenciesSatisfied(
       ),
     )
     .orderBy(asc(taskTable.id));
-  const blockingTaskIds = [
+  return [
     ...new Set(
       dependencies
         .filter(
@@ -49,7 +61,6 @@ export async function assertTaskDependenciesSatisfied(
         .map((dependency) => dependency.id),
     ),
   ];
-  if (blockingTaskIds.length) throw new BlockedDependencyError(blockingTaskIds);
 }
 
 export async function assertTasksHaveNoUnreleasedRuns(
@@ -73,37 +84,83 @@ async function assertNoUnreleasedRuns(tx: OrbytTransaction, scope: SQL) {
   });
 }
 
-export async function assertTaskTransitionAllowedByOrbytBinding(
-  tx: OrbytTransaction,
-  taskId: string,
-  projectId: string,
-  targetColumnId: string | null,
-) {
-  if (!targetColumnId) return;
-  const [binding] = await tx
-    .select({
-      ready: bindings.readyColumnId,
-      running: bindings.inProgressColumnId,
-    })
-    .from(bindings)
-    .where(eq(bindings.projectId, projectId))
-    .for("share");
-  if (targetColumnId !== binding?.ready && targetColumnId !== binding?.running)
+export const workflowColumns = {
+  backlog: bindings.backlogColumnId, ready: bindings.readyColumnId, in_progress: bindings.inProgressColumnId,
+  in_review: bindings.inReviewColumnId, human_acceptance: bindings.humanAcceptanceColumnId, done: bindings.doneColumnId,
+  blocked: bindings.blockedColumnId,
+};
+
+export class WorkflowTransitionError extends HTTPException {
+  constructor(status: 403 | 409, readonly code: string, readonly details: { blockingTaskIds?: readonly string[]; gate?: string } = {}) {
+    const message = status === 409 ? "Blocking tasks are not complete" : code === "APPROVAL_REQUIRED" ? "Human workflow approval is required" : "Workflow scope is archived";
+    super(status, { message, res: Response.json({ error: code, code, message, ...details }, { status }) });
+  }
+}
+
+export async function workflowAllowsAutomation(tx: OrbytTransaction, input: Omit<Parameters<typeof assertWorkflowTransition>[1], "actor">,
+  kind: "runtime" | "integration") {
+  try { await assertWorkflowTransition(tx, { ...input, actor: { kind } }); }
+  catch (error) {
+    if (error instanceof WorkflowTransitionError) return false;
+    throw error;
+  }
+  return true;
+}
+
+export async function importedIntegrationStatus(tx: OrbytTransaction, projectId: string, status: string,
+  task?: { id: string; columnId: string | null }) {
+  const [binding] = await tx.select({ projectId: bindings.projectId }).from(bindings)
+    .where(eq(bindings.projectId, projectId)).for("share");
+  if (!binding) return { status };
+  const [column] = await tx.select({ id: columnTable.id }).from(columnTable)
+    .where(and(eq(columnTable.projectId, projectId), eq(columnTable.slug, status))).for("key share");
+  if (!column && status !== "planned" && status !== "archived") return null;
+  const columnId = column?.id ?? null;
+  return await workflowAllowsAutomation(tx, { taskId: task?.id, projectId, fromColumnId: task?.columnId ?? null,
+    toColumnId: columnId }, "integration") ? { status, columnId } : null;
+}
+
+function stageFor(mapping: Record<WorkflowStage, string | null>, columnId: string | null): WorkflowStage | null {
+  return columnId === null ? null : (Object.keys(mapping) as WorkflowStage[]).find(stage => mapping[stage] === columnId) ?? null;
+}
+
+export async function assertWorkflowTransition(tx: OrbytTransaction, input: {
+  taskId?: string;
+  projectId: string;
+  fromColumnId: string | null;
+  toColumnId: string | null;
+  actor: WorkflowActor;
+}) {
+  const { projectId, taskId, fromColumnId, toColumnId } = input;
+  if (fromColumnId === toColumnId) return;
+  const [binding] = await tx.select({ columns: workflowColumns, workspaceId: bindings.workspaceId })
+    .from(bindings).where(eq(bindings.projectId, projectId)).for("share");
+  if (!binding) return;
+  const [row] = await tx.select({ config: workflows.config, projectArchived: projectTable.archivedAt, workspaceArchived: workspaceTable.archivedAt })
+    .from(projectTable).innerJoin(workspaceTable, eq(workspaceTable.id, projectTable.workspaceId))
+    .leftJoin(workflows, eq(workflows.projectId, projectTable.id)).where(eq(projectTable.id, projectId));
+  if (!row) throw new HTTPException(404, { message: "Project not found" });
+  if (row.projectArchived || row.workspaceArchived) throw new WorkflowTransitionError(403, row.projectArchived ? "PROJECT_ARCHIVED" : "WORKSPACE_ARCHIVED");
+  const from = stageFor(binding.columns, fromColumnId);
+  const to = stageFor(binding.columns, toColumnId);
+  if (!row.config) {
+    if (taskId && (to === "ready" || to === "in_progress")) {
+      const blockingTaskIds = await blockingTaskIdsFor(tx, taskId);
+      if (blockingTaskIds.length) throw new WorkflowTransitionError(409, "CONFLICT_BLOCKED_DEPENDENCY", { blockingTaskIds });
+    }
     return;
-  try {
-    await assertTaskDependenciesSatisfied(tx, taskId);
-  } catch (error) {
-    if (!(error instanceof BlockedDependencyError)) throw error;
-    throw new HTTPException(409, {
-      res: Response.json(
-        {
-          error: error.code,
-          code: error.code,
-          message: error.detail,
-          blockingTaskIds: error.blockingTaskIds,
-        },
-        { status: 409 },
-      ),
-    });
+  }
+  const config = workflowConfigSchema.parse(row.config);
+  let { actor } = input;
+  if (actor.kind === "human" && config.approvalGates.length) {
+    const [member] = await tx.select({ role: workspaceUserTable.role }).from(workspaceUserTable)
+      .where(and(eq(workspaceUserTable.workspaceId, binding.workspaceId), eq(workspaceUserTable.userId, actor.userId))).for("share");
+    actor = member ? { ...actor, workspaceRoles: splitRoles(member.role) } : { kind: "ai_mcp" };
+  }
+  const decision = evaluateTaskTransition({ config, from, to, actor, blockingTaskIds: [] });
+  if (!decision.allowed) throw new WorkflowTransitionError(403, decision.code, "gate" in decision ? { gate: decision.gate } : {});
+  if (taskId && config.enforceDependencyLock) {
+    const locked = evaluateTaskTransition({ config, from, to, actor, blockingTaskIds: await blockingTaskIdsFor(tx, taskId) });
+    if (!locked.allowed && "blockingTaskIds" in locked) throw new WorkflowTransitionError(409, locked.code, { blockingTaskIds: locked.blockingTaskIds });
   }
 }

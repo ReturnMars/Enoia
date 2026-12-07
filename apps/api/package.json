@@ -48,6 +48,7 @@
     "@orbyt/git-adapter": "workspace:*",
     "@orbyt/protocol": "workspace:*",
     "@orbyt/runtime-scheduler": "workspace:*",
+    "@orbyt/workflow-engine": "workspace:*",
     "@oslojs/encoding": "^1.1.0",
     "@paralleldrive/cuid2": "^3.3.0",
     "@sentry/node": "^11.9.0",

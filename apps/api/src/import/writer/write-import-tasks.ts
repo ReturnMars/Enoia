@@ -2,6 +2,7 @@ import type db from "../../database";
 import { activityTable, taskTable } from "../../database/schema";
 import { chunk } from "./chunk";
 import type { PlannedImportTask } from "./plan-import-tasks";
+import { assertWorkflowTransition } from "../../orbyt/guards";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -12,6 +13,8 @@ export async function writeImportTasks(
   tasks: readonly PlannedImportTask[],
 ) {
   for (const batch of chunk(tasks)) {
+    for (const task of batch) await assertWorkflowTransition(tx, { projectId, fromColumnId: null, toColumnId: task.columnId,
+      actor: { kind: "integration" } });
     await tx.insert(taskTable).values(
       batch.map((task) => ({
         id: task.id,

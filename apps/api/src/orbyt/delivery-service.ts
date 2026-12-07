@@ -7,6 +7,7 @@ import { DEFAULT_MAX_BUNDLE_BYTES, GitAdapterError, GitHubAdapter, assertDeliver
   parseGitHubRepoUrl, type ControlledGitAdapter } from "@orbyt/git-adapter";
 import { limitTerminalDelivery, runSnapshotSchema, type TerminalData } from "@orbyt/protocol";
 import { SchedulerError, type RuntimeNodeRecord } from "@orbyt/runtime-scheduler";
+import { roleToolConstraints } from "@orbyt/workflow-engine";
 import { and, eq, gt } from "drizzle-orm";
 import { z } from "zod";
 import db from "../database";
@@ -17,7 +18,7 @@ import { publishEvent } from "../events";
 import { withoutOutboundTelemetry } from "../utils/sensitive-outbound";
 import { assertExecutionScope, assertProjectVisible, canUpdateWorkspaceTasks, ExecutionError,
   isWorkspaceManager, workspaceRole } from "./access";
-import type { OrbytTransaction } from "./guards";
+import { workflowAllowsAutomation, type OrbytTransaction } from "./guards";
 
 const positiveInteger = z.string().regex(/^[1-9]\d{0,9}$/).transform(Number).pipe(z.int().max(2_147_483_647));
 const bundleHeaders = z.object({ fence: positiveInteger, epoch: positiveInteger, bytes: positiveInteger,
@@ -58,6 +59,8 @@ export async function moveAfterDelivery(tx: OrbytTransaction, run: TicketRun, su
   const [column] = await tx.select({ slug: columns.slug }).from(columns)
     .where(and(eq(columns.projectId, run.projectId), eq(columns.id, destination))).for("key share");
   if (!column) return false;
+  if (!await workflowAllowsAutomation(tx, { taskId: run.taskId, projectId: run.projectId,
+    fromColumnId: binding.inProgressColumnId, toColumnId: destination }, "runtime")) return false;
   const moved = await tx.update(tasks).set({ columnId: destination, status: column.slug })
     .where(and(eq(tasks.id, run.taskId), eq(tasks.projectId, run.projectId), eq(tasks.columnId, binding.inProgressColumnId)))
     .returning({ id: tasks.id });
@@ -118,7 +121,8 @@ export class DeliveryService {
       if (node.sessionEpoch !== epoch) throw new SchedulerError("CONFLICT_STALE_EPOCH");
       if (run.status !== "running" || run.fence !== fence) throw new SchedulerError("INVALID_STATE");
       const snapshot = runSnapshotSchema.parse(run.snapshot);
-      if (!snapshot.deliveryEnabled || snapshot.role === "reviewer" || metadata.headCommit === snapshot.baseCommit) throw new SchedulerError("FORBIDDEN");
+      if (!snapshot.deliveryEnabled || !roleToolConstraints(run.role).allowDelivery ||
+        !roleToolConstraints(snapshot.role).allowDelivery || metadata.headCommit === snapshot.baseCommit) throw new SchedulerError("FORBIDDEN");
       assertDeliveryBranch(metadata.branchName, snapshot.baseBranch ?? "main");
       const taskPrefix = snapshot.taskKey?.slice(0, 52).replace(/-+$/, "");
       const branch = `orbyt/${taskPrefix ? `${taskPrefix}-` : ""}${digest(Buffer.from(runId)).slice(0, 24)}-${fence}`;
@@ -184,7 +188,8 @@ export class DeliveryService {
     let delivery: Delivery | undefined;
     let holdReview = false;
     const snapshot = snapshotSchema.safeParse(omitFence(run.snapshot));
-    if (snapshot.success && snapshot.data.deliveryEnabled && run.role !== "reviewer" && outcome === "succeeded" && processTreeExitedAt) {
+    if (snapshot.success && snapshot.data.deliveryEnabled && roleToolConstraints(run.role).allowDelivery &&
+      roleToolConstraints(snapshot.data.role).allowDelivery && outcome === "succeeded" && processTreeExitedAt) {
       holdReview = hasCommits !== false;
       if (hasCommits && branchName && headCommit && snapshot.data.baseCommit !== headCommit) {
         const [binding] = await tx.select().from(bindings).where(eq(bindings.projectId, run.projectId)).for("share");

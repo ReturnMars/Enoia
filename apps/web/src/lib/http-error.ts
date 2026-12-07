@@ -22,6 +22,8 @@ export class HttpError extends Error {
   code?: string;
   issues?: ApiErrorIssue[];
   missingPermissions?: string[];
+  gate?: string;
+  blockingTaskIds?: string[];
 
   constructor(status: number, message: string, details: ApiErrorDetails = {}) {
     super(message);
@@ -30,6 +32,8 @@ export class HttpError extends Error {
     this.code = details.code;
     this.issues = details.issues;
     this.missingPermissions = details.missingPermissions;
+    this.gate = details.gate;
+    this.blockingTaskIds = details.blockingTaskIds;
   }
 
   static async fromResponse(

@@ -52,6 +52,8 @@ import {
 } from "./chat-proposals";
 import { ModelDestinationError } from "./chat-outbound";
 import { BlockedDependencyError } from "./guards";
+import { WorkflowTransitionError } from "./guards";
+import { isWriteRequest, workflowRequestActor } from "./workflow-actor";
 import type { OrbytService } from "./service";
 
 type ChatEnvironment = {
@@ -123,6 +125,9 @@ const schedulerStatus = {
 } as const satisfies Record<SchedulerErrorCode, number>;
 
 async function chatFailure(error: unknown) {
+  if (error instanceof WorkflowTransitionError)
+    return { status: error.status as 403 | 409, code: error.code === "CONFLICT_BLOCKED_DEPENDENCY" ? "DEPENDENCY_BLOCKED" : error.code,
+      message: error.message, ...error.details };
   if (error instanceof ChatRouteError || error instanceof ExecutionError)
     return { status: error.status, code: error.code, message: error.message };
   if (error instanceof ModelDestinationError)
@@ -132,6 +137,7 @@ async function chatFailure(error: unknown) {
       status: 409 as const,
       code: "DEPENDENCY_BLOCKED",
       message: "Blocking tasks are not complete.",
+      blockingTaskIds: error.blockingTaskIds,
     };
   if (error instanceof SchedulerError)
     return {
@@ -185,6 +191,7 @@ async function chatFailure(error: unknown) {
           status: 409 as const,
           code: "DEPENDENCY_BLOCKED",
           message: "Blocking tasks are not complete.",
+          blockingTaskIds: body.blockingTaskIds,
         };
       return {
         status: 409 as const,
@@ -220,6 +227,8 @@ export function createChatRoutes(service: OrbytService) {
     })
     .use("*", async (context, next) => {
       context.header("Cache-Control", "no-store");
+      if (isWriteRequest(context.req.method) && workflowRequestActor(context).kind !== "human")
+        throw new ExecutionError(403, "HUMAN_SESSION_REQUIRED");
       if (context.get("apiKey")) throw forbidden();
       const userId = context.get("userId");
       if (!userId || !context.get("session"))
@@ -235,6 +244,18 @@ export function createChatRoutes(service: OrbytService) {
       await assertChatWorkspace(actor);
       context.set("chatActor", actor);
       context.set("chatMasterKey", loadChatMasterKey());
+      await next();
+    })
+    .use("/model-configs/:configId/*", async (context, next) => {
+      checked(chatId)(context.req.param("configId"));
+      await next();
+    })
+    .use("/sessions/:sessionId/*", async (context, next) => {
+      checked(chatId)(context.req.param("sessionId"));
+      await next();
+    })
+    .use("/proposals/:proposalId/*", async (context, next) => {
+      checked(chatId)(context.req.param("proposalId"));
       await next();
     })
     .get(

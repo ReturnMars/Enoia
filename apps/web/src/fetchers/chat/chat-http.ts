@@ -4,6 +4,7 @@ export class ChatApiError extends Error {
   status: number;
   code?: string;
   reasonCode?: string;
+  gate?: string;
   blockingTaskIds?: string[];
 
   constructor(
@@ -12,6 +13,7 @@ export class ChatApiError extends Error {
     options?: {
       code?: string;
       reasonCode?: string;
+      gate?: string;
       blockingTaskIds?: string[];
     },
   ) {
@@ -20,6 +22,7 @@ export class ChatApiError extends Error {
     this.status = status;
     this.code = options?.code;
     this.reasonCode = options?.reasonCode;
+    this.gate = options?.gate;
     this.blockingTaskIds = options?.blockingTaskIds;
   }
 
@@ -27,6 +30,7 @@ export class ChatApiError extends Error {
     const rawText = await response.text().catch(() => "");
     let code: string | undefined;
     let reasonCode: string | undefined;
+    let gate: string | undefined;
     let blockingTaskIds: string[] | undefined;
     let message = rawText.trim() || `Request failed (${response.status})`;
 
@@ -37,6 +41,7 @@ export class ChatApiError extends Error {
           const body = parsed as Record<string, unknown>;
           if (typeof body.code === "string") code = body.code;
           if (typeof body.reasonCode === "string") reasonCode = body.reasonCode;
+          if (typeof body.gate === "string") gate = body.gate;
           if (typeof body.message === "string" && body.message.trim()) {
             message = body.message;
           } else if (typeof body.error === "string" && body.error.trim()) {
@@ -57,6 +62,7 @@ export class ChatApiError extends Error {
     return new ChatApiError(response.status, message, {
       code,
       reasonCode,
+      gate,
       blockingTaskIds,
     });
   }
@@ -82,7 +88,10 @@ export async function chatFetchJson<T>(
 
   if (!response.ok) {
     const error = await ChatApiError.fromResponse(response);
-    if (error.status === 401 && (!error.code || error.code === "UNAUTHORIZED")) {
+    if (
+      error.status === 401 &&
+      (!error.code || error.code === "UNAUTHORIZED")
+    ) {
       handleUnauthorized();
     }
     throw error;

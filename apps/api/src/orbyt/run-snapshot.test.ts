@@ -21,7 +21,7 @@ describe("Step 4 run snapshot", () => {
     expect(snapshot.skillVersion).toBe(`sha256:${expectedHash.slice(0, 16)}`);
     expect(snapshot.timeoutSec).toBe(1200);
     expect(snapshot.taskKey).toBe("proj-foo-42");
-    expect(snapshot.permissionMode).toBe(role === "reviewer" ? "reads" : "allow");
+    expect(snapshot.permissionMode).toBe(role === "reviewer" || role === "qa" ? "reads" : "allow");
     expect(snapshot.deliveryEnabled).toBe(false);
     expect(payload.systemRoleContract.text).toBe(bytes.toString());
     expect(payload.untrustedTaskData.description).toBe(base.task.description);

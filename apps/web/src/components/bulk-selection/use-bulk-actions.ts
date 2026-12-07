@@ -16,6 +16,7 @@ import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
 import useGetProjectMembers from "@/hooks/queries/workspace-users/use-get-project-members";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { PriorityGlyph } from "@/components/task-chips/priority-glyph";
+import { resolveTaskWorkflowErrorMessage } from "@/lib/task-workflow-error";
 import { type ToastIcon, toast } from "@/lib/toast";
 import { useCachedProject } from "@/hooks/queries/task/use-cached-project";
 
@@ -63,8 +64,12 @@ export function useBulkActions(
       await action();
       toast.success(success, { icon });
       clearSelection();
-    } catch (_error) {
-      toast.error(error);
+    } catch (err) {
+      toast.error(
+        resolveTaskWorkflowErrorMessage(err, error, t, {
+          preferFallbackForUnknown: true,
+        }),
+      );
     }
   };
 

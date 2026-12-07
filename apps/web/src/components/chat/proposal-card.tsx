@@ -8,11 +8,14 @@ import {
   ClockIcon,
   Columns3Icon,
   ExternalLinkIcon,
+  FileCode2Icon,
   FolderKanbanIcon,
   GitBranchIcon,
   ListPlusIcon,
   PlayIcon,
   ServerIcon,
+  ShieldCheckIcon,
+  WorkflowIcon,
   XCircleIcon,
 } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
@@ -31,6 +34,7 @@ import {
 import { useChatProposal } from "@/hooks/queries/chat/use-chat-proposals";
 import { useGetColumns } from "@/hooks/queries/column/use-get-columns";
 import { cn } from "@/lib/cn";
+import { formatApprovalGateLabel } from "@/lib/task-workflow-error";
 import type {
   ChatScope,
   Proposal,
@@ -38,6 +42,11 @@ import type {
   ProposalReceipt,
   ProposalStatus,
 } from "@/types/chat";
+import {
+  APPROVAL_GATE_TRANSITIONS,
+  getPresetWorkflowConfig,
+  WORKFLOW_ROLES,
+} from "@/types/runtime";
 
 type ProposalCardProps = {
   workspaceId: string;
@@ -142,7 +151,10 @@ export function ProposalCard({
   const baseProjectId =
     localProjectId ||
     proposal.projectId ||
-    (action.name === "propose_create_tasks" ? action.args.projectId : "");
+    (action.name === "propose_create_tasks" ||
+    action.name === "propose_update_workflow"
+      ? action.args.projectId
+      : "");
 
   // P0-2(a): Live SSE proposal events (e.g. Global-scope transition/dispatch) omit projectId.
   // Hydrate full proposal via GET /proposals/:proposalId when projectId is missing.
@@ -153,7 +165,8 @@ export function ProposalCard({
     proposal.proposalId,
     { enabled: shouldHydrateProposal },
   );
-  const projectId = baseProjectId || hydratedProposalQuery.data?.projectId || "";
+  const projectId =
+    baseProjectId || hydratedProposalQuery.data?.projectId || "";
 
   // P0-2(a)+(b): Query project columns for BOTH propose_create_tasks and
   // propose_transition_task (whether targetColumnId OR targetStatus is specified).
@@ -271,6 +284,31 @@ export function ProposalCard({
     return singleCached?.name;
   }, [projectNameProp, projectId, queryClient, workspaceId]);
 
+  const workspaceMemberLabels = useMemo(() => {
+    const map = new Map<string, string>();
+    const cached = queryClient.getQueryData<
+      | {
+          members?: Array<{
+            userId?: string;
+            user?: { name?: string | null; email?: string | null } | null;
+          }>;
+        }
+      | Array<{
+          userId?: string;
+          user?: { name?: string | null; email?: string | null } | null;
+        }>
+    >(["active-workspace-users", workspaceId]);
+    const list = Array.isArray(cached) ? cached : (cached?.members ?? []);
+    for (const member of list) {
+      if (!member?.userId) continue;
+      const label = member.user?.name?.trim() || member.user?.email?.trim();
+      if (label) {
+        map.set(member.userId, label);
+      }
+    }
+    return map;
+  }, [queryClient, workspaceId]);
+
   const headerMeta = (() => {
     switch (action.name) {
       case "propose_create_tasks":
@@ -293,6 +331,13 @@ export function ProposalCard({
           icon: PlayIcon,
           title: t("workspace:chat.proposal.types.dispatchRun", {
             defaultValue: "Dispatch Runtime run",
+          }),
+        };
+      case "propose_update_workflow":
+        return {
+          icon: WorkflowIcon,
+          title: t("workspace:chat.proposal.types.updateWorkflow", {
+            defaultValue: "Update workflow & role templates",
           }),
         };
     }
@@ -379,7 +424,8 @@ export function ProposalCard({
   })();
 
   const tempIdTitleMap = useMemo(() => {
-    if (action.name !== "propose_create_tasks") return new Map<string, string>();
+    if (action.name !== "propose_create_tasks")
+      return new Map<string, string>();
     return new Map(action.args.tasks.map((task) => [task.tempId, task.title]));
   }, [action]);
 
@@ -1123,6 +1169,425 @@ export function ProposalCard({
               </div>
             ) : null}
           </dl>
+        ) : action.name === "propose_update_workflow" ? (
+          <div
+            data-testid={`proposal-workflow-preview-${proposal.proposalId}`}
+            className="min-w-0 space-y-2"
+          >
+            {/* Target project disclosure */}
+            <div
+              data-testid={`proposal-target-project-${proposal.proposalId}`}
+              className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-border/80 bg-muted/25 px-2.5 py-1.5 text-[11px]"
+            >
+              <span className="inline-flex min-w-0 items-center gap-1.5 text-muted-foreground">
+                <FolderKanbanIcon
+                  aria-hidden="true"
+                  className="size-3.5 shrink-0"
+                />
+                <span>
+                  {t("workspace:chat.proposal.fields.targetProject", {
+                    defaultValue: "Target project",
+                  })}
+                </span>
+              </span>
+              <span className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
+                {resolvedProjectName ? (
+                  <Link
+                    to="/dashboard/settings/projects/$projectId/orbyt-workflow"
+                    params={{ projectId: action.args.projectId }}
+                    className="min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere] font-medium text-foreground hover:underline"
+                  >
+                    {resolvedProjectName}
+                  </Link>
+                ) : null}
+                <Badge
+                  variant="outline"
+                  size="sm"
+                  className={cn(WRAPPABLE_BADGE_CLASS, "font-mono text-[10px]")}
+                  render={
+                    <Link
+                      to="/dashboard/settings/projects/$projectId/orbyt-workflow"
+                      params={{ projectId: action.args.projectId }}
+                    />
+                  }
+                >
+                  {action.args.projectId}
+                </Badge>
+              </span>
+            </div>
+
+            {/* Workflow Preset & Rules Changes */}
+            {action.args.workflow ? (
+              (() => {
+                const wf = action.args.workflow;
+                const effectiveConfig =
+                  wf.templateKey === "custom"
+                    ? wf.config
+                    : getPresetWorkflowConfig(wf.templateKey);
+                return (
+                  <div
+                    data-testid={`proposal-workflow-rules-${proposal.proposalId}`}
+                    className="min-w-0 space-y-2 rounded-lg border border-border/80 bg-background/80 p-2.5"
+                  >
+                    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                        <ShieldCheckIcon
+                          aria-hidden="true"
+                          className="size-3.5 shrink-0 text-muted-foreground"
+                        />
+                        <span>
+                          {t("workspace:chat.proposal.workflow.rulesHeading", {
+                            defaultValue: "Workflow configuration",
+                          })}
+                        </span>
+                      </span>
+                      <div className="flex flex-wrap items-center gap-1">
+                        <Badge
+                          variant="info"
+                          size="sm"
+                          className={WRAPPABLE_BADGE_CLASS}
+                        >
+                          {t(
+                            `settings:orbytWorkflow.presets.${wf.templateKey}.title`,
+                            { defaultValue: wf.templateKey },
+                          )}
+                        </Badge>
+                        {typeof wf.expectedVersion === "number" ? (
+                          <Badge
+                            variant="outline"
+                            size="sm"
+                            className={cn(WRAPPABLE_BADGE_CLASS, "font-mono")}
+                          >
+                            {wf.expectedVersion === 0
+                              ? t(
+                                  "workspace:chat.proposal.workflow.initialVersion",
+                                  { defaultValue: "Initial" },
+                                )
+                              : `v${wf.expectedVersion}`}
+                          </Badge>
+                        ) : null}
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-1.5 text-[11px]">
+                      <Badge
+                        variant={
+                          effectiveConfig.enforceDependencyLock
+                            ? "secondary"
+                            : "outline"
+                        }
+                        size="sm"
+                        className={WRAPPABLE_BADGE_CLASS}
+                      >
+                        {effectiveConfig.enforceDependencyLock
+                          ? t(
+                              "workspace:chat.proposal.workflow.dependencyLockOn",
+                              { defaultValue: "Dependency lock: On" },
+                            )
+                          : t(
+                              "workspace:chat.proposal.workflow.dependencyLockOff",
+                              { defaultValue: "Dependency lock: Off" },
+                            )}
+                      </Badge>
+                      <Badge
+                        variant="outline"
+                        size="sm"
+                        className={WRAPPABLE_BADGE_CLASS}
+                      >
+                        {effectiveConfig.autoReviewOnInReview
+                          ? t("workspace:chat.proposal.workflow.autoReviewOn", {
+                              defaultValue: "Auto Review: On",
+                            })
+                          : t(
+                              "workspace:chat.proposal.workflow.autoReviewOff",
+                              {
+                                defaultValue: "Auto Review: Off",
+                              },
+                            )}
+                      </Badge>
+                      <Badge
+                        variant="outline"
+                        size="sm"
+                        className={WRAPPABLE_BADGE_CLASS}
+                      >
+                        {effectiveConfig.autoQaAfterReview
+                          ? t("workspace:chat.proposal.workflow.autoQaOn", {
+                              defaultValue: "Auto QA: On",
+                            })
+                          : t("workspace:chat.proposal.workflow.autoQaOff", {
+                              defaultValue: "Auto QA: Off",
+                            })}
+                      </Badge>
+                      <Badge
+                        variant="outline"
+                        size="sm"
+                        className={WRAPPABLE_BADGE_CLASS}
+                      >
+                        {effectiveConfig.autoReworkOnReject
+                          ? t("workspace:chat.proposal.workflow.autoReworkOn", {
+                              defaultValue: "Auto Rework: On",
+                            })
+                          : t(
+                              "workspace:chat.proposal.workflow.autoReworkOff",
+                              {
+                                defaultValue: "Auto Rework: Off",
+                              },
+                            )}
+                      </Badge>
+                      <Badge
+                        variant="outline"
+                        size="sm"
+                        className={cn(WRAPPABLE_BADGE_CLASS, "tabular-nums")}
+                      >
+                        {t("workspace:chat.proposal.workflow.maxRejections", {
+                          count: effectiveConfig.maxAutoReviewRejections,
+                          defaultValue: `Max rejections: ${effectiveConfig.maxAutoReviewRejections}`,
+                        })}
+                      </Badge>
+                      <Badge
+                        variant={
+                          effectiveConfig.requireHeterogeneousReview
+                            ? "warning"
+                            : "outline"
+                        }
+                        size="sm"
+                        className={WRAPPABLE_BADGE_CLASS}
+                      >
+                        {effectiveConfig.requireHeterogeneousReview
+                          ? t(
+                              "workspace:chat.proposal.workflow.heterogeneousStrict",
+                              {
+                                defaultValue: "Heterogeneous review: Strict",
+                              },
+                            )
+                          : t(
+                              "workspace:chat.proposal.workflow.heterogeneousOptional",
+                              {
+                                defaultValue:
+                                  "Heterogeneous review: Allow downgrade",
+                              },
+                            )}
+                      </Badge>
+                    </div>
+
+                    {/* Approval Gates Summary (ALWAYS disclose both canonical gates, Enabled vs Disabled, and every explicit approverUserId) */}
+                    <div className="space-y-1.5 border-t border-border/60 pt-2">
+                      <div className="text-[11px] font-medium text-muted-foreground">
+                        {t(
+                          "workspace:chat.proposal.workflow.approvalGatesLabel",
+                          {
+                            defaultValue: "Human approval gates",
+                          },
+                        )}
+                      </div>
+                      <ul className="space-y-1.5">
+                        {APPROVAL_GATE_TRANSITIONS.map((transition) => {
+                          const gate = effectiveConfig.approvalGates.find(
+                            (item) => item.transition === transition,
+                          );
+                          const isEnabled = Boolean(gate);
+
+                          return (
+                            <li
+                              key={transition}
+                              data-testid={`proposal-workflow-gate-${transition}`}
+                              data-gate-enabled={isEnabled ? "true" : "false"}
+                              className={cn(
+                                "min-w-0 space-y-1 rounded border px-2 py-1.5 text-[11px]",
+                                isEnabled
+                                  ? "border-border/70 bg-muted/35"
+                                  : "border-warning/40 bg-warning/8",
+                              )}
+                            >
+                              <div className="flex min-w-0 flex-wrap items-center justify-between gap-1.5">
+                                <span className="font-medium text-foreground">
+                                  {formatApprovalGateLabel(transition, t)}
+                                </span>
+                                <Badge
+                                  variant={isEnabled ? "success" : "warning"}
+                                  size="sm"
+                                  className={WRAPPABLE_BADGE_CLASS}
+                                  data-testid={`proposal-workflow-gate-status-${transition}`}
+                                >
+                                  {isEnabled
+                                    ? t(
+                                        "workspace:chat.proposal.workflow.gateEnabled",
+                                        { defaultValue: "Enabled" },
+                                      )
+                                    : t(
+                                        "workspace:chat.proposal.workflow.gateDisabled",
+                                        { defaultValue: "Disabled" },
+                                      )}
+                                </Badge>
+                              </div>
+
+                              {gate ? (
+                                <div
+                                  data-testid={`proposal-workflow-gate-approvers-${transition}`}
+                                  className="flex min-w-0 flex-wrap items-center gap-1 text-muted-foreground"
+                                >
+                                  {gate.approverRoles.map((role) => (
+                                    <Badge
+                                      key={`role-${role}`}
+                                      variant="outline"
+                                      size="sm"
+                                      className={WRAPPABLE_BADGE_CLASS}
+                                    >
+                                      {role}
+                                    </Badge>
+                                  ))}
+                                  {gate.approverUserIds.map((userId) => {
+                                    const memberLabel =
+                                      workspaceMemberLabels.get(userId);
+                                    return (
+                                      <Badge
+                                        key={`user-${userId}`}
+                                        variant="secondary"
+                                        size="sm"
+                                        className={cn(
+                                          WRAPPABLE_BADGE_CLASS,
+                                          "font-mono text-[10px]",
+                                        )}
+                                        data-testid={`proposal-workflow-gate-user-${transition}-${userId}`}
+                                      >
+                                        {memberLabel
+                                          ? `${memberLabel} (${userId})`
+                                          : userId}
+                                      </Badge>
+                                    );
+                                  })}
+                                </div>
+                              ) : (
+                                <p className="text-[11px] text-warning-foreground">
+                                  {t(
+                                    "workspace:chat.proposal.workflow.gateDisabledWarning",
+                                    {
+                                      defaultValue:
+                                        "Approval gate will be disabled — transitions will not require human sign-off.",
+                                    },
+                                  )}
+                                </p>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </div>
+                  </div>
+                );
+              })()
+            ) : (
+              <div
+                data-testid={`proposal-workflow-rules-unchanged-${proposal.proposalId}`}
+                className="flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-lg border border-border/80 bg-muted/20 px-2.5 py-1.5 text-[11px] text-muted-foreground"
+              >
+                <span className="inline-flex min-w-0 items-center gap-1.5">
+                  <ShieldCheckIcon
+                    aria-hidden="true"
+                    className="size-3.5 shrink-0 text-muted-foreground"
+                  />
+                  <span>
+                    {t("workspace:chat.proposal.workflow.rulesUnchanged", {
+                      defaultValue: "Workflow rules & approval gates unchanged",
+                    })}
+                  </span>
+                </span>
+                <Badge
+                  variant="outline"
+                  size="sm"
+                  className={WRAPPABLE_BADGE_CLASS}
+                >
+                  {t("workspace:chat.proposal.workflow.unchangedBadge", {
+                    defaultValue: "Unchanged",
+                  })}
+                </Badge>
+              </div>
+            )}
+
+            {/* Role Templates Changes */}
+            {action.args.roleTemplates &&
+            Object.keys(action.args.roleTemplates).length > 0 ? (
+              <div
+                data-testid={`proposal-workflow-templates-${proposal.proposalId}`}
+                className="min-w-0 space-y-2 rounded-lg border border-border/80 bg-background/80 p-2.5"
+              >
+                <div className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                  <FileCode2Icon
+                    aria-hidden="true"
+                    className="size-3.5 shrink-0 text-muted-foreground"
+                  />
+                  <span>
+                    {t("workspace:chat.proposal.workflow.templatesHeading", {
+                      defaultValue: "Role template changes",
+                    })}
+                  </span>
+                </div>
+
+                <ul className="space-y-2">
+                  {WORKFLOW_ROLES.map((role) => {
+                    const change = action.args.roleTemplates?.[role];
+                    if (!change) return null;
+
+                    return (
+                      <li
+                        key={role}
+                        data-testid={`proposal-role-change-${role}`}
+                        className="min-w-0 space-y-1.5 rounded-lg border border-border/70 bg-muted/20 p-2"
+                      >
+                        <div className="flex min-w-0 flex-wrap items-center justify-between gap-1.5">
+                          <Badge
+                            variant={ROLE_BADGE_TONE[role]}
+                            size="sm"
+                            className={WRAPPABLE_BADGE_CLASS}
+                          >
+                            {role}
+                          </Badge>
+                          <Badge
+                            variant={
+                              change.overrideMode === "override"
+                                ? "info"
+                                : "secondary"
+                            }
+                            size="sm"
+                            className={WRAPPABLE_BADGE_CLASS}
+                          >
+                            {change.overrideMode === "override"
+                              ? t(
+                                  "workspace:chat.proposal.workflow.modeOverride",
+                                  { defaultValue: "Project override" },
+                                )
+                              : t(
+                                  "workspace:chat.proposal.workflow.modeInherit",
+                                  { defaultValue: "Reset to inherit" },
+                                )}
+                          </Badge>
+                        </div>
+
+                        {change.changeNote ? (
+                          <p className="break-words text-[11px] text-muted-foreground">
+                            {t("workspace:chat.proposal.workflow.changeNote", {
+                              note: change.changeNote,
+                              defaultValue: `Note: ${change.changeNote}`,
+                            })}
+                          </p>
+                        ) : null}
+
+                        {/* P0-1: Always render the FULL proposed role template content in a scrollable container (never truncated before confirm) */}
+                        {change.overrideMode === "override" ? (
+                          <pre
+                            data-testid={`proposal-role-content-${role}`}
+                            className="max-h-48 overflow-y-auto whitespace-pre-wrap break-words rounded bg-muted/50 p-2 font-mono text-[11px] leading-relaxed text-foreground/90"
+                          >
+                            {change.content}
+                          </pre>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ) : null}
+          </div>
         ) : (
           <dl className="min-w-0 space-y-1.5 rounded-lg border border-border/80 bg-background/80 p-2.5">
             {projectId || isHydratingProposal || isHydrationUnresolved ? (
@@ -1242,7 +1707,9 @@ export function ProposalCard({
                   aria-hidden="true"
                   className="size-3 shrink-0 text-muted-foreground"
                 />
-                <span className="min-w-0 break-words">{action.args.nodeId}</span>
+                <span className="min-w-0 break-words">
+                  {action.args.nodeId}
+                </span>
               </dd>
             </div>
             <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
@@ -1416,6 +1883,52 @@ export function ProposalCard({
                     <ExternalLinkIcon aria-hidden="true" className="size-3" />
                   </Link>
                 ) : null}
+              </div>
+            ) : effectiveReceipt.type === "update_workflow" ? (
+              <div className="min-w-0 space-y-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                  {effectiveReceipt.workflowVersion !== null ? (
+                    <Badge
+                      variant="success"
+                      size="sm"
+                      className={cn(WRAPPABLE_BADGE_CLASS, "font-mono")}
+                      data-testid={`proposal-workflow-version-${proposal.proposalId}`}
+                    >
+                      {t("workspace:chat.proposal.receipt.workflowVersion", {
+                        version: effectiveReceipt.workflowVersion,
+                        defaultValue: `Workflow v${effectiveReceipt.workflowVersion}`,
+                      })}
+                    </Badge>
+                  ) : null}
+                  {effectiveReceipt.roleTemplateRevisions.map((rev) => (
+                    <Badge
+                      key={`${rev.role}-${rev.revisionId}`}
+                      variant="outline"
+                      size="sm"
+                      className={cn(WRAPPABLE_BADGE_CLASS, "font-mono")}
+                      data-testid={`proposal-role-revision-${rev.role}`}
+                    >
+                      {rev.role} v{rev.version}
+                    </Badge>
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-center gap-3 text-[11px]">
+                  <Link
+                    to="/dashboard/settings/projects/$projectId/orbyt-workflow"
+                    params={{ projectId: effectiveReceipt.projectId }}
+                    data-testid={`proposal-workflow-settings-link-${proposal.proposalId}`}
+                    className="inline-flex items-center gap-1 font-medium text-foreground hover:underline"
+                  >
+                    <WorkflowIcon aria-hidden="true" className="size-3" />
+                    <span>
+                      {t(
+                        "workspace:chat.proposal.receipt.openWorkflowSettings",
+                        { defaultValue: "Open Orbyt Workflow settings" },
+                      )}
+                    </span>
+                    <ExternalLinkIcon aria-hidden="true" className="size-3" />
+                  </Link>
+                </div>
               </div>
             ) : (
               <div className="min-w-0 space-y-1.5">

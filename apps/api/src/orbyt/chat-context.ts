@@ -32,6 +32,7 @@ import {
 } from "./chat-access";
 import { repositoryEntries, safeSummary } from "./chat-repository";
 import { projectAccessCondition } from "../project-access/project-access-condition";
+import { authorizeWorkflowScope, workflowContext } from "./workflow-settings";
 
 const source = alias(tasks, "chat_blocking_task");
 const sourceProject = alias(projects, "chat_blocking_project");
@@ -261,8 +262,10 @@ export const chatContext: ChatContextProvider = {
             repoId: bindings.repoId,
             baseBranch: bindings.baseBranch,
             readyColumnId: bindings.readyColumnId,
+            backlogColumnId: bindings.backlogColumnId,
             inProgressColumnId: bindings.inProgressColumnId,
             inReviewColumnId: bindings.inReviewColumnId,
+            humanAcceptanceColumnId: bindings.humanAcceptanceColumnId,
             doneColumnId: bindings.doneColumnId,
             blockedColumnId: bindings.blockedColumnId,
           })
@@ -325,6 +328,7 @@ export const chatContext: ChatContextProvider = {
     );
     return {
       workspace: { ...workspace, name: safeSummary(workspace.name, 200) },
+      workflow: request.scope.kind === "global" ? null : await visibleWorkflowContext(request, request.scope.projectId),
       projects: projectList.map(cleanProject),
       columns: columnList.map((row) => ({
         ...row,
@@ -380,6 +384,12 @@ export const chatContext: ChatContextProvider = {
 };
 
 export const chatReadOnlyTools: ReadOnlyToolExecutor = {
+  async get_project_workflow({ projectId }, request) {
+    checkChatAbort(request.signal);
+    await assertChatScope(request, request.scope);
+    if (request.scope.kind !== "global" && request.scope.projectId !== projectId) throw forbidden();
+    return visibleWorkflowContext(request, projectId);
+  },
   async list_projects(_args, request) {
     checkChatAbort(request.signal);
     await assertChatScope(request, request.scope);
@@ -421,3 +431,7 @@ export const chatReadOnlyTools: ReadOnlyToolExecutor = {
     return run;
   },
 };
+async function visibleWorkflowContext(request: ChatContextRequest, projectId: string) {
+  await authorizeWorkflowScope(request, projectId);
+  return workflowContext(db, request.workspaceId, projectId);
+}

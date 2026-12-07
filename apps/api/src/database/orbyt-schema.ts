@@ -1,4 +1,5 @@
 import { createId } from "@paralleldrive/cuid2";
+import type { WorkflowConfig, WorkflowRole } from "@orbyt/workflow-engine";
 import { sql } from "drizzle-orm";
 import {
   boolean,
@@ -475,6 +476,8 @@ export const projectOrbytBindingsTable = pgTable(
     gitCredentialCiphertext: text("git_credential_ciphertext"),
     gitCredentialMask: text("git_credential_mask"),
     gitPrDraft: boolean("git_pr_draft").notNull().default(false),
+    backlogColumnId: text("backlog_column_id").references(() => columnTable.id, { onDelete: "restrict" }),
+    humanAcceptanceColumnId: text("human_acceptance_column_id").references(() => columnTable.id, { onDelete: "restrict" }),
     readyColumnId: text("ready_column_id")
       .notNull()
       .references(() => columnTable.id, { onDelete: "restrict" }),
@@ -514,6 +517,50 @@ export const projectOrbytBindingsTable = pgTable(
     check("project_orbyt_bindings_git_credential_check", sql`num_nonnulls(${table.gitCredentialKeyId}, ${table.gitCredentialNonce}, ${table.gitCredentialTag}, ${table.gitCredentialCiphertext}, ${table.gitCredentialMask}) in (0, 5)`),
   ],
 );
+
+export const projectWorkflowsTable = pgTable("project_workflows", {
+  projectId: text("project_id").primaryKey(),
+  workspaceId: text("workspace_id").notNull(),
+  templateKey: text("template_key").$type<"standard" | "fast" | "custom">().notNull(),
+  version: integer("version").notNull(),
+  config: jsonb("config").$type<WorkflowConfig>().notNull(),
+  updatedBy: text("updated_by").references(() => userTable.id, { onDelete: "set null" }),
+  createdAt: timestamp("created_at", { mode: "date" }).default(utcNow).notNull(),
+  updatedAt: timestamp("updated_at", { mode: "date" }).default(utcNow).notNull(),
+}, table => [
+  foreignKey({ name: "project_workflows_workspace_project_fk", columns: [table.workspaceId, table.projectId],
+    foreignColumns: [projectTable.workspaceId, projectTable.id] }).onDelete("cascade"),
+  check("project_workflows_template_check", sql`${table.templateKey} in ('standard', 'fast', 'custom')`),
+  check("project_workflows_version_check", sql`${table.version} >= 1`),
+]);
+
+export const roleTemplateRevisionsTable = pgTable("role_template_revisions", {
+  revisionId: text("revision_id").primaryKey().$defaultFn(createId),
+  workspaceId: text("workspace_id").notNull().references(() => workspaceTable.id, { onDelete: "cascade" }),
+  projectId: text("project_id"),
+  scope: text("scope").$type<"workspace" | "project">().notNull(),
+  role: text("role").$type<WorkflowRole>().notNull(),
+  version: integer("version").notNull(),
+  overrideMode: text("override_mode").$type<"override" | "inherit">().notNull(),
+  isActive: boolean("is_active").notNull().default(true),
+  content: text("content").notNull(),
+  contentSha256: text("content_sha256").notNull(),
+  changeNote: text("change_note"),
+  createdBy: text("created_by"),
+  createdAt: timestamp("created_at", { mode: "date" }).default(utcNow).notNull(),
+}, table => [
+  foreignKey({ name: "role_template_revisions_workspace_project_fk", columns: [table.workspaceId, table.projectId],
+    foreignColumns: [projectTable.workspaceId, projectTable.id] }).onDelete("cascade"),
+  check("role_template_revisions_scope_check", sql`(${table.scope} = 'workspace' and ${table.projectId} is null) or (${table.scope} = 'project' and ${table.projectId} is not null)`),
+  check("role_template_revisions_role_check", sql`${table.role} in ('architect', 'developer', 'reviewer', 'qa')`),
+  check("role_template_revisions_version_check", sql`${table.version} >= 1`),
+  check("role_template_revisions_mode_check", sql`(${table.overrideMode} = 'inherit' and ${table.content} = '') or (${table.overrideMode} = 'override' and length(${table.content}) between 1 and 24000)`),
+  check("role_template_revisions_digest_check", sql`${table.contentSha256} = encode(sha256(convert_to(${table.content}, 'UTF8')), 'hex')`),
+  uniqueIndex("role_template_revisions_workspace_active_unique").on(table.workspaceId, table.role).where(sql`${table.projectId} is null and ${table.isActive}`),
+  uniqueIndex("role_template_revisions_project_active_unique").on(table.projectId, table.role).where(sql`${table.projectId} is not null and ${table.isActive}`),
+  uniqueIndex("role_template_revisions_workspace_version_unique").on(table.workspaceId, table.role, table.version).where(sql`${table.projectId} is null`),
+  uniqueIndex("role_template_revisions_project_version_unique").on(table.projectId, table.role, table.version).where(sql`${table.projectId} is not null`),
+]);
 
 export type RuntimeNode = typeof runtimeNodesTable.$inferSelect;
 export type NewRuntimeNode = typeof runtimeNodesTable.$inferInsert;

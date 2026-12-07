@@ -1,10 +1,12 @@
 import { createId } from "@paralleldrive/cuid2";
 import { and, eq, isNotNull } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
+import type { WorkflowActor } from "@orbyt/workflow-engine";
+import { assertWorkflowTransition } from "../../orbyt/guards";
+import { resolveTaskStatusColumn } from "./resolve-task-status-column";
 import db from "../../database";
 import {
   assetTable,
-  columnTable,
   customFieldDefinitionTable,
   customFieldValueTable,
   labelTable,
@@ -127,6 +129,7 @@ async function duplicateDescriptionAssets({
 type DuplicateTaskOptions = {
   taskId: string;
   currentUserId: string;
+  actor?: WorkflowActor;
   canUpdateTasks: boolean;
   title?: string;
 };
@@ -155,6 +158,7 @@ function duplicateTask(
 async function duplicateTask({
   taskId,
   currentUserId,
+  actor = { kind: "integration" },
   canUpdateTasks,
   title,
   occurrence,
@@ -208,13 +212,6 @@ async function duplicateTask({
     );
     if (!permitted.has(userId)) userId = null;
   }
-  const column = await db.query.columnTable.findFirst({
-    where: and(
-      eq(columnTable.projectId, sourceTask.projectId),
-      eq(columnTable.slug, status),
-    ),
-  });
-
   const fieldDefinitions = await db
     .select()
     .from(customFieldDefinitionTable)
@@ -369,11 +366,13 @@ async function duplicateTask({
           .where(eq(taskTable.id, sourceTask.id));
       }
 
+      const columnId = await resolveTaskStatusColumn(tx, sourceTask.projectId, status);
+      await assertWorkflowTransition(tx, { taskId: sourceTask.id, projectId: sourceTask.projectId, fromColumnId: null, toColumnId: columnId, actor });
       const nextPosition = await nextTaskPosition(
         tx,
         sourceTask.projectId,
         status,
-        column?.id ?? null,
+        columnId,
       );
 
       const [task] = await tx
@@ -384,7 +383,7 @@ async function duplicateTask({
           userId,
           title: title?.trim() || sourceTask.title,
           status,
-          columnId: column?.id ?? null,
+          columnId,
           ...dates,
           recurrence,
           description,

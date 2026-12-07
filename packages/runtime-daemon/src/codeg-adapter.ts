@@ -288,7 +288,8 @@ export class ManagedCodegAdapter implements CodegAdapter {
       await guardian.request("deadline", { timeoutMs }, "armed");
       if ((await this.#ledger.read(snapshot))?.state !== "starting" || active.superseded) return this.#finish(active, false);
       const started = object(await request("cli_run_start", { runId, workspace: executionRoot, agent: this.#options.groupBoundAgent,
-        prompt: [{ type: "text", text: snapshot.promptBundle }], permissions: snapshot.permissionMode ?? (snapshot.role === "reviewer" ? "reads" : "allow"), timeoutMs }));
+        prompt: [{ type: "text", text: snapshot.promptBundle }], permissions: snapshot.permissionMode ??
+          (snapshot.role === "reviewer" || snapshot.role === "qa" ? "reads" : "allow"), timeoutMs }));
       if (started.runId !== runId || typeof started.connectionId !== "string" || guardian.exited) throw new Error("Codeg start not confirmed");
       await this.#update(active, { state: "running" });
       const current = await this.#ledger.read(snapshot);

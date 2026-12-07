@@ -14,6 +14,7 @@ import { GitHubAdapter } from "../packages/git-adapter/dist/index.js";
 import { EventBufferStore, ManagedCodegAdapter, RuntimeDaemonClient, resolveRepositoryRootRealpath } from "../packages/runtime-daemon/dist/index.js";
 import { parseRuntimeFrame, serializeRuntimeFrame } from "../packages/protocol/dist/index.js";
 import { present, runSafely, waitFor } from "./local-processes.mjs";
+import { requireLocalDatabaseUrl } from "./local-db-target.mjs";
 
 const apiRequire = createRequire(new URL("../apps/api/package.json", import.meta.url));
 const daemonRequire = createRequire(new URL("../packages/runtime-daemon/package.json", import.meta.url));
@@ -131,7 +132,7 @@ async function main(signal) {
   const initialDirectory = process.cwd();
   const name = `orbyt_v4_${randomBytes(8).toString("hex")}`;
   const password = randomBytes(24).toString("hex");
-  const connectionString = `postgresql://${name}:${password}@127.0.0.1:15432/${name}`;
+  const connectionString = requireLocalDatabaseUrl(`postgresql://${name}:${password}@127.0.0.1:15432/${name}`, { verificationOnly: true });
   const daemons = [];
   const servers = [];
   let api, pool, apiPool, dispatcher, stopNative;
@@ -153,7 +154,7 @@ async function main(signal) {
     pool = new Pool({ connectionString, connectionTimeoutMillis: 3000, statement_timeout: 6000 });
     const query = async (sql, parameters = []) => (await pool.query(sql, parameters)).rows;
     await migrate(drizzle(pool), { migrationsFolder });
-    assert.equal((await query("select count(*)::int as count from drizzle.__drizzle_migrations"))[0].count, 82);
+    assert.equal((await query("select count(*)::int as count from drizzle.__drizzle_migrations"))[0].count, 83);
     assert.deepEqual(await query(`select data_type, is_nullable, column_default from information_schema.columns
       where table_schema='public' and table_name='run_deliveries' and column_name='pushed_at'`),
     [{ data_type: "timestamp without time zone", is_nullable: "YES", column_default: null }]);
@@ -654,7 +655,7 @@ async function main(signal) {
     }
     assert.equal(mock.counters.unauthorized, 0);
     assert.equal(leaks.length, 0);
-    console.log(`PASS: Step 4 isolated PostgreSQL (82 migrations), two real Codeg runtimes, controlled Git/PR, SSE, timeout ${timeoutSec}s and security guards`);
+    console.log(`PASS: Step 4 isolated PostgreSQL (83 migrations), two real Codeg runtimes, controlled Git/PR, SSE, timeout ${timeoutSec}s and security guards`);
   } catch (error) {
     const safe = error instanceof Error && !error.message.includes(prefix) && !error.message.includes(password) ? error.message.split("\n")[0] : "details suppressed";
     const location = error instanceof Error ? /verify-step4-execution\.mjs:(\d+):\d+/.exec(error.stack ?? "")?.[1] : undefined;

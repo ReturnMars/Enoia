@@ -5,6 +5,7 @@ import {
   Code,
   Cpu,
   CreditCard,
+  FileCode2,
   Import,
   KeyRound,
   LayoutDashboard,
@@ -106,6 +107,7 @@ const PROJECT_SECTIONS = [
   { id: "visibility", labelKey: "settings:projectVisibility.title" },
   { id: "integrations", labelKey: "settings:projectIntegrations.title" },
   { id: "runtime", labelKey: "settings:projectRuntime.title" },
+  { id: "orbyt-workflow", labelKey: "settings:orbytWorkflow.navTitle" },
   { id: "calendar", labelKey: "settings:calendarFeeds.title" },
 ] as const;
 
@@ -220,6 +222,12 @@ export function buildSettingsNav({
           label: t("settings:aiModels.workspace.title"),
           to: "/dashboard/settings/workspace/ai-models",
           icon: Cpu,
+        },
+        {
+          id: "workspace-role-templates",
+          label: t("settings:roleTemplates.workspace.navTitle"),
+          to: "/dashboard/settings/workspace/role-templates",
+          icon: FileCode2,
         },
         ...(canImport
           ? [

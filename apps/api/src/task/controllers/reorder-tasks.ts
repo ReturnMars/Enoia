@@ -3,7 +3,9 @@ import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { projectTable, taskTable } from "../../database/schema";
 import { publishEvent } from "../../events";
-import { assertTaskTransitionAllowedByOrbytBinding, resolveTaskStatusColumn } from "./resolve-task-status-column";
+import { resolveTaskStatusColumn } from "./resolve-task-status-column";
+import { assertWorkflowTransition } from "../../orbyt/guards";
+import type { WorkflowActor } from "@orbyt/workflow-engine";
 import { assertTaskPosition } from "./next-task-position";
 import { publishTaskMutation } from "./task-mutation-effects";
 
@@ -13,6 +15,7 @@ export default async function reorderTasks(
   tasks: Reorder[],
   userId: string,
   expectedTasks?: { id: string; position: number | null; status: string }[],
+  actor: WorkflowActor = { kind: "ai_mcp" },
 ) {
   if (new Set(tasks.map((task) => task.id)).size !== tasks.length)
     throw new HTTPException(400, { message: "Task IDs must be unique" });
@@ -87,13 +90,6 @@ export default async function reorderTasks(
         message: "Tasks must belong to the requested project",
       });
     const existingById = new Map(before.map((task) => [task.id, task]));
-    for (const task of tasks) {
-      if (!task.status) continue;
-      const prior = existingById.get(task.id)!;
-      const columnId = columns.get(task.status) ?? null;
-      if (prior.status !== task.status || prior.columnId !== columnId)
-        await assertTaskTransitionAllowedByOrbytBinding(tx, task.id, projectId, columnId);
-    }
     const values = tasks.map((task) => ({
       id: task.id,
       position: task.position,
@@ -130,6 +126,11 @@ export default async function reorderTasks(
       throw new HTTPException(409, {
         message: "Task changed projects; retry the move",
       });
+    for (const task of tasks) {
+      if (task.status === undefined) continue;
+      await assertWorkflowTransition(tx, { taskId: task.id, projectId, fromColumnId: existingById.get(task.id)!.columnId,
+        toColumnId: columns.get(task.status) ?? null, actor });
+    }
     return { before, after, workspaceId: project.workspaceId };
   });
   const beforeById = new Map(before.map((task) => [task.id, task]));

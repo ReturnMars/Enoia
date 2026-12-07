@@ -63,6 +63,9 @@ export type RunSnapshot = {
   baseBranch?: string;
   skillVersion?: string;
   skillDigest?: string;
+  templateSource?: "builtin" | "workspace" | "project";
+  templateVersion?: number;
+  templateRevisionId?: string | null;
   permissionMode?: PermissionMode;
   deliveryEnabled?: boolean;
 };
@@ -188,9 +191,11 @@ export type ProjectOrbytBinding = {
   repoId: string;
   repoUrl: string | null;
   baseBranch: string;
+  backlogColumnId?: string | null;
   readyColumnId: string;
   inProgressColumnId: string;
   inReviewColumnId: string;
+  humanAcceptanceColumnId?: string | null;
   doneColumnId: string;
   blockedColumnId: string;
   gitProvider: string | null;
@@ -271,9 +276,11 @@ export type UpdateProjectBindingRequest = {
   repoId: string;
   repoUrl?: string | null;
   baseBranch?: string;
+  backlogColumnId?: string | null;
   readyColumnId: string;
   inProgressColumnId: string;
   inReviewColumnId: string;
+  humanAcceptanceColumnId?: string | null;
   doneColumnId: string;
   blockedColumnId: string;
   gitAuthMode?: GitAuthMode | null;

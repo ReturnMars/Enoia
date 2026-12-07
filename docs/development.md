@@ -32,12 +32,12 @@ verified: 2026-12-07
 | 实例 | 角色定位 | 公网 HTTPS 入口 | 本机回环端口 | 目录与编排 | 最近核验结果（2026-12-04） |
 | --- | --- | --- | --- | --- | --- |
 | **Kaneo（MIT）** | **已确认控制面底座（验证实例）** | `https://kaneo.sneezio.com` <br>（MCP：`https://kaneo.sneezio.com/api/mcp`） | `127.0.0.1:14000`（容器内 `5173`，已释放 `5173` 给 Vite 开发） | [kaneo/docker-compose.yml](../kaneo/docker-compose.yml) · [kaneo/README.md](../kaneo/README.md) · [kaneo/.env.example](../kaneo/.env.example) | `GET /api/health` 返回 `HTTP/2 200`（`{"status":"ok"}`），已开 `KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS=true` |
-| **NocoBase 3 Studio CE** | AI Runtime 与验收交互参考样板（**非底座**） | `https://orbyt.sneezio.com/main/` | `127.0.0.1:13000` | [nocobase/docker-compose.yml](../nocobase/docker-compose.yml) · [nocobase/README.md](../nocobase/README.md) · [nocobase/config.example.yml](../nocobase/config.example.yml) | `GET /main/api/healthz` 返回 `HTTP/2 200`（`{"ok":true}`），已开 `STUDIO_MY_AGENT_ENABLED=true` |
+| **NocoBase 3 Studio CE** | AI Runtime 与验收交互参考样板（**非底座**） | `https://nocobase.sneezio.com/main/` | `127.0.0.1:15000`（容器内 `13000`，避让 Orbyt `13000`） | [nocobase/docker-compose.yml](../nocobase/docker-compose.yml) · [nocobase/README.md](../nocobase/README.md) · [nocobase/config.example.yml](../nocobase/config.example.yml) | 2026-12-07 实测通过：`GET https://nocobase.sneezio.com/main/api/healthz` 返回 `HTTP/2 200`（`{"ok":true}`）、`/` 302 至 `/main/`（`HTTP/2 200`），与 `orbyt.sneezio.com`（`13000`）及 `kaneo.sneezio.com`（`14000`）三者并行在线；已开 `STUDIO_MY_AGENT_ENABLED=true` |
 
 ### 公网中转入口现状
 - **角色与规格**：低配 Linux 云机（2C 2G 标称 / 实测 1.8 GiB 物理内存），仅作轻量 Nginx HTTPS 与 `frps` 转发，不部署业务数据库或编码沙箱。
-- **隧道安全边界**：`frps v0.72.0` 以 systemd 常驻，仅绑定回环控制端口及 `127.0.0.1:13000`、`127.0.0.1:14000`，**零额外公网端口暴露**。
-- **HTTPS 证书**：`sneezio.com`（含 `www.sneezio.com`）、`orbyt.sneezio.com`、`kaneo.sneezio.com` 三张 Let's Encrypt 证书均已托管至 `certbot-renew.timer` 自动续签并配好 Nginx 重载钩子，三张证书均已于 2026-12-04 通过 `certbot renew --dry-run` 演练（当前有效期至 `2027-03-04`）。
+- **隧道安全边界**：`frps v0.72.0` 以 systemd 常驻，仅绑定回环控制端口及 `127.0.0.1:13000`、`127.0.0.1:14000`、`127.0.0.1:15000`，**零额外公网端口暴露**。
+- **HTTPS 证书**：`sneezio.com`（含 `www.sneezio.com`）、`orbyt.sneezio.com`、`kaneo.sneezio.com`（有效期至 `2027-03-04`）与 `nocobase.sneezio.com`（有效期至 `2027-03-07`，2026-12-07 已通过 `certbot renew --cert-name nocobase.sneezio.com --dry-run` 演练）四张 Let's Encrypt 证书均已托管至 `certbot-renew.timer` 自动续签并配好 Nginx 重载钩子。
 
 ---
 
@@ -94,7 +94,7 @@ pnpm run probe:real-agent --skip-llm-check
 
 ### Step 4 执行与交付实库回归
 
-需启动 `orbyt-dev-postgres`（`pnpm dev:deps`，回环端口 `15432`），准备 Git 2.37+、Docker CLI，以及用 `pnpm run runtime:build` 编译的 `apps/runtime-core/target/debug/codeg-server`。脚本使用容器内管理连接建立独立数据库和角色，迁移 `0000`–`0081`，结束后删除，不读取根 `.env`、不连接主开发库、不访问真实 GitHub 或模型。
+需启动 `orbyt-dev-postgres`（`pnpm dev:deps`，回环端口 `15432`），准备 Git 2.37+、Docker CLI，以及用 `pnpm run runtime:build` 编译的 `apps/runtime-core/target/debug/codeg-server`。脚本使用容器内管理连接建立独立数据库和角色，迁移 `0000`–`0082`，结束后删除，不读取根 `.env`、不连接主开发库、不访问真实 GitHub 或模型。
 
 ```bash
 pnpm run verify:step4-execution
@@ -112,6 +112,10 @@ pnpm run verify:step4-execution --verify-previous
   - **双任务并发 Worktree**：同仓库 2 个任务并发派发生成 2 条独立 `orbyt/task-10-...` / `orbyt/task-11-...` worktree 与分支互不干扰；
   - **30 秒硬超时熔断**：`30s` 超时长任务自动终止子进程树、保留本地 `orbyt/task-12-...` 现场分支、不推远端且任务自动转 `Blocked`；
 - 本机 `@agentclientprotocol/codex-acp 1.1.2` 已通过公网端到端实测（`claude-agent-acp` 本机未安装）；剩余 1 个真实内部小项目交付复盘登记于 [backlog `V-04`](backlog.md#待验证已落地但缺完整验证证据)。
+
+### Step 5 工作流实库回归
+
+`pnpm run verify:step5-workflow` 只需要 Node、pnpm、Docker CLI 和运行中的 `orbyt-dev-postgres`。脚本自行创建 `127.0.0.1:15432/orbyt_v5_<随机后缀>` 临时库及同名角色，应用 83 个迁移，再启动回环随机端口的 API；退出时删除库、角色和临时目录。不读根 `.env`、不访问主开发库或真实供应商，也不需要 Rust。Step 2 数据库及 Step 3 回归可通过 Step 4 的 `--verify-previous` 注入隔离连接，在禁止读取根 `.env` 的场合不可直接无参数运行。
 
 ### Step 2 数据库与多机 WSS 故障注入验证
 
@@ -154,7 +158,7 @@ pnpm run verify:step3-chat
 # Kaneo 验证环境（端口 14000；首次运行前先按 kaneo/.env.example 准备 .env）
 cd kaneo && docker compose up -d
 
-# NocoBase Studio 参考环境（端口 13000；首次运行前先按 nocobase/config.example.yml 准备 config.yml 与 .env）
+# NocoBase Studio 参考环境（端口 15000；首次运行前先按 nocobase/config.example.yml 准备 config.yml 与 .env）
 cd nocobase && docker compose up -d
 
 # 查看本机 FRP 隧道日志

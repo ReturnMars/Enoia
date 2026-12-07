@@ -26,7 +26,7 @@ export function useGetProjectBinding(
     queryKey: projectBindingQueryKey(workspaceId, projectId),
     queryFn: () => getProjectBinding(workspaceId, projectId),
     enabled: isEnabled,
-    refetchOnMount: "always",
+    refetchOnMount: true,
     staleTime: 0,
     // Prevents an older in-flight GET snapshot from rolling back a fresher
     // PUT response committed to QueryCache for the same project.

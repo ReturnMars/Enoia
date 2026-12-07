@@ -12,6 +12,7 @@ import {
   taskTable,
 } from "../../../database/schema";
 import { publishEvent } from "../../../events";
+import { workflowAllowsAutomation } from "../../../orbyt/guards";
 import { claimTaskNumber } from "../../../task/controllers/claim-task-numbers";
 import {
   createExternalLink,
@@ -133,6 +134,9 @@ export async function handleGiteaIssueOpened(
           ),
           orderBy: (column, { asc }) => [asc(column.position)],
         });
+      const [project] = await tx.select({ id: projectTable.id }).from(projectTable)
+        .where(eq(projectTable.id, projectId)).for("no key update");
+      if (!project || !await workflowAllowsAutomation(tx, { projectId, fromColumnId: null, toColumnId: targetColumn?.id ?? null }, "integration")) return null;
       const nextTaskNumber = await claimTaskNumber(projectId, tx);
       const [task] = await tx
         .insert(taskTable)

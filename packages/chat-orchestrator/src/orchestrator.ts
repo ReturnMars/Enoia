@@ -44,6 +44,7 @@ import type {
 } from "./providers/index.ts";
 import { chatTools, isProposalAction, parseChatToolCall } from "./tools.ts";
 import type { ProposalAction, ReadOnlyToolCall, ToolArgs } from "./tools.ts";
+import type { ProjectWorkflowContext } from "./context-assembler.ts";
 
 export interface ToolExecutionContext extends ChatContextRequest {
   readonly sessionId: string;
@@ -52,6 +53,7 @@ export interface ToolExecutionContext extends ChatContextRequest {
 }
 
 export interface ReadOnlyToolExecutor {
+  get_project_workflow(args: ToolArgs<"get_project_workflow">, context: ToolExecutionContext): Promise<ProjectWorkflowContext>;
   list_projects(
     args: ToolArgs<"list_projects">,
     context: ToolExecutionContext,
@@ -71,6 +73,7 @@ export interface ReadOnlyToolExecutor {
 }
 
 export type ReadOnlyToolResult =
+  | { readonly name: "get_project_workflow"; readonly data: ProjectWorkflowContext }
   | {
       readonly name: "list_projects";
       readonly data: { readonly projects: readonly ProjectSummary[] };
@@ -151,6 +154,8 @@ async function executeReadOnly(
   context: ToolExecutionContext,
 ): Promise<ReadOnlyToolResult> {
   switch (call.name) {
+    case "get_project_workflow":
+      return { name: call.name, data: await executor.get_project_workflow(call.args, context) };
     case "list_projects":
       return {
         name: call.name,

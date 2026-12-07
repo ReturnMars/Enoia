@@ -4,6 +4,8 @@ export type ApiErrorDetails = {
   code?: string;
   issues?: ApiErrorIssue[];
   missingPermissions?: string[];
+  gate?: string;
+  blockingTaskIds?: string[];
 };
 
 function isIssueList(value: unknown): value is ApiErrorIssue[] {
@@ -53,6 +55,10 @@ export function parseApiErrorBody(
     ...(isIssueList(body.issues) ? { issues: body.issues } : {}),
     ...(isStringList(body.missingPermissions)
       ? { missingPermissions: body.missingPermissions }
+      : {}),
+    ...(typeof body.gate === "string" ? { gate: body.gate } : {}),
+    ...(isStringList(body.blockingTaskIds)
+      ? { blockingTaskIds: body.blockingTaskIds }
       : {}),
   };
 }

@@ -1,5 +1,5 @@
 ---
-verified: 2026-12-06
+verified: 2026-12-07
 ---
 
 # Orbyt 架构概览
@@ -70,7 +70,7 @@ flowchart TB
 
 ## 三、最小增量数据模型（基于 Kaneo PostgreSQL / Drizzle）
 
-复用 Kaneo 既有表（`workspace`、`workspace_member`、`project`、`task`、`task_relation`、`column` 及 Git 集成表），在其上以独立迁移（`0079_orbyt_step2_tables.sql`、`0080_orbyt_step3_chat_sessions.sql` 与 `0081_orbyt_step4_execution_delivery.sql`）维护 **9 张核心增量表**，共用同一 PostgreSQL 事务保证一致性：
+复用 Kaneo 既有表（`workspace`、`workspace_member`、`project`、`task`、`task_relation`、`column` 及 Git 集成表），在其上以独立迁移 `0079`–`0082` 维护 **11 张核心增量表**，共用同一 PostgreSQL 事务保证一致性：
 
 | 表名 | 核心职责 | 关键字段与并发/唯一约束 |
 | --- | --- | --- |
@@ -82,7 +82,9 @@ flowchart TB
 | `chat_messages` | 持久化用户消息、助手最终回复、裁剪元数据与只读工具摘要（`0080`） | `message_id`（PK）、`session_id`（`ON DELETE CASCADE`）、`seq > 0`、`role`（`user`/`assistant`）、`client_message_id`、`content`、`tool_results`、`context_truncation`、`status`（`streaming`/`completed`/`failed`）；唯一 `(session_id, seq)` 与部分唯一 `(session_id, client_message_id) WHERE client_message_id IS NOT NULL` 防重；绝不存完整 Prompt、原始日志或凭据 |
 | `chat_proposals` | 持久化对话 AI 生成的待确认写操作提案 | `proposal_id`（PK，即确认幂等键）、`workspace_id`、`created_by`、可空 `session_id`/`message_id`（`ON DELETE SET NULL`，删会话保留审计回执）、不可变操作载荷、目标对象版本/列/依赖指纹、`expires_at`、`status`、执行回执；对未决提案按 `expires_at` 建部分索引 |
 | `chat_model_configs` | 双层对话 AI 模型配置（团队默认 + 个人覆盖） | `id`、`workspace_id`、`owner_user_id`（可空）、`scene`、`provider`（`openai_compatible`/`anthropic`）、`base_url`、`model`、`enabled`、AES-256-GCM 密文元组（`key_id` 默认 `v1`/`nonce`/`tag`/`ciphertext`）与脱敏掩码 `key_mask`；**两条独立部分唯一索引**分别约束每工作空间/场景仅 1 个生效团队配置、每成员/场景仅 1 个生效个人配置（规避 PostgreSQL 可空列唯一索引陷阱） |
-| `project_orbyt_bindings` | 绑定项目到 Git 仓库、受控交付凭据与实际状态列 ID | `project_id`（PK）、规范仓库标识、GitHub 仓库 URL 与基准分支、可空 `git_provider`/`git_auth_mode`/5 列 AES-256-GCM 加密凭据元组（全空或全非空 `CHECK`）/`git_pr_draft`、各逻辑阶段对应的真实 `column_id`（外键限制删除且 5 列互不重复；严禁按列显示名称硬匹配） |
+| `project_orbyt_bindings` | 绑定项目到 Git 仓库、受控交付凭据与实际状态列 ID | `project_id`（PK）、规范仓库标识、GitHub 仓库 URL 与基准分支、可空 Git 认证与 AES-256-GCM 加密凭据元组；5 个必填列 ID，另有可空的 `backlog_column_id`、`human_acceptance_column_id`（列不能重复，外键限制删除） |
+| `project_workflows` | 按项目配置工作流策略（`0082`） | `project_id`（PK）、`workspace_id`、`template_key`、`version >= 1`、`config`、`updated_by` 与时间戳；项目复合外键及版本冲突校验 |
+| `role_template_revisions` | 按空间/项目与角色存储不可变模板修订（`0082`） | `revision_id`（PK）、作用域和目标、角色、单调 `version`、`override_mode`、`is_active`、内容和 SHA-256、变更说明及作者时间；每目标与角色仅一个活动修订 |
 
 `ticket_runs`、`project_orbyt_bindings` 与 `chat_sessions` 复用 Kaneo 在迁移 `0025` 已建立的项目 `(workspace_id, id)` 唯一约束，数据库拒绝不匹配的工作空间和项目。`apps/api/src/orbyt/` 已全面落地 Step 2 Runtime 调度/守卫与 Step 3 双层加密模型、SSRF 固定 IP 出站、三侧 RBAC 上下文装配（复用 `projectAccessCondition` 与工作空间归档校验）及共享 `tx` 提案确认事务（`FOR UPDATE` 幂等锁、指纹冲突 `409 PROPOSAL_STALE`、过期 `410 PROPOSAL_EXPIRED`、更改 `baseUrl`/`provider` 强制重填 `apiKey` 防密钥外泄）。
 

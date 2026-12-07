@@ -1,4 +1,7 @@
+import { randomUUID } from "node:crypto";
 import { readClientIp } from "./utils/client-ip";
+import { deviceSessionPrefix } from "./orbyt/workflow-actor";
+import { classifyAuthorizationHeader, deniesInteractiveAuth, humanSessionRequired, isolateBearerCredential } from "./utils/interactive-auth";
 import { deleteNativeWorkspace } from "./workspace/lifecycle/delete-native-workspace";
 import {
   revokeApiKeyConnections,
@@ -888,6 +891,9 @@ export const auth = betterAuth({
       create: {
         before: async (_session, ctx) => {
           const oidcSid = takeSignInSessionId(ctx);
+          if (ctx?.path === "/device/token") {
+            return { data: { id: `${deviceSessionPrefix}${randomUUID()}` } };
+          }
           if (oidcSid) return { data: { oidcSid } };
         },
       },
@@ -909,6 +915,19 @@ export const auth = betterAuth({
         | Awaited<ReturnType<typeof deleteNativeWorkspace>>
         | Awaited<ReturnType<typeof emailVerificationContext>>
       > => {
+        const requestHeaders = ctx.request?.headers;
+        const authHeaders = requestHeaders?.has("authorization") ? requestHeaders : ctx.headers;
+        const authorization = classifyAuthorizationHeader(new Headers(authHeaders));
+        if (authorization.kind === "malformed" || (authorization.kind === "bearer" && requestHeaders &&
+          (requestHeaders.has("cookie") || requestHeaders.has("x-api-key") ||
+            requestHeaders.get("authorization") !== `Bearer ${authorization.token}`))) {
+          throw new APIError("FORBIDDEN", humanSessionRequired);
+        }
+        if (authorization.kind === "bearer" && ctx.headers) isolateBearerCredential(ctx.headers, authorization.token);
+        if (await deniesInteractiveAuth(ctx.path ?? "", authHeaders, headers =>
+          auth.api.getSession({ headers, query: { disableRefresh: true } }))) {
+          throw new APIError("FORBIDDEN", humanSessionRequired);
+        }
         // Runs before provider hooks can turn a key into its owner's session.
         await assertNativeAuthApiKeyAllowed(ctx);
         let organizationViewer: {

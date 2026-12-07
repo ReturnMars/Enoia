@@ -36,6 +36,7 @@ class ApiClient {
   constructor(
     private baseUrl: string,
     private token: string,
+    private dispatch?: typeof fetch,
   ) {}
 
   async json<T = unknown>(path: string, init?: RequestInit): Promise<T> {
@@ -46,7 +47,7 @@ class ApiClient {
     }
 
     const url = `${this.baseUrl}${path.startsWith("/") ? path : `/${path}`}`;
-    const res = await fetch(url, {
+    const res = await (this.dispatch ?? fetch)(url, {
       ...init,
       headers,
       signal: init?.signal
@@ -80,6 +81,7 @@ export function registerMcpTools(
   server: McpToolRegistrar,
   baseUrl: string,
   token: string,
+  dispatch?: typeof fetch,
 ): void {
-  registerTools(server, { client: new ApiClient(baseUrl, token) });
+  registerTools(server, { client: new ApiClient(baseUrl, token, dispatch) });
 }

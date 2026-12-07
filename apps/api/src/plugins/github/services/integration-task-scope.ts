@@ -23,7 +23,7 @@ export async function withIntegrationTask<T>(
   taskId: string | null,
   integration: IntegrationScope,
   apply: (
-    database: IntegrationDatabase,
+    database: Exclude<IntegrationDatabase, typeof db>,
     afterCommit: (effect: () => Promise<void>) => void,
   ) => Promise<T>,
   expectedBinding?: {

@@ -6,6 +6,7 @@ import {
   workflowRuleTable,
 } from "../../database/schema";
 import type { TangledTransaction, TangledConnection } from "./connection";
+import { workflowAllowsAutomation } from "../../orbyt/guards";
 
 type StatusChange = {
   taskId: string;
@@ -58,6 +59,7 @@ export async function applyTangledWorkflow(
     )
     .limit(1);
   if (!rule) return null;
+  if (!await workflowAllowsAutomation(tx, { taskId, projectId: task.projectId, fromColumnId: task.columnId, toColumnId: rule.id }, "integration")) return null;
   const ownership = await tx.query.tangledTaskOwnershipTable.findFirst({
     where: eq(tangledTaskOwnershipTable.taskId, task.id),
   });

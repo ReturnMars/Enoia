@@ -1,10 +1,10 @@
 ---
-verified: 2026-12-06
+verified: 2026-12-07
 ---
 
 # 工作流引擎、角色契约与对话编排设计
 
-> **文档性质**：已确认现状（Phase 1 Step 1–4：**4 角色静态契约与不可变快照装配、`packages/chat-orchestrator` 三侧上下文装配、双层加密模型解析、只读工具集与 `chat_proposals` 提案确认闭环，以及 Step 4 统一派单/受控 GitHub 交付闭环均已实现并通过实库安全回归与双端独立异构复审 P0 清零**）+ 目标架构（Phase 2 自定义工作流引擎 `R-07`–`R-09` 尚未编码上线）。
+> **文档性质**：Phase 1 Step 1–4 已落地；Phase 2 Step 5 后端已接入任务写入守卫、人工审批、七阶段绑定和版本化模板。自动派发、返工熔断、异构路由和 UI 仍是目标架构。
 
 ---
 
@@ -61,11 +61,42 @@ verified: 2026-12-06
 
 ### 3. Step 4 运行快照装配
 
-`apps/api/src/orbyt/run-snapshot.ts` 的 `assembleRunSnapshot` 为看板轻量派单和经确认的对话派单生成尚未分配 `fence` 的不可变快照，经 `run-dispatch.ts` 共用。它读取四类内置 `SKILL.md` 原文并计算完整 SHA-256（`skillDigest`）和短版本 `sha256:<16hex>`（`skillVersion`），规范化项目 slug 和工单编号为 `taskKey`。`reviewer` 默认 `reads`，其余角色默认 `allow`；超时默认 1200 秒；有 GitHub 绑定和凭据且不是审阅者时启用交付。显式传 `promptBundle`、`baseCommit` 的旧直派保留兼容模式。
+`apps/api/src/orbyt/run-snapshot.ts` 的 `assembleRunSnapshot` 为看板轻量派单和经确认的对话派单生成尚未分配 `fence` 的不可变快照，经 `run-dispatch.ts` 共用。模板按项目、工作空间、内置 `SKILL.md` 顺序解析，并记录来源、修订及内容 SHA-256（`skillDigest`）和短版本 `sha256:<16hex>`（`skillVersion`）。`reviewer`、`qa` 的 Agent 权限为 `reads`，不生成候选提交或启用交付；只有 `reviewer` 禁止传入 `testCommand`（`400 REVIEWER_TEST_COMMAND_FORBIDDEN`），`qa` 可运行受控测试。`architect`、`developer` 的 Agent 权限为 `allow`，需要有效 GitHub 绑定和凭据才启用交付。任何角色均不能合并；模板不能改变这些限制。显式传 `promptBundle`、`baseCommit` 的旧直派仍以 `deny` 兼容。
 
-`promptBundle` 是序列化的版本化对象：`systemRoleContract` 保存内置系统契约，`untrustedTaskData` 保存工单标题、描述和任务标识；可选 `repositoryContext` 保存固定 `baseCommit` 根 `AGENTS.md` 的哈希和限长摘录。仓库读取只使用匹配 `repoId` 的白名单本地 checkout，拒绝路径、Git 对象及提交文件的符号链接，不读取工作树文件或仓库配置；无 checkout 或缺少目标提交时仅下发内置契约。
+`promptBundle` 是序列化的版本化对象：`systemRoleContract` 保存解析后的角色模板，`untrustedTaskData` 保存工单标题、描述和任务标识；可选 `repositoryContext` 保存固定 `baseCommit` 根 `AGENTS.md` 的哈希和限长摘录。仓库读取只使用匹配 `repoId` 的白名单本地 checkout，拒绝路径、Git 对象及提交文件的符号链接，不读取工作树文件或仓库配置；无 checkout 或缺少目标提交时省略仓库上下文。
 
 没有显式 `baseCommit` 时先从本地绑定解析，无法解析且已有 GitHub 凭据时尝试解析远端基准分支；不凭空生成 SHA。工单只在仍位于绑定的执行中列时自动流转；等待交付的成功 Run 在 PR 创建或复用前不自动进审阅。详见 [Run 执行与交付接口](run-execution-api.md)。
+
+### 4. Step 5 后端契约与 UI 交接
+
+以下路径均相对 `/api/orbyt/workspaces/:workspaceId`，成功除另注外为 `200`，路由已纳入 `AppType`。工作空间归档返回 `403 WORKSPACE_ARCHIVED`，项目归档返回 `403 PROJECT_ARCHIVED`；跨工作空间项目返回 `404 NOT_FOUND`，不可见项目或权限不足返回 `403 FORBIDDEN`。所有 Orbyt/Chat 写接口（含模型配置测试、提案取消、运行释放）均要求交互会话，否则返回 `403 HUMAN_SESSION_REQUIRED`。API Key、HTTP MCP OAuth（含旧 UUID 会话）和设备流会话不算人类审批者，客户端身份标头无效；设备会话由 Better Auth 在落库时加 `orbyt-device:` 标记。MCP 和设备会话不能认领/审批设备，也不能进入原生认证的 API Key 与组织管理端点；普通 MCP 原生读写仍按 RBAC 和任务守卫执行，工作区列表使用 `GET /api/workspace`。已有原生 API Key 的组织权限映射不变，不能用于设备审批或绕过 Orbyt 会话门禁。部署前须撤销此前签发且无法区分的未标记设备令牌；如果没有可靠签发记录，则要求旧会话重新认证。
+
+认证入口出现 `Authorization` 时，只接受 Bearer 加单个可打印 ASCII 令牌；非 ASCII 空白（含 NBSP）、多段令牌和其他认证方案均拒绝，不能改用同一请求中的 Cookie。合法 MCP/设备会话仍可查询自己的状态，但不能读原生会话列表、进入原生账户管理路由或确认 MCP OAuth 授权。Runtime 对缺省权限的 QA/Reviewer 使用 `reads`；QA、Reviewer、`reads` 和 `deny` 均不收集候选提交。交付上传和终态登记均校验落库的 Run 角色与快照角色，不依赖快照中的交付开关单独授权。
+
+| 方法与路径 | 请求和响应 |
+| --- | --- |
+| `GET/PUT /projects/:projectId/binding` | `{ binding }`，GET 未设置时为 `null`。PUT 保留原契约（`repoId`、必填 `readyColumnId/inProgressColumnId/inReviewColumnId/doneColumnId/blockedColumnId` 以及原有 Git 字段）；新增 `backlogColumnId?: string \| null`、`humanAcceptanceColumnId?: string \| null`。省略保留旧值；`null` 解绑；响应两字段始终为 `string \| null`。只返回 Git 凭据掩码和 `hasGitCredential`，不返回凭据。 |
+| `GET /projects/:projectId/workflow` | `{ workflow, columns }`，两者各自可为 `null`。`columns` 使用七阶段 ID 作键，值为列 ID 或 `null`。`workflow` 包含 `{ projectId, workspaceId, templateKey, version, config, updatedBy, createdAt, updatedAt }`；首版 `version: 1`。 |
+| `PUT /projects/:projectId/workflow` | `{templateKey: 'standard' \| 'fast', expectedVersion?}` 或 `{templateKey: 'custom', expectedVersion?, config}` → `{ workflow }`。初建用 `expectedVersion: 0`；冲突时重新 GET，返回 `409 WORKFLOW_VERSION_CONFLICT`。 |
+| `GET /role-templates`、`GET /projects/:projectId/role-templates` | `{ templates: [{ role, active, effective, history }] }`。`active` 为该作用域的完整活动修订或 `null`；`effective` 含 `templateSource`、`templateVersion`、`templateRevisionId`、`content`、`contentSha256`、`constraints`。`history` 只列当前作用域的版本元信息（不含历史原文），按版本倒序。 |
+| `PUT /role-templates/:role`、`PUT /projects/:projectId/role-templates/:role` | `{overrideMode: 'override', content, changeNote?}` 或 `{overrideMode: 'inherit', changeNote?}` → `{ revision }`。`inherit` 自身保存空原文，读取时回退上一层。 |
+| `POST /role-templates/:role/rollback`、`POST /projects/:projectId/role-templates/:role/rollback` | `{ revisionId, changeNote? }` → `{ revision }`，只能回滚同角色、同作用域的修订（否则 `404 NOT_FOUND`）；追加新版本，不改原修订内容。 |
+
+`role` 取 `architect/developer/reviewer/qa`。完整修订为 `{revisionId, workspaceId, projectId, scope, role, version, overrideMode, isActive, content, contentSha256, changeNote, createdBy, createdAt}`。工作空间写入只允许 owner/admin；项目工作流、列绑定和项目模板写入允许 owner/admin 或 `project:update`。非交互配置写返回 `403 HUMAN_SESSION_REQUIRED`（无接口访问权的认证可更早被拒绝）。错误：`400 BINDING_COLUMNS_DUPLICATE`、`400 BINDING_COLUMNS_INVALID`、`409 ACTIVE_RUNS_EXIST`；显式指定审批者必须是工作空间成员，否则 `400 WORKFLOW_APPROVER_NOT_MEMBER`。非法请求体或角色值返回 `400`。
+
+七阶段：`backlog, ready, in_progress, in_review, human_acceptance, done, blocked`。`config` 包含 `autoReviewOnInReview`、`autoQaAfterReview`、`maxAutoReviewRejections`（整数 0–100）、`requireHeterogeneousReview`、`autoReworkOnReject`、`enforceDependencyLock`、`approvalGates`。门控项为 `{transition: 'backlog_to_ready' | 'human_acceptance_to_done', approverRoles: ('owner' | 'admin')[], approverUserIds?: string[]}`。Standard 开启自动审阅/QA、返工、依赖锁和两道人审门，阈值 2、异构非必选；Fast 只关闭自动 QA。自动派发、返工和打回熔断尚未接线，配置字段不代表已启用这些功能。审批和完整依赖规则在有绑定且配置工作流后生效；未配置的旧绑定行为不变。任何任务写入口（含新建、复制、导入、跨项目和跳列）遇门控返回 `403 APPROVAL_REQUIRED`（`gate` 字段），遇未完成依赖返回 `409 DEPENDENCY_BLOCKED`（`blockingTaskIds`）；旧原生路径保留 `CONFLICT_BLOCKED_DEPENDENCY`。
+
+- Run 公共 DTO 的 `snapshot`（含 SSE）记录 `templateSource: 'builtin' | 'workspace' | 'project'`、`templateVersion`、`templateRevisionId: string | null`、`skillVersion: 'sha256:<16hex>'` 和 `skillDigest`（完整 SHA-256，旧记录可能缺字段）。不返回 `promptBundle` 或 `testCommand`。审阅者的只读、禁测试命令、禁交付和所有角色的禁止合并不由 Markdown 决定。
+- `ALLOW get_project_workflow({projectId})` 返回 `{projectId, columns, templateKey, version, config}`，受项目可见性和对话作用域限制；紧凑上下文只给审批人数 `approverUserCount`，不给用户 ID。
+- `ASK propose_update_workflow({projectId, workflow?, roleTemplates?})` 至少带工作流更新或一个角色的更新；JSON 结构与项目 REST PUT 相同。点击确认向 `/chat/proposals/:proposalId/confirm` POST 空对象；成功返回 `{proposal, receipt:{type:'update_workflow', projectId, workflowVersion:number|null, roleTemplateRevisions:[{role, revisionId, version}]}}`。绑定、工作流或模板指纹已变返回 `409 PROPOSAL_STALE`；超过 15 分钟返回 `410 PROPOSAL_EXPIRED`；版本冲突、无权审批者沿用 REST 错误。确认只允许提案发起人的交互会话，重新校验 `project:update`（只有 `task:update` 不够）；并发重复确认返回同一回执。
+
+#### Step 5 文件清单
+
+下列花括号表示逐个文件，Kaneo 既有文件的完整清单见 [UPSTREAM.md](../../UPSTREAM.md#kaneo) 的 Step 5 记录（包含 `apps/api/package.json`、`apps/api/drizzle/meta/_journal.json`）：
+
+- 新增：`apps/api/drizzle/0082_orbyt_step5_workflow_and_templates.sql`、`apps/api/drizzle/meta/0082_snapshot.json`、`apps/api/src/orbyt/{workflow-actor,workflow-settings}.ts`、`apps/api/src/utils/interactive-auth.ts`、`packages/workflow-engine/{package.json,tsconfig.json,src/index.ts,test/workflow.test.ts}`、`scripts/verify-step5-workflow.mjs`。
+- 修改 Orbyt 后端：`apps/api/src/database/orbyt-schema.ts`、`apps/api/src/orbyt/{chat-context,chat-proposals,chat-routes,commands,delivery-service,guards,pg-store,project-binding,routes,routes.test,run-dispatch,run-snapshot,run-snapshot.test}.ts`、`packages/protocol/src/index.ts`、`packages/chat-orchestrator/{package.json,src/context-assembler.ts,src/orchestrator.ts,src/proposals.ts,src/tools.ts,test/orchestrator.test.ts,test/proposals.test.ts,test/providers.test.ts}`、`packages/runtime-daemon/{src/codeg-adapter.ts,src/git-artifacts.ts,test/agent-home.test.ts,test/fixtures/codeg-server.mjs}`。
+- 修改构建、验证与文档：`package.json`、`pnpm-lock.yaml`、`scripts/{local-db-target,verify-step4-execution}.mjs`、`UPSTREAM.md`、`docs/{backlog,development,architecture/README,architecture/workflow-and-orchestration}.md`。
 
 ## 四、双层模型解析与安全隔离（`chat_model_configs`）
 

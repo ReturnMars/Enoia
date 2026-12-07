@@ -1229,7 +1229,10 @@
 				"noTasks": "No matching tasks found.",
 				"listProjectsTitle": "Listed {{count}} project(s)",
 				"noProjects": "No projects visible in this workspace.",
-				"noDiffSummary": "No diff summary recorded for this run."
+				"noDiffSummary": "No diff summary recorded for this run.",
+				"projectWorkflowTitle": "Project workflow configuration",
+				"workflowUnconfigured": "Not configured",
+				"workflowNotSavedHint": "No Orbyt workflow rules have been saved for this project yet."
 			},
 			"personalError": {
 				"title": "Personal model failed — team quota was not used",
@@ -1240,7 +1243,8 @@
 				"types": {
 					"createTasks": "Create {{count}} task(s)",
 					"transitionTask": "Update / transition task",
-					"dispatchRun": "Dispatch Runtime run"
+					"dispatchRun": "Dispatch Runtime run",
+					"updateWorkflow": "Update workflow & role templates"
 				},
 				"status": {
 					"pendingCountdown": "Pending · {{time}}",
@@ -1289,10 +1293,41 @@
 					"relationsLinked": "{{count}} dependency link(s)",
 					"openTask": "Open task",
 					"openRuntimes": "View Runtimes",
-					"queuedBadge": "Queued"
+					"queuedBadge": "Queued",
+					"workflowVersion": "Workflow v{{version}}",
+					"openWorkflowSettings": "Open Orbyt Workflow settings"
 				},
 				"confirmFailed": "Could not confirm proposal.",
-				"cancelFailed": "Could not cancel proposal."
+				"cancelFailed": "Could not cancel proposal.",
+				"workflow": {
+					"rulesHeading": "Workflow configuration",
+					"initialVersion": "Initial",
+					"dependencyLockOn": "Dependency lock: On",
+					"dependencyLockOff": "Dependency lock: Off",
+					"autoReviewOn": "Auto Review: On",
+					"autoReviewOff": "Auto Review: Off",
+					"autoQaOn": "Auto QA: On",
+					"autoQaOff": "Auto QA: Off",
+					"autoReworkOn": "Auto Rework: On",
+					"autoReworkOff": "Auto Rework: Off",
+					"maxRejections": "Max rejections: {{count}}",
+					"heterogeneousStrict": "Heterogeneous review: Strict",
+					"heterogeneousOptional": "Heterogeneous review: Allow downgrade",
+					"approvalGatesLabel": "Human approval gates",
+					"noApprovalGates": "No approval gates enabled.",
+					"explicitApproversCount": "+{{count}} member(s)",
+					"templatesHeading": "Role template changes",
+					"modeOverride": "Project override",
+					"modeInherit": "Reset to inherit",
+					"changeNote": "Note: {{note}}",
+					"expandTemplate": "Show full template ({{chars}} chars)",
+					"collapseTemplate": "Collapse preview",
+					"gateEnabled": "Enabled",
+					"gateDisabled": "Disabled",
+					"gateDisabledWarning": "Approval gate will be disabled — transitions will not require human sign-off.",
+					"rulesUnchanged": "Workflow rules & approval gates unchanged",
+					"unchangedBadge": "Unchanged"
+				}
 			},
 			"deleteDialog": {
 				"title": "Delete chat session?",
@@ -1335,7 +1370,11 @@
 				"offerTimeout": "Timed out waiting for the Runtime node to acknowledge the run.",
 				"invalidState": "The action cannot be applied in the current state.",
 				"badRequest": "Please check your inputs and try again.",
-				"generic": "Something went wrong. Please try again."
+				"generic": "Something went wrong. Please try again.",
+				"humanSessionRequired": "An interactive human session is required to confirm this proposal.",
+				"projectArchived": "This project is archived and read-only.",
+				"workflowVersionConflict": "The project workflow changed while this proposal was pending. Ask the assistant to generate an updated proposal.",
+				"workflowApproverNotMember": "One or more proposed workflow approvers are not members of this workspace."
 			}
 		}
 	},
@@ -4191,8 +4230,9 @@
 			},
 			"columnsSection": {
 				"title": "Workflow column mapping",
-				"description": "Map all five Orbyt execution lifecycle stages to distinct columns in this project.",
-				"needFiveColumns": "This project currently has {{count}} column(s). Create at least 5 distinct columns in Project Workflow settings before saving."
+				"description": "Map the five required execution stages and optional Backlog / Human Acceptance stages to distinct columns in this project.",
+				"needFiveColumns": "This project currently has {{count}} column(s). Create at least 5 distinct columns in Project Workflow settings before saving.",
+				"workflowLink": "Workflow & Gates"
 			},
 			"columns": {
 				"ready": "Ready",
@@ -4205,7 +4245,13 @@
 				"doneHint": "Terminal completion column (tasks here are not dispatched).",
 				"blocked": "Blocked",
 				"blockedHint": "Tasks move here if execution or GitHub delivery fails.",
-				"selectPlaceholder": "Select column"
+				"selectPlaceholder": "Select column",
+				"backlog": "Backlog",
+				"backlogHint": "Optional triage column before Ready. Enables Backlog → Ready approval gate tracking.",
+				"humanAcceptance": "Human Acceptance",
+				"humanAcceptanceHint": "Optional sign-off column before Done. Even when unmapped, the Done approval gate stays fail-closed.",
+				"optionalTag": "Optional",
+				"unmappedOption": "Unmapped / None"
 			},
 			"gitSection": {
 				"title": "Controlled GitHub delivery credentials",
@@ -4240,12 +4286,12 @@
 				"repoIdNoAbsolutePath": "Use a logical allowlist identifier (e.g. orbyt-web), never a host absolute path.",
 				"repoUrlInvalid": "Enter a valid GitHub repository URL.",
 				"baseBranchRequired": "Enter a base branch name (e.g. main).",
-				"columnsRequired": "Select a column for all five workflow stages.",
+				"columnsRequired": "Select a column for all five required workflow stages.",
 				"tokenInvalid": "GitHub PAT must contain printable ASCII characters without spaces."
 			},
 			"errors": {
 				"activeRunsExist": "Cannot modify repository, branch, or active workflow columns while unreleased runs exist in this project.",
-				"columnsDuplicate": "All five workflow stages must be mapped to distinct columns.",
+				"columnsDuplicate": "All mapped workflow stages must use distinct columns.",
 				"columnsInvalid": "One or more selected columns no longer belong to this project.",
 				"repositoryRequired": "Enter a GitHub repository URL before saving or testing GitHub credentials.",
 				"credentialRequired": "Enter a GitHub PAT or save a credential first to test connectivity.",
@@ -4257,12 +4303,223 @@
 				"projectArchived": "This project is archived and its Runtime binding cannot be modified.",
 				"forbidden": "You need project management permission to update Runtime settings.",
 				"loadTitle": "Could not load Runtime binding settings",
-				"loadFailed": "Failed to load this project's Runtime binding or workflow columns."
+				"loadFailed": "Failed to load this project's Runtime binding or workflow columns.",
+				"humanSessionRequired": "An interactive human session is required to modify Orbyt settings."
 			},
 			"toasts": {
 				"saved": "Project Runtime binding saved.",
 				"saveFailed": "Could not save project Runtime binding.",
 				"testFailed": "GitHub connectivity test failed."
+			}
+		},
+		"orbytWorkflow": {
+			"navTitle": "Orbyt Workflow",
+			"pageTitle": "Orbyt Workflow & Role Templates",
+			"title": "Orbyt Workflow & Role Templates",
+			"subtitle": "Configure workflow presets, human approval gates, dependency locks, and role template overrides for this project.",
+			"subtitleWithProject": "Configure workflow presets, human approval gates, dependency locks, and role template overrides for {{name}}.",
+			"readOnlyNote": "You have read-only access to this project's Orbyt workflow and role templates. Ask a workspace owner, admin, or project manager to update them.",
+			"tabs": {
+				"workflow": "Workflow & Approval Gates",
+				"templates": "Role Templates"
+			},
+			"stages": {
+				"backlog": "Backlog",
+				"ready": "Ready",
+				"inProgress": "In Progress",
+				"inReview": "In Review",
+				"humanAcceptance": "Human Acceptance",
+				"done": "Done",
+				"blocked": "Blocked"
+			},
+			"mappingSummary": {
+				"title": "7-stage column mapping",
+				"description": "Workflow gates and dependency locks evaluate against the columns bound in Runtime Execution settings.",
+				"configureBinding": "Edit column mapping",
+				"unboundTitle": "Project Runtime binding is not configured",
+				"unboundBody": "You can save workflow rules now, but approval gates and dependency locks only enforce once this project's columns are bound in Runtime Execution settings.",
+				"goToRuntime": "Configure Runtime binding",
+				"unmapped": "Unmapped",
+				"partialMappingHint": "Optional stage(s) ({{stages}}) are currently unmapped. Even without a Human Acceptance column, the Done approval gate remains fail-closed for any transition entering Done."
+			},
+			"presets": {
+				"sectionTitle": "Workflow preset",
+				"sectionDescription": "Choose a built-in dual-track preset or switch to Custom to tailor every gate and review rule.",
+				"readOnlyPreviewNotice": "Showing read-only rules for the {{preset}} preset. Switch to Custom to edit individual gates or policies.",
+				"customizeCta": "Customize rules",
+				"standard": {
+					"title": "Standard",
+					"badge": "0→1 Architecture-first",
+					"description": "Serial dependency lock, both human approval gates, auto review, auto QA, and auto rework."
+				},
+				"fast": {
+					"title": "Fast",
+					"badge": "1→100 Quick iteration",
+					"description": "Serial dependency lock, both human approval gates, auto review, and auto rework. Skips auto QA."
+				},
+				"custom": {
+					"title": "Custom",
+					"badge": "Tailored rules",
+					"description": "Customize dependency lock, human approval gates, explicit approvers, and review thresholds."
+				}
+			},
+			"gates": {
+				"sectionTitle": "Dependency lock & human approval gates",
+				"sectionDescription": "Enforced synchronously on all task transitions, imports, copies, and chat proposals once columns are bound.",
+				"dependencyLockLabel": "0→1 Serial dependency lock",
+				"dependencyLockHint": "Block advancing a task into Ready or dispatching it when any prerequisite 'blocks' task has not reached Done (returns 409 DEPENDENCY_BLOCKED).",
+				"backlogToReadyTitle": "Backlog → Ready approval gate",
+				"backlogToReadyHint": "Require an authorized human approver to promote tasks from Backlog (or creation) into Ready.",
+				"humanAcceptanceToDoneTitle": "Human Acceptance → Done approval gate",
+				"humanAcceptanceToDoneHint": "Require an authorized human approver for final sign-off into Done. AI agents and MCP tokens are always blocked.",
+				"approverRolesLabel": "Approver roles",
+				"roles": {
+					"owner": "Workspace Owner",
+					"admin": "Workspace Admin"
+				},
+				"approverUsersLabel": "Explicit approver members (optional)",
+				"selectedCount": "{{count}} selected",
+				"removeApprover": "Remove {{name}}",
+				"filterMembersPlaceholder": "Filter workspace members…",
+				"noMatchingMembers": "No matching workspace members found.",
+				"selectedCountWithLimit": "{{count}} / {{max}} selected"
+			},
+			"reviewPolicy": {
+				"sectionTitle": "Review & automation policy",
+				"sectionDescription": "Configure automated review, QA verification, rework behavior, and rejection circuit-breaker thresholds.",
+				"step6NoticeTitle": "Persisted project policy — runtime auto-execution activates in Phase 2 Step 6",
+				"step6NoticeBody": "Saving these settings persists your project policy now. Automatic review/QA dispatch, automatic rework on rejection, and rejection circuit-breaker enforcement activate in Phase 2 Step 6.",
+				"autoReviewLabel": "Auto-dispatch independent review on In Review",
+				"autoReviewHint": "Queue a clean read-only Reviewer run when a task enters In Review.",
+				"autoQaLabel": "Auto-dispatch QA after review passes",
+				"autoQaHint": "Enabled in Standard (0→1) and disabled in Fast (1→100) presets.",
+				"autoReworkLabel": "Auto-rework on P0 rejection",
+				"autoReworkHint": "Automatically return rejected work to Developer until the max rejection threshold is hit.",
+				"maxRejectionsLabel": "Max auto-review rejections before circuit break",
+				"maxRejectionsHint": "Whole number 0–100 (default 2). Exceeding this count moves the task to Blocked for human intervention.",
+				"heterogeneousLabel": "Require strictly heterogeneous review model",
+				"heterogeneousHint": "When off, single-model review is allowed with an explicit single-model downgrade badge. When on, same-model review is strictly blocked if no alternative model family is available."
+			},
+			"meta": {
+				"savedVersion": "Current version: v{{version}}",
+				"notConfigured": "Not saved yet (saving creates v1)"
+			},
+			"conflict": {
+				"title": "Workflow version conflict"
+			},
+			"actions": {
+				"save": "Save workflow",
+				"reloadLatest": "Reload latest",
+				"retry": "Retry"
+			},
+			"validation": {
+				"gateApproverRequired": "Select at least one approver role or workspace member for an enabled gate.",
+				"maxRejectionsRange": "Enter a whole number between 0 and 100.",
+				"gateApproversMax": "A gate can have at most {{max}} explicit approver members."
+			},
+			"errors": {
+				"loadTitle": "Could not load workflow configuration",
+				"loadFailed": "Failed to load this project's Orbyt workflow settings.",
+				"versionConflict": "This workflow was updated by another session. Reload the latest configuration before saving again.",
+				"approverNotMember": "One or more selected approvers are not members of this workspace.",
+				"projectArchived": "This project is archived and its workflow or role templates cannot be modified.",
+				"workspaceArchived": "This workspace is archived and its workflow or role templates cannot be modified.",
+				"notFound": "The requested workflow resource or template revision could not be found.",
+				"forbidden": "You do not have permission to update workflow or role template settings."
+			},
+			"toasts": {
+				"saved": "Workflow configuration saved (v{{version}}).",
+				"saveFailed": "Could not save project workflow configuration."
+			}
+		},
+		"roleTemplates": {
+			"workspace": {
+				"navTitle": "Role Templates",
+				"pageTitle": "Workspace Role Templates",
+				"title": "Workspace Role Templates",
+				"subtitle": "Define workspace-level role contract overrides inherited by all projects unless overridden per project.",
+				"subtitleWithWorkspace": "Define workspace-level role contract overrides for {{name}}. Projects inherit these templates unless overridden per project.",
+				"readOnlyNote": "Only workspace owners and admins can edit workspace-level role templates. You have read-only access.",
+				"loadWorkspaceErrorTitle": "Could not resolve active workspace",
+				"roleCheckError": "Could not verify your workspace role. Editing is disabled until your role is confirmed."
+			},
+			"roles": {
+				"architect": {
+					"name": "Architect",
+					"description": "Blueprints, contracts, and initial repository skeleton."
+				},
+				"developer": {
+					"name": "Developer",
+					"description": "Implements scoped changes and targeted tests in a worktree."
+				},
+				"reviewer": {
+					"name": "Reviewer",
+					"description": "Clean read-only code review reporting P0/P1/P2 findings."
+				},
+				"qa": {
+					"name": "QA",
+					"description": "Read-only code verification with controlled test commands."
+				}
+			},
+			"sources": {
+				"builtin": "Built-in",
+				"workspace": "Workspace",
+				"project": "Project"
+			},
+			"meta": {
+				"effectiveSource": "Effective source:",
+				"baselineVersion": "Baseline v{{version}}",
+				"overriddenAtScope": "Overridden at {{scope}} scope (v{{version}})",
+				"inheritingFrom": "Inheriting from {{source}}"
+			},
+			"constraints": {
+				"title": "Enforced tool-level security constraints",
+				"notice": "Enforced by the Orbyt control plane and Runtime. Role template Markdown cannot override, weaken, or bypass these boundaries.",
+				"readOnlyYes": "Workspace: Read-only",
+				"readOnlyNo": "Workspace: Read & write",
+				"testAllowed": "Test commands: Allowed",
+				"testForbidden": "Test commands: Forbidden",
+				"deliveryAllowed": "Branch / PR delivery: Allowed",
+				"deliveryForbidden": "Branch / PR delivery: Disabled",
+				"mergeForbidden": "Auto-merge PRs: Forbidden"
+			},
+			"editor": {
+				"contentLabel": "Role contract Markdown",
+				"projectHint": "Saving creates a new immutable project-level revision that overrides workspace and built-in defaults for this role.",
+				"workspaceHint": "Saving creates a new immutable workspace-level revision inherited by all projects unless overridden per project.",
+				"changeNoteLabel": "Change note (optional)",
+				"changeNotePlaceholder": "Summarize why this revision is being saved or reset"
+			},
+			"actions": {
+				"saveOverride": "Save override",
+				"resetToInherit": "Reset to inherit",
+				"retry": "Retry"
+			},
+			"history": {
+				"title": "Version history",
+				"description": "Revisions are append-only and immutable. Rolling back creates a new monotonic version copying that revision.",
+				"empty": "No revisions saved at this scope yet. Save an override to create v1.",
+				"active": "Active",
+				"modeOverride": "Override",
+				"modeInherit": "Inherit",
+				"rollbackTo": "Rollback to v{{version}}",
+				"rollbackNote": "Rollback to v{{version}}"
+			},
+			"validation": {
+				"contentRequired": "Template Markdown content cannot be empty.",
+				"contentTooLong": "Template content cannot exceed {{max}} characters."
+			},
+			"errors": {
+				"loadTitle": "Could not load role templates",
+				"loadFailed": "Failed to load role templates for this scope."
+			},
+			"toasts": {
+				"savedOverride": "Saved {{role}} override as v{{version}}.",
+				"saveFailed": "Could not save role template.",
+				"resetInherit": "{{role}} reset to inherit (recorded as v{{version}}).",
+				"resetFailed": "Could not reset role template to inherit.",
+				"rolledBack": "Rolled back to v{{fromVersion}} (saved as v{{newVersion}}).",
+				"rollbackFailed": "Could not roll back role template."
 			}
 		}
 	},
@@ -4986,7 +5243,8 @@
 			"meta": {
 				"agent": "Agent:",
 				"createdAt": "Started:",
-				"fence": "fence {{fence}}"
+				"fence": "fence {{fence}}",
+				"template": "Template:"
 			},
 			"usage": {
 				"title": "Token usage",
@@ -5127,6 +5385,19 @@
 				"deliveryRetryFailed": "Could not retry GitHub delivery.",
 				"loadEventsFailed": "Could not load more execution events."
 			}
+		},
+		"workflowErrors": {
+			"gates": {
+				"backlogToReady": "Backlog → Ready",
+				"humanAcceptanceToDone": "Human Acceptance → Done",
+				"generic": "protected workflow transition"
+			},
+			"approvalRequired": "Human approval required for \"{{gate}}\". Only a workspace owner, admin, or designated approver can complete this transition.",
+			"dependencyBlocked": "Blocked by incomplete prerequisite tasks. Complete blocking tasks before advancing this task.",
+			"dependencyBlockedWithCount": "Blocked by {{count}} incomplete prerequisite task(s) ({{ids}}). Complete them before advancing this task.",
+			"projectArchived": "This project is archived and its tasks cannot be modified.",
+			"workspaceArchived": "This workspace is archived and its tasks cannot be modified.",
+			"humanSessionRequired": "An interactive human session is required for this workflow action."
 		}
 	},
 	"press": {

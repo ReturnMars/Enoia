@@ -18,6 +18,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import useImportTasks from "@/hooks/mutations/task/use-import-tasks";
+import { resolveTaskWorkflowErrorMessage } from "@/lib/task-workflow-error";
 import { toast } from "@/lib/toast";
 
 const EXAMPLE_FORMAT = `{
@@ -83,7 +84,14 @@ export function ImportTasksDialog({
       }
     } catch (error) {
       toast.dismiss();
-      toast.error(t("settings:tasksImportExport.importError"));
+      toast.error(
+        resolveTaskWorkflowErrorMessage(
+          error,
+          t("settings:tasksImportExport.importError"),
+          t,
+          { preferFallbackForUnknown: true },
+        ),
+      );
       console.error(error);
     }
   };

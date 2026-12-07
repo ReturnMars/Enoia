@@ -37,6 +37,7 @@ import {
 } from "../../plugins/github/utils/extract-priority";
 import { formatTaskDescriptionFromIssue } from "../../plugins/github/utils/format";
 import { claimTaskNumber } from "../../task/controllers/claim-task-numbers";
+import { importedIntegrationStatus } from "../../orbyt/guards";
 
 import {
   type IntegrationDatabase,
@@ -195,7 +196,11 @@ async function importSingleIssue(
         };
 
         if (priority) updateData.priority = priority;
-        if (status) updateData.status = status;
+        if (status) {
+          const task = await database.query.taskTable.findFirst({ where: linkedTaskScope(existingLink.taskId, projectId) });
+          if (!task) return "skipped" as const;
+          Object.assign(updateData, await importedIntegrationStatus(database, projectId, status, task));
+        }
 
         await database
           .update(taskTable)
@@ -248,6 +253,8 @@ async function importSingleIssue(
         ))
       )
         return null;
+      const destination = await importedIntegrationStatus(tx, projectId, status || "to-do");
+      if (!destination) return null;
       const nextNumber = await claimTaskNumber(projectId, tx);
 
       const taskValues: typeof taskTable.$inferInsert = {
@@ -255,7 +262,7 @@ async function importSingleIssue(
         userId: null,
         title: issue.title,
         description: formatTaskDescriptionFromIssue(issue.body),
-        status: status || "to-do",
+        ...destination,
         priority: priority ?? "low",
         number: nextNumber,
       };

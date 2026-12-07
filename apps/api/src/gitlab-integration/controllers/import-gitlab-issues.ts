@@ -36,6 +36,7 @@ import {
 import { taskDescriptionFromIssue } from "../../plugins/gitlab/utils/issue-description";
 import { isSystemLabelName } from "../../plugins/gitlab/utils/system-labels";
 import { claimTaskNumber } from "../../task/controllers/claim-task-numbers";
+import { importedIntegrationStatus } from "../../orbyt/guards";
 
 type GitlabClient = ReturnType<typeof createGitlabClient>;
 
@@ -186,7 +187,11 @@ async function importSingleIssue(
         };
 
         if (priority) updateData.priority = priority;
-        if (status) updateData.status = status;
+        if (status) {
+          const task = await database.query.taskTable.findFirst({ where: linkedTaskScope(existingLink.taskId, projectId) });
+          if (!task) return "skipped" as const;
+          Object.assign(updateData, await importedIntegrationStatus(database, projectId, status, task));
+        }
 
         await database
           .update(taskTable)
@@ -232,6 +237,8 @@ async function importSingleIssue(
         (await findExternalLink(integrationId, "issue", String(issue.iid), tx))
       )
         return null;
+      const destination = await importedIntegrationStatus(tx, projectId, status || "to-do");
+      if (!destination) return null;
       const number = await claimTaskNumber(projectId, tx);
 
       const taskValues: typeof taskTable.$inferInsert = {
@@ -239,7 +246,7 @@ async function importSingleIssue(
         userId: null,
         title: issue.title,
         description: taskDescriptionFromIssue(issue.description),
-        status: status || "to-do",
+        ...destination,
         priority: priority ?? "low",
         number,
       };

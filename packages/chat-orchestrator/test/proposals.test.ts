@@ -172,3 +172,14 @@ test("batch creation fingerprint covers project columns and existing dependency 
     fingerprint,
   );
 });
+
+test("optional workflow columns alter both fingerprints, and omitted columns equal null", () => {
+  const project = { kind: "project", projectId: task.projectId, columns: [], binding } satisfies ProjectFingerprintTarget;
+  for (const target of [task, project]) {
+    const original = computeTargetFingerprint(target);
+    assert.equal(computeTargetFingerprint({ ...target, binding: { ...binding, backlogColumnId: null, humanAcceptanceColumnId: null } }), original);
+    for (const change of [{ backlogColumnId: "backlog" }, { humanAcceptanceColumnId: "acceptance" }]) {
+      assert.notEqual(computeTargetFingerprint({ ...target, binding: { ...binding, ...change } }), original);
+    }
+  }
+});

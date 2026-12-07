@@ -12,7 +12,9 @@ import {
   getProjectWorkspaceId,
 } from "../../utils/assert-assignable-user";
 import { boardDescription, descriptionDeferred } from "../description-pages";
-import { assertTaskTransitionAllowedByOrbytBinding, resolveTaskStatusColumn } from "./resolve-task-status-column";
+import { resolveTaskStatusColumn } from "./resolve-task-status-column";
+import { assertWorkflowTransition } from "../../orbyt/guards";
+import type { WorkflowActor } from "@orbyt/workflow-engine";
 import { assertTaskPosition } from "./next-task-position";
 
 async function updateTask(
@@ -27,6 +29,7 @@ async function updateTask(
   position: number,
   userId?: string,
   currentUserId?: string,
+  actor: WorkflowActor = { kind: "ai_mcp" },
 ) {
   assertTaskPosition(position);
 
@@ -107,7 +110,7 @@ async function updateTask(
       });
     existingTask = locked;
     if (columnId !== locked.columnId || status !== locked.status)
-      await assertTaskTransitionAllowedByOrbytBinding(tx, id, projectId, columnId);
+      await assertWorkflowTransition(tx, { taskId: id, projectId, fromColumnId: locked.columnId, toColumnId: columnId, actor });
 
     const [task] = await tx
       .update(taskTable)

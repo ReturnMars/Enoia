@@ -162,8 +162,8 @@ test("managed Codeg shares only the configured HOME and redacts it while Runs ke
   await writeFile(binary, `#!/bin/sh\nexec ${quote(process.execPath)} ${quote(fixture)} ignored observe-env\n`, { mode: 0o700 });
   const options = { binary, ledgerDirectory, groupBoundAgent: "codex", agentPath: path,
     passEnvironment: ["HOME", "CODEG_HOME", "CODEX_HOME", "GITHUB_TOKEN", "SSH_AUTH_SOCK", "ORBYT_RUNTIME_NODE_TOKEN", "GIT_CONFIG_GLOBAL"] };
-  const second = { ...snapshot, runId: "second" };
-  const legacy = { ...snapshot, runId: "legacy" };
+  const second = { ...snapshot, runId: "second", role: "qa" as const };
+  const legacy = { ...snapshot, runId: "legacy", role: "reviewer" as const };
   try {
     process.env.CODEG_HOME = join(directory, "inherited-codeg");
     process.env.CODEX_HOME = join(directory, "inherited-codex");
@@ -175,10 +175,12 @@ test("managed Codeg shares only the configured HOME and redacts it while Runs ke
       assert.deepEqual(runs.map(run => run.status), ["running", "running", "running"]);
       const sessions = (await readdir(ledgerDirectory)).filter(name => name.startsWith("session-"));
       assert.equal(sessions.length, 3);
+      const permissions = [];
       let shared = 0;
       for (const name of sessions) {
         const session = join(ledgerDirectory, name);
         const env = JSON.parse(await readFile(join(session, "environment.json"), "utf8"));
+        permissions.push(JSON.parse(await readFile(join(session, "permissions.json"), "utf8")));
         if (env.HOME === home) shared++;
         else assert.equal(env.HOME, join(session, "home"));
         assert.deepEqual(env, { HOME: env.HOME, CODEG_DATA_DIR: session, TMPDIR: session, PATH: path, XDG_DATA_HOME: join(session, "xdg-data"),
@@ -186,6 +188,7 @@ test("managed Codeg shares only the configured HOME and redacts it while Runs ke
         for (const key of ["XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"]) assert.ok((await stat(env[key])).isDirectory());
       }
       assert.equal(shared, 2);
+      assert.deepEqual(permissions.sort(), ["allow", "reads", "reads"]);
       const batch = await adapter.readEvents(snapshot);
       assert.equal(batch.events[0]?.data.text, "prefix[REDACTED][PATH]");
       assert.deepEqual(batch.events[1]?.data.entries, [{ content: "prefix[REDACTED][PATH]" }]);
@@ -216,6 +219,13 @@ test("Git artifacts and workspace tests never inherit the Agent HOME or credenti
 test "$GIT_CONFIG_GLOBAL" = /dev/null && test "$GIT_ALLOW_PROTOCOL" = '' || exit 91
 case " $* " in *' -c credential.helper= '*) ;; *) exit 92;; esac\nexec /usr/bin/git "$@"\n`, { mode: 0o700 });
   const workspace = { root, directory, branchName: "main", redactPaths: [home] };
+  for (const [role, permissionMode] of [["qa", "reads"], ["qa", "allow"], ["qa", undefined],
+    ["reviewer", "allow"], ["developer", "deny"], ["developer", "reads"]] as const) {
+    const readOnly = await collectGitArtifacts(workspace, { ...snapshot, baseCommit, role, permissionMode }, "succeeded", `${bin}:${path}`);
+    assert.equal(readOnly.hasCommits, false, `${role}/${permissionMode}`);
+    assert.equal(readOnly.headCommit, baseCommit);
+    assert.equal(readOnly.bundle, undefined);
+  }
   const artifacts = await collectGitArtifacts(workspace, { ...snapshot, baseCommit }, "succeeded", `${bin}:${path}`);
   assert.equal(artifacts.diffSummary.totalFiles, 1);
   assert.match(artifacts.diffSummary.patchSummary, /prefix\[REDACTED\]/);

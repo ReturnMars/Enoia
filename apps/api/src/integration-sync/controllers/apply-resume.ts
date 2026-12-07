@@ -18,6 +18,7 @@ import {
   type TaskBefore,
 } from "../../task/controllers/task-mutation-effects";
 import type { reviewSyncResume } from "./review-resume";
+import { assertWorkflowTransition } from "../../orbyt/guards";
 
 export async function applySyncResume(
   review: Awaited<ReturnType<typeof reviewSyncResume>>,
@@ -60,6 +61,8 @@ export async function applySyncResume(
       const target = columns.find((column) => column.slug === slug)!;
       status = { status: target.slug, columnId: target.id };
     }
+    await assertWorkflowTransition(tx, { taskId: task.id, projectId: task.projectId, fromColumnId: task.columnId,
+      toColumnId: status.columnId, actor: { kind: "integration" } });
     const [after] = await tx
       .update(taskTable)
       .set({

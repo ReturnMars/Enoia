@@ -1,25 +1,29 @@
 import { GitAdapterError, assertBaseBranch, encryptGitCredential, parseGitHubRepoUrl } from "@orbyt/git-adapter";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { SchedulerError } from "@orbyt/runtime-scheduler";
+import { workflowIdSchema } from "@orbyt/workflow-engine";
 import { z } from "zod";
 import db from "../database";
 import { projectOrbytBindingsTable as bindings, ticketRunsTable as runs } from "../database/orbyt-schema";
-import { columnTable as columns, projectTable as projects } from "../database/schema";
+import { columnTable as columns, projectTable as projects, workspaceTable as workspaces } from "../database/schema";
 import { roleHasWorkspacePermission } from "../utils/require-workspace-permission";
 import { assertProjectActive, assertProjectVisible, ExecutionError, isWorkspaceManager, workspaceRole } from "./access";
 import type { OrbytTransaction } from "./guards";
 
-const id = z.string().min(1).max(255).refine(value => value.trim() === value);
+const id = workflowIdSchema;
+const repoUrlInput = z.string().trim().min(1).max(2048).refine(value => !value.includes("\0"));
 const token = z.string().regex(/^[\x21-\x7e]{1,4096}$/);
 const mode = z.enum(["pat", "github_app"]);
-export const bindingInput = z.strictObject({ repoId: id, repoUrl: z.string().trim().min(1).max(2048).nullable().optional(), baseBranch: id.optional(),
+export const bindingInput = z.strictObject({ repoId: id, repoUrl: repoUrlInput.nullable().optional(), baseBranch: id.optional(),
   readyColumnId: id, inProgressColumnId: id, inReviewColumnId: id, doneColumnId: id, blockedColumnId: id,
+  backlogColumnId: id.nullable().optional(), humanAcceptanceColumnId: id.nullable().optional(),
   gitAuthMode: mode.nullable().optional(), gitAuthToken: token.optional(), clearGitCredential: z.boolean().optional(), gitPrDraft: z.boolean().optional(),
 }).refine(input => !input.gitAuthToken || !input.clearGitCredential);
-export const testGitInput = z.strictObject({ gitAuthToken: token.optional(), gitAuthMode: mode.optional(), repoUrl: z.string().trim().min(1).max(2048).optional(), baseBranch: id.optional() });
+export const testGitInput = z.strictObject({ gitAuthToken: token.optional(), gitAuthMode: mode.optional(), repoUrl: repoUrlInput.optional(), baseBranch: id.optional() });
 export const publicBindingFields = {
   projectId: bindings.projectId, workspaceId: bindings.workspaceId, repoId: bindings.repoId, repoUrl: bindings.repoUrl, baseBranch: bindings.baseBranch,
   readyColumnId: bindings.readyColumnId, inProgressColumnId: bindings.inProgressColumnId, inReviewColumnId: bindings.inReviewColumnId,
+  backlogColumnId: bindings.backlogColumnId, humanAcceptanceColumnId: bindings.humanAcceptanceColumnId,
   doneColumnId: bindings.doneColumnId, blockedColumnId: bindings.blockedColumnId, gitProvider: bindings.gitProvider, gitAuthMode: bindings.gitAuthMode,
   gitCredentialMask: bindings.gitCredentialMask, gitPrDraft: bindings.gitPrDraft, createdAt: bindings.createdAt, updatedAt: bindings.updatedAt,
 };
@@ -35,28 +39,36 @@ export async function checkBindingProject(workspaceId: string, projectId: string
   const [project] = await (write && tx ? query.for("no key update") : query);
   if (!project) throw new SchedulerError("NOT_FOUND");
   await assertProjectVisible(userId, projectId, database);
-  if (write) assertProjectActive(project.archivedAt);
+  assertProjectActive(project.archivedAt);
   if (write && !isWorkspaceManager(role) && !await roleHasWorkspacePermission(workspaceId, role, { project: ["update"] }, database))
     throw new SchedulerError("FORBIDDEN");
 }
 
 export async function saveBinding(workspaceId: string, projectId: string, userId: string, input: z.infer<typeof bindingInput>) {
   return db.transaction(async tx => {
+    await tx.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.id, workspaceId)).for("share");
     await checkBindingProject(workspaceId, projectId, userId, await workspaceRole(workspaceId, userId, tx), true, tx);
-    const { gitAuthToken, clearGitCredential, ...values } = input;
-    const ids = [values.readyColumnId, values.inProgressColumnId, values.inReviewColumnId, values.doneColumnId, values.blockedColumnId];
+    const { gitAuthToken, clearGitCredential, ...fields } = input;
+    const [previous] = await tx.select().from(bindings).where(eq(bindings.projectId, projectId)).for("update");
+    const values = { ...fields,
+      backlogColumnId: fields.backlogColumnId === undefined ? previous?.backlogColumnId ?? null : fields.backlogColumnId,
+      humanAcceptanceColumnId: fields.humanAcceptanceColumnId === undefined ? previous?.humanAcceptanceColumnId ?? null : fields.humanAcceptanceColumnId,
+    };
+    const ids = [values.backlogColumnId, values.readyColumnId, values.inProgressColumnId, values.inReviewColumnId,
+      values.humanAcceptanceColumnId, values.doneColumnId, values.blockedColumnId].filter(value => value !== null);
     if (new Set(ids).size !== ids.length) throw new ExecutionError(400, "BINDING_COLUMNS_DUPLICATE");
     const valid = await tx.select({ id: columns.id }).from(columns).where(and(eq(columns.projectId, projectId), inArray(columns.id, ids)))
       .orderBy(asc(columns.id)).for("key share");
     if (valid.length !== ids.length) throw new ExecutionError(400, "BINDING_COLUMNS_INVALID");
-    const [previous] = await tx.select().from(bindings).where(eq(bindings.projectId, projectId));
     const repoUrl = values.repoUrl === undefined ? previous?.repoUrl ?? null : values.repoUrl ? parseGitHubRepoUrl(values.repoUrl).normalizedRepoUrl : null;
     const baseBranch = values.baseBranch ?? previous?.baseBranch ?? "main";
     assertBaseBranch(baseBranch);
     const repoChanged = (previous?.repoUrl ?? null) !== repoUrl;
     const activeChange = !previous || repoChanged || previous.repoId !== values.repoId || previous.baseBranch !== baseBranch ||
       previous.inProgressColumnId !== values.inProgressColumnId || previous.inReviewColumnId !== values.inReviewColumnId ||
-      previous.blockedColumnId !== values.blockedColumnId;
+      previous.blockedColumnId !== values.blockedColumnId || previous.readyColumnId !== values.readyColumnId ||
+      previous.doneColumnId !== values.doneColumnId || previous.backlogColumnId !== values.backlogColumnId ||
+      previous.humanAcceptanceColumnId !== values.humanAcceptanceColumnId;
     if (activeChange) {
       const [active] = await tx.select({ runId: runs.runId }).from(runs).where(and(eq(runs.projectId, projectId), isNull(runs.releasedAt))).limit(1);
       if (active) throw new ExecutionError(409, "ACTIVE_RUNS_EXIST");

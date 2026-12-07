@@ -1,6 +1,7 @@
-import { assertTaskTransitionAllowedByOrbytBinding, resolveTaskStatusColumn } from "./resolve-task-status-column";
+import { resolveTaskStatusColumn } from "./resolve-task-status-column";
+import type { WorkflowActor } from "@orbyt/workflow-engine";
 import { queueStorageCleanup } from "../../storage/cleanup-queue";
-import { assertTasksHaveNoUnreleasedRuns } from "../../orbyt/guards";
+import { assertTasksHaveNoUnreleasedRuns, assertWorkflowTransition } from "../../orbyt/guards";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
@@ -41,11 +42,13 @@ async function bulkUpdateTasks({
   operation,
   value,
   userId,
+  actor,
 }: {
   taskIds: string[];
   operation: BulkOperation;
   value?: string | null;
   userId: string;
+  actor: WorkflowActor;
 }) {
   const tasks = await db
     .select({
@@ -138,11 +141,6 @@ async function bulkUpdateTasks({
             .filter((task) => task.projectId === projectId)
             .map((task) => task.id);
           const columnId = destinations.get(projectId) ?? null;
-          for (const id of projectTaskIds) {
-            const prior = beforeById.get(id);
-            if (prior?.status !== value || prior.columnId !== columnId)
-              await assertTaskTransitionAllowedByOrbytBinding(tx, id, projectId, columnId);
-          }
           const changed = await tx
             .update(taskTable)
             .set({
@@ -167,6 +165,11 @@ async function bulkUpdateTasks({
               message: "Tasks changed projects; retry the operation",
             });
           result.push(...changed);
+        }
+        for (const task of result) {
+          const prior = beforeById.get(task.id)!;
+          await assertWorkflowTransition(tx, { taskId: task.id, projectId: task.projectId, fromColumnId: prior.columnId,
+            toColumnId: destinations.get(task.projectId) ?? null, actor });
         }
         return { updatedTasks: result, beforeById };
       });

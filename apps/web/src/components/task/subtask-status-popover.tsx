@@ -9,6 +9,7 @@ import {
 import { useUpdateTaskStatus } from "@/hooks/mutations/task/use-update-task-status";
 import { useGetColumns } from "@/hooks/queries/column/use-get-columns";
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
+import { resolveTaskWorkflowErrorMessage } from "@/lib/task-workflow-error";
 import { toast } from "@/lib/toast";
 import type Task from "@/types/task";
 import { statusMenuOptions } from "./menus/status-menu-options";
@@ -44,9 +45,11 @@ export default function SubtaskStatusPopover({
       );
     } catch (error) {
       toast.error(
-        error instanceof Error
-          ? error.message
-          : t("tasks:popover.status.updateError"),
+        resolveTaskWorkflowErrorMessage(
+          error,
+          t("tasks:popover.status.updateError"),
+          t,
+        ),
       );
     }
   };

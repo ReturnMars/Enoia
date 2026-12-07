@@ -46,7 +46,9 @@ import {
   workspaceRole,
 } from "./access";
 import {
-  assertTaskDependenciesSatisfied,
+  assertDispatchDependencies,
+  assertWorkflowTransition,
+  workflowAllowsAutomation,
   type OrbytTransaction,
 } from "./guards";
 import { publicDelivery, type DeliveryService } from "./delivery-service";
@@ -226,7 +228,7 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
     )
       throw new SchedulerError("FORBIDDEN");
     const binding = await this.binding(tx, projectId);
-    await assertTaskDependenciesSatisfied(tx, taskId);
+    await assertDispatchDependencies(tx, taskId, projectId);
     const [current] =
       !binding && task.columnId
         ? await tx
@@ -464,6 +466,14 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
         "INVALID_STATE",
         "Project workflow column not found",
       );
+    const task = await this.lockTask(tx, run.taskId);
+    if (task.projectId !== run.projectId || (fromColumnIds && !fromColumnIds.includes(task.columnId ?? ""))) return;
+    const transition = { taskId: run.taskId, projectId: run.projectId, fromColumnId: task.columnId, toColumnId: column.id };
+    if (fromColumnIds) {
+      if (!await workflowAllowsAutomation(tx, transition, "runtime")) return;
+    } else {
+      await assertWorkflowTransition(tx, { ...transition, actor: { kind: "runtime" } });
+    }
     await tx
       .update(tasks)
       .set({ columnId: column.id, status: column.slug })

@@ -1,3 +1,4 @@
+import type { WorkflowConfig, WorkflowStage } from "@orbyt/workflow-engine";
 import { ChatError } from "./errors.ts";
 import type {
   ProjectBindingFingerprint,
@@ -17,6 +18,16 @@ export interface ChatContextRequest {
   readonly workspaceId: string;
   readonly userId: string;
   readonly scope: ChatScope;
+}
+
+export interface ProjectWorkflowContext {
+  readonly projectId: string;
+  readonly templateKey: "standard" | "fast" | "custom" | null;
+  readonly version: number | null;
+  readonly columns: Record<WorkflowStage, string | null> | null;
+  readonly config: (Omit<WorkflowConfig, "approvalGates"> & {
+    approvalGates: (Omit<WorkflowConfig["approvalGates"][number], "approverUserIds"> & { approverUserCount: number })[];
+  }) | null;
 }
 
 export interface ProjectSummary {
@@ -41,6 +52,7 @@ export interface ContextTask extends TaskSummary {
 }
 
 export interface ControlPlaneSnapshot {
+  readonly workflow?: ProjectWorkflowContext | null;
   readonly workspace: { readonly id: string; readonly name: string };
   readonly projects: readonly ProjectSummary[];
   readonly columns: readonly {
@@ -344,6 +356,7 @@ export function assembleChatContext(
     ],
     ["workspace", [{ name: controlPlane.workspace.name }]],
     ["projects", projects.map(summarizeProject)],
+    ["project_workflow", controlPlane.workflow && projectIds.has(controlPlane.workflow.projectId) ? [controlPlane.workflow] : []],
     [
       "project_columns",
       controlPlane.columns
@@ -366,18 +379,22 @@ export function assembleChatContext(
             projectId,
             repoId,
             baseBranch,
+            backlogColumnId,
             readyColumnId,
             inProgressColumnId,
             inReviewColumnId,
+            humanAcceptanceColumnId,
             doneColumnId,
             blockedColumnId,
           }) => ({
             projectId,
             repoId,
             baseBranch,
+            backlogColumnId,
             readyColumnId,
             inProgressColumnId,
             inReviewColumnId,
+            humanAcceptanceColumnId,
             doneColumnId,
             blockedColumnId,
           }),

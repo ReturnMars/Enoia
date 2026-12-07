@@ -8,6 +8,7 @@ import {
   FolderKanbanIcon,
   ListTodoIcon,
   ServerIcon,
+  WorkflowIcon,
 } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -17,6 +18,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import { formatApprovalGateLabel } from "@/lib/task-workflow-error";
 import type { RuntimeSlot, ToolResultEvent } from "@/types/chat";
 
 type ToolResultCardProps = {
@@ -105,7 +107,8 @@ export function ToolResultCard({ workspaceId, event }: ToolResultCardProps) {
             {nodes.length === 0 ? (
               <p className="px-3 py-2.5 text-muted-foreground">
                 {t("workspace:chat.tools.noRuntimes", {
-                  defaultValue: "No Runtime nodes registered in this workspace.",
+                  defaultValue:
+                    "No Runtime nodes registered in this workspace.",
                 })}
               </p>
             ) : (
@@ -301,7 +304,10 @@ export function ToolResultCard({ workspaceId, event }: ToolResultCardProps) {
           {open ? (
             <ChevronDownIcon aria-hidden="true" className="size-3.5 shrink-0" />
           ) : (
-            <ChevronRightIcon aria-hidden="true" className="size-3.5 shrink-0" />
+            <ChevronRightIcon
+              aria-hidden="true"
+              className="size-3.5 shrink-0"
+            />
           )}
         </CollapsibleTrigger>
 
@@ -331,6 +337,117 @@ export function ToolResultCard({ workspaceId, event }: ToolResultCardProps) {
                 </div>
               ))
             )}
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
+    );
+  }
+
+  if (result.name === "get_project_workflow") {
+    const wf = result.data;
+
+    return (
+      <Collapsible
+        open={open}
+        onOpenChange={setOpen}
+        data-testid={`tool-result-workflow-${event.callId}`}
+        className="overflow-hidden rounded-xl border border-border bg-background/80 text-xs"
+      >
+        <CollapsibleTrigger className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-accent/40">
+          <span className="flex min-w-0 items-center gap-2 font-medium text-foreground">
+            <WorkflowIcon
+              aria-hidden="true"
+              className="size-3.5 shrink-0 text-muted-foreground"
+            />
+            <span className="truncate">
+              {t("workspace:chat.tools.projectWorkflowTitle", {
+                defaultValue: "Project workflow configuration",
+              })}
+            </span>
+          </span>
+          <span className="flex shrink-0 items-center gap-1.5">
+            {wf.templateKey ? (
+              <Badge variant="info" size="sm">
+                {wf.templateKey}
+                {wf.version !== null ? ` · v${wf.version}` : ""}
+              </Badge>
+            ) : (
+              <Badge variant="secondary" size="sm">
+                {t("workspace:chat.tools.workflowUnconfigured", {
+                  defaultValue: "Not configured",
+                })}
+              </Badge>
+            )}
+            {open ? (
+              <ChevronDownIcon aria-hidden="true" className="size-3.5" />
+            ) : (
+              <ChevronRightIcon aria-hidden="true" className="size-3.5" />
+            )}
+          </span>
+        </CollapsibleTrigger>
+
+        <CollapsibleContent>
+          <div className="space-y-2 border-t border-border p-3 text-[11px]">
+            {wf.config ? (
+              <>
+                <div className="flex flex-wrap gap-1.5">
+                  <Badge variant="outline" size="sm">
+                    {wf.config.enforceDependencyLock
+                      ? t("workspace:chat.proposal.workflow.dependencyLockOn", {
+                          defaultValue: "Dependency lock: On",
+                        })
+                      : t(
+                          "workspace:chat.proposal.workflow.dependencyLockOff",
+                          {
+                            defaultValue: "Dependency lock: Off",
+                          },
+                        )}
+                  </Badge>
+                  <Badge variant="outline" size="sm">
+                    {t("workspace:chat.proposal.workflow.maxRejections", {
+                      count: wf.config.maxAutoReviewRejections,
+                      defaultValue: `Max rejections: ${wf.config.maxAutoReviewRejections}`,
+                    })}
+                  </Badge>
+                </div>
+                {wf.config.approvalGates.length > 0 ? (
+                  <ul className="space-y-1">
+                    {wf.config.approvalGates.map((gate) => (
+                      <li
+                        key={gate.transition}
+                        className="flex flex-wrap items-center justify-between gap-1.5 rounded bg-muted/40 px-2 py-1"
+                      >
+                        <span className="font-medium text-foreground">
+                          {formatApprovalGateLabel(gate.transition, t)}
+                        </span>
+                        <span className="text-muted-foreground">
+                          {gate.approverRoles.join(", ")}
+                          {gate.approverUserCount > 0
+                            ? ` (+${gate.approverUserCount})`
+                            : ""}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </>
+            ) : (
+              <p className="text-muted-foreground">
+                {t("workspace:chat.tools.workflowNotSavedHint", {
+                  defaultValue:
+                    "No Orbyt workflow rules have been saved for this project yet.",
+                })}
+              </p>
+            )}
+            <Link
+              to="/dashboard/settings/projects/$projectId/orbyt-workflow"
+              params={{ projectId: wf.projectId }}
+              className="inline-flex items-center gap-1 font-medium text-foreground hover:underline"
+            >
+              {t("workspace:chat.proposal.receipt.openWorkflowSettings", {
+                defaultValue: "Open Orbyt Workflow settings",
+              })}
+            </Link>
           </div>
         </CollapsibleContent>
       </Collapsible>

@@ -11,6 +11,7 @@ import { extractTaskLinks } from "../utils/task-references";
 
 import type { IntegrationDatabase } from "./integration-task-scope";
 import { activeIntegrationCondition } from "../../active-integration-condition";
+import { workflowAllowsAutomation } from "../../../orbyt/guards";
 
 export type TaskRow = InferSelectModel<typeof taskTable>;
 
@@ -64,9 +65,8 @@ export async function updateTaskStatus(
   newStatus: string,
   database: IntegrationDatabase = db,
 ): Promise<UpdateTaskStatusResult> {
-  const task = await database.query.taskTable.findFirst({
-    where: eq(taskTable.id, taskId),
-  });
+  if (!("rollback" in database)) return database.transaction(tx => updateTaskStatus(taskId, newStatus, tx));
+  const [task] = await database.select().from(taskTable).where(eq(taskTable.id, taskId)).for("no key update");
 
   if (!task) {
     return { applied: false };
@@ -89,6 +89,9 @@ export async function updateTaskStatus(
     );
     return { applied: false };
   }
+
+  if (!await workflowAllowsAutomation(database, { taskId, projectId: task.projectId, fromColumnId: task.columnId,
+    toColumnId: columnId }, "integration")) return { applied: false };
 
   const [after] = await database
     .update(taskTable)

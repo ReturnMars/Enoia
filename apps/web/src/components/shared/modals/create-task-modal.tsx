@@ -74,6 +74,7 @@ import { formatDateMedium } from "@/lib/format";
 import { getInitials } from "@/lib/get-initials";
 import { resolveLabelColor } from "@/lib/label-color";
 import { getPriorityIcon } from "@/lib/priority";
+import { resolveTaskWorkflowErrorMessage } from "@/lib/task-workflow-error";
 import { toast } from "@/lib/toast";
 import { useAutoGrowTextarea } from "@/hooks/use-auto-grow-textarea";
 import { stripLineBreaks } from "@/lib/strip-line-breaks";
@@ -641,9 +642,11 @@ function CreateTaskModalContent({
         return;
       }
       toast.error(
-        error instanceof Error
-          ? error.message
-          : t("common:modals.createTask.createError"),
+        resolveTaskWorkflowErrorMessage(
+          error,
+          t("common:modals.createTask.createError"),
+          t,
+        ),
       );
     } finally {
       submittingRef.current = false;

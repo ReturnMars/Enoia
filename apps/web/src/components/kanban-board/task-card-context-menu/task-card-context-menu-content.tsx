@@ -37,6 +37,7 @@ import { getInitials } from "@/lib/get-initials";
 import { getPriorityLabel } from "@/lib/i18n/domain";
 import { getPriorityIcon } from "@/lib/priority";
 import { getTaskPath } from "@/lib/task-link";
+import { resolveTaskWorkflowErrorMessage } from "@/lib/task-workflow-error";
 import { toast } from "@/lib/toast";
 import { useCachedProject } from "@/hooks/queries/task/use-cached-project";
 import type Task from "@/types/task";
@@ -162,7 +163,7 @@ export default function TaskCardContextMenuContent({
       }
     } catch (error) {
       toast.error(
-        error instanceof Error ? error.message : t("tasks:update.error"),
+        resolveTaskWorkflowErrorMessage(error, t("tasks:update.error"), t),
       );
     }
   };

@@ -11,5 +11,6 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.test.json",
     "test": "node --test test/*.test.ts"
-  }
+  },
+  "dependencies": { "@orbyt/workflow-engine": "workspace:*", "zod": "4.6.7" }
 }

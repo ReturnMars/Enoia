@@ -259,9 +259,13 @@ describe("API integration: device authorization (RFC 8628)", () => {
         Authorization: `Bearer ${accessToken}`,
       },
     });
-    expect(organizationsRes.status).toBe(200);
-    const organizations = (await organizationsRes.json()) as unknown[];
-    expect(Array.isArray(organizations)).toBe(true);
+    expect(organizationsRes.status).toBe(403);
+    expect(await organizationsRes.json()).toMatchObject({ code: "HUMAN_SESSION_REQUIRED" });
+    const workspacesRes = await app.request("/api/workspace", {
+      headers: { Authorization: `Bearer ${accessToken}` },
+    });
+    expect(workspacesRes.status).toBe(200);
+    expect(Array.isArray(await workspacesRes.json())).toBe(true);
 
     const projectsRes = await app.request(
       `/api/project?workspaceId=${encodeURIComponent(workspaceId)}`,

@@ -70,6 +70,7 @@ function dependenciesFor(
       },
     },
     readOnlyTools: {
+      get_project_workflow: async ({ projectId }) => ({ projectId, templateKey: null, version: null, columns: null, config: null }),
       list_projects: async () => snapshot.controlPlane.projects,
       query_tasks: async () => snapshot.controlPlane.tasks,
       get_runtime_status: async () => [
@@ -143,7 +144,7 @@ test("assistant byte cap reports a personal model failure without falling back",
   ]);
 });
 
-test("orchestrator exposes all seven tools, sends structured reads, creates only pending proposals and streams follow-up text", async () => {
+test("orchestrator exposes all nine tools, sends structured reads, creates only pending proposals and streams follow-up text", async () => {
   const proposalActions: ProposalAction[] = [];
   let rounds = 0;
   const dependencies = dependenciesFor(async function* (request) {
@@ -151,7 +152,7 @@ test("orchestrator exposes all seven tools, sends structured reads, creates only
     assert.equal(request.model.apiKey, "synthetic-team-key");
     assert.deepEqual(
       request.tools.map(({ policy }) => policy),
-      ["ALLOW", "ALLOW", "ALLOW", "ALLOW", "ASK", "ASK", "ASK"],
+      ["ALLOW", "ALLOW", "ALLOW", "ALLOW", "ALLOW", "ASK", "ASK", "ASK", "ASK"],
     );
     const first = request.messages[0];
     assert.equal(first?.role, "user");
@@ -388,7 +389,7 @@ test("validates the full tool round before dispatch and keeps malformed input ou
     { id: "bad", name: "list_projects", argumentsJson: '{"__proto__":{}}' },
     { id: "bad", name: "list_projects", argumentsJson: '{"broken":' },
   ];
-  assert.equal(chatTools.length, 7);
+  assert.equal(chatTools.length, 9);
   for (const call of malformed) {
     const dependencies = dependenciesFor(async function* () {
       yield toolEvent("pending", "propose_transition_task", {
