@@ -1450,4 +1450,99 @@ describe("TaskExecutionPanel", () => {
       expect(dispatchBtn).toBeEnabled();
     });
   });
+
+  it("keeps raw max seq for getRunEvents pagination when consecutive message_delta chunks are merged in the view", async () => {
+    const runningRun = makeRun({
+      status: "running",
+      releasedAt: null,
+      lastAckedSeq: 20,
+      resultSummary: null,
+      delivery: null,
+    });
+    mocks.getTaskRuns.mockResolvedValue({
+      runs: [runningRun],
+      hasMore: false,
+      nextCursor: null,
+    });
+    mocks.getRunDetail.mockResolvedValue({
+      run: runningRun,
+      delivery: null,
+      events: [
+        {
+          runId: "run-1",
+          seq: 16,
+          fence: 1,
+          kind: "log",
+          data: { eventType: "message_delta", text: "检查 " },
+          payloadHash: "h16",
+          createdAt: "2026-12-07T03:00:16.000Z",
+        },
+        {
+          runId: "run-1",
+          seq: 17,
+          fence: 1,
+          kind: "log",
+          data: { eventType: "message_delta", text: "`hello-a" },
+          payloadHash: "h17",
+          createdAt: "2026-12-07T03:00:17.000Z",
+        },
+        {
+          runId: "run-1",
+          seq: 18,
+          fence: 1,
+          kind: "log",
+          data: { eventType: "message_delta", text: ".txt`" },
+          payloadHash: "h18",
+          createdAt: "2026-12-07T03:00:18.000Z",
+        },
+      ],
+    });
+    mocks.getRunEvents.mockResolvedValue({
+      events: [
+        {
+          runId: "run-1",
+          seq: 19,
+          fence: 1,
+          kind: "log",
+          data: { eventType: "message_delta", text: " 完成" },
+          payloadHash: "h19",
+          createdAt: "2026-12-07T03:00:19.000Z",
+        },
+      ],
+      lastAckedSeq: 20,
+      hasMore: true,
+      runStatus: "running",
+    });
+
+    renderPanel();
+
+    const entries = await screen.findAllByTestId("run-log-entry");
+    expect(entries).toHaveLength(1);
+    expect(within(entries[0]!).getByTestId("run-log-seq")).toHaveTextContent(
+      "#16–18",
+    );
+    expect(entries[0]!.querySelector("pre")?.textContent).toBe(
+      "检查 `hello-a.txt`",
+    );
+
+    // Clicking Load more events MUST use raw max seq 18 (not merged count 1)
+    fireEvent.click(screen.getByRole("button", { name: /Load more events/i }));
+    await waitFor(() => {
+      expect(mocks.getRunEvents).toHaveBeenCalledWith("ws-1", "run-1", {
+        afterSeq: 18,
+        limit: 100,
+      });
+    });
+
+    await waitFor(() => {
+      const updated = screen.getAllByTestId("run-log-entry");
+      expect(updated).toHaveLength(1);
+      expect(within(updated[0]!).getByTestId("run-log-seq")).toHaveTextContent(
+        "#16–19",
+      );
+      expect(updated[0]!.querySelector("pre")?.textContent).toBe(
+        "检查 `hello-a.txt` 完成",
+      );
+    });
+  });
 });

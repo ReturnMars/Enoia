@@ -14,8 +14,9 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/cn";
 import type { TaskRun, TaskRunEvent } from "@/types/runtime";
 import {
-  extractLogEntries,
+  extractMergedLogEntries,
   extractPhaseSteps,
+  formatLogSeqRange,
   formatRelativeTimestamp,
 } from "./run-event-utils";
 
@@ -37,7 +38,11 @@ export function RunLogsTab({
   const logViewportRef = useRef<HTMLDivElement | null>(null);
 
   const phases = useMemo(() => extractPhaseSteps(events), [events]);
-  const logs = useMemo(() => extractLogEntries(events), [events]);
+  const logs = useMemo(() => extractMergedLogEntries(events), [events]);
+  const rawLogCount = useMemo(
+    () => logs.reduce((sum, entry) => sum + entry.eventCount, 0),
+    [logs],
+  );
   const hasTruncatedLog = useMemo(
     () => events.some((event) => event.truncated === true),
     [events],
@@ -48,7 +53,7 @@ export function RunLogsTab({
   useEffect(() => {
     if (!autoScroll || !logViewportRef.current) return;
     logViewportRef.current.scrollTop = logViewportRef.current.scrollHeight;
-  }, [autoScroll, logs.length]);
+  }, [autoScroll, logs.length, rawLogCount, lastLoadedSeq]);
 
   return (
     <div className="space-y-3" data-testid="run-logs-tab">
@@ -142,8 +147,13 @@ export function RunLogsTab({
                 defaultValue: "Execution log",
               })}
             </span>
-            <span className="font-mono text-[11px] text-muted-foreground tabular-nums">
-              ({logs.length})
+            <span
+              data-testid="logs-count"
+              className="font-mono text-[11px] text-muted-foreground tabular-nums"
+            >
+              {logs.length < rawLogCount
+                ? `(${logs.length} / ${rawLogCount})`
+                : `(${rawLogCount})`}
             </span>
           </div>
 
@@ -205,23 +215,32 @@ export function RunLogsTab({
               })}
             </p>
           ) : (
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               {logs.map((entry) => (
                 <div
-                  key={entry.seq}
+                  key={entry.seqStart}
+                  data-testid="run-log-entry"
+                  data-seq-start={entry.seqStart}
+                  data-seq-end={entry.seqEnd}
                   className={cn(
-                    "flex items-start gap-2 rounded px-1.5 py-0.5",
+                    "space-y-1 rounded-md px-2 py-1.5",
                     entry.level === "error" &&
                       "bg-destructive/8 text-destructive-foreground",
                     entry.level === "warn" &&
                       "bg-warning/8 text-warning-foreground",
+                    entry.eventType === "message_delta" &&
+                      entry.level === "info" &&
+                      "border border-border/50 bg-background/60",
                   )}
                 >
-                  <span className="w-8 shrink-0 select-none text-right text-[11px] text-muted-foreground/70 tabular-nums">
-                    {entry.seq}
-                  </span>
-                  <div className="min-w-0 flex-1 space-y-0.5">
-                    <div className="flex flex-wrap items-center gap-1.5">
+                  <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                      <span
+                        data-testid="run-log-seq"
+                        className="shrink-0 select-none text-[11px] text-muted-foreground/80 tabular-nums"
+                      >
+                        {formatLogSeqRange(entry.seqStart, entry.seqEnd)}
+                      </span>
                       {entry.tool ? (
                         <Badge
                           variant="outline"
@@ -252,17 +271,26 @@ export function RunLogsTab({
                         </span>
                       ) : null}
                       {entry.truncated ? (
-                        <span className="text-[10px] text-warning-foreground">
+                        <span
+                          data-testid="run-log-entry-truncated"
+                          className="text-[10px] text-warning-foreground"
+                        >
                           {t("tasks:execution.logs.entryTruncated", {
                             defaultValue: "[truncated]",
                           })}
                         </span>
                       ) : null}
                     </div>
-                    <pre className="m-0 whitespace-pre-wrap break-words font-mono text-xs text-foreground/90">
-                      {entry.text}
-                    </pre>
+                    <span
+                      data-testid="run-log-timestamp"
+                      className="shrink-0 text-[10px] text-muted-foreground/70 tabular-nums"
+                    >
+                      {formatRelativeTimestamp(entry.lastCreatedAt)}
+                    </span>
                   </div>
+                  <pre className="m-0 whitespace-pre-wrap break-words font-mono text-xs leading-relaxed text-foreground/90">
+                    {entry.text}
+                  </pre>
                 </div>
               ))}
             </div>
