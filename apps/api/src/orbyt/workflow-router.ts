@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, gt, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { processExitTimestampSchema, runSnapshotSchema, type TerminalData } from "@orbyt/protocol";
-import { SchedulerError, type DispatchRequest } from "@orbyt/runtime-scheduler";
+import { SchedulerError, type DispatchRequest, type DispatchResult } from "@orbyt/runtime-scheduler";
 import { dispatchStage, eligibleReviewTargets, evaluateAutoReviewOutcome, parseStructuredQaOutput, parseStructuredReviewOutput,
   preset, roleSchema, roleToolConstraints, selectReviewTarget, type WorkflowRole, type WorkflowStage } from "@orbyt/workflow-engine";
 import db from "../database";
@@ -16,7 +16,7 @@ import { buildDispatchSnapshot } from "./run-dispatch";
 import { readProjectWorkflow } from "./workflow-settings";
 import { truncateUtf8 } from "./bounded-text";
 
-type Candidate = typeof candidates.$inferSelect;
+export type Candidate = typeof candidates.$inferSelect;
 type State = typeof states.$inferSelect;
 type Reader = Pick<OrbytTransaction, "select">;
 type TaskStage = Pick<typeof tasks.$inferSelect, "id" | "columnId" | "projectId">;
@@ -24,6 +24,8 @@ type TaskScope = Pick<TicketRun, "taskId" | "workspaceId" | "projectId">;
 const pending = { reviewer: "AUTO_REVIEW_PENDING", qa: "AUTO_QA_PENDING", developer: "AUTO_REWORK_PENDING" } as const;
 const waiting = [...Object.values(pending), "NO_ELIGIBLE_REVIEWER_NODE", "HETEROGENEOUS_NODE_REQUIRED", "NO_ELIGIBLE_DEVELOPER_NODE"];
 const automaticKey = (candidateId: string, role: WorkflowRole) => `${candidateId}:${role}`;
+export const humanReworkKey = (decisionId: string) => `human-rejection:${decisionId}`;
+export const humanReworkPending = "HUMAN_REWORK_PENDING";
 const defaults = { ...preset("fast"), autoReviewOnInReview: false, autoReworkOnReject: false };
 
 export const routingConfig = async (database: Reader, binding: Pick<ProjectOrbytBinding, "workspaceId" | "projectId">) =>
@@ -31,6 +33,7 @@ export const routingConfig = async (database: Reader, binding: Pick<ProjectOrbyt
 
 export function stageOf(binding: ProjectOrbytBinding, columnId: string | null): WorkflowStage | null {
   if (columnId === null) return null;
+  if (columnId === binding.backlogColumnId) return "backlog";
   if (columnId === binding.readyColumnId) return "ready";
   if (columnId === binding.inProgressColumnId) return "in_progress";
   if (columnId === binding.inReviewColumnId) return "in_review";
@@ -77,13 +80,14 @@ export async function assertCandidateDispatch(tx: OrbytTransaction, binding: Pro
   }
 }
 
-async function saveState(tx: OrbytTransaction, scope: Pick<TicketRun, "taskId" | "workspaceId" | "projectId">,
+export async function saveState(tx: OrbytTransaction, scope: TaskScope,
   fields: Partial<Omit<State, "taskId" | "workspaceId" | "projectId" | "updatedAt">>) {
   const updatedAt = new Date();
   const { taskId, workspaceId, projectId } = scope;
-  await tx.insert(states).values({ taskId, workspaceId, projectId, ...fields, updatedAt }).onConflictDoUpdate({
+  const [state] = await tx.insert(states).values({ taskId, workspaceId, projectId, ...fields, updatedAt }).onConflictDoUpdate({
     target: states.taskId, set: { workspaceId, projectId, ...fields, updatedAt },
-  });
+  }).returning();
+  return state!;
 }
 
 async function move(tx: OrbytTransaction, task: TaskStage, destination: string | null) {
@@ -195,7 +199,7 @@ export async function reviewTerminal(tx: OrbytTransaction, run: TicketRun, termi
     } else if (outcome.stage === "ready") {
       status = "changes_requested";
       destination = binding.readyColumnId;
-      fields.pendingReworkContext = { candidateId: candidate.candidateId, summary: outcome.rework.summary, p0: outcome.rework.p0 };
+      fields.pendingReworkContext = { source: "auto_review", candidateId: candidate.candidateId, summary: outcome.rework.summary, p0: outcome.rework.p0 };
       fields.waitingReason = outcome.nextRole && !state?.circuitBreakerTripped ? pending.developer : null;
     } else if ("nextRole" in outcome) {
       status = "pending_qa";
@@ -219,6 +223,10 @@ export async function reviewTerminal(tx: OrbytTransaction, run: TicketRun, termi
     }
   } else throw new Error("Unexpected review role or verdict");
   if (!await move(tx, task, destination)) fields.waitingReason = "WORKFLOW_TRANSITION_BLOCKED";
+  await tx.update(reviews).set({ findings: { ...(isolated ? result : { verdict: "failed" }), routing: { status,
+    waitingReason: fields.waitingReason, reworkRequested: Boolean(fields.pendingReworkContext),
+    autoDispatchRequested: fields.waitingReason === pending.developer, circuitBreakerReason: fields.circuitBreakerReason ?? null } } })
+    .where(eq(reviews.reviewId, review.id));
   await tx.update(candidates).set({ status }).where(activeCandidateScope(run, candidate.candidateId));
   await saveState(tx, run, fields);
   return true;
@@ -241,7 +249,17 @@ function pendingRole(state: State, candidate: Candidate) {
 }
 
 export async function claimAutomaticDispatch(tx: OrbytTransaction, request: DispatchRequest, workspaceId: string) {
-  const { autoDispatch, snapshot } = request;
+  const { autoDispatch, humanRework, snapshot } = request;
+  if (humanRework) {
+    const scope = { workspaceId, projectId: snapshot.projectId, taskId: snapshot.taskId };
+    const [state] = await tx.select().from(states).where(stateScope(scope)).for("update");
+    if (snapshot.role !== "developer" || state?.currentCandidateId !== humanRework.candidateId ||
+      state.pendingReworkContext?.source !== "human_rejection" || state.pendingReworkContext.decisionId !== humanRework.decisionId ||
+      state.pendingReworkContext.rejectedBy !== request.actorUserId || state.waitingReason !== humanReworkPending)
+      throw new SchedulerError("INVALID_STATE", "Human rework dispatch is no longer pending");
+    await tx.update(states).set({ lastAutoDispatchKey: humanReworkKey(humanRework.decisionId), waitingReason: null }).where(stateScope(scope));
+    return;
+  }
   if (!autoDispatch) return;
   const scope = { workspaceId, projectId: snapshot.projectId, taskId: snapshot.taskId };
   const [state] = await tx.select().from(states).where(stateScope(scope)).for("update");
@@ -257,6 +275,11 @@ export async function claimAutomaticDispatch(tx: OrbytTransaction, request: Disp
 }
 
 export async function recordCandidateStart(tx: OrbytTransaction, run: TicketRun) {
+  if (run.role === "developer") {
+    await tx.update(states).set({ waitingReason: null }).where(and(stateScope(run),
+      sql`${states.pendingReworkContext}->>'source' = 'human_rejection'`, sql`${states.waitingReason} is not null`));
+    return;
+  }
   if (!run.candidateId || !roleToolConstraints(run.role).readOnly) return;
   const [candidate] = await tx.update(candidates).set({ status: run.role === "reviewer" ? "in_review" : "in_qa" })
     .where(activeCandidateScope(run, run.candidateId)).returning({ id: candidates.candidateId });
@@ -268,6 +291,24 @@ async function workspaceNodes(database: Reader, workspaceId: string, userId: str
   return database.select({ nodeId: nodes.nodeId, status: nodes.status, repoIds: nodes.repoIds, agents: nodes.agents,
     maxConcurrency: nodes.maxConcurrency, activeRunCount: nodes.activeRunCount }).from(nodes).where(and(eq(nodes.workspaceId, workspaceId),
     or(ne(nodes.visibility, "personal"), eq(nodes.ownerUserId, userId))));
+}
+
+export function emptyWorkflowState(scope: TaskScope) {
+  return { ...scope, currentCandidateId: null, autoReviewRejectCount: 0, humanRejectCount: 0, circuitBreakerTripped: false,
+    circuitBreakerReason: null, pendingReworkContext: null, lastAutoDispatchKey: null, waitingReason: null, updatedAt: null };
+}
+
+export async function readDispatchOptions(database: Reader, scope: TaskScope, userId: string, task: TaskStage & { status: string },
+  binding: ProjectOrbytBinding | null, candidate: Candidate | null, hasActiveRuns: boolean, config = defaults) {
+  const stage = binding ? stageOf(binding, task.columnId) : null;
+  const repoMismatch = Boolean(binding && candidate && candidate.repoId !== binding.repoId);
+  const canReview = !repoMismatch && reviewable(candidate);
+  const availableDispatchRoles = hasActiveRuns || task.status === "archived" ? [] :
+    roleSchema.options.filter(role => dispatchStage(role, stage, canReview));
+  const eligibleReviewNodes = canReview && availableDispatchRoles.includes("reviewer") ?
+    eligibleReviewTargets(await workspaceNodes(database, scope.workspaceId, userId), candidate.repoId, candidate.sourceAgent)
+      .filter(node => node.heterogeneous || !config.requireHeterogeneousReview) : [];
+  return { repoMismatch, availableDispatchRoles, eligibleReviewNodes };
 }
 
 export async function readTaskWorkflow(workspaceId: string, taskId: string, userId: string) {
@@ -286,22 +327,50 @@ export async function readTaskWorkflow(workspaceId: string, taskId: string, user
       eq(reviews.projectId, task.projectId))).orderBy(desc(reviews.createdAt), desc(reviews.reviewId));
     const candidate = history.find(item => item.isCurrent) ?? null;
     const [lock] = await tx.select({ id: runs.runId }).from(runs).where(and(eq(runs.taskId, taskId), isNull(runs.releasedAt))).limit(1);
-    const stage = binding ? stageOf(binding, task.columnId) : null;
     const config = binding ? await routingConfig(tx, binding) : defaults;
-    const eligible = candidate && stage === "in_review" && reviewable(candidate) ? eligibleReviewTargets(await workspaceNodes(tx, workspaceId, userId),
-      candidate.repoId, candidate.sourceAgent).filter(node => node.heterogeneous || !binding || !config.requireHeterogeneousReview) : [];
-    return { workflowState: state ?? { ...scope, currentCandidateId: null, autoReviewRejectCount: 0, humanRejectCount: 0,
-      circuitBreakerTripped: false, circuitBreakerReason: null, pendingReworkContext: null, lastAutoDispatchKey: null, waitingReason: null, updatedAt: null },
-    currentCandidate: candidate, candidates: history, reviews: findings, availableDispatchRoles: lock || task.status === "archived" ? [] :
-      roleSchema.options.filter(role => dispatchStage(role, stage, reviewable(candidate))), eligibleReviewNodes: eligible };
+    const options = await readDispatchOptions(tx, scope, userId, task, binding ?? null, candidate, Boolean(lock), config);
+    return { workflowState: state ?? emptyWorkflowState(scope), currentCandidate: candidate && { ...candidate, repoMismatch: options.repoMismatch },
+      candidates: history, reviews: findings, ...options };
   }, { isolationLevel: "repeatable read", accessMode: "read only" });
 }
 
 export class WorkflowRouter {
   readonly #active = new Map<string, Promise<void>>();
 
-  constructor(private readonly dispatch: (request: DispatchRequest) => Promise<unknown>, private readonly delivery: DeliveryService,
+  constructor(private readonly dispatch: (request: DispatchRequest) => Promise<DispatchResult>, private readonly delivery: DeliveryService,
     private readonly notify: (workspaceId: string) => void) {}
+
+  async dispatchHumanRework(input: { scope: TaskScope; task: typeof tasks.$inferSelect; binding: ProjectOrbytBinding;
+    candidate: Candidate; actorUserId: string; decisionId: string; resolveBase: () => Promise<string> }) {
+    const { scope, task, binding, candidate, actorUserId, decisionId, resolveBase } = input;
+    const nodes = await workspaceNodes(db, scope.workspaceId, actorUserId);
+    const target = eligibleReviewTargets(nodes, binding.repoId, null)
+      .sort((left, right) => Number(right.agent === candidate.sourceAgent) - Number(left.agent === candidate.sourceAgent))[0];
+    let waitingReason = "NO_ELIGIBLE_REWORK_NODE";
+    if (target) {
+      const runId = randomUUID();
+      try {
+        const snapshot = await buildDispatchSnapshot(db, binding, task, { role: "developer", runId, agent: target.agent,
+          baseCommit: candidate.repoId === binding.repoId ? candidate.baseCommit : await resolveBase(), testCommand: undefined });
+        const { run } = await this.dispatch({ snapshot, actorUserId, nodeId: target.nodeId, bindingRevision: binding.updatedAt.getTime(),
+          humanRework: { candidateId: candidate.candidateId, decisionId } });
+        return { status: "dispatched" as const, runId: run.runId, waitingReason: null };
+      } catch (error) {
+        const [assigned] = await db.select({ runId: runs.runId }).from(runs).where(and(eq(runs.runId, runId), gt(runs.fence, 0)));
+        if (assigned) return { status: "dispatched" as const, runId: assigned.runId, waitingReason: null };
+        if (!(error instanceof SchedulerError && ["NODE_OFFLINE", "NODE_DRAINING", "NODE_REVOKED", "OFFER_REJECTED", "OFFER_TIMEOUT"].includes(error.code))) {
+          waitingReason = error instanceof ExecutionError || error instanceof SchedulerError ? error.code : "REWORK_DISPATCH_FAILED";
+          console.error("Orbyt human rework dispatch failed", waitingReason);
+        }
+      }
+    }
+    await db.update(states).set({ waitingReason }).where(and(stateScope(scope), eq(states.currentCandidateId, candidate.candidateId),
+      sql`${states.pendingReworkContext}->>'decisionId' = ${decisionId}`, or(eq(states.waitingReason, humanReworkPending),
+        and(eq(states.lastAutoDispatchKey, humanReworkKey(decisionId)), isNull(states.waitingReason))),
+      sql`not exists (select 1 from ${runs} where ${runs.taskId} = ${scope.taskId} and ${runs.releasedAt} is null)`));
+    this.notify(scope.workspaceId);
+    return { status: "waiting_for_node" as const, runId: null, waitingReason };
+  }
 
   trigger(taskId: string) {
     const prior = this.#active.get(taskId);

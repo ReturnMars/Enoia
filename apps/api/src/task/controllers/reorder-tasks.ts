@@ -129,7 +129,7 @@ export default async function reorderTasks(
     for (const task of tasks) {
       if (task.status === undefined) continue;
       await assertWorkflowTransition(tx, { taskId: task.id, projectId, fromColumnId: existingById.get(task.id)!.columnId,
-        toColumnId: columns.get(task.status) ?? null, actor });
+        toColumnId: columns.get(task.status) ?? null, toStatus: task.status, actor });
     }
     return { before, after, workspaceId: project.workspaceId };
   });

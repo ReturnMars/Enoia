@@ -110,7 +110,7 @@ async function updateTask(
       });
     existingTask = locked;
     if (columnId !== locked.columnId || status !== locked.status)
-      await assertWorkflowTransition(tx, { taskId: id, projectId, fromColumnId: locked.columnId, toColumnId: columnId, actor });
+      await assertWorkflowTransition(tx, { taskId: id, projectId, fromColumnId: locked.columnId, toColumnId: columnId, toStatus: status, actor });
 
     const [task] = await tx
       .update(taskTable)

@@ -55,6 +55,7 @@ export function createOrbytService(options: { adapter?: ControlledGitAdapter; di
     scheduler,
     bus,
     delivery,
+    workflow,
     start() {
       if (timer) return;
       timer = setInterval(() => {

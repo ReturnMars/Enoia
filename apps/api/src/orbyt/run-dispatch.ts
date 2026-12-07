@@ -25,7 +25,7 @@ export async function resolveDispatchBase(service: OrbytService, binding: Projec
 export async function buildDispatchSnapshot(database: Pick<OrbytTransaction, "select">, binding: ProjectOrbytBinding,
   task: Pick<typeof tasks.$inferSelect, "id" | "title" | "description" | "number">,
   options: Pick<RunSnapshot, "runId" | "role" | "agent" | "testCommand"> & Partial<Pick<RunSnapshot, "baseCommit" | "timeoutSec" | "allowedPathsHint">> &
-    { nodeAgents?: readonly string[] }) {
+    { nodeAgents?: readonly string[]; expectedCandidateId?: string }) {
   const [project] = await database.select({ slug: projects.slug }).from(projects)
     .where(and(eq(projects.id, binding.projectId), eq(projects.workspaceId, binding.workspaceId)));
   if (!project) throw new SchedulerError("NOT_FOUND");
@@ -36,6 +36,8 @@ export async function buildDispatchSnapshot(database: Pick<OrbytTransaction, "se
   const readOnly = roleToolConstraints(options.role).readOnly;
   const [candidate] = readOnly ? await database.select().from(candidates).where(and(eq(candidates.taskId, task.id),
     eq(candidates.workspaceId, binding.workspaceId), eq(candidates.projectId, binding.projectId), eq(candidates.isCurrent, true))) : [];
+  if (readOnly && options.expectedCandidateId !== undefined && options.expectedCandidateId !== candidate?.candidateId)
+    throw new ExecutionError(409, "STALE_CANDIDATE");
   if (readOnly && (!reviewable(candidate ?? null) || candidate?.repoId !== binding.repoId))
     throw new SchedulerError("INVALID_STATE", "A reviewable current candidate is required");
   const agents = [...(options.nodeAgents ?? [])].sort();

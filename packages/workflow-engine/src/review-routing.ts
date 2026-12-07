@@ -63,7 +63,9 @@ function parseBlock<Schema extends z.ZodType>(input: string, language: string, s
 
 export const parseStructuredReviewOutput = (input: string) => parseBlock(input, "orbyt-review-json", review);
 export const parseStructuredQaOutput = (input: string) => parseBlock(input, "orbyt-qa-json", qa);
-export type ReworkContext = { candidateId: string; summary: string; p0: z.infer<typeof p0>[] };
+export type HumanReworkContext = { source: "human_rejection"; candidateId: string; summary: string; reason: string;
+  decisionId: string; rejectedBy: string; p0: [] };
+export type ReworkContext = { source?: "auto_review"; candidateId: string; summary: string; p0: z.infer<typeof p0>[] } | HumanReworkContext;
 
 export function dispatchStage(role: WorkflowRole, stage: WorkflowStage | null, hasCandidate: boolean) {
   if (role === "reviewer" || role === "qa") return stage === "in_review" && hasCandidate ? stage : null;

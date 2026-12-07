@@ -9,6 +9,7 @@
 
 ## Kaneo
 
+- Phase 2 Step 7（R-09，仅后端）：`apps/api/drizzle/meta/_journal.json` 仅追加 `0084`，新增 `0084_orbyt_step7_human_acceptance.sql`、`0084_snapshot.json` 与 Orbyt 决定表。`apps/api/src/utils/authenticated-api-middleware.ts` 仅在两条验收写路径上拒绝 Runtime 凭据。原生任务控制器复用 Orbyt 守卫保护移列、归档及跨项目移动，复制时不把源任务候选当作新任务候选。根 `package.json` 新增 `verify:step7-acceptance`，Step 4–7 共享隔离数据库工具。未改 Kaneo 原生表、`0000`–`0083` 迁移、Web、国际化、Codeg ACP 或 Git adapter（无合并能力）。完整 REST/DTO 及文件清单见 [Step 7 后端契约](docs/architecture/workflow-and-orchestration.md#6-step-7-结构化交付与人工验收r-09-后端)。
 - Phase 2 Step 6（多阶段写审分离自动路由、跨节点受控候选检出、双熔断与全栈 UI）：`apps/api/drizzle/meta/_journal.json` 仅追加 `0083`；根 `package.json` 增加隔离验证入口。候选数据、工作流路由与跨节点只读 Bundle 下载留在 Orbyt 增量模块；未改 Kaneo 原生表、既有迁移 `0000`–`0082` 或 Codeg ACP wire。
   - 第一轮安全复审及 P1 收口仅调整 `0083` 的候选审阅任务外键与 Bundle 约束以及 Orbyt 增量模块；未新增上游补丁。
   - Web 界面与国际化：全部增量代码收敛在 `apps/web/src/{types,fetchers,hooks/queries,hooks/mutations,components}/runtime/`（`workflow-state` 类型/请求/查询、冻结变量 mutation、`DispatchRunDialog` 多阶段与异构节点优先级、`CandidateReviewsSection` 会话隔离与结构化 P0/P1/P2 及 QA 面板、`TaskExecutionPanel` 熔断/等待状态与 Run 溯源），未改 Kaneo 原生路由或生成树；在 `i18n/schema.json` 及全部 21 份 `i18n/*.json` 同步补齐 92 项新增叶子键（`en-US`、`zh-CN`、`zh-TW` 为原生译文，其余 18 份为英文占位）。

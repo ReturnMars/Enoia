@@ -4,7 +4,7 @@ verified: 2026-12-07
 
 # 工作流引擎、角色契约与对话编排设计
 
-> **文档性质**：Phase 1 Step 1–4 已落地；Phase 2 Step 5 接入任务写入守卫、人工审批、七阶段绑定和版本化模板；Step 6 接入后端、协议与 Runtime 的候选审阅、异构路由和返工熔断。本步不改 Web 或国际化。
+> **文档性质**：Phase 1 Step 1–4 已落地；Phase 2 Step 5 接入任务写入守卫、人工审批、七阶段绑定和版本化模板；Step 6 接入候选审阅、异构路由和返工熔断；Step 7 交付 R-09 人工验收后端，不改 Web 或国际化。
 
 ---
 
@@ -107,9 +107,9 @@ verified: 2026-12-07
 
 - 对账确认审阅或 QA 进程已停止，以及人工确认后释放锁，都会结束候选的进行中状态，标记 `review_failed` 或 `qa_failed`，分别记录 `RUN_RECONCILED` 或 `RUN_LOCK_RELEASED`。对账后补传的终态可补记 ACP 会话，但不会产生审阅结论、修改 P0 计数或触发自动派发。无法确认进程已停止时仍保留 `reconcile_required` 锁。
 
-**REST / DTO**：`GET /api/orbyt/workspaces/:workspaceId/tasks/:taskId/workflow-state` 已纳入 `AppType`，返回 `{ workflowState, currentCandidate, candidates, reviews, availableDispatchRoles, eligibleReviewNodes }`。缺任务或跨工作空间返回 `404`；先校验项目可见性（无权限返回 `403 FORBIDDEN`），再校验项目归档（`403 PROJECT_ARCHIVED`）；工作空间归档返回 `403 WORKSPACE_ARCHIVED`。
+**REST / DTO**：`GET /api/orbyt/workspaces/:workspaceId/tasks/:taskId/workflow-state` 已纳入 `AppType`，返回 `{ workflowState, currentCandidate, candidates, reviews, availableDispatchRoles, eligibleReviewNodes, repoMismatch }`。缺任务或跨工作空间返回 `404`；先校验项目可见性（无权限返回 `403 FORBIDDEN`），再校验项目归档（`403 PROJECT_ARCHIVED`）；工作空间归档返回 `403 WORKSPACE_ARCHIVED`。
 
-- `workflowState`：`workspaceId, projectId, taskId, currentCandidateId, autoReviewRejectCount, humanRejectCount, circuitBreakerTripped, circuitBreakerReason, pendingReworkContext, lastAutoDispatchKey, waitingReason, updatedAt`。未建状态行时计数为零、熔断为 `false`，引用、原因与时间为 `null`；返工上下文为 `null` 或 `{candidateId, summary, p0}`。
+- `workflowState`：`workspaceId, projectId, taskId, currentCandidateId, autoReviewRejectCount, humanRejectCount, circuitBreakerTripped, circuitBreakerReason, pendingReworkContext, lastAutoDispatchKey, waitingReason, updatedAt`。未建状态行时计数为零、熔断为 `false`，引用、原因与时间为 `null`；自动审阅返工上下文为 `{source: 'auto_review', candidateId, summary, p0}`（早期记录无 `source`），人工打回结构见 Step 7。
 - `currentCandidate` 为 `null` 或候选；`candidates` 是按创建时间倒序的历史，含 `candidateId, workspaceId, projectId, taskId, sourceRunId, sourceFence, sourceRole, sourceAgent, sourceSessionId, repoId, baseCommit, headCommit, branchName, bundleSha256, bundleBytes, deliveryId, handoffSummary, diffSummary, testSummary, status, isCurrent, createdAt, updatedAt`。`status` 为 `pending_review / in_review / review_failed / changes_requested / pending_qa / in_qa / qa_failed / ready_for_acceptance / accepted / human_rejected / superseded / blocked`。
 - `reviews` 按创建时间倒序，含 `reviewId, workspaceId, projectId, taskId, candidateId, runId, role, reviewRound, developerSessionId, reviewerSessionId, sessionIsolated, sourceAgent, reviewerAgent, heterogeneous, heterogeneousFallback, verdict, p0Count, p1Count, p2Count, findings, createdAt`。`verdict` 为 `approve / request_changes / pass / fail / parse_failed / failed`；`findings` 为结构化判定，不是原始输出。
 - `availableDispatchRoles` 是当前阶段可派发的角色数组（持锁或任务归档时为空）；`eligibleReviewNodes` 项为 `{nodeId, agent, heterogeneous, heterogeneousFallback}`，已按异构优先排列，严格模式排除降级项。时间为 ISO 字符串。Run/Snapshot 新字段和仅供节点读取的 Bundle 接口见 [Run 执行与交付接口](run-execution-api.md)。
@@ -121,6 +121,31 @@ verified: 2026-12-07
 - 包：`packages/workflow-engine/{src/index.ts,src/review-routing.ts,test/review-routing.test.ts}`、`packages/protocol/src/{index,step4-events}.ts`、`packages/runtime-daemon/src/{codeg-adapter,daemon-client,index,run-ledger,worktree}.ts`、`packages/runtime-daemon/test/worktree.test.ts`、`packages/runtime-scheduler/src/{scheduler,types}.ts`。
 - 验证：`package.json`、`apps/api/scripts/verify-step2-db.mjs`、`scripts/{isolated-verification-db,local-db-target,verify-step3-chat,verify-step4-execution,verify-step5-workflow,verify-step6-review-routing}.mjs`、`scripts/fixtures/{step4-execution-acp,step6-review-acp}.mjs`。
 - 文档：`UPSTREAM.md`、`docs/{backlog,development,architecture/run-execution-api,architecture/workflow-and-orchestration}.md`。
+
+### 6. Step 7 结构化交付与人工验收（R-09 后端）
+
+以下路径相对 `/api/orbyt/workspaces/:workspaceId`，均纳入 `AppType`。先检查工作空间是否存在及调用者是否为成员：工作空间不存在返回 `404 NOT_FOUND`，非成员不查询任务即返回 `403 FORBIDDEN`。对成员按工作空间限定查找任务，任务不存在或不在指定工作空间返回 `404 NOT_FOUND`。项目不可见返回 `403 FORBIDDEN`；通过可见性检查后才获取写入所需行锁并检查工作空间、项目归档，分别返回 `403 WORKSPACE_ARCHIVED` 或 `403 PROJECT_ARCHIVED`。归档范围与 `workflow-state` 一致；既有历史 `runs` 列表不因此改变。归档任务在有效项目中仍可读取，禁止做验收决定。
+
+| 方法与路径 | 请求 | `200` 响应 |
+| --- | --- | --- |
+| `POST /tasks/:taskId/acceptance/approve` | 严格 JSON `{candidateId, expectedStatusRevision, comment?}`。修订须为非负 int32；备注至多 4000 字符，不含 NUL。 | `{decision, task, candidate, prMergeHint: {prNumber, prUrl, manualMergeRequired: true}}`。PR 字段可为 `null`；通过只把工单推到 `Done` 并清理保留的 Bundle，不合并 PR。 |
+| `POST /tasks/:taskId/acceptance/reject` | 严格 JSON `{candidateId, expectedStatusRevision, reason, autoDispatchRework?}`。原因原始长度最多 8000，去首尾空白后 1–4000 字符，不含 NUL；自动派发默认 `true`。 | `{decision, task, candidate, workflowState, reworkDispatch: {status, runId, waitingReason}}`。`status` 为 `dispatched / waiting_for_node / skipped`；仅派发成功有 `runId`，仅未派发且未跳过有 `waitingReason`。`task` 是拒绝事务的 `Ready` 回执；新 Run 接单后工单可能已进入 `In Progress`。`workflowState` 以派发尝试后的数据库状态为准。 |
+| `GET /tasks/:taskId/acceptance` | 无请求体。 | `{task, binding, workflow, workflowState, permissions, currentCandidate, candidates, decisions, timeline, availableDispatchRoles, eligibleReviewNodes, repoMismatch}`。单次只读事务读取一致快照。 |
+
+- **权限与并发**：写入仅交互会话；API Key、MCP OAuth、设备认证及 Runtime 凭据返回 `403 HUMAN_SESSION_REQUIRED`。归档任务先返回 `409 TASK_ARCHIVED`，读模型对交互会话也优先报告该原因。通过/打回均检查 WorkflowGuard 的 `human_acceptance_to_done`：配置角色或指定用户之一匹配；未配置该门时默认 `owner/admin`。失败返回 `403 APPROVAL_REQUIRED` 和对应 `gate`。锁住工作空间、项目及任务；缺绑定或目的列、有未释放 Run、修订不符、候选非当前分别返回 `409 PROJECT_NOT_BOUND`、`ACTIVE_RUNS_EXIST`、`STALE_STATUS_REVISION`、`STALE_CANDIDATE`。
+- **原生移列保护**：仍有效的当前候选指 `isCurrent=true` 且状态不是 `accepted / human_rejected / superseded`。存在此类候选时，不得借原生任务接口离开 `Human Acceptance`、从任何阶段进入 `Done`，或离开 `In Review`，包括归档、移到未映射列和跨项目移动。人工返回 `409 ACCEPTANCE_COMMAND_REQUIRED`；非 Runtime 自动化返回 `403 APPROVAL_REQUIRED`，`gate` 为 `human_acceptance_to_done`。允许权限合规的人工从 `In Review` 推进至 `Human Acceptance`；Runtime 原有审阅路由不变。复制任务不继承源任务的候选、验收决定或阻塞依赖，目标列仍遵守工作流审批门。
+- **候选与事务效果**：通过要求验收列（未映射验收列时为 `In Review`）和 `ready_for_acceptance`；未启用自动审阅时也接受 `pending_review`。阻塞依赖返回 `409 DEPENDENCY_BLOCKED` 和 `blockingTaskIds`。打回允许在 `In Review` 或验收列处理尚未 `accepted / superseded / human_rejected` 的当前候选。列或候选状态不符返回 `409 CANDIDATE_NOT_ACCEPTABLE`。两种决定均原子记录活动、移动任务并由原生数据库触发器递增 `statusRevision`，提交后推送 `task.updated` 与 Run 实时更新。打回只增加 `humanRejectCount`（不改 `autoReviewRejectCount`），清除熔断，保存 `{source: 'human_rejection', candidateId, summary: reason, reason, decisionId, rejectedBy, p0: []}`；下一研发 Run 在 `untrustedTaskData.reworkFeedback` 收到该数据，不写入系统契约。提交后按 `human-rejection:<decisionId>` 幂等尝试派发；优先原 Agent，且节点须对决定人可见、在线、有空闲槽并映射当前绑定仓库。无合格节点返回 `waiting_for_node`、记录 `NO_ELIGIBLE_REWORK_NODE`，可在 `Ready` 手动派发。
+- **回执与读模型**：命令的 `task` 为 `{id, status, columnId, statusRevision}`，GET 加 `title, stage`。`binding` 为 `null` 或 `{repoId, repoUrl, baseBranch, backlogColumnId, readyColumnId, inProgressColumnId, inReviewColumnId, humanAcceptanceColumnId, doneColumnId, blockedColumnId}`。`workflow` 与项目工作流 GET 一致；`permissions` 为 `{canApprove, canReject, requiredApproverRoles, blockedReason}`。`blockedReason` 为一个公共冲突（或通过被依赖阻塞时的错误码），两种操作都不适用时为 `CANDIDATE_NOT_ACCEPTABLE`，无此类阻碍时为 `null`。`candidate` 含候选、源 Run 和提交标识、当前状态、时间戳、`repoMismatch`、精简差异与测试摘要。GET 再为每个候选增加 `{delivery, sourceRun, reviews, decisions}`；候选及决定历史按创建时间倒序，同时间以 ID 为次序。
+- **候选明细**：`candidate` 为 `{candidateId, sourceRunId, sourceFence, sourceRole, sourceAgent, sourceSessionId, repoId, baseCommit, headCommit, branchName, deliveryId, status, isCurrent, createdAt, updatedAt, repoMismatch, diffSummary, testSummary}`。`diffSummary` 保留提交、分支、文件及计数和裁剪标志；`testSummary` 保留 `exitCode, passed, durationMs?, outputTruncated?`。`sourceRun` 为 `null` 或 `{runId, nodeId, initiatedBy, role, status, fence, candidateId, resolvedAgent, acpSessionId, heterogeneousFallback, releaseReason, releasedAt, createdAt, updatedAt, rework}`；`rework` 为 `null` 或 `{source, candidateId, decisionId?}`。`delivery` 为 `null` 或 `{deliveryId, runId, fence, provider, repoOwner, repoName, baseBranch, headBranch, baseCommit, headCommit, status, prNumber, prUrl, pushedAt, errorCode, createdAt, updatedAt}`。`reviews` 沿用 Step 6 审阅字段，新增的 `findings.routing` 记录当时的候选状态、等待原因、返工请求、自动派发意图和熔断原因。
+- **审计**：`decision` 为 `{decisionId, workspaceId, projectId, taskId, candidateId, decision: 'approved' | 'rejected', actorUserId, actorName, comment, statusRevision, fromColumnId, toColumnId, triggeredRework, prNumber, prUrl, createdAt}`，其中修订是移列后的修订；`triggeredRework` 表示请求派发，不表示成功。审计表阻止直接 UPDATE/DELETE；父任务、候选、项目、工作空间删除时级联清理，用户或列删除仅清空对应引用，保留姓名快照和决定内容。
+- **时间线与脱敏**：`timeline` 按 `at` 正序；每项有 `kind, at, id`。`run / run_released` 追踪执行与释放；`delivery / candidate / review` 通过 Run、交付、候选及审阅 ID 串起 PR、提交、P0/P1/P2、ACP 会话隔离与异构或降级；`auto_rework_requested / circuit_breaker` 保存审阅时的路由结论；`rework_run` 链接返工 Run、来源候选及人工决定；`human_decision` 包含操作者和备注。早期审阅没有持久化路由结论，不追补推测事件。验收 DTO 不含 `promptBundle`、`testCommand`、Bundle 哈希、原始 `finalOutput`、原始补丁或测试输出、Git 或模型凭据。
+- **派发保护**：`POST /runs/dispatch` 的 `reviewer / qa` 支持 `expectedCandidateId`，准备和事务入队时均校验；不匹配返回 `409 STALE_CANDIDATE`。验收详情和工作流状态均在仓库换绑后标记 `repoMismatch: true`，不再给出 `reviewer / qa` 或审阅节点。
+
+#### Step 7 文件清单
+
+- 数据库：`apps/api/drizzle/0084_orbyt_step7_human_acceptance.sql`、`apps/api/drizzle/meta/{0084_snapshot,_journal}.json`、`apps/api/src/database/orbyt-schema.ts`。
+- 后端：`apps/api/src/orbyt/{acceptance-service,acceptance-view,guards,pg-store,routes,run-dispatch,run-snapshot,service,workflow-router}.ts`、`apps/api/src/task/controllers/{duplicate-task,move-task,reorder-tasks,resolve-task-status-column,update-task}.ts`、`apps/api/src/utils/authenticated-api-middleware.ts`、`packages/{runtime-scheduler/src/types,workflow-engine/src/review-routing}.ts`。
+- 回归：`package.json`、`scripts/{verify-step4-execution,verify-step5-workflow,verify-step6-review-routing,verify-step7-acceptance}.mjs`、`scripts/fixtures/step6-review-acp.mjs`。`pnpm run verify:step7-acceptance` 在 `orbyt-dev-postgres` 隔离数据库、真实无头 Codeg 和回环 GitHub PR 模拟服务下运行，由 `scripts/isolated-verification-db.mjs` 清理数据库和角色。
 
 ## 四、双层模型解析与安全隔离（`chat_model_configs`）
 

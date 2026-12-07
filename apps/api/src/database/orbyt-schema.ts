@@ -575,6 +575,33 @@ export const candidateReviewsTable = pgTable("candidate_reviews", {
   check("candidate_reviews_counts_check", sql`${table.p0Count} >= 0 and ${table.p1Count} >= 0 and ${table.p2Count} >= 0`),
 ]);
 
+export const candidateAcceptanceDecisionsTable = pgTable("candidate_acceptance_decisions", {
+  decisionId: text("decision_id").primaryKey().$defaultFn(createId),
+  workspaceId: text("workspace_id").notNull().references(() => workspaceTable.id, { onDelete: "cascade" }),
+  projectId: text("project_id").notNull(),
+  taskId: text("task_id").notNull().references(() => taskTable.id, { onDelete: "cascade" }),
+  candidateId: text("candidate_id").notNull().references(() => taskCandidatesTable.candidateId, { onDelete: "cascade" }),
+  decision: text("decision").$type<"approved" | "rejected">().notNull(),
+  actorUserId: text("actor_user_id").references(() => userTable.id, { onDelete: "set null" }),
+  actorName: text("actor_name"),
+  comment: text("comment"),
+  statusRevision: integer("status_revision").notNull(),
+  fromColumnId: text("from_column_id").references(() => columnTable.id, { onDelete: "set null" }),
+  toColumnId: text("to_column_id").references(() => columnTable.id, { onDelete: "set null" }),
+  triggeredRework: boolean("triggered_rework").notNull().default(false),
+  prNumber: integer("pr_number"),
+  prUrl: text("pr_url"),
+  createdAt: timestamp("created_at", { mode: "date" }).default(utcNow).notNull(),
+}, table => [
+  foreignKey({ name: "candidate_acceptance_decisions_workspace_project_fk", columns: [table.workspaceId, table.projectId],
+    foreignColumns: [projectTable.workspaceId, projectTable.id] }).onDelete("cascade"),
+  index("candidate_acceptance_decisions_task_idx").on(table.taskId, table.createdAt.desc(), table.decisionId.desc()),
+  index("candidate_acceptance_decisions_candidate_idx").on(table.candidateId, table.createdAt.desc()),
+  check("candidate_acceptance_decisions_decision_check", sql`${table.decision} in ('approved', 'rejected')`),
+  check("candidate_acceptance_decisions_comment_check", sql`${table.decision} = 'approved' or (${table.comment} is not null and length(btrim(${table.comment})) > 0)`),
+  check("candidate_acceptance_decisions_revision_check", sql`${table.statusRevision} >= 0`),
+]);
+
 export const taskWorkflowStatesTable = pgTable("task_workflow_states", {
   taskId: text("task_id").primaryKey().references(() => taskTable.id, { onDelete: "cascade" }),
   workspaceId: text("workspace_id").notNull(), projectId: text("project_id").notNull(),

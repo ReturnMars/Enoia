@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -7,35 +6,23 @@ import { createServer, request as requestHttp } from "node:http";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { requireLocalDatabaseUrl } from "./local-db-target.mjs";
+import { withVerificationDatabase } from "./isolated-verification-db.mjs";
 import { preset } from "../packages/workflow-engine/dist/index.js";
 
 const requireApi = createRequire(new URL("../apps/api/package.json", import.meta.url));
-const { Pool } = requireApi("pg");
-const { drizzle } = requireApi("drizzle-orm/node-postgres");
-const { migrate } = requireApi("drizzle-orm/node-postgres/migrator");
 const { getRequestListener } = requireApi("@hono/node-server");
 const WebSocket = createRequire(new URL("../packages/runtime-daemon/package.json", import.meta.url))("ws");
-const name = `orbyt_v5_${randomBytes(8).toString("hex")}`;
-const dbPassword = randomBytes(24).toString("hex");
-const databaseUrl = requireLocalDatabaseUrl(`postgresql://${name}:${dbPassword}@127.0.0.1:15432/${name}`, { verificationOnly: true });
-const migrationsFolder = fileURLToPath(new URL("../apps/api/drizzle", import.meta.url));
-const adminSql = input => execFileSync("docker", ["exec", "-i", "orbyt-dev-postgres", "psql", "-X", "-w", "-q", "-v", "ON_ERROR_STOP=1", "-U", "orbyt", "-d", "postgres"],
-  { input, stdio: ["pipe", "ignore", "ignore"], timeout: 15_000 });
-
+await withVerificationDatabase(async (databaseUrl, pool) => {
 let stage = "bootstrap isolated Postgres";
 const server = createServer();
 const cwd = process.cwd();
 const scratch = await mkdtemp(join(tmpdir(), "orbyt-step5-"));
-let pool, apiPool, app, shutdownRealtime, runtimeSocket;
+let apiPool, app, shutdownRealtime, runtimeSocket;
 try {
   assert.throws(() => requireLocalDatabaseUrl("postgresql://orbyt@127.0.0.1:15432/orbyt", { verificationOnly: true }));
-  adminSql(`CREATE ROLE ${name} LOGIN PASSWORD '${dbPassword}';\nCREATE DATABASE ${name} OWNER ${name} TEMPLATE template0;\n`);
-  pool = new Pool({ connectionString: databaseUrl, connectionTimeoutMillis: 3000, statement_timeout: 6000 });
   const query = async (sql, params = []) => (await pool.query(sql, params)).rows;
-  await migrate(drizzle(pool), { migrationsFolder });
-  assert.equal((await query("select count(*)::int as count from drizzle.__drizzle_migrations"))[0].count, 84);
+  assert.equal((await query("select count(*)::int as count from drizzle.__drizzle_migrations"))[0].count, 85);
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const origin = `http://127.0.0.1:${server.address().port}`;
@@ -98,7 +85,7 @@ try {
   const [owner, member, outsider] = await Promise.all(["owner", "member", "outsider"].map(register));
   const ownerAuth = { token: owner.token };
   const memberAuth = { token: member.token };
-  const workspace = await http("/api/auth/organization/create", { ...ownerAuth, body: { name, slug: name } });
+  const workspace = await http("/api/auth/organization/create", { ...ownerAuth, body: { name: "Step 5 workflow", slug: "step5-workflow" } });
   const workspaceId = workspace.id;
   await query("insert into workspace_member (id,workspace_id,user_id,role,joined_at) values($1,$2,$3,'member',now())", [randomUUID(), workspaceId, member.user.id]);
   const base = `/api/orbyt/workspaces/${workspaceId}`;
@@ -550,9 +537,8 @@ try {
   if (app) await app.stopOrbyt();
   if (shutdownRealtime) await shutdownRealtime();
   if (server.listening) await new Promise(resolve => { server.close(resolve); server.closeAllConnections(); });
-  await Promise.all([apiPool?.end(), pool?.end()]);
+  await apiPool?.end();
   process.chdir(cwd);
-  try { adminSql(`DROP DATABASE IF EXISTS ${name} WITH (FORCE);\nDROP ROLE IF EXISTS ${name};\n`); }
-  catch { console.error("FAIL isolated database cleanup"); process.exitCode = 1; }
   await rm(scratch, { recursive: true, force: true });
 }
+});

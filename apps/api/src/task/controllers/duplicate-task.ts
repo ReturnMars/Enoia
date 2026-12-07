@@ -367,7 +367,7 @@ async function duplicateTask({
       }
 
       const columnId = await resolveTaskStatusColumn(tx, sourceTask.projectId, status);
-      await assertWorkflowTransition(tx, { taskId: sourceTask.id, projectId: sourceTask.projectId, fromColumnId: null, toColumnId: columnId, actor });
+      await assertWorkflowTransition(tx, { projectId: sourceTask.projectId, fromColumnId: null, toColumnId: columnId, toStatus: status, actor });
       const nextPosition = await nextTaskPosition(
         tx,
         sourceTask.projectId,

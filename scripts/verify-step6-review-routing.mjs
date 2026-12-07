@@ -8,7 +8,8 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { GitHubAdapter } from "../packages/git-adapter/dist/index.js";
 import { parseRuntimeFrame, serializeRuntimeFrame } from "../packages/protocol/dist/index.js";
 import { EventBufferStore, ManagedCodegAdapter, RuntimeDaemonClient } from "../packages/runtime-daemon/dist/index.js";
 import { preset } from "../packages/workflow-engine/dist/index.js";
@@ -26,7 +27,7 @@ const git = (cwd, ...args) => execFileSync("git", ["-C", cwd, "-c", "core.hooksP
   { encoding: "utf8", env: gitEnv, stdio: ["ignore", "pipe", "ignore"] }).trim();
 const sha = value => createHash("sha256").update(value).digest("hex");
 
-async function verify(signal, databaseUrl, pool) {
+export async function verifyReviewRouting(signal, databaseUrl, pool, acceptanceScenario) {
   const scratch = await realpath(await mkdtemp(join(tmpdir(), "orbyt-step6-")));
   const original = process.cwd();
   const server = createServer();
@@ -35,7 +36,7 @@ async function verify(signal, databaseUrl, pool) {
   let api, apiPool, shutdownWs;
   const query = async (sql, values = []) => (await pool.query(sql, values)).rows;
   try {
-    assert.equal((await query("select count(*)::int as count from drizzle.__drizzle_migrations"))[0].count, 84);
+    assert.equal((await query("select count(*)::int as count from drizzle.__drizzle_migrations"))[0].count, 85);
     const repoA = join(scratch, "repo-a"), repoB = join(scratch, "repo-b"), bin = join(scratch, "bin");
     await mkdir(bin); await mkdir(repoA);
     await symlink(process.execPath, join(bin, "node"));
@@ -69,6 +70,8 @@ async function verify(signal, databaseUrl, pool) {
     const terminalEdits = new Map();
     const heldTerminals = new Map();
     const staging = join(scratch, "staging");
+    const github = new GitHubAdapter({ apiBaseUrl: origin });
+    const githubRequests = [];
     api = createApp({ directory: staging, adapter: {
       async resolveBaseCommit() { return baseCommit; },
       async pushBundleBranch(input) {
@@ -90,6 +93,7 @@ async function verify(signal, databaseUrl, pool) {
       async findOrCreatePullRequest(input) {
         assert.equal(input.credential.token, pat);
         assert.ok(pushed.has(input.headBranch));
+        if (acceptanceScenario) return github.findOrCreatePullRequest(input);
         if (failNextPr) {
           failNextPr = false;
           throw new Error("Fixture pull request temporarily unavailable");
@@ -101,6 +105,30 @@ async function verify(signal, databaseUrl, pool) {
     } });
     const listener = getRequestListener(api.app.fetch);
     server.on("request", (request, response) => {
+      if (acceptanceScenario && request.url?.startsWith("/repos/")) {
+        const url = new URL(request.url, origin);
+        githubRequests.push({ method: request.method, path: url.pathname });
+        if (request.headers.authorization !== `Bearer ${pat}` || url.pathname !== "/repos/orbyt/step6-fixture/pulls") {
+          response.writeHead(403).end();
+          return;
+        }
+        const record = number => ({ number, html_url: `https://github.com/orbyt/step6-fixture/pull/${number}` });
+        if (request.method === "GET") {
+          const number = pulls.get(url.searchParams.get("head")?.split(":")[1]);
+          response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(number ? [record(number)] : []));
+        } else if (request.method === "POST") {
+          const chunks = [];
+          request.on("data", chunk => chunks.push(chunk));
+          request.on("end", () => {
+            const { head } = JSON.parse(Buffer.concat(chunks));
+            if (!pushed.has(head)) return response.writeHead(409).end();
+            const number = pulls.get(head) ?? pulls.size + 1;
+            pulls.set(head, number);
+            response.writeHead(201, { "content-type": "application/json" }).end(JSON.stringify(record(number)));
+          });
+        } else response.writeHead(405).end();
+        return;
+      }
       if (request.url?.endsWith("/candidate-bundle")) {
         assert.ok(!JSON.stringify(request.headers).includes(pat));
         response.on("finish", () => downloads.push({ url: request.url, status: response.statusCode }));
@@ -115,7 +143,7 @@ async function verify(signal, databaseUrl, pool) {
       const response = await fetch(`${origin}${path}`, { method, headers: { origin,
         ...(auth ? { authorization: `Bearer ${auth}` } : {}), ...(body !== undefined ? { "content-type": "application/json" } : {}), ...headers },
         body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]) });
-      assert.equal(response.status, status, `${method} ${path} unexpected HTTP status`);
+      assert.ok([status].flat().includes(response.status), `${method} ${path}: expected ${status}, got ${response.status}`);
       if (binary) return { bytes: Buffer.from(await response.arrayBuffer()), digest: response.headers.get("x-orbyt-bundle-sha256") };
       const raw = await response.text();
       assert.ok(!raw.includes(pat));
@@ -131,10 +159,10 @@ async function verify(signal, databaseUrl, pool) {
     await query("insert into workspace_member_access (id,workspace_id,user_id,project_access) values ($1,$2,$3,'selected')",
       [randomUUID(), workspace.id, restricted.user.id]);
     const root = `/api/orbyt/workspaces/${workspace.id}`;
-    const startNode = async (name, repo) => {
+    const startNode = async (name, repo, { auth, visibility = "team" } = {}) => {
       const registryId = `step6-${name}`;
       const agent = `custom:${registryId}`;
-      const registered = await http(`${root}/runtimes`, { status: 201, body: { name, visibility: "team", deploymentKind: "local" } });
+      const registered = await http(`${root}/runtimes`, { auth, status: 201, body: { name, visibility, deploymentKind: "local" } });
       const nodeId = registered.node.nodeId;
       const wire = { starts: [], frameBytes: new Map(), epoch: 0 };
       const adapter = new ManagedCodegAdapter({ binary, ledgerDirectory: join(scratch, nodeId), groupBoundAgent: agent, isolateWorktree: true,
@@ -203,6 +231,15 @@ async function verify(signal, databaseUrl, pool) {
     const getBundle = (run, token, headers, status, binary = false) => http(`/api/runtime/v1/runs/${run.runId}/candidate-bundle`,
       { auth: token, status, binary, headers });
     const stagedPath = id => join(staging, "candidates", `${id}.bundle`);
+    const acceptanceView = (item, options) => http(`${root}/tasks/${item.id}/acceptance`, options);
+    const decide = async (item, action, extra = {}) => {
+      const view = await acceptanceView(item);
+      return http(`${root}/tasks/${item.id}/acceptance/${action}`, { body: { candidateId: view.currentCandidate.candidateId,
+        expectedStatusRevision: view.task.statusRevision, ...extra } });
+    };
+    if (acceptanceScenario) return await acceptanceScenario({ query, http, owner, outsider, restricted, workspace, root, origin,
+      nodeA, nodeB, project, task, dispatch, until, workflow, acceptance, acceptanceView, stagedPath, githubRequests, pulls, pushed, pat, baseCommit,
+      taskRuns, column, scratch, startPersonalNode: (name, auth) => startNode(name, repoA, { auth, visibility: "personal" }) });
 
     const fast = await project("fast");
     const heterogeneous = await task(fast, "heterogeneous");
@@ -287,7 +324,8 @@ async function verify(signal, databaseUrl, pool) {
     assert.equal((await taskRuns(heterogeneous)).length, 2);
     assert.equal((await taskRuns(heterogeneous)).find(run => run.role === "reviewer").acpSessionId, review.reviewerSessionId);
     await workflow(heterogeneous, { auth: outsider.token, status: 403 });
-    await http(`/api/task/status/${heterogeneous.id}`, { method: "PUT", body: { status: "done" } });
+    assert.equal((await http(`/api/task/status/${heterogeneous.id}`, { method: "PUT", body: { status: "done" }, status: 409 })).code, "ACCEPTANCE_COMMAND_REQUIRED");
+    await decide(heterogeneous, "approve");
     await until("human acceptance recorded", heterogeneous, state => state.currentCandidate.status === "accepted");
     await waitFor("accepted bundle removed", () => access(stagedPath(candidate.candidateId)).then(() => false, error => error.code === "ENOENT"));
     console.log("PASS heterogeneous real Codeg, cross-node verified bundle, download RBAC/fence/epoch, Fast acceptance and human-only Done");
@@ -339,6 +377,10 @@ async function verify(signal, databaseUrl, pool) {
     assert.ok(stopped.reviews.every(entry => entry.p0Count === 1 && entry.verdict === "request_changes"));
     await delay(600);
     assert.equal((await taskRuns(rework)).length, 6);
+    const reworkTimeline = (await acceptanceView(rework)).timeline;
+    assert.equal(reworkTimeline.filter(event => event.kind === "auto_rework_requested").length, 2);
+    assert.equal(reworkTimeline.filter(event => event.kind === "rework_run" && event.source === "auto_review").length, 2);
+    assert.equal(reworkTimeline.find(event => event.kind === "circuit_breaker")?.reason, "AUTO_REVIEW_P0_LIMIT_EXCEEDED");
     console.log("PASS fail-closed output and ACP session collision, two automatic reworks, third P0 stops dispatch, superseded bundles cleaned");
 
     const standard = await project("standard", { autoQaAfterReview: true });
@@ -472,7 +514,7 @@ async function verify(signal, databaseUrl, pool) {
     await until("human rejection candidate ready", reject, state => state.currentCandidate?.status === "pending_review");
     await dispatch(reject, nodeA, "reviewer");
     await acceptance(reject, noDelivery);
-    await http(`/api/task/status/${reject.id}`, { method: "PUT", body: { status: "to-do" } });
+    await decide(reject, "reject", { reason: "Missing fixture regression fix", autoDispatchRework: false });
     assert.equal((await workflow(reject)).currentCandidate.status, "human_rejected");
     await writeFile(join(scratch, "skip-human-rework-changes"), "ok");
     const { run: humanReworkRun } = await dispatch(reject, nodeA);
@@ -577,7 +619,9 @@ async function verify(signal, databaseUrl, pool) {
   }
 }
 
-runSafely(async signal => {
+export async function withReviewRoutingFixture(signal, acceptanceScenario) {
   await access(binary);
-  await withVerificationDatabase((url, pool) => verify(signal, url, pool));
-});
+  await withVerificationDatabase((url, pool) => verifyReviewRouting(signal, url, pool, acceptanceScenario));
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) runSafely(withReviewRoutingFixture);

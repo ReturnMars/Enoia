@@ -27,7 +27,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     assert.equal(params.sessionId, sessionId);
     assert.equal(params.prompt.length, 1);
     const { systemRoleContract, untrustedTaskData } = JSON.parse(params.prompt[0].text);
-    const { title, candidate, rework } = untrustedTaskData;
+    const { title, candidate, rework, reworkFeedback } = untrustedTaskData;
     const { role } = systemRoleContract;
     assert.equal(Object.keys(process.env).some(name => /^(?:GH_TOKEN$|GITHUB_TOKEN$|ORBYT_|DATABASE_URL$)/.test(name)), false);
     assert.equal(Object.values(process.env).some(value => value.includes("ghp_step6_fixture_")), false);
@@ -39,8 +39,15 @@ for await (const line of createInterface({ input: process.stdin })) {
       if (rework) assert.deepEqual(rework.p0, [p0]);
       const noChanges = (title === "zero-commit-rework" && rework) ||
         (title === "human-rejected-rework" && existsSync(join(fixtureRoot, "skip-human-rework-changes")));
-      if (!noChanges) writeFileSync(join(cwd, "candidate.txt"), `${title} candidate ${sessionId}\n`);
-      output("Candidate is ready for independent review.");
+      if (reworkFeedback && title === "step7-lifecycle") {
+        assert.equal(reworkFeedback.source, "human_rejection");
+        assert.equal(reworkFeedback.reason, "Leader: fix the fixture regression.");
+        assert.equal(reworkFeedback.summary, reworkFeedback.reason);
+        assert.ok(reworkFeedback.candidateId && reworkFeedback.decisionId && reworkFeedback.rejectedBy);
+        assert.deepEqual(reworkFeedback.p0, []);
+      }
+      if (!noChanges) writeFileSync(join(cwd, "candidate.txt"), `${title} candidate ${sessionId}${reworkFeedback ? " fixed from human feedback" : ""}\n`);
+      output(title === "step7-lifecycle" ? "STEP7_RAW_OUTPUT_SENTINEL" : "Candidate is ready for independent review.");
     } else {
       assert.ok(systemRoleContract.text.includes(role === "reviewer" ? "orbyt-review-json" : "orbyt-qa-json"));
       assert.equal(git("rev-parse", "HEAD"), candidate.candidateCommit);

@@ -24,6 +24,7 @@
     "verify:step4-execution": "pnpm -r --filter @orbyt/git-adapter... --filter @orbyt/runtime-scheduler... --filter @orbyt/runtime-daemon... --filter @orbyt/chat-orchestrator... run build && pnpm exec node --import ./apps/api/node_modules/tsx/dist/loader.mjs scripts/verify-step4-execution.mjs",
     "verify:step5-workflow": "pnpm -r --filter @orbyt/git-adapter... --filter @orbyt/runtime-scheduler... --filter @orbyt/chat-orchestrator... run build && node --import ./apps/api/node_modules/tsx/dist/loader.mjs scripts/verify-step5-workflow.mjs",
     "verify:step6-review-routing": "pnpm -r --filter @orbyt/git-adapter... --filter @orbyt/runtime-scheduler... --filter @orbyt/runtime-daemon... --filter @orbyt/chat-orchestrator... run build && node --import ./apps/api/node_modules/tsx/dist/loader.mjs scripts/verify-step6-review-routing.mjs",
+    "verify:step7-acceptance": "pnpm -r --filter @orbyt/git-adapter... --filter @orbyt/runtime-scheduler... --filter @orbyt/runtime-daemon... --filter @orbyt/chat-orchestrator... run build && node --import ./apps/api/node_modules/tsx/dist/loader.mjs scripts/verify-step7-acceptance.mjs",
     "dev:local": "node scripts/verify-step1-kaneo.mjs --dev",
     "dev:public": "node scripts/dev-public.mjs",
     "verify:kaneo": "node scripts/verify-step1-kaneo.mjs",

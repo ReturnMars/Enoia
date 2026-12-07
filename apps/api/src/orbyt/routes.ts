@@ -56,6 +56,8 @@ import { bindingInput, checkBindingProject, publicBinding, publicBindingFields, 
 import { authorizeWorkflowScope, listRoleTemplates, readWorkflowView, saveProjectWorkflow, saveRoleTemplate } from "./workflow-settings";
 import { isWriteRequest, workflowRequestActor } from "./workflow-actor";
 import { readTaskWorkflow } from "./workflow-router";
+import { approveAcceptance, approveAcceptanceSchema, rejectAcceptance, rejectAcceptanceSchema } from "./acceptance-service";
+import { readAcceptance } from "./acceptance-view";
 
 const id = workflowIdSchema;
 const createNode = z.strictObject({
@@ -71,7 +73,8 @@ const legacyDispatch = runSnapshotSchema
   .extend({ nodeId: id });
 const dispatch = z.union([z.strictObject({ taskId: id, nodeId: id, role: runSnapshotSchema.shape.role, agent: id.optional(),
   baseCommit: z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i).optional(), allowedPathsHint: z.array(id).max(128).optional(),
-  testCommand: runSnapshotSchema.shape.testCommand, timeoutSec: runSnapshotSchema.shape.timeoutSec.optional() }), legacyDispatch]);
+  testCommand: runSnapshotSchema.shape.testCommand, timeoutSec: runSnapshotSchema.shape.timeoutSec.optional(),
+  expectedCandidateId: id.optional() }).refine(input => input.expectedCandidateId === undefined || input.role === "reviewer" || input.role === "qa"), legacyDispatch]);
 const release = z.strictObject({
   reason: z.string().trim().min(1).max(1000),
   confirmedIsolated: z.literal(true),
@@ -326,8 +329,21 @@ export function createOrbytRoutes(service: OrbytService) {
     for (const value of Object.values(context.req.param())) checked(id)(value);
     await next();
   });
+  const acceptanceActor = (context: Context<OrbytEnvironment>) => ({ ...settingsActor(context), taskId: checked(id)(context.req.param("taskId")) });
+  const requireHuman = createMiddleware<OrbytEnvironment>(async (context, next) => {
+    if (workflowRequestActor(context).kind !== "human") throw new ExecutionError(403, "HUMAN_SESSION_REQUIRED");
+    await next();
+  });
   return new Hono<OrbytEnvironment>()
     .onError(executionError)
+    .get("/workspaces/:workspaceId/tasks/:taskId/acceptance", async context => {
+      if (context.get("apiKey")) throw new SchedulerError("FORBIDDEN");
+      return context.json(await readAcceptance({ ...acceptanceActor(context), interactive: workflowRequestActor(context).kind === "human" }));
+    })
+    .post("/workspaces/:workspaceId/tasks/:taskId/acceptance/approve", requireHuman, validator("json", checked(approveAcceptanceSchema)), async context =>
+      context.json(await approveAcceptance(service, acceptanceActor(context), context.req.valid("json"))))
+    .post("/workspaces/:workspaceId/tasks/:taskId/acceptance/reject", requireHuman, validator("json", checked(rejectAcceptanceSchema)), async context =>
+      context.json(await rejectAcceptance(service, acceptanceActor(context), context.req.valid("json"))))
     .route("/workspaces/:workspaceId/chat", createChatRoutes(service))
     .use("/workspaces/:workspaceId/*", access)
     .use("/workspaces/:workspaceId/projects/:projectId/*", validatePathIds)
@@ -550,17 +566,21 @@ export function createOrbytRoutes(service: OrbytService) {
         assertProjectActive(task.projectArchivedAt);
         if (node.visibility === "personal" && node.ownerUserId !== actorUserId) throw new SchedulerError("FORBIDDEN");
         const runId = randomUUID();
+        const expectedCandidateId = "expectedCandidateId" in input ? input.expectedCandidateId : undefined;
         const [binding] = "promptBundle" in input ? [] : await db.select().from(bindings).where(eq(bindings.projectId, task.projectId));
         const prepare = async () => {
           if ("promptBundle" in input) return { ...input, projectId: task.projectId, runId, permissionMode: "deny" as const };
-          if (!binding) throw new SchedulerError("INVALID_STATE", "Project repository binding required");
+          if (!binding) {
+            if (expectedCandidateId !== undefined) throw new ExecutionError(409, "STALE_CANDIDATE");
+            throw new SchedulerError("INVALID_STATE", "Project repository binding required");
+          }
           return buildDispatchSnapshot(db, binding, task, { ...input, runId, nodeAgents: node.agents,
             baseCommit: roleToolConstraints(input.role).readOnly ? undefined : input.baseCommit ?? await resolveDispatchBase(service, binding) });
         };
         const snapshot = await prepare();
         const result = await scheduler.dispatchRun({
           nodeId,
-          actorUserId, snapshot, ...(binding ? { bindingRevision: binding.updatedAt.getTime() } : {}),
+          actorUserId, snapshot, expectedCandidateId, ...(binding ? { bindingRevision: binding.updatedAt.getTime() } : {}),
         });
         bus.publish(workspaceId, nodeId);
         const run = publicRun(result.run);

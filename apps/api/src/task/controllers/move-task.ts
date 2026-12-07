@@ -150,12 +150,14 @@ async function moveTask({
       resolvedColumn.id,
     );
 
-    await tx.select({ id: taskTable.id }).from(taskTable)
-      .where(eq(taskTable.id, taskId)).for("update");
+    const [locked] = await tx.select({ columnId: taskTable.columnId }).from(taskTable)
+      .where(and(eq(taskTable.id, taskId), eq(taskTable.projectId, sourceProject.id))).for("update");
+    if (!locked) throw new HTTPException(409, { message: "Task was moved concurrently, please try again" });
     await assertTasksHaveNoUnreleasedRuns(tx, [taskId]);
+    await assertWorkflowTransition(tx, { taskId, projectId: sourceProject.id, fromColumnId: locked.columnId, toColumnId: null, actor });
     if (await resolveTaskStatusColumn(tx, destinationProjectId, resolvedColumn.slug) !== resolvedColumn.id)
       throw new HTTPException(409, { message: "Destination column changed; retry the move" });
-    await assertWorkflowTransition(tx, { taskId, projectId: destinationProjectId, fromColumnId: null, toColumnId: resolvedColumn.id, actor });
+    await assertWorkflowTransition(tx, { taskId, projectId: destinationProjectId, fromColumnId: null, toColumnId: resolvedColumn.id, toStatus: resolvedColumn.slug, actor });
 
     const [updatedTask] = await tx
       .update(taskTable)

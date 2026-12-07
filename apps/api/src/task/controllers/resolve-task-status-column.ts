@@ -19,7 +19,7 @@ export async function transitionTaskTx(tx: Transaction, before: typeof taskTable
     (changes.columnId !== undefined && changes.columnId !== before.columnId)
   ) {
     await assertWorkflowTransition(tx, { taskId: before.id, projectId: before.projectId, fromColumnId: before.columnId,
-      toColumnId: changes.columnId === undefined ? before.columnId : changes.columnId, actor });
+      toColumnId: changes.columnId === undefined ? before.columnId : changes.columnId, toStatus: changes.status, actor });
   }
   const [updated] = await tx.update(taskTable).set(changes).where(eq(taskTable.id, before.id)).returning();
   if (!updated) throw new HTTPException(500, { message: "Failed to update task" });

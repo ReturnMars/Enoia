@@ -56,7 +56,9 @@ export interface DispatchRequest {
   actorUserId: string;
   snapshot: Omit<RunSnapshot, "fence">;
   bindingRevision?: number;
+  expectedCandidateId?: string;
   autoDispatch?: { candidateId: string; originRunId: string; key: string };
+  humanRework?: { candidateId: string; decisionId: string };
 }
 export interface DispatchResult { run: TicketRunRecord; snapshot: RunSnapshot }
 export type BlockingDependencyCheck = { blocked: false } | { blocked: true; blockingTaskIds: readonly string[] };

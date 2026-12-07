@@ -14,18 +14,14 @@ import { GitHubAdapter } from "../packages/git-adapter/dist/index.js";
 import { EventBufferStore, ManagedCodegAdapter, RuntimeDaemonClient, resolveRepositoryRootRealpath } from "../packages/runtime-daemon/dist/index.js";
 import { parseRuntimeFrame, serializeRuntimeFrame } from "../packages/protocol/dist/index.js";
 import { present, runSafely, waitFor } from "./local-processes.mjs";
-import { requireLocalDatabaseUrl } from "./local-db-target.mjs";
+import { withVerificationDatabase } from "./isolated-verification-db.mjs";
 
 const apiRequire = createRequire(new URL("../apps/api/package.json", import.meta.url));
 const daemonRequire = createRequire(new URL("../packages/runtime-daemon/package.json", import.meta.url));
-const { Pool } = apiRequire("pg");
-const { drizzle } = apiRequire("drizzle-orm/node-postgres");
-const { migrate } = apiRequire("drizzle-orm/node-postgres/migrator");
 const { getRequestListener } = apiRequire("@hono/node-server");
 const { Agent } = apiRequire("undici");
 const WebSocket = daemonRequire("ws");
 const fixture = fileURLToPath(new URL("./fixtures/step4-execution-acp.mjs", import.meta.url));
-const migrationsFolder = fileURLToPath(new URL("../apps/api/drizzle/", import.meta.url));
 const repoUrl = "https://github.com/orbyt/step4-fixture";
 const prefix = "ghp_step4_fixture_";
 const token = `${prefix}${randomBytes(18).toString("hex")}`;
@@ -38,11 +34,6 @@ const git = (cwd, ...args) => execFileSync("git", ["-c", "core.hooksPath=/dev/nu
 const sha256 = bytes => createHash("sha256").update(bytes).digest("hex");
 const check = (condition, label) => { if (!condition) throw new Error(label); };
 const quote = word => `'${word.replaceAll("'", "'\\''")}'`;
-
-function dbAdmin(sql) {
-  return execFileSync("docker", ["exec", "-i", "orbyt-dev-postgres", "psql", "-X", "-w", "-q", "-v", "ON_ERROR_STOP=1", "-U", "orbyt", "-d", "postgres"],
-    { input: sql, stdio: ["pipe", "ignore", "ignore"], timeout: 15_000 });
-}
 
 async function listen(server) {
   server.listen(0, "127.0.0.1");
@@ -121,21 +112,14 @@ function mockGitHub(directory, baseCommit) {
   return { server, counters, failBeforePrCreation: () => { failure = "before-create"; } };
 }
 
-async function main(signal) {
-  const { values } = parseArgs({ options: { "timeout-sec": { type: "string", default: "30" }, "verify-previous": { type: "boolean" }, help: { type: "boolean" } } });
-  if (values.help) { console.log("pnpm run verify:step4-execution [--timeout-sec 30] [--verify-previous]"); return; }
-  const timeoutSec = Number(values["timeout-sec"]);
-  check(Number.isInteger(timeoutSec) && timeoutSec >= 3 && timeoutSec <= 120, "--timeout-sec must be between 3 and 120");
+async function verify(signal, connectionString, pool, timeoutSec, verifyPrevious) {
   const binary = fileURLToPath(new URL("../apps/runtime-core/target/debug/codeg-server", import.meta.url));
   await access(binary);
   const directory = await realpath(await mkdtemp(join(tmpdir(), "orbyt-step4-")));
   const initialDirectory = process.cwd();
-  const name = `orbyt_v4_${randomBytes(8).toString("hex")}`;
-  const password = randomBytes(24).toString("hex");
-  const connectionString = requireLocalDatabaseUrl(`postgresql://${name}:${password}@127.0.0.1:15432/${name}`, { verificationOnly: true });
   const daemons = [];
   const servers = [];
-  let api, pool, apiPool, dispatcher, stopNative;
+  let api, apiPool, dispatcher, stopNative;
   let stage = "database bootstrap";
   const leaks = [];
   const oldConsole = {};
@@ -150,11 +134,8 @@ async function main(signal) {
     };
   }
   try {
-    dbAdmin(`CREATE ROLE ${name} LOGIN PASSWORD '${password}';\nCREATE DATABASE ${name} OWNER ${name} TEMPLATE template0;\n`);
-    pool = new Pool({ connectionString, connectionTimeoutMillis: 3000, statement_timeout: 6000 });
     const query = async (sql, parameters = []) => (await pool.query(sql, parameters)).rows;
-    await migrate(drizzle(pool), { migrationsFolder });
-    assert.equal((await query("select count(*)::int as count from drizzle.__drizzle_migrations"))[0].count, 84);
+    assert.equal((await query("select count(*)::int as count from drizzle.__drizzle_migrations"))[0].count, 85);
     assert.deepEqual(await query(`select data_type, is_nullable, column_default from information_schema.columns
       where table_schema='public' and table_name='run_deliveries' and column_name='pushed_at'`),
     [{ data_type: "timestamp without time zone", is_nullable: "YES", column_default: null }]);
@@ -163,7 +144,7 @@ async function main(signal) {
     const [constraint] = await query(`select pg_get_constraintdef(oid) as definition from pg_constraint
       where conrelid='run_deliveries'::regclass and conname='run_deliveries_fence_check'`);
     assert.match(constraint.definition, /fence >= 1/);
-    if (values["verify-previous"]) {
+    if (verifyPrevious) {
       stage = "isolated Step 2/3 regressions";
       for (const script of ["verify:step2-db", "verify:step2-runtime", "verify:step3-chat"]) {
         execFileSync("pnpm", ["run", script], { cwd: initialDirectory, env: { ...process.env, DATABASE_URL: connectionString },
@@ -657,9 +638,9 @@ async function main(signal) {
     }
     assert.equal(mock.counters.unauthorized, 0);
     assert.equal(leaks.length, 0);
-    console.log(`PASS: Step 4 isolated PostgreSQL (84 migrations), two real Codeg runtimes, controlled Git/PR, SSE, timeout ${timeoutSec}s and security guards`);
+    console.log(`PASS: Step 4 isolated PostgreSQL (85 migrations), two real Codeg runtimes, controlled Git/PR, SSE, timeout ${timeoutSec}s and security guards`);
   } catch (error) {
-    const safe = error instanceof Error && !error.message.includes(prefix) && !error.message.includes(password) ? error.message.split("\n")[0] : "details suppressed";
+    const safe = error instanceof Error && !error.message.includes(prefix) && !error.message.includes(new URL(connectionString).password) ? error.message.split("\n")[0] : "details suppressed";
     const location = error instanceof Error ? /verify-step4-execution\.mjs:(\d+):\d+/.exec(error.stack ?? "")?.[1] : undefined;
     oldConsole.error(`Step 4 verification failed during ${stage}${location ? ` (line ${location})` : ""}: ${safe}`);
     process.exitCode = 1;
@@ -671,12 +652,15 @@ async function main(signal) {
     await dispatcher?.destroy();
     await Promise.all(servers.map(server => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); })));
     await apiPool?.end();
-    await pool?.end();
     process.chdir(initialDirectory);
-    try { dbAdmin(`DROP DATABASE IF EXISTS ${name} WITH (FORCE);\nDROP ROLE IF EXISTS ${name};\n`); }
-    catch { console.error(`Step 4 cleanup could not remove isolated fixture database ${name}`); process.exitCode = 1; }
     await rm(directory, { recursive: true, force: true });
   }
 }
 
-runSafely(main);
+runSafely(async signal => {
+  const { values } = parseArgs({ options: { "timeout-sec": { type: "string", default: "30" }, "verify-previous": { type: "boolean" }, help: { type: "boolean" } } });
+  if (values.help) { console.log("pnpm run verify:step4-execution [--timeout-sec 30] [--verify-previous]"); return; }
+  const timeoutSec = Number(values["timeout-sec"]);
+  check(Number.isInteger(timeoutSec) && timeoutSec >= 3 && timeoutSec <= 120, "--timeout-sec must be between 3 and 120");
+  await withVerificationDatabase((url, pool) => verify(signal, url, pool, timeoutSec, values["verify-previous"]));
+});

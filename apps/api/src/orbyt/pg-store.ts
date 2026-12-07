@@ -42,6 +42,7 @@ import {
   assertProjectActive,
   assertProjectVisible,
   canUpdateWorkspaceTasks,
+  ExecutionError,
   isWorkspaceManager,
   workspaceRole,
 } from "./access";
@@ -52,7 +53,7 @@ import {
   type OrbytTransaction,
 } from "./guards";
 import { publicDelivery, type DeliveryService } from "./delivery-service";
-import { assertCandidateDispatch, blockUnresolvedRework, claimAutomaticDispatch, recordCandidate, recordCandidateStart, recordFailedCandidateRun, reviewTerminal } from "./workflow-router";
+import { assertCandidateDispatch, blockUnresolvedRework, claimAutomaticDispatch, currentCandidate, recordCandidate, recordCandidateStart, recordFailedCandidateRun, reviewTerminal } from "./workflow-router";
 
 const queuedSnapshot = runSnapshotSchema.omit({ fence: true });
 const releaseEvidence = z.discriminatedUnion("source", [
@@ -233,6 +234,10 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
     )
       throw new SchedulerError("FORBIDDEN");
     const binding = await this.binding(tx, projectId);
+    if (request.expectedCandidateId !== undefined && (request.snapshot.role === "reviewer" || request.snapshot.role === "qa")) {
+      const candidate = await currentCandidate(tx, task, node.workspaceId);
+      if (candidate?.candidateId !== request.expectedCandidateId) throw new ExecutionError(409, "STALE_CANDIDATE");
+    }
     await assertDispatchDependencies(tx, taskId, projectId);
     const [current] =
       !binding && task.columnId
