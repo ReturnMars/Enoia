@@ -107,7 +107,11 @@ pnpm run verify:step4-execution --verify-previous
 2026-12-06 实测：
 - 纯 TS 门禁（`pnpm run typecheck:ts && pnpm run build:ts && pnpm run test:ts`）退出码 `0`（全工作区 17 项目，含 `@orbyt/git-adapter`、`@orbyt/protocol`、`@orbyt/runtime-daemon`、`apps/api` 与 `apps/web` 2,226 项单测及 21 份 i18n 227 项新键）；Rust 门禁（`runtime:check` / `runtime:test` 25 项）、`probe:runtime-core`（17 项场景）与 30 秒 `probe:real-agent --skip-llm-check --timeout-sec 30` 均退出 `0`；
 - `pnpm run verify:step4-execution --verify-previous` 退出码 `0`：在 82 个迁移（`0000`–`0081`）隔离 PostgreSQL 上连续通过 `verify:step2-db`、`verify:step2-runtime`、`verify:step3-chat`（518 项断言）与 Step 4 全量断言（双真实 `codeg-server` 并发 Worktree、受控 GitHub 推送/PR 创建与幂等查重、`pushedAt` 删 bundle 重试、Webhook 防二次移列、Run SSE `Last-Event-ID` 续传、真实 30 秒硬超时清理进程组 `ESRCH` 与现场保留、归档工作空间/项目拦截及安全越界负测）；
-- 本机 `@agentclientprotocol/codex-acp 1.1.2` 已验证可执行且隔离无登录 HOME 下正常返回 ACP 鉴权要求（`claude-agent-acp` 本机未安装）；完整真实外部编码模型与真实 GitHub 仓库公网手测登记于 [backlog `V-04`](backlog.md#待验证已落地但缺完整验证证据)。
+- 2026-12-07 公网真仓 + 真 `codex-acp` 全闭环手测通过：经 `https://orbyt.sneezio.com`（`pnpm run dev:public`）接入本机配置受控 `agentHome` 的 `orbyt-runtime-daemon`（`maxConcurrency: 2`、`agent: "codex"`）与真实 GitHub 测试仓（`ReturnMars/orbyt-step4-sandbox`，单仓 Fine-grained PAT）：
+  - **单任务完整交付闭环**：任务派发后自动进 `In Progress`，实时 SSE 回传阶段与 Codex 按 `skills/developer/SKILL.md` 生成的《完工交接单》日志、Diff 摘要与自测 `exit 0`，自动推送独立 `orbyt/task-9-...` 分支并在真实 GitHub 仓库创建 PR `#1` 挂入任务外链，任务自动推进至 `In Review`；
+  - **双任务并发 Worktree**：同仓库 2 个任务并发派发生成 2 条独立 `orbyt/task-10-...` / `orbyt/task-11-...` worktree 与分支互不干扰；
+  - **30 秒硬超时熔断**：`30s` 超时长任务自动终止子进程树、保留本地 `orbyt/task-12-...` 现场分支、不推远端且任务自动转 `Blocked`；
+- 本机 `@agentclientprotocol/codex-acp 1.1.2` 已通过公网端到端实测（`claude-agent-acp` 本机未安装）；剩余 1 个真实内部小项目交付复盘登记于 [backlog `V-04`](backlog.md#待验证已落地但缺完整验证证据)。
 
 ### Step 2 数据库与多机 WSS 故障注入验证
 

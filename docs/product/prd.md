@@ -1,10 +1,10 @@
 ---
-verified: 2026-12-06
+verified: 2026-12-07
 ---
 
 # 产品需求文档（PRD）：Orbyt 首期至三期开发范围
 
-> **范围与状态说明**：本文档覆盖 Orbyt 融合架构（Kaneo 控制面 + Codeg 无头执行面）的近期开发范围。当前 **Phase 1 全部核心需求 `R-01`–`R-06`（Step 1–4）均已完成全栈实现、自动化实库安全回归与双端独立只读异构复审（P0 清零）并关闭**（其中 `R-02`、`R-03`–`R-05` 已通过公网真实浏览器手测；`R-06` 已通过 `0081` 迁移、`@orbyt/git-adapter`、真实 Codeg 双 Worktree 并发与 30 秒硬超时熔断、受控 GitHub 推送/PR 闭环、Run REST/SSE 续传、任务执行与交付面板及项目设置「Runtime 执行」绑定页的自动化实库回归 `verify:step4-execution` 与双端 P0 清零复审，真实外部编码模型与真实 GitHub 仓库公网手测及 1 个真实内部小项目复盘挂入 [backlog `V-04`](../backlog.md#待验证已落地但缺完整验证证据) 作为 Phase 1 出口门禁），`R-07`–`R-11` 尚未实现；Phase 2 / Phase 3 保持适当粒度、按阶段演进。
+> **范围与状态说明**：本文档覆盖 Orbyt 融合架构（Kaneo 控制面 + Codeg 无头执行面）的近期开发范围。当前 **Phase 1 全部核心需求 `R-01`–`R-06`（Step 1–4）均已完成全栈实现、自动化实库安全回归、双端独立只读异构复审（P0 清零）与公网真实浏览器端到端手测并关闭**（其中 `R-06` 已于 2026-12-07 经 `https://orbyt.sneezio.com` 接入真实 `codex-acp` 与真实 GitHub 测试仓完成单任务自动建 PR 与移列、双任务并发 Worktree 及 30 秒硬超时熔断全闭环手测；尚余 1 个真实内部小项目交付复盘挂入 [backlog `V-04`](../backlog.md#待验证已落地但缺完整验证证据) 作为 Phase 1 出口门禁），`R-07`–`R-11` 尚未实现；Phase 2 / Phase 3 保持适当粒度、按阶段演进。
 
 ---
 
@@ -143,7 +143,7 @@ verified: 2026-12-06
 
 #### R-06 多机 Runtime 任务下发与 Worktree 隔离执行
 - **来源与价值**：[决定 0004](../decisions/0004-源码纳入统一pnpm-Monorepo并一步到位支持多机Runtime反连.md)、[决定 0007](../decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md)；打通控制面到 Codeg 无头内核的端到端代码执行闭环。
-- **状态与实现度**：`已确认目标`｜`已完成全栈实现、自动化实库回归与双端独立只读异构复审并关闭（2026-12-06：0081 迁移与 run_deliveries、@orbyt/git-adapter AES-256-GCM 凭据隔离与受控推送/PR 护栏、skills/ 四角色不可变快照装配、双真实 Codeg 节点独立 git worktree 并发与 30 秒硬超时清理进程组 ESRCH、Run REST/SSE 游标续传、任务执行与交付面板、项目设置「Runtime 执行」绑定页及 21 份 i18n 均通过全量 TS/Rust 门禁、verify:step4-execution 与双端 P0 清零复审；真实外部模型与真仓公网手测挂入 backlog V-04）`。
+- **状态与实现度**：`已确认目标`｜`已完成全栈实现、自动化实库回归、双端独立只读异构复审与公网真仓/真 Codex 全闭环手测并关闭（2026-12-07：0081 迁移与 run_deliveries、@orbyt/git-adapter、skills/ 四角色契约装配、双真实 Codeg Worktree 并发与 30 秒硬超时清理、Run REST/SSE 续传、执行交付面板与「Runtime 执行」绑定页及 21 份 i18n 均已通过门禁与 P0 清零复审，并于 https://orbyt.sneezio.com 实测通过真实 codex-acp + 真实 GitHub 测试仓单任务自动建 PR/移列、双任务并发 Worktree 与 30 秒超时转 Blocked；内部小项目复盘出口门禁见 backlog V-04）`。
 - **前置条件**：目标项目已绑定 Git 仓库地址；存在至少 1 台在线且具备目标 Agent 能力的 Runtime 节点；任务已被批准进入可执行状态（`Ready`）。
 - **触发与预期结果**：
   - 控制面通过界面点击或对话提案确认，将任务打包为标准 `TaskDispatchPayload`（含 `runId`、`fence`、逻辑 `repoId`、基准提交 `baseCommit`、目标角色对应的 `skills/` 静态规范提示词、任务描述/验收清单、允许修改路径提示 `allowedPathsHint` 与单次硬超时 `timeoutSec`；成本预算上限属 Phase 3 `R-10` 可选扩展）经 WS 下发给目标 Runtime；
@@ -225,7 +225,7 @@ verified: 2026-12-06
 | R-03 | Phase 1 | P0 | 已确认目标 | 已完成实现与自动化实库验收（2026-12-06） | `packages/chat-orchestrator`、`apps/api`、`apps/web` | [架构概览](../architecture/README.md)、[工作流与编排](../architecture/workflow-and-orchestration.md) |
 | R-04 | Phase 1 | P0 | 已确认目标 | 已完成实现与自动化实库验收（2026-12-06） | `packages/chat-orchestrator`、`apps/api`、`apps/web` | [决定 0005](../decisions/0005-对话AI模型支持团队统一配置与成员个人自配.md)、[决定 0007](../decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md) |
 | R-05 | Phase 1 | P0 | 已确认目标 | 已完成实现与自动化实库验收（2026-12-06） | `packages/chat-orchestrator`、`apps/api`、`apps/web` | [工作流与编排](../architecture/workflow-and-orchestration.md) |
-| R-06 | Phase 1 | P0 | 已确认目标 | 已完成全栈实现与自动化实库验收（2026-12-06，真仓/真模型手测见 `V-04`） | `apps/runtime-core`、`packages/git-adapter`、`packages/runtime-daemon`、`packages/runtime-scheduler`、`skills/`、`apps/api`、`apps/web` | [Runtime 协议](../architecture/runtime-and-protocol.md)、[Run 执行接口](../architecture/run-execution-api.md)、[决定 0007](../decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md) |
+| R-06 | Phase 1 | P0 | 已确认目标 | 已完成全栈验收与公网真仓/真 Codex 全闭环手测（2026-12-07，出口复盘见 `V-04`） | `apps/runtime-core`、`packages/git-adapter`、`packages/runtime-daemon`、`packages/runtime-scheduler`、`skills/`、`apps/api`、`apps/web` | [Runtime 协议](../architecture/runtime-and-protocol.md)、[Run 执行接口](../architecture/run-execution-api.md)、[决定 0007](../decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md) |
 | R-07 | Phase 2 | P1 | 已确认目标 | 未实现 | `packages/workflow-engine`、`apps/api` | [工作流与编排](../architecture/workflow-and-orchestration.md) |
 | R-08 | Phase 2 | P1 | 已确认目标 | 未实现 | `skills/`、`packages/workflow-engine`、`packages/chat-orchestrator`、`apps/web` | [决定 0006](../decisions/0006-首批内置架构研发审阅测试四类核心虚拟角色.md) |
 | R-09 | Phase 2 | P1 | 已确认目标 | 未实现 | `apps/web`、`apps/api` | [工作流与编排](../architecture/workflow-and-orchestration.md) |
