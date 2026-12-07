@@ -4,7 +4,7 @@ verified: 2026-12-07
 
 # 产品需求文档（PRD）：Orbyt 首期至三期开发范围
 
-> **范围与状态说明**：本文档覆盖 Orbyt 融合架构（Kaneo 控制面 + Codeg 无头执行面）的近期开发范围。当前 **Phase 1 全部核心需求 `R-01`–`R-06`（Step 1–4）均已完成全栈实现、自动化实库安全回归、双端独立只读异构复审（P0 清零）与公网真实浏览器端到端手测并关闭**（其中 `R-06` 已于 2026-12-07 经 `https://orbyt.sneezio.com` 接入真实 `codex-acp` 与真实 GitHub 测试仓完成单任务自动建 PR 与移列、双任务并发 Worktree 及 30 秒硬超时熔断全闭环手测；尚余 1 个真实内部小项目交付复盘挂入 [backlog `V-04`](../backlog.md#待验证已落地但缺完整验证证据) 作为 Phase 1 出口门禁），`R-07`–`R-12` 尚未实现；Phase 2 / Phase 3 与独立产品化专题保持适当粒度、按阶段演进。
+> **范围与状态说明**：本文档覆盖 Orbyt 融合架构（Kaneo 控制面 + Codeg 无头执行面）的近期开发范围。当前 **Phase 1（`R-01`–`R-06`，Step 1–4）与 Phase 2（`R-07`–`R-09`，Step 5–7）均已完成全栈实现、自动化隔离实库 + 真实无头 Codeg 安全回归及双端独立只读异构复审（全部 P0 清零）并关闭**（其中 Phase 1 已完成 `https://orbyt.sneezio.com` 真实 `codex-acp` + 真实 GitHub 测试仓全闭环手测，剩余 1 个内部小项目复盘挂入 [backlog `V-04`](../backlog.md#待验证已落地但缺完整验证证据)，Phase 2 公网真实浏览器/真实模型/真仓手测与升级前旧设备会话清理挂入 [backlog `V-05`](../backlog.md#待验证已落地但缺完整验证证据)）；Phase 3（`R-10`–`R-11`）与独立产品化专题（`R-12`）尚未实现。
 
 ---
 
@@ -168,7 +168,7 @@ verified: 2026-12-07
 ### Phase 2（P1 · 自定义工作流与 4 角色治理闭环）
 
 #### R-07 自定义工作流引擎与 0→1 串行依赖锁
-- **状态与实现度**：`已确认目标`｜`未实现`。
+- **状态与实现度**：`已确认目标`｜`已完成全栈实现、自动化隔离实库/Codeg 回归与双端独立只读异构复审（2026-12-07，Step 5–6 全量落地、P0 清零；公网真实模型/真仓浏览器手测见 backlog V-05）`。
 - **核心要求**：
   - 支持项目级配置多套工作流模板（默认内置：`Fast 快速流` 适用于 1→100 小修改，`Standard 0→1 架构优先流` 适用于新项目/大模块）；
   - **依赖锁硬门禁**：在 Phase 1 显式前置依赖校验的基础上，全面升级为可配置工作流规则：当任务存在未到达 `Done` 的前置阻塞任务（如 0→1 架构任务未完成）时，后端拒绝将该子任务流转至 `Ready` / 派发执行，并返回明确阻塞原因；
@@ -177,7 +177,7 @@ verified: 2026-12-07
 - **验收标准**：前置架构单处于 `In Progress` 时，尝试通过 UI 或 API 将其下游研发子单拖入 `Ready` 被后端 `409` 拦截，架构单 `Done` 后自动解除拦截；无审批权限成员或 AI 尝试触发受保护跃迁返回 `403`；同一任务自动独立审阅第 3 次返回 P0 缺陷时自动进入 `Blocked` 停止派发。
 
 #### R-08 首批 4 类核心虚拟角色模板与规范注入
-- **状态与实现度**：`已确认目标`｜`未实现`（[决定 0006](../decisions/0006-首批内置架构研发审阅测试四类核心虚拟角色.md)）。
+- **状态与实现度**：`已确认目标`｜`已完成全栈实现、自动化隔离实库/Codeg 回归与双端独立只读异构复审（2026-12-07，Step 5–6 落地三层版本化覆盖、对话提案配置、跨节点只读候选检出、ACP 会话隔离与异构优先/同构降级标注、P0 清零；公网手测见 backlog V-05）`（[决定 0006](../decisions/0006-首批内置架构研发审阅测试四类核心虚拟角色.md)）。
 - **核心要求**：
   - 在 Phase 1 静态 `skills/` 四角色契约基础上，开放工作空间级与项目级可版本化编辑覆盖（`architect`、`developer`、`reviewer`、`qa`）；
   - 接入工作流自动按角色路由：执行 `reviewer` 角色时，系统**强制新建空白只读会话**（禁止复用 `developer` 会话 ID、优先路由异构模型），输出结构化三级审阅清单（P0/P1/P2）；
@@ -185,7 +185,7 @@ verified: 2026-12-07
 - **验收标准**：研发任务流转至 `In Review` 后自动派发独立审阅 Run，日志可核验其 `sessionId` 与研发 Run 不同且工具权限为只读；审阅输出含 P0 时自动打回研发并递增自动审阅打回计数；项目级修改角色模板后，后续派发 Run 使用新版本模板并记录模板版本号。
 
 #### R-09 结构化交付审阅与人工验收闭环
-- **状态与实现度**：`已确认目标`｜`未实现`。
+- **状态与实现度**：`已确认目标`｜`已完成全栈实现、自动化隔离实库/Codeg 端到端回归与双端独立只读异构复审（2026-12-07，Step 7 落地不可变验收决策、专用 approve/reject 命令、原生移列防绕过、全链路时间线、统一界面交付验收台与 21 份 i18n，严禁自动合入 PR、P0 清零；公网手测见 backlog V-05）`。
 - **核心要求**：在统一界面任务详情页集成交付视图（改动摘要、实时 Diff、自测输出、审阅单、PR 链接、一键「验收通过」与「填写原因打回」），无需人工跳转终端即可完成拍板。
 - **验收标准**：Leader 在浏览器内完成查看 Diff → 填写原因打回 → 自动重新派发修复 → 二次验收通过全流程，全链路时间线完整可追溯。
 
@@ -246,9 +246,9 @@ verified: 2026-12-07
 | R-04 | Phase 1 | P0 | 已确认目标 | 已完成实现与自动化实库验收（2026-12-06） | `packages/chat-orchestrator`、`apps/api`、`apps/web` | [决定 0005](../decisions/0005-对话AI模型支持团队统一配置与成员个人自配.md)、[决定 0007](../decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md) |
 | R-05 | Phase 1 | P0 | 已确认目标 | 已完成实现与自动化实库验收（2026-12-06） | `packages/chat-orchestrator`、`apps/api`、`apps/web` | [工作流与编排](../architecture/workflow-and-orchestration.md) |
 | R-06 | Phase 1 | P0 | 已确认目标 | 已完成全栈验收与公网真仓/真 Codex 全闭环手测（2026-12-07，出口复盘见 `V-04`） | `apps/runtime-core`、`packages/git-adapter`、`packages/runtime-daemon`、`packages/runtime-scheduler`、`skills/`、`apps/api`、`apps/web` | [Runtime 协议](../architecture/runtime-and-protocol.md)、[Run 执行接口](../architecture/run-execution-api.md)、[决定 0007](../decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md) |
-| R-07 | Phase 2 | P1 | 已确认目标 | 未实现 | `packages/workflow-engine`、`apps/api` | [工作流与编排](../architecture/workflow-and-orchestration.md) |
-| R-08 | Phase 2 | P1 | 已确认目标 | 未实现 | `skills/`、`packages/workflow-engine`、`packages/chat-orchestrator`、`apps/web` | [决定 0006](../decisions/0006-首批内置架构研发审阅测试四类核心虚拟角色.md) |
-| R-09 | Phase 2 | P1 | 已确认目标 | 未实现 | `apps/web`、`apps/api` | [工作流与编排](../architecture/workflow-and-orchestration.md) |
+| R-07 | Phase 2 | P1 | 已确认目标 | 已完成全栈验收（2026-12-07，双端复审 P0 清零；公网手测见 `V-05`） | `packages/workflow-engine`、`apps/api`、`apps/web` | [工作流与编排](../architecture/workflow-and-orchestration.md) |
+| R-08 | Phase 2 | P1 | 已确认目标 | 已完成全栈验收（2026-12-07，双端复审 P0 清零；公网手测见 `V-05`） | `skills/`、`packages/workflow-engine`、`packages/chat-orchestrator`、`packages/runtime-daemon`、`apps/api`、`apps/web` | [决定 0006](../decisions/0006-首批内置架构研发审阅测试四类核心虚拟角色.md)、[工作流与编排](../architecture/workflow-and-orchestration.md) |
+| R-09 | Phase 2 | P1 | 已确认目标 | 已完成全栈验收（2026-12-07，双端复审 P0 清零；公网手测见 `V-05`） | `apps/api`、`apps/web` | [工作流与编排](../architecture/workflow-and-orchestration.md) |
 | R-10 | Phase 3 | P2 | 已确认目标 | 未实现 | `apps/api`、`apps/web` | [架构概览](../architecture/README.md) |
 | R-11 | Phase 3 | P2 | 已确认目标 | 未实现 | `apps/runtime-core`、`packages/runtime-daemon` | [Runtime 协议](../architecture/runtime-and-protocol.md) |
 | R-12 | 独立专题（Phase 2 后） | P1 | 已确认目标 | 未实现 | `packages/runtime-daemon`、`apps/runtime-core`、`apps/api`、`apps/web`、部署镜像与编排 | [Runtime 协议](../architecture/runtime-and-protocol.md) |

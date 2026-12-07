@@ -8,15 +8,15 @@
 
 ## 当前状态（2026-12-07 实况）
 
-- **代码阶段（已确认事实）**：已初始化 Git 主仓（`main`，`https://github.com/ReturnMars/Orbyt.git`），完成 **Phase 1 Step 1–4（`R-01`–`R-06` 全量实现、自动化实库安全回归与双端独立只读异构复审 P0 清零）**：
-  - 数据库：**9 张 Drizzle 增量表**（`0079_orbyt_step2_tables.sql`、`0080_orbyt_step3_chat_sessions.sql` 与 `0081_orbyt_step4_execution_delivery.sql`），涵盖 Runtime 节点/执行锁/事件/受控交付记录（`run_deliveries`）、项目绑定与静态加密 GitHub 凭据、双层加密模型配置（`chat_model_configs`）、对话会话/消息（`chat_sessions` / `chat_messages`）与提案幂等回执（`chat_proposals`）；
-  - 控制面、执行面与适配器：`@orbyt/protocol` v1 帧与 Step 4 载荷、`@orbyt/runtime-scheduler` 调度引擎、`@orbyt/runtime-daemon` 出站 WSS 反连/真实 `git worktree` 并发采集/受控 Bundle 上传与进程组监督、`@orbyt/git-adapter`（受控 Git 适配器抽象 + 首期 `GitHubAdapter`、AES-256-GCM + AAD 凭据隔离、禁 `force push`/禁推主分支/禁自动合入与 SSRF 固定 IP 防护）、`@orbyt/chat-orchestrator`，以及 `apps/api/src/orbyt/` 全量 Runtime/Chat/Execution/Delivery/Binding REST/SSE 路由与三段式短事务交付流水线；
-  - 统一 Web 界面：`apps/web`「Runtimes」工作区视图、右侧可折叠「Orbyt 对话面板」、结构化「提案确认卡片」、双层「AI 模型设置页」、共用「任务执行与交付面板」（独立页 + 看板 `?taskId=` 抽屉，含派发/实时 SSE 日志/Diff 摘要/自测退出码/GitHub PR 入口/取消/安全释放/重试交付）与项目设置「Runtime 执行」绑定页（全量 21 份 i18n 同步），以及 [deploy/](deploy/README.md) 公网穿透试跑模板与 `pnpm run dev:public`。溯源与最小补丁见 [UPSTREAM.md](UPSTREAM.md)，许可原文见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
-- **已通过的实测（2026-12-07）**：无 Rust 工具链下纯 TS 校验/构建/单测（全工作区 17 项目，含前端 2,232 项与后端/增量包全部单测及 8 项 MCP 边界检查）、Rust 无头编译与 25 项测试、独立隔离 PG（82 迁移 `0000`–`0081`）上的 `verify:step4-execution --verify-previous`（含 `verify:step2-db`、`verify:step2-runtime`、`verify:step3-chat` 518 项断言与 Step 4 双真实 `codeg-server` 并发 Worktree、真实 30 秒硬超时、受控 GitHub PR 闭环与归档/越界安全回归）、`probe:runtime-core`（17 项场景）、30 秒 `probe:real-agent --skip-llm-check --timeout-sec 30`、**真实浏览器经 `https://orbyt.sneezio.com` 公网 Step 2/3/4 手测（含真实 `codex-acp` + 真实 GitHub 测试仓单任务自动建 PR 与移列、双任务并发 Worktree 及 30 秒硬超时转 `Blocked` 全闭环）**，以及 **macOS arm64 + Linux arm64 容器双平台进程树与环境变量隔离探针**均退出 `0`；双端独立只读异构复审达成 P0 清零。
+- **代码阶段（已确认事实）**：已初始化 Git 主仓（`main`，`https://github.com/ReturnMars/Orbyt.git`），完成 **Phase 1 Step 1–4（`R-01`–`R-06`）与 Phase 2 Step 5–7（`R-07`–`R-09`）全量全栈实现、自动化隔离实库 + 真实无头 Codeg 安全回归与双端独立只读异构复审（全部 P0 清零）**：
+  - 数据库：**15 张 Drizzle 增量表**（`0079`–`0084`），涵盖 Runtime 节点/执行锁/事件/受控交付记录（`run_deliveries`）、5–7 列项目绑定与静态加密 GitHub 凭据、双层加密模型配置（`chat_model_configs`）、对话会话/消息/提案幂等回执（`chat_sessions`/`chat_messages`/`chat_proposals`）、项目工作流配置（`project_workflows`）、不可变三层角色模板修订（`role_template_revisions`）、一等候选交付与结构化审阅/QA 记录（`task_candidates`/`candidate_reviews`/`task_workflow_states`）及不可变人工验收决定账本（`candidate_acceptance_decisions`）；
+  - 控制面、工作流、执行面与适配器：`@orbyt/protocol` v1 帧与候选/ACP 会话扩展、`@orbyt/workflow-engine`（`Standard` 0→1 / `Fast` 1→100 / 自定义工作流、全写入口审批门控与依赖锁、三层模板解析、Fail-Closed 审阅/QA JSON 解析、异构路由与 2 轮自动 P0 熔断）、`@orbyt/runtime-scheduler`、`@orbyt/runtime-daemon`（出站 WSS 反连、真实 `git worktree`、跨节点 SHA-256 只读候选检出、真实 ACP `session_id` 采集与进程组监督）、`@orbyt/git-adapter`（AES-256-GCM + AAD 凭据隔离、禁 `force push`/禁推主分支/禁自动合入与 SSRF 防护）、`@orbyt/chat-orchestrator`（含 `get_project_workflow` 与 `propose_update_workflow`），以及 `apps/api/src/orbyt/` 全量 REST/SSE/WSS 与不可变人工验收服务；
+  - 统一 Web 界面：`apps/web`「Runtimes」工作区视图、右侧可折叠「Orbyt 对话面板」与全量披露提案确认卡片、双层「AI 模型设置页」、工作空间与项目「角色模板」版本管理页、项目「Runtime 执行」5–7 列绑定页与「Orbyt 工作流与审批门控」配置页、以及共用「任务执行与结构化交付验收台」（覆盖独立任务页与看板 `?taskId=` 抽屉，聚合 Diff/自测报告/P0-P1-P2 审阅单与 QA 证据/会话隔离与同构降级标识/PR 入口/锁目标一键通过与填写原因打回/全链路时间线，全量 21 份 i18n 同步），以及 [deploy/](deploy/README.md) 公网穿透试跑模板与 `pnpm run dev:public`。溯源与最小补丁见 [UPSTREAM.md](UPSTREAM.md)，许可原文见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+- **已通过的实测（2026-12-07）**：无 Rust 工具链下纯 TS 校验/构建/单测（全工作区 18 项目，含 `@kaneo/web` 2,272 项、`apps/api` 2,105 项与全部增量包单测及 MCP 边界检查）、Rust 无头编译与 25 项测试、独立隔离 PG（85 迁移 `0000`–`0084`）上的全量回归（`verify:step2-db`、`verify:step2-runtime`、`verify:step3-chat` 518 项断言、`verify:step4-execution`、`verify:step5-workflow`、`verify:step6-review-routing` 与 `verify:step7-acceptance` 真实无头 Codeg 端到端回归，确认 GitHub 合并 API 调用为 **0**）、`probe:runtime-core`（17 项场景）、30 秒 `probe:real-agent --skip-llm-check --timeout-sec 30`、**真实浏览器经 `https://orbyt.sneezio.com` 公网 Phase 1 Step 2/3/4 手测（含真实 `codex-acp` + 真实 GitHub 测试仓单任务自动建 PR 与移列、双任务并发 Worktree 及 30 秒硬超时转 `Blocked` 全闭环）**，以及 **macOS arm64 + Linux arm64 容器双平台进程树与环境变量隔离探针**均退出 `0`；Phase 1–2 全部里程碑均通过双端独立只读异构复审并达成 P0 清零。
 - **运行中的独立评估容器（已确认事实）**：
   - [kaneo/](kaneo/README.md)：Kaneo 控制面评估实例（本机 `127.0.0.1:14000`，经团队中转主机穿透至 `https://kaneo.sneezio.com`），用于体验看板与 MCP/Webhook 能力；
-  - [nocobase/](nocobase/README.md)：NocoBase 3 Studio CE 参考实例（本机 `127.0.0.1:13000`，经团队中转主机穿透至 `https://orbyt.sneezio.com/main/`），**仅作 AI Runtime 与验收交互参考样板，不作技术底座**。
-- **已知限制**：公网试跑穿透运行在个人开发机，非 7×24 生产环境；Phase 1 全部核心需求 `R-01`–`R-06` 均已完成全栈实现、自动化实库验收与公网真实浏览器全闭环手测并关闭，待完成 [docs/backlog.md](docs/backlog.md) 中 `V-04`（1 个真实内部小项目端到端交付复盘）即可收口 Phase 1 出口门禁准入 Phase 2。
+  - [nocobase/](nocobase/README.md)：NocoBase 3 Studio CE 参考实例（本机 `127.0.0.1:15000`，经团队中转主机穿透至 `https://nocobase.sneezio.com/main/`），**仅作 AI Runtime 与验收交互参考样板，不作技术底座**。
+- **已知限制**：公网试跑穿透运行在个人开发机，非 7×24 生产环境；Phase 1–2 需求 `R-01`–`R-09` 已全栈落地并完成自动化实库/Codeg 验收，待完成 [docs/backlog.md](docs/backlog.md) 中 `V-04`（1 个真实内部小项目复盘）与 `V-05`（Phase 2 公网真实模型/真仓浏览器手测及升级前清理未标记旧设备会话），后续规划为 Phase 3（`R-10`–`R-11`）及独立产品化专题 `R-12`（`orbyt-runtime` CLI、预编译二进制分发与团队托管 Docker 镜像）。
 
 ---
 
@@ -54,13 +54,16 @@ pnpm run typecheck:ts && pnpm run build:ts && pnpm run test:ts
 # 无头 Rust 内核编译与单测
 pnpm run runtime:check && pnpm run runtime:test
 
-# 本地开发数据库 + Kaneo / Step 2–4 实库回归 + 本机 Runtime 进程树探针（先按 .env.example 创建 .env）
+# 本地开发数据库 + Kaneo / Step 2–7 实库回归 + 本机 Runtime 进程树探针（先按 .env.example 创建 .env）
 pnpm run dev:deps
 pnpm run verify:kaneo
 pnpm run verify:step2-db
 pnpm run verify:step2-runtime
 pnpm run verify:step3-chat
 pnpm run verify:step4-execution
+pnpm run verify:step5-workflow
+pnpm run verify:step6-review-routing
+pnpm run verify:step7-acceptance
 pnpm run probe:runtime-core
 pnpm run probe:real-agent --skip-llm-check --timeout-sec 30
 ```

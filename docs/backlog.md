@@ -26,7 +26,8 @@ verified: 2026-12-07
 | --- | --- | --- | --- |
 | V-01 | `https://kaneo.sneezio.com` 业务注册、建项目、Webhook 与 `/api/mcp` 端到端手测 | 已实测容器健康检查与 HTTPS `200`（2026-12-04）；尚未完成登录注册、看板流转、本机 Codex 连 `/api/mcp` 的完整实测 | [development.md](development.md#二当前验证环境已部署并实测) |
 | V-02 | `https://nocobase.sneezio.com/main/`（NocoBase Studio CE 参考环境）接入本机 Runtime 体验观察 | 2026-12-07 已迁至本机 `127.0.0.1:15000` 并完成公网 `https://nocobase.sneezio.com/main/api/healthz` 与 `/main/` `HTTP/2 200` 实测（已开 `STUDIO_MY_AGENT_ENABLED=true`）；尚未完成强口令加固及挂载本机 Claude Code / Codex 体验 | [development.md](development.md#二当前验证环境已部署并实测) |
-| V-04 | Phase 1 出口门禁：1 个真实内部小项目端到端交付复盘（及 `claude-agent-acp` 可选探针） | **2026-12-07 已完成公网真实全闭环手测**：经 `https://orbyt.sneezio.com` 接入本机专用隔离 `agentHome` 的真实 `@agentclientprotocol/codex-acp` 与真实 GitHub 测试仓（`ReturnMars/orbyt-step4-sandbox`，单仓 Fine-grained PAT），依次通过单任务自动按 `skills/developer/SKILL.md` 改代码/自测 `exit 0`/自动创建真实 PR `#1` 并推进至 `In Review`、同仓库 2 任务并发生成独立 `git worktree` 与独立分支互不干扰，以及 30 秒硬超时彻底清理进程组 + 保留本地现场分支 + 自动转 `Blocked`；尚余 1 个真实内部小项目端到端交付复盘（达成 Phase 1 出口门禁准入 Phase 2）及可选的 `claude-agent-acp` 本机探针（此前继续禁止无人值守自动重试/改派；另非 Orbyt 入站 Webhook 依赖守卫留待后续完善）。 | [PRD](product/prd.md#r-06-多机-runtime-任务下发与-worktree-隔离执行) · [development.md](development.md#step-4-执行与交付实库回归) |
+| V-04 | Phase 1 出口门禁：1 个真实内部小项目端到端交付复盘（及 `claude-agent-acp` 可选探针） | **2026-12-07 已完成公网真实全闭环手测**：经 `https://orbyt.sneezio.com` 接入本机专用隔离 `agentHome` 的真实 `@agentclientprotocol/codex-acp` 与真实 GitHub 测试仓（`ReturnMars/orbyt-step4-sandbox`，单仓 Fine-grained PAT），依次通过单任务自动按 `skills/developer/SKILL.md` 改代码/自测 `exit 0`/自动创建真实 PR `#1` 并推进至 `In Review`、同仓库 2 任务并发生成独立 `git worktree` 与独立分支互不干扰，以及 30 秒硬超时彻底清理进程组 + 保留本地现场分支 + 自动转 `Blocked`；尚余 1 个真实内部小项目端到端交付复盘及可选的 `claude-agent-acp` 本机探针（此前继续禁止进程崩溃后的无人值守自动改派；另非 Orbyt 入站 Webhook 依赖守卫留待后续完善）。 | [PRD](product/prd.md#r-06-多机-runtime-任务下发与-worktree-隔离执行) · [development.md](development.md#step-4-执行与交付实库回归) |
+| V-05 | Phase 2（`R-07`–`R-09`）公网真实浏览器、真实外部编码模型与真实 GitHub 仓库端到端手测（及上线前撤销历史未标记设备会话） | **2026-12-07 已完成 Step 5–7 全栈实现、自动化隔离实库 + 真实无头 Codeg 回归（`verify:step5-workflow`、`verify:step6-review-routing`、`verify:step7-acceptance`）及双端独立只读异构复审（全部 P0 清零）**；尚待在公网环境以真实浏览器、真实编码模型与真实 GitHub 仓库完成一次全流程手测（含工作流门控、自动审阅/打回/熔断、交付验收台打回重派与二次通过后人工在 GitHub 合入 PR），且**正式部署升级前须撤销升级前签发的未标记历史设备流会话**。 | [PRD](product/prd.md#phase-2p1--自定义工作流与-4-角色治理闭环) · [工作流与编排](architecture/workflow-and-orchestration.md) |
 
 ---
 
@@ -34,9 +35,6 @@ verified: 2026-12-07
 
 | 编号 | 事项 | 阶段与说明 | 依据 |
 | --- | --- | --- | --- |
-| R-07 | 自定义工作流引擎（0→1 串行依赖锁、审批门控、写审分离、打回熔断） | Step 5 交付列映射、依赖锁和人工门控；Step 6 后端接入自动审阅/QA、P0 返工与独立熔断。待 Step 6 UI 接入、人工验收联调与上线复审；部署前仍需撤销未标记的旧设备会话 | [PRD](product/prd.md#r-07-自定义工作流引擎与-01-串行依赖锁) |
-| R-08 | 首批 4 类虚拟角色可覆盖版本化模板（架构师 / 研发 / 独立审阅 / 测试验收）、自动角色路由与对话配流程 | Step 5 交付模板版本与对话配置；Step 6 后端接入异构优先、显式同 Agent 降级、独立 ACP 会话、固定候选跨节点读取与结构化判定。第二轮只读复审确认 P0 清零，已补齐推送失败重试后的候选登记与审阅对账释放；待 Step 6 UI 接入和真实模型及外部 GitHub 实测 | [PRD](product/prd.md#r-08-首批-4-类核心虚拟角色模板与规范注入) |
-| R-09 | 统一界面内嵌实时 Diff 审阅、结构化验收清单与一键通过/打回 | Step 7 后端交付验收读模型、人工通过/打回、不可变决定审计及返工；首轮复审问题已修，待第二轮只读复审、Web 界面接入 Diff 和验收清单及端到端界面验收 | [后端契约](architecture/workflow-and-orchestration.md#6-step-7-结构化交付与人工验收r-09-后端)、[PRD](product/prd.md#r-09-结构化交付审阅与人工验收闭环) |
 | R-10 | 成本/Token 统计面板、多机并发配额与 IM 通知（仅验收/阻塞推送） | Phase 3；降噪与预算防爆 | [PRD](product/prd.md#r-10-可观测性token-统计与低噪通知) |
 | R-11 | 浏览器自动验收与测试环境预览集成（复用 Codeg 端口桥接与 `browser-agent`） | Phase 3；补齐反向挑刺验收最后一公里 | [PRD](product/prd.md#r-11-测试环境预览与浏览器自动验收) |
 | R-12 | 产品级 Runtime 一键接入 CLI、预编译二进制分发与团队托管 Docker 镜像 | 独立产品化专题（排期位于 Phase 2 之后）；涵盖 `orbyt-runtime` CLI 全生命周期管理、分平台预编译 `codeg-server`/`codeg-mcp` 校验分发、安全存储与 Web 一键引导命令、以及非 root 团队托管 Docker 镜像与优雅排空编排（Phase 2 仅保持契约与注册 UI 预留扩展槽位，不做临时脚本） | [PRD](product/prd.md#r-12-产品级-runtime-一键接入-cli预编译二进制分发与团队托管-docker-镜像) |

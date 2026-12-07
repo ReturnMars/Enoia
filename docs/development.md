@@ -113,11 +113,21 @@ pnpm run verify:step4-execution --verify-previous
   - **30 秒硬超时熔断**：`30s` 超时长任务自动终止子进程树、保留本地 `orbyt/task-12-...` 现场分支、不推远端且任务自动转 `Blocked`；
 - 本机 `@agentclientprotocol/codex-acp 1.1.2` 已通过公网端到端实测（`claude-agent-acp` 本机未安装）；剩余 1 个真实内部小项目交付复盘登记于 [backlog `V-04`](backlog.md#待验证已落地但缺完整验证证据)。
 
-### Step 5 工作流实库回归
+### Phase 2（Step 5–7）工作流、审阅路由与人工验收实库回归
 
-`pnpm run verify:step5-workflow` 只需要 Node、pnpm、Docker CLI 和运行中的 `orbyt-dev-postgres`。脚本自行创建 `127.0.0.1:15432/orbyt_v5_<随机后缀>` 临时库及同名角色，应用当前 84 个迁移，再启动回环随机端口的 API；退出时删除库、角色和临时目录。不读根 `.env`、不访问主开发库或真实供应商，也不需要 Rust。`verify:step2-db` 和 `verify:step3-chat` 的 pnpm 入口同样创建隔离库；直接运行其底层脚本也只接受经过 `local-db-target.mjs` 验证的临时库连接。
+以下三条 Phase 2 回归命令均通过 `scripts/isolated-verification-db.mjs` 在运行中的 `orbyt-dev-postgres`（`127.0.0.1:15432`）内动态创建隔离临时数据库（`orbyt_v{5,6,7}_<随机后缀>`）与同名最小权限角色，应用全量 **85 个迁移（`0000`–`0084`）**，并在退出时自动清理临时库、临时角色与工作目录——**不读根 `.env`、不触碰主开发库、不访问真实外部模型或真实 GitHub，也不占用 `13000`/`14000`/`15000` 端口**：
 
-`pnpm run verify:step6-review-routing` 使用同一个容器的 `orbyt_v6_<随机后缀>` 临时库及同名角色，另需 Git 和已构建的 `apps/runtime-core/target/debug/codeg-server`（可先运行 `pnpm run runtime:build`）。回归在两个回环节点运行真实 Codeg，无需供应商凭据：确定性 ACP fixture 模拟两个不同 Agent，GitHub 交付在控制面使用测试替身。退出时删除临时库、角色和工作目录；不使用主开发库或端口 `13000/14000`。
+```bash
+pnpm run verify:step5-workflow
+pnpm run verify:step6-review-routing
+pnpm run verify:step7-acceptance
+```
+
+- **`verify:step5-workflow`**（纯 TS + PostgreSQL，无需 Rust）：覆盖 5/7 列映射与归档拦截、0→1 依赖锁 `409 DEPENDENCY_BLOCKED` 与 `Done` 解锁、全写入口（含原生任务创建/复制/导入/跨项目移动/MCP/GitHub/GitLab/Gitea/Tangled 集成）`403 APPROVAL_REQUIRED`、MCP OAuth / RFC 8628 设备流 `orbyt-device:` 非交互会话严格拦截（含 `\u00a0` Bearer 解析差异防绕过）、三层版本化角色模板解析/回滚/不可变触发器与 `RESTRICT` 约束，以及对话 `get_project_workflow` RBAC 与 `propose_update_workflow` 并发幂等确认。
+- **`verify:step6-review-routing`**（另需 Git 与已编译 `codeg-server`）：在两个回环节点运行真实无头 Codeg 与确定性 ACP fixture，覆盖异构优先自动路由、跨节点 SHA-256 校验只读 Candidate Bundle 下载（GitHub PAT 绝不离开控制面）与检出后 `HEAD` 核验、单模型显式降级与严格模式 `409`、Fail-Closed 审阅/QA 解析与任务级 ACP 会话隔离校验、2 轮自动 P0 返工与第 3 次熔断转 `Blocked`、`Standard`（审阅+QA）与 `Fast` 双轨流转、`In Review` 手动派发不回退、推分支失败后 `retry-delivery` 保留候选，以及崩溃/断联仍保持 `reconcile_required` 人工锁绝不混淆自动返工。
+- **`verify:step7-acceptance`**（另需 Git 与已编译 `codeg-server`）：在隔离库、真实无头 Codeg 与回环 GitHub PR 模拟服务下跑通 `R-09` 完整生命周期——Dev Run 1 → PR → 自动审阅通过 → 成员越权 `403`/非人类会话 `403`/原生移列（含一跳/两跳/归档/跨项目）防绕过 `409`/`403`/过期 `statusRevision` 与 `candidateId` 乐观锁 `409` → Leader 填写原因打回（`humanRejectCount = 1` 且 `autoReviewRejectCount` 不变、不可变审计触发器与列删除 `ON DELETE SET NULL` 核验、个人节点 RBAC 隔离）→ 自动重派 Dev Run 2 注入打回原因 → 自动审阅通过 → Leader 二次通过移至 `Done`（清理候选 Bundle、返回手动合并提示且**确认 GitHub 合并 API 调用为 `0`**）→ `GET .../acceptance` 全链路时间线脱敏核验。
+
+2026-12-07 实测：纯 TS 门禁（`pnpm run typecheck:ts && pnpm run build:ts && pnpm run test:ts`，含 `@kaneo/web` 2,272 项、`apps/api` 2,105 项与全部增量包单测）、无头 Rust 门禁（`pnpm run runtime:check && pnpm run runtime:test`）以及 `verify:step2-db`、`verify:step3-chat`、`verify:step4-execution`、`verify:step5-workflow`、`verify:step6-review-routing`、`verify:step7-acceptance` 均退出 `0`，临时库与角色残留均为 `0|0`；Phase 2 公网真实浏览器/真实模型/真实 GitHub 手测登记于 [backlog `V-05`](backlog.md#待验证已落地但缺完整验证证据)。
 
 ### Step 2 数据库与多机 WSS 故障注入验证
 

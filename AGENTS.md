@@ -1,6 +1,6 @@
 # Orbyt AI 协作与仓库指引（AGENTS.md）
 
-本仓库用于构建 **Orbyt**——融合 **Kaneo 控制面（MIT）** 与 **Codeg 无头 AI Runtime（Apache-2.0）** 的 AI 团队协作与研发交付平台。当前已完成 **Phase 1 Step 1–4（`R-01`–`R-06` 全量实现、自动化实库安全回归与双端独立只读异构复审 P0 清零并关闭）**：涵盖 9 张 Drizzle 增量表（`0079`–`0081`，含 `run_deliveries` 与项目绑定加密凭据）、`@orbyt/protocol`、`@orbyt/runtime-scheduler`、`@orbyt/runtime-daemon`（独立 `git worktree` 并发采集、30 秒硬超时进程组清理与受控 Bundle 上传）、`@orbyt/git-adapter`（AES-256-GCM + AAD 凭据隔离、受控 GitHub 推送/PR 查重与防强推/禁直推/禁合入护栏）、`@orbyt/chat-orchestrator`、全量 `apps/api/src/orbyt/` REST/SSE/WSS 与三段式短事务交付流水线，以及 `apps/web`「Runtimes」视图、右侧可折叠对话面板、双层 AI 模型设置页、共用任务执行与交付面板及项目设置「Runtime 执行」绑定页（全量 21 份 i18n）；待完成 [docs/backlog.md](docs/backlog.md) 中 `V-04`（真实外部编码模型与真实 GitHub 仓库公网端到端手测及 1 个真实内部小项目复盘）即可达成 Phase 1 出口门禁准入 Phase 2（`kaneo/` 与 `nocobase/` 仍为独立本地评估与参考容器配置）。
+本仓库用于构建 **Orbyt**——融合 **Kaneo 控制面（MIT）** 与 **Codeg 无头 AI Runtime（Apache-2.0）** 的 AI 团队协作与研发交付平台。当前已完成 **Phase 1 Step 1–4（`R-01`–`R-06`）与 Phase 2 Step 5–7（`R-07`–`R-09`）全量全栈实现、自动化隔离实库 + 真实无头 Codeg 安全回归与双端独立只读异构复审（全部 P0 清零并关闭）**：涵盖 15 张 Drizzle 增量表（`0079`–`0084`，含 `project_workflows`、`role_template_revisions`、`task_candidates`、`candidate_reviews`、`task_workflow_states`、`candidate_acceptance_decisions`）、`@orbyt/protocol`、`@orbyt/workflow-engine`、`@orbyt/runtime-scheduler`、`@orbyt/runtime-daemon`（独立 `git worktree`、跨节点 SHA-256 只读候选检出、ACP `session_id` 隔离采集、30 秒硬超时进程组清理与受控 Bundle 上传）、`@orbyt/git-adapter`（AES-256-GCM + AAD 凭据隔离、受控 GitHub 推送/PR 查重与防强推/禁直推/禁合入护栏）、`@orbyt/chat-orchestrator`（含 `propose_update_workflow`）、全量 `apps/api/src/orbyt/` REST/SSE/WSS 与不可变人工验收闭环，以及 `apps/web`「Runtimes」视图、右侧可折叠对话面板、双层 AI 模型设置页、工作空间/项目「角色模板」与「Orbyt 工作流」设置页、项目「Runtime 执行」5–7 列绑定页与共用「任务执行与结构化交付验收台」（全量 21 份 i18n）；待完成 [docs/backlog.md](docs/backlog.md) 中 `V-04`（1 个真实内部小项目复盘）与 `V-05`（Phase 2 公网真实模型/真仓浏览器手测及升级前清理历史未标记设备会话），后续待办为 Phase 3（`R-10`–`R-11`）与独立产品化专题 `R-12`（`kaneo/` 与 `nocobase/` 仍为独立本地评估与参考容器配置）。
 
 ---
 
@@ -67,12 +67,15 @@ pnpm run typecheck:ts && pnpm run build:ts && pnpm run test:ts
 # 无头 Rust 内核校验与测试
 pnpm run runtime:check && pnpm run runtime:test
 
-# 本地闭环回归、Step 2–4 实库与安全故障注入回归及本机 Runtime 进程树探针（需先按 .env.example 准备 .env 并启动 pnpm dev:deps）
+# 本地闭环回归、Step 2–7 隔离实库与安全故障注入回归及本机 Runtime 进程树探针（verify:kaneo 与 probe 需先准备 .env 并启动 pnpm dev:deps）
 pnpm run verify:kaneo
 pnpm run verify:step2-db
 pnpm run verify:step2-runtime
 pnpm run verify:step3-chat
 pnpm run verify:step4-execution
+pnpm run verify:step5-workflow
+pnpm run verify:step6-review-routing
+pnpm run verify:step7-acceptance
 pnpm run probe:runtime-core
 pnpm run probe:real-agent --skip-llm-check --timeout-sec 30
 ```

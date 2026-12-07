@@ -4,7 +4,7 @@ verified: 2026-12-07
 
 # 工作流引擎、角色契约与对话编排设计
 
-> **文档性质**：Phase 1 Step 1–4 已落地；Phase 2 Step 5 接入任务写入守卫、人工审批、七阶段绑定和版本化模板；Step 6 接入候选审阅、异构路由和返工熔断；Step 7 交付 R-09 人工验收后端，不改 Web 或国际化。
+> **文档性质**：已确认现状（2026-12-07 核验）：Phase 1 Step 1–4（`R-01`–`R-06`）与 **Phase 2 Step 5–7（`R-07`–`R-09`）**均已完成全栈实现、自动化隔离实库 + 真实无头 Codeg 安全回归与双端独立只读异构复审（全部 P0 清零）：Step 5 落地任务全写入口守卫、人工审批门控、5–7 列绑定、三层版本化角色模板、对话 `propose_update_workflow` 与设置页 UI；Step 6 落地候选交付、跨节点只读 Bundle 检出、ACP 会话隔离与异构优先路由、Fail-Closed 审阅/QA 解析、2 轮 P0 熔断与前端审阅视图；Step 7 落地不可变人工验收决策、专用 approve/reject 命令、全链路时间线、统一界面「交付验收台」与全量 21 份 i18n（公网真实模型/真仓浏览器手测挂入 [backlog `V-05`](../backlog.md#待验证已落地但缺完整验证证据)）。
 
 ---
 
@@ -122,7 +122,7 @@ verified: 2026-12-07
 - 验证：`package.json`、`apps/api/scripts/verify-step2-db.mjs`、`scripts/{isolated-verification-db,local-db-target,verify-step3-chat,verify-step4-execution,verify-step5-workflow,verify-step6-review-routing}.mjs`、`scripts/fixtures/{step4-execution-acp,step6-review-acp}.mjs`。
 - 文档：`UPSTREAM.md`、`docs/{backlog,development,architecture/run-execution-api,architecture/workflow-and-orchestration}.md`。
 
-### 6. Step 7 结构化交付与人工验收（R-09 后端）
+### 6. Step 7 结构化交付与人工验收（R-09）
 
 以下路径相对 `/api/orbyt/workspaces/:workspaceId`，均纳入 `AppType`。先检查工作空间是否存在及调用者是否为成员：工作空间不存在返回 `404 NOT_FOUND`，非成员不查询任务即返回 `403 FORBIDDEN`。对成员按工作空间限定查找任务，任务不存在或不在指定工作空间返回 `404 NOT_FOUND`。项目不可见返回 `403 FORBIDDEN`；通过可见性检查后才获取写入所需行锁并检查工作空间、项目归档，分别返回 `403 WORKSPACE_ARCHIVED` 或 `403 PROJECT_ARCHIVED`。归档范围与 `workflow-state` 一致；既有历史 `runs` 列表不因此改变。归档任务在有效项目中仍可读取，禁止做验收决定。
 
@@ -146,6 +146,7 @@ verified: 2026-12-07
 - 数据库：`apps/api/drizzle/0084_orbyt_step7_human_acceptance.sql`、`apps/api/drizzle/meta/{0084_snapshot,_journal}.json`、`apps/api/src/database/orbyt-schema.ts`。
 - 后端：`apps/api/src/orbyt/{acceptance-service,acceptance-view,guards,pg-store,routes,run-dispatch,run-snapshot,service,workflow-router}.ts`、`apps/api/src/task/controllers/{duplicate-task,move-task,reorder-tasks,resolve-task-status-column,update-task}.ts`、`apps/api/src/utils/authenticated-api-middleware.ts`、`packages/{runtime-scheduler/src/types,workflow-engine/src/review-routing}.ts`。
 - 回归：`package.json`、`scripts/{verify-step4-execution,verify-step5-workflow,verify-step6-review-routing,verify-step7-acceptance}.mjs`、`scripts/fixtures/step6-review-acp.mjs`。`pnpm run verify:step7-acceptance` 在 `orbyt-dev-postgres` 隔离数据库、真实无头 Codeg 和回环 GitHub PR 模拟服务下运行，由 `scripts/isolated-verification-db.mjs` 清理数据库和角色。
+- 前端与国际化：`apps/web/src/types/runtime/{acceptance,execution,workflow-state}.ts`、`apps/web/src/fetchers/runtime/{get,approve,reject}-task-acceptance.ts`、`apps/web/src/hooks/queries/runtime/{use-get-task-acceptance,run-cache,use-run-stream}.ts`、`apps/web/src/hooks/mutations/runtime/{use-acceptance-mutations,runtime-error}.ts`、`apps/web/src/lib/task-workflow-error.ts`、`apps/web/src/components/runtime/execution/{task-acceptance-console,acceptance-decision-dialogs,acceptance-timeline,task-execution-panel,dispatch-run-dialog,candidate-reviews-section,step7-acceptance-console.test}.tsx` 及 `i18n/schema.json` + 21 份 `i18n/*.json`（新增 120 项叶子键）。
 
 ## 四、双层模型解析与安全隔离（`chat_model_configs`）
 

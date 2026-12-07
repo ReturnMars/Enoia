@@ -5,8 +5,8 @@ verified: 2026-12-07
 # Orbyt 架构概览
 
 > **现状与目标区分（重要）**：
-> - **当前实况（已确认事实，2026-12-06 核验）**：已完成 **Phase 1 Step 1–4（`R-01`–`R-06`）全栈落地、自动化实库回归与双端独立只读异构复审（P0 清零）**——统一 `pnpm` Monorepo 已包含 `apps/api`、`apps/web`、`apps/runtime-core`、`skills/` 四角色静态契约、**9 张 Drizzle 增量表**（`0079_orbyt_step2_tables.sql`、`0080_orbyt_step3_chat_sessions.sql` 与 `0081_orbyt_step4_execution_delivery.sql`）、`@orbyt/protocol` v1 帧与 Step 4 载荷、`@orbyt/runtime-scheduler` 调度引擎、`@orbyt/runtime-daemon` 出站 WSS 反连/真实 `git worktree`/产物回传与进程组监督、`@orbyt/git-adapter`（受控 Git 适配器抽象 + 首期 `GitHubAdapter`、AES-256-GCM + AAD 凭据加密与非强推/禁直推/禁合入护栏）、`@orbyt/chat-orchestrator`（双层加密模型、三侧 RBAC 上下文与提案编排）、`apps/api/src/orbyt/` 全量 Runtime/Chat/Execution/Delivery/Binding REST/SSE 与节点 Bundle 上传路由（详见 [Run 执行与交付接口](run-execution-api.md)），以及 `apps/web`「Runtimes」视图、右侧可折叠「Orbyt 对话面板」、结构化「提案确认卡片」、双层「AI 模型设置页」、共用「任务执行与交付面板」（独立页 + 看板 `?taskId=` 抽屉）与项目设置「Runtime 执行」绑定表单，详情见 [UPSTREAM.md](../../UPSTREAM.md)；独立本地评估容器（`kaneo/` 与 `nocobase/`）仍保留供参考（详见 [development.md](../development.md)）。
-> - **目标架构（已确认目标 + 建议实施设计）**：真仓/真模型公网验收与内部小项目复盘挂入 [backlog `V-04`](../backlog.md#待验证已落地但缺完整验证证据) 作为 Phase 1 出口门禁；Phase 2–3 自定义工作流引擎（`R-07`–`R-09`）与可观测性/浏览器自动验收（`R-10`–`R-11`）尚未编码上线。
+> - **当前实况（已确认事实，2026-12-07 核验）**：已完成 **Phase 1 Step 1–4（`R-01`–`R-06`）与 Phase 2 Step 5–7（`R-07`–`R-09`）全栈落地、自动化隔离实库 + 真实无头 Codeg 回归与双端独立只读异构复审（全部 P0 清零）**——统一 `pnpm` Monorepo 已包含 `apps/api`、`apps/web`、`apps/runtime-core`、`skills/` 四角色默认基线契约、**15 张 Drizzle 增量表**（`0079`–`0084`）、`@orbyt/protocol` v1 帧与候选/会话扩展、`@orbyt/workflow-engine`（双轨模板、审批门控、依赖锁、三层模板解析、Fail-Closed 审阅/QA 解析与双熔断）、`@orbyt/runtime-scheduler`、`@orbyt/runtime-daemon`（出站 WSS 反连、真实 `git worktree`、跨节点 SHA-256 只读候选检出、ACP `session_id` 采集与进程组监督）、`@orbyt/git-adapter`（AES-256-GCM + AAD 凭据隔离与非强推/禁直推/禁合入护栏）、`@orbyt/chat-orchestrator`（双层加密模型、三侧 RBAC 上下文与含 `propose_update_workflow` 的提案编排）、`apps/api/src/orbyt/` 全量 REST/SSE/WSS 与不可变人工验收闭环，以及 `apps/web`「Runtimes」视图、右侧可折叠「Orbyt 对话面板」、双层「AI 模型设置页」、项目「Runtime 执行 / Orbyt 工作流 / 角色模板」设置页与共用「任务执行与结构化交付验收台」（全量 21 份 i18n），详情见 [UPSTREAM.md](../../UPSTREAM.md)；独立本地评估容器（`kaneo/` 与 `nocobase/`）仍保留供参考（详见 [development.md](../development.md)）。
+> - **目标架构（已确认目标 + 建议实施设计）**：真实内部小项目复盘与 Phase 2 公网真实模型/真仓浏览器手测挂入 [backlog `V-04` / `V-05`](../backlog.md#待验证已落地但缺完整验证证据)；Phase 3 可观测性与浏览器自动验收（`R-10`–`R-11`）及产品级 Runtime 一键接入 CLI 与托管镜像专题（`R-12`）尚未编码上线。
 
 ---
 
@@ -58,7 +58,7 @@ flowchart TB
 | `packages/runtime-scheduler` | Orbyt 自研（TS） | 控制面侧任务队列、数据库租约（`run_lease`）、`fence` 代号分配、事件落库与断连对账 |
 | `packages/git-adapter` | Orbyt 自研（TS） | 受控 Git 适配器抽象与首期 GitHub 实现：AES-256-GCM + AAD 凭据加密、薄 Bundle 验证、非强推受控推送、PR 查重/创建与出站 SSRF 防护（严禁 `force push` 与自动合入） |
 | `packages/chat-orchestrator` | Orbyt 自研（TS） | 三侧上下文装配器、只读工具集、类型化写操作提案（`chat_proposals`）与双层模型解析 |
-| `packages/workflow-engine` | Orbyt 自研（TS，Phase 2） | 自定义工作流状态机、0→1 串行依赖锁、审批门控、写审分离与双熔断（Phase 1 先不提前实现通用引擎） |
+| `packages/workflow-engine` | Orbyt 自研（TS，Phase 2 已落地） | 纯 TS 无 DB/Rust 状态机引擎：`Standard`/`Fast`/自定义工作流、0→1 串行依赖锁、审批门控、三层角色模板解析、Fail-Closed 审阅/QA JSON 解析、异构节点路由与双熔断 |
 | `skills/` | Orbyt 内置（Markdown） | 版本化的首批 4 类核心角色规范模板（`architect`、`developer`、`reviewer`、`qa`） |
 
 ### 上游治理硬约束
@@ -70,12 +70,12 @@ flowchart TB
 
 ## 三、最小增量数据模型（基于 Kaneo PostgreSQL / Drizzle）
 
-复用 Kaneo 既有表（`workspace`、`workspace_member`、`project`、`task`、`task_relation`、`column` 及 Git 集成表），在其上以独立迁移 `0079`–`0082` 维护 **11 张核心增量表**，共用同一 PostgreSQL 事务保证一致性：
+复用 Kaneo 既有表（`workspace`、`workspace_member`、`project`、`task`、`task_relation`、`column` 及 Git 集成表），在其上以独立迁移 `0079`–`0084` 维护 **15 张核心增量表**，共用同一 PostgreSQL 事务保证一致性：
 
 | 表名 | 核心职责 | 关键字段与并发/唯一约束 |
 | --- | --- | --- |
 | `runtime_nodes` | 注册托管机与个人电脑 Runtime | `node_id`（PK）、`workspace_id`、`owner_user_id`、`visibility`（`team`/`personal`/`shared`）、平台（`platform_os` / `platform_arch`，注册时可为空，首次 `HELLO` 后写入）、能力与槽位、`session_epoch`、`last_seen_at`、`status`（`online`/`offline`/`draining`/`revoked`）、`token_id` 与不可逆哈希 `token_hash`（签发时一次性明文展示）；唯一 `token_id`，索引 `(workspace_id, last_seen_at)` |
-| `ticket_runs` | 承载单次执行记录与 `run_lease` 排他锁 | `run_id`（PK）、`task_id`、`node_id`、`initiated_by`、`role`、不可变执行快照（仓库/基准提交/规范版本/超时预算）、`status`、`fence`、`lease_expires_at`、`released_at`、本地执行引用与结果摘要；**部分唯一索引 `(task_id) WHERE released_at IS NULL`** 确保同一任务同一时刻最多 1 个未释放执行锁 |
+| `ticket_runs` | 承载单次执行记录与 `run_lease` 排他锁 | `run_id`（PK）、`task_id`、`node_id`、`initiated_by`、`role`、不可变执行快照（仓库/基准提交/规范版本/超时预算）、`status`、`fence`、`lease_expires_at`、`released_at`、本地执行引用、`acp_session_id`/`resolved_agent`/`candidate_id`/`heterogeneous_fallback`（`0083`）与结果摘要；**部分唯一索引 `(task_id) WHERE released_at IS NULL`** 确保同一任务同一时刻最多 1 个未释放执行锁 |
 | `run_events` | 持久化 Runtime 回传的阶段/日志/Diff/用量/终态事件 | 复合主键 `(run_id, seq)` 实现严格幂等去重与按序回放；同序号内容冲突直接拒收；终态事件与任务状态跃迁同事务提交 |
 | `run_deliveries` | 持久化受控 Git 推送与 PR 交付状态（`0081`） | `delivery_id`（PK）、`run_id`、`fence >= 1`、`workspace_id`、`project_id`、`task_id`、`provider`、`repo_owner`/`repo_name`、`base_branch`/`head_branch`、`base_commit`/`head_commit`、`status`（`pending`/`pushed`/`pr_created`/`failed`）、`pushed_at`（断链重试跳过重推）、`pr_number`、`pr_url`、`external_link_id`、`error_code`/`error_message`；唯一约束 `(run_id, fence)` |
 | `chat_sessions` | 持久化按作用域隔离的对话会话（`0080`） | `session_id`（PK）、`workspace_id`、`created_by`、`scope_kind`（`global`/`project`/`task`）、复合外键 `(workspace_id, project_id)` 与 `task_id`（作用域一致性 `CHECK` 约束）；索引 `(workspace_id, created_by, updated_at)` 与作用域索引 |
@@ -84,7 +84,11 @@ flowchart TB
 | `chat_model_configs` | 双层对话 AI 模型配置（团队默认 + 个人覆盖） | `id`、`workspace_id`、`owner_user_id`（可空）、`scene`、`provider`（`openai_compatible`/`anthropic`）、`base_url`、`model`、`enabled`、AES-256-GCM 密文元组（`key_id` 默认 `v1`/`nonce`/`tag`/`ciphertext`）与脱敏掩码 `key_mask`；**两条独立部分唯一索引**分别约束每工作空间/场景仅 1 个生效团队配置、每成员/场景仅 1 个生效个人配置（规避 PostgreSQL 可空列唯一索引陷阱） |
 | `project_orbyt_bindings` | 绑定项目到 Git 仓库、受控交付凭据与实际状态列 ID | `project_id`（PK）、规范仓库标识、GitHub 仓库 URL 与基准分支、可空 Git 认证与 AES-256-GCM 加密凭据元组；5 个必填列 ID，另有可空的 `backlog_column_id`、`human_acceptance_column_id`（列不能重复，外键限制删除） |
 | `project_workflows` | 按项目配置工作流策略（`0082`） | `project_id`（PK）、`workspace_id`、`template_key`、`version >= 1`、`config`、`updated_by` 与时间戳；项目复合外键及版本冲突校验 |
-| `role_template_revisions` | 按空间/项目与角色存储不可变模板修订（`0082`） | `revision_id`（PK）、作用域和目标、角色、单调 `version`、`override_mode`、`is_active`、内容和 SHA-256、变更说明及作者时间；每目标与角色仅一个活动修订 |
+| `role_template_revisions` | 按空间/项目与角色存储不可变模板修订（`0082`） | `revision_id`（PK）、作用域和目标、角色、单调 `version`、`override_mode`、`is_active`、内容和 SHA-256、变更说明及作者时间；每目标与角色仅一个活动修订，触发器防直接改删 |
+| `task_candidates` | 持久化研发/架构产出的一等候选交付物（`0083`） | `candidate_id`（PK）、`(workspace_id, project_id)`、`task_id`、`(source_run_id, source_fence)` 唯一、`source_role`/`source_agent`/`source_session_id`、`repo_id`/`base_commit`/`head_commit`/`branch_name`、保留只读 Bundle 校验元组、`delivery_id`、`status`、`is_current`；**部分唯一索引 `(task_id) WHERE is_current = true`** |
+| `candidate_reviews` | 持久化结构化独立审阅与 QA 验收记录（`0083`） | `review_id`（PK）、`(workspace_id, project_id)`、`task_id`（FK）、`candidate_id`、`run_id` 唯一、`role`（`reviewer`/`qa`）、`review_round`、`developer_session_id`/`reviewer_session_id`/`session_isolated`、`heterogeneous`/`heterogeneous_fallback`、`verdict`、`p0_count`/`p1_count`/`p2_count`、结构化 `findings` |
+| `task_workflow_states` | 持久化任务级独立打回计数、熔断与返工上下文（`0083`） | `task_id`（PK）、`(workspace_id, project_id)`、`current_candidate_id`、独立 `auto_review_reject_count` 与 `human_reject_count`、`circuit_breaker_tripped`/`reason`、`pending_rework_context`、`last_auto_dispatch_key`（防重入幂等键）、`waiting_reason` |
+| `candidate_acceptance_decisions` | 不可变人工验收通过/打回审计账本（`0084`） | `decision_id`（PK）、`(workspace_id, project_id)`、`task_id`、`candidate_id`、`decision`（`approved`/`rejected`）、`actor_user_id`/`actor_name`、`comment`（打回必非空）、`status_revision`、`from_column_id`/`to_column_id`、`triggered_rework`、`pr_number`/`pr_url`；不可变触发器禁直接改删并支持父级联清理与引用置空 |
 
 `ticket_runs`、`project_orbyt_bindings` 与 `chat_sessions` 复用 Kaneo 在迁移 `0025` 已建立的项目 `(workspace_id, id)` 唯一约束，数据库拒绝不匹配的工作空间和项目。`apps/api/src/orbyt/` 已全面落地 Step 2 Runtime 调度/守卫与 Step 3 双层加密模型、SSRF 固定 IP 出站、三侧 RBAC 上下文装配（复用 `projectAccessCondition` 与工作空间归档校验）及共享 `tx` 提案确认事务（`FOR UPDATE` 幂等锁、指纹冲突 `409 PROPOSAL_STALE`、过期 `410 PROPOSAL_EXPIRED`、更改 `baseUrl`/`provider` 强制重填 `apiKey` 防密钥外泄）。
 
