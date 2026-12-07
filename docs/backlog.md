@@ -39,6 +39,7 @@ verified: 2026-12-07
 | R-09 | 统一界面内嵌实时 Diff 审阅、结构化验收清单与一键通过/打回 | Phase 2 核心；取代人工跳终端查看 | [PRD](product/prd.md#r-09-结构化交付审阅与人工验收闭环) |
 | R-10 | 成本/Token 统计面板、多机并发配额与 IM 通知（仅验收/阻塞推送） | Phase 3；降噪与预算防爆 | [PRD](product/prd.md#r-10-可观测性token-统计与低噪通知) |
 | R-11 | 浏览器自动验收与测试环境预览集成（复用 Codeg 端口桥接与 `browser-agent`） | Phase 3；补齐反向挑刺验收最后一公里 | [PRD](product/prd.md#r-11-测试环境预览与浏览器自动验收) |
+| R-12 | 产品级 Runtime 一键接入 CLI、预编译二进制分发与团队托管 Docker 镜像 | 独立产品化专题（排期位于 Phase 2 之后）；涵盖 `orbyt-runtime` CLI 全生命周期管理、分平台预编译 `codeg-server`/`codeg-mcp` 校验分发、安全存储与 Web 一键引导命令、以及非 root 团队托管 Docker 镜像与优雅排空编排（Phase 2 仅保持契约与注册 UI 预留扩展槽位，不做临时脚本） | [PRD](product/prd.md#r-12-产品级-runtime-一键接入-cli预编译二进制分发与团队托管-docker-镜像) |
 
 ---
 

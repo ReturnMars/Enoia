@@ -4,7 +4,7 @@ verified: 2026-12-07
 
 # 产品需求文档（PRD）：Orbyt 首期至三期开发范围
 
-> **范围与状态说明**：本文档覆盖 Orbyt 融合架构（Kaneo 控制面 + Codeg 无头执行面）的近期开发范围。当前 **Phase 1 全部核心需求 `R-01`–`R-06`（Step 1–4）均已完成全栈实现、自动化实库安全回归、双端独立只读异构复审（P0 清零）与公网真实浏览器端到端手测并关闭**（其中 `R-06` 已于 2026-12-07 经 `https://orbyt.sneezio.com` 接入真实 `codex-acp` 与真实 GitHub 测试仓完成单任务自动建 PR 与移列、双任务并发 Worktree 及 30 秒硬超时熔断全闭环手测；尚余 1 个真实内部小项目交付复盘挂入 [backlog `V-04`](../backlog.md#待验证已落地但缺完整验证证据) 作为 Phase 1 出口门禁），`R-07`–`R-11` 尚未实现；Phase 2 / Phase 3 保持适当粒度、按阶段演进。
+> **范围与状态说明**：本文档覆盖 Orbyt 融合架构（Kaneo 控制面 + Codeg 无头执行面）的近期开发范围。当前 **Phase 1 全部核心需求 `R-01`–`R-06`（Step 1–4）均已完成全栈实现、自动化实库安全回归、双端独立只读异构复审（P0 清零）与公网真实浏览器端到端手测并关闭**（其中 `R-06` 已于 2026-12-07 经 `https://orbyt.sneezio.com` 接入真实 `codex-acp` 与真实 GitHub 测试仓完成单任务自动建 PR 与移列、双任务并发 Worktree 及 30 秒硬超时熔断全闭环手测；尚余 1 个真实内部小项目交付复盘挂入 [backlog `V-04`](../backlog.md#待验证已落地但缺完整验证证据) 作为 Phase 1 出口门禁），`R-07`–`R-12` 尚未实现；Phase 2 / Phase 3 与独立产品化专题保持适当粒度、按阶段演进。
 
 ---
 
@@ -56,7 +56,7 @@ verified: 2026-12-07
 
 ## 三、功能需求清单与可验证验收标准
 
-> 需求编号 `R-01`–`R-11` 与 [backlog.md](../backlog.md) 一一对应，稳定不复用。
+> 需求编号 `R-01`–`R-12` 与 [backlog.md](../backlog.md) 一一对应，稳定不复用。
 
 ### Phase 1（P0 · 最小闭环底座）
 
@@ -205,6 +205,26 @@ verified: 2026-12-07
 
 ---
 
+### 独立产品化专题（位于 Phase 2 之后 · Runtime 产品级接入与托管部署）
+
+#### R-12 产品级 Runtime 一键接入 CLI、预编译二进制分发与团队托管 Docker 镜像
+- **来源与价值**：消除开发者裸跑接入摩擦（手建目录、手拼 JSON/环境变量、前台挂终端），面向团队成员提供正式、长期可维护的个人端一键接入与团队共享托管池能力。
+- **状态与实现度**：`已确认目标`｜`未实现（定位为独立产品化专题，安排在 Phase 2 R-07–R-09 之后按同等架构审阅与验收标准实施；严禁在 Phase 2 中以简陋临时脚本凑数，Phase 2 仅保持节点元信息与 Runtimes 注册弹窗结构干净可扩展）`。
+- **核心要求**：
+  - **成员个人端正式 CLI（`orbyt-runtime`）**：
+    - 完整生命周期子命令：`init`（交互式向导）、`start` / `stop` / `status`、`doctor`（一键体检 `git`/Agent/ACP/网络/权限）、`repo add|list|remove`（仓库白名单管理）、`service install|uninstall`（原生注册 macOS `launchd` / Linux `systemd` 后台常驻，支持开机自启与合盖唤醒自动重连）、`upgrade`（版本与签名/SHA-256 校验升级）；
+    - 自动获取并校验预编译分平台（macOS arm64 / Linux x64/arm64）`codeg-server` / `codeg-mcp` 二进制，成员无需安装 Rust 工具链或拉取源码编译；
+    - 自动探测本机 `git`、编码 Agent 与 ACP 组件路径，自动初始化受控隔离 `agentHome` 并引导登录；Node Token 使用系统安全存储（macOS Keychain / Linux secret-service / 严格 `0600` 托管文件，不暴露进 shell 历史）；
+    - 统一 Web 端「+ 注册运行时」弹窗直接生成分平台一键接入引导命令（类 GitHub Self-hosted Runner / Tailscale 体验，安全传递一次性注册码/引导连接）。
+  - **团队托管节点正式 Docker 镜像与编排**：
+    - 生产级多阶段镜像（非 root 最小权限运行、内置 `codeg-server`/`codeg-mcp`/`git` 与主流 ACP 组件、标准 `HEALTHCHECK`、收到 `SIGTERM` 自动进入 `draining` 排空在途任务后优雅停机）；
+    - 标准 Docker Compose / 生产编排模板，管理员一次部署即可建立团队共享托管池（`visibility: team`），支持大多数团队成员打开网页零配置直接派单。
+- **验收标准**：
+  1. 在未安装 Rust 工具链且未拉取 Orbyt 源码的 macOS arm64 / Linux 机器上，按 Web 端「+ 注册运行时」引导命令完成 `orbyt-runtime init`、`doctor` 与 `service install`，节点 10 秒内自动上线，Token 落入系统安全存储且不出现在 shell 历史中；
+  2. 团队托管 Docker 镜像以非 root 用户运行并通过 `HEALTHCHECK`，收到 `SIGTERM` 后自动转 `draining`、等待在途 Run 排空后优雅退出；未配置本机 Runtime 的普通成员可直接在 Web 界面向团队托管池派单。
+
+---
+
 ## 四、非功能性需求（NFR）
 
 | 类别 | 具体要求 | 验证方法 |
@@ -231,3 +251,4 @@ verified: 2026-12-07
 | R-09 | Phase 2 | P1 | 已确认目标 | 未实现 | `apps/web`、`apps/api` | [工作流与编排](../architecture/workflow-and-orchestration.md) |
 | R-10 | Phase 3 | P2 | 已确认目标 | 未实现 | `apps/api`、`apps/web` | [架构概览](../architecture/README.md) |
 | R-11 | Phase 3 | P2 | 已确认目标 | 未实现 | `apps/runtime-core`、`packages/runtime-daemon` | [Runtime 协议](../architecture/runtime-and-protocol.md) |
+| R-12 | 独立专题（Phase 2 后） | P1 | 已确认目标 | 未实现 | `packages/runtime-daemon`、`apps/runtime-core`、`apps/api`、`apps/web`、部署镜像与编排 | [Runtime 协议](../architecture/runtime-and-protocol.md) |
