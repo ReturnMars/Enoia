@@ -56,6 +56,8 @@ export const terminalDeliveryFields = {
   bundleSha256: z.string().regex(/^[0-9a-f]{64}$/i).optional(), bundleBytes: uint.optional(),
   diffSummary: diffDataSchema.optional(), testSummary: testResultDataSchema.optional(), usage: usageDataSchema.optional(),
   errorCode: nonempty.max(128).optional(), errorMessage: safeText.optional(),
+  acpSessionId: nonempty.max(255).refine(value => !/[\p{Cc}\s]/u.test(value)).optional(),
+  finalOutput: safeText.refine(value => Buffer.byteLength(value) <= 48 * 1024 && !value.includes("\0")).optional(),
 };
 
 export type DiffData = z.infer<typeof diffDataSchema>;
@@ -83,6 +85,10 @@ function boundedText(input: string, limit: number, secrets: readonly string[]) {
     else high = middle - 1;
   }
   return { text: points.slice(0, low).join(""), truncated: true };
+}
+
+export function limitFinalOutput(input: string, secrets: readonly string[] = []) {
+  return boundedText(input.replaceAll("\0", ""), 48 * 1024, secrets).text;
 }
 
 export function limitDiffData(input: DiffData, secrets: readonly string[] = []): DiffData {
@@ -117,6 +123,8 @@ export function limitTerminalDelivery(input: TerminalDelivery, secrets: readonly
     branchName: input.branchName && redactRunEventText(input.branchName, secrets),
     errorCode: input.errorCode && redactRunEventText(input.errorCode, secrets),
     errorMessage: input.errorMessage === undefined ? undefined : boundedText(input.errorMessage, 4096, secrets).text,
+    acpSessionId: input.acpSessionId && redactRunEventText(input.acpSessionId, secrets) === input.acpSessionId ? input.acpSessionId : undefined,
+    finalOutput: input.finalOutput === undefined ? undefined : limitFinalOutput(input.finalOutput, secrets),
     diffSummary: input.diffSummary && limitDiffData(input.diffSummary, secrets),
     testSummary: input.testSummary && limitTestResultData(input.testSummary, secrets),
     usage: input.usage && limitUsageData(input.usage, secrets),

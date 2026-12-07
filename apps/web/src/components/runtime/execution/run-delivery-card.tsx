@@ -37,7 +37,7 @@ export function RunDeliveryCard({
   delivery,
 }: RunDeliveryCardProps) {
   const { t } = useTranslation();
-  const retryMutation = useRetryRunDelivery(workspaceId, projectId, taskId);
+  const retryMutation = useRetryRunDelivery();
 
   if (!delivery) {
     return (
@@ -45,10 +45,10 @@ export function RunDeliveryCard({
         data-testid="run-delivery-empty"
         className="rounded-lg border border-dashed border-border bg-muted/20 px-4 py-6 text-center text-xs text-muted-foreground"
       >
-        {run.role === "reviewer"
-          ? t("tasks:execution.delivery.reviewerNoDelivery", {
+        {run.role === "reviewer" || run.role === "qa"
+          ? t("tasks:execution.delivery.readOnlyNoDelivery", {
               defaultValue:
-                "Reviewer runs are read-only and do not push branches or open pull requests.",
+                "Read-only reviewer and QA runs do not push branches or open pull requests.",
             })
           : run.resultSummary?.hasCommits === false
             ? t("tasks:execution.delivery.noCommits", {
@@ -75,7 +75,12 @@ export function RunDeliveryCard({
   const handleRetry = async () => {
     if (!canRetry || retryMutation.isPending) return;
     try {
-      const result = await retryMutation.mutateAsync(run.runId);
+      const result = await retryMutation.mutateAsync({
+        workspaceId,
+        projectId,
+        taskId,
+        runId: run.runId,
+      });
       if (result.delivery.status === "pr_created") {
         toast.success(
           t("tasks:execution.toasts.deliverySucceeded", {

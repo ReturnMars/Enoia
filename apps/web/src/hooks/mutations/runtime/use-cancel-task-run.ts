@@ -3,27 +3,26 @@ import { cancelTaskRun } from "@/fetchers/runtime/cancel-task-run";
 import { invalidateTaskExecutionCaches } from "@/hooks/queries/runtime/run-cache";
 import type { CancelTaskRunRequest } from "@/types/runtime";
 
-export function useCancelTaskRun(
-  workspaceId: string,
-  projectId: string,
-  taskId: string,
-) {
+export type CancelTaskRunVariables = {
+  workspaceId: string;
+  projectId: string;
+  taskId: string;
+  runId: string;
+  body?: CancelTaskRunRequest;
+};
+
+export function useCancelTaskRun() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({
-      runId,
-      body = {},
-    }: {
-      runId: string;
-      body?: CancelTaskRunRequest;
-    }) => cancelTaskRun(workspaceId, runId, body),
-    onSuccess: (_data, variables) => {
+    mutationFn: ({ workspaceId, runId, body = {} }: CancelTaskRunVariables) =>
+      cancelTaskRun(workspaceId, runId, body),
+    onSuccess: (_data, { workspaceId, projectId, taskId, runId }) => {
       void invalidateTaskExecutionCaches(queryClient, {
         workspaceId,
         projectId,
         taskId,
-        runId: variables.runId,
+        runId,
       });
     },
   });

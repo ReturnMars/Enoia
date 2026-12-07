@@ -17,6 +17,7 @@ import {
   runDetailQueryKey,
   shouldStreamRun,
   taskRunsQueryKey,
+  taskWorkflowStateQueryKey,
   upsertTaskRunInInfinitePages,
 } from "./run-cache";
 
@@ -151,6 +152,9 @@ export function useRunStream({
           (delivery.status === "pr_created" || delivery.status === "failed") &&
           prevDeliveryStatus !== delivery.status;
 
+        const statusTransitioned =
+          prevStatus !== null && prevStatus !== run.status;
+
         if (
           !stillNeedsStream ||
           enteredTerminal ||
@@ -161,6 +165,10 @@ export function useRunStream({
             workspaceId,
             projectId,
             taskId,
+          });
+        } else if (statusTransitioned && taskId) {
+          void queryClient.invalidateQueries({
+            queryKey: taskWorkflowStateQueryKey(workspaceId, taskId),
           });
         }
 

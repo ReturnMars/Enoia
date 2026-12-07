@@ -261,7 +261,7 @@ export async function queueRunTx(
   task: Task,
   node: RuntimeNode,
   binding: ProjectOrbytBinding,
-  baseCommit: string,
+  baseCommit: string | undefined,
   args: Extract<ProposalAction, { name: "propose_dispatch_run" }>["args"],
 ) {
   if (node.status !== "online")
@@ -277,18 +277,13 @@ export async function queueRunTx(
       "INVALID_STATE",
       "Runtime does not advertise the bound repository",
     );
-  const agent = args.agent ?? [...node.agents].sort()[0];
-  if (!agent || !node.agents.includes(agent))
-    throw new SchedulerError(
-      "INVALID_STATE",
-      "Runtime does not advertise the requested agent",
-    );
   const snapshot = await buildDispatchSnapshot(tx, binding, task, {
     runId,
     baseCommit,
     role: args.role,
     ...(args.timeoutSec === undefined ? {} : { timeoutSec: args.timeoutSec }),
-    agent,
+    agent: args.agent,
+    nodeAgents: node.agents,
   });
   const request = {
     nodeId: node.nodeId,

@@ -19145,13 +19145,21 @@
 								},
 								"template": {
 									"type": "string"
+								},
+								"acpSession": {
+									"type": "string"
+								},
+								"candidateCommit": {
+									"type": "string"
 								}
 							},
 							"required": [
 								"agent",
 								"createdAt",
 								"fence",
-								"template"
+								"template",
+								"acpSession",
+								"candidateCommit"
 							]
 						},
 						"usage": {
@@ -19351,6 +19359,9 @@
 										"pr_created",
 										"failed"
 									]
+								},
+								"readOnlyNoDelivery": {
+									"type": "string"
 								}
 							},
 							"required": [
@@ -19364,7 +19375,8 @@
 								"retryButton",
 								"failedTitle",
 								"failedTitleWithCode",
-								"status"
+								"status",
+								"readOnlyNoDelivery"
 							]
 						},
 						"dispatch": {
@@ -19475,6 +19487,48 @@
 								},
 								"backgroundError": {
 									"type": "string"
+								},
+								"noAvailableRolesTitle": {
+									"type": "string"
+								},
+								"noAvailableRolesBody": {
+									"type": "string"
+								},
+								"roleRequiresInReview": {
+									"type": "string"
+								},
+								"roleRequiresReady": {
+									"type": "string"
+								},
+								"targetCandidateTitle": {
+									"type": "string"
+								},
+								"candidateBaseCommit": {
+									"type": "string"
+								},
+								"candidateSourceAgent": {
+									"type": "string"
+								},
+								"strictHeterogeneousTitle": {
+									"type": "string"
+								},
+								"strictHeterogeneousBody": {
+									"type": "string"
+								},
+								"noEligibleReviewTitle": {
+									"type": "string"
+								},
+								"noEligibleReviewBody": {
+									"type": "string"
+								},
+								"sameAgentFallbackHint": {
+									"type": "string"
+								},
+								"qaReadOnlyBadge": {
+									"type": "string"
+								},
+								"qaNoTestHint": {
+									"type": "string"
 								}
 							},
 							"required": [
@@ -19505,7 +19559,21 @@
 								"timeoutInvalid",
 								"timeoutPresets",
 								"submit",
-								"backgroundError"
+								"backgroundError",
+								"noAvailableRolesTitle",
+								"noAvailableRolesBody",
+								"roleRequiresInReview",
+								"roleRequiresReady",
+								"targetCandidateTitle",
+								"candidateBaseCommit",
+								"candidateSourceAgent",
+								"strictHeterogeneousTitle",
+								"strictHeterogeneousBody",
+								"noEligibleReviewTitle",
+								"noEligibleReviewBody",
+								"sameAgentFallbackHint",
+								"qaReadOnlyBadge",
+								"qaNoTestHint"
 							]
 						},
 						"cancelDialog": {
@@ -19633,6 +19701,15 @@
 								},
 								"runDetailLoadFailed": {
 									"type": "string"
+								},
+								"heterogeneousNodeRequired": {
+									"type": "string"
+								},
+								"commitNotAvailable": {
+									"type": "string"
+								},
+								"autoReviewP0LimitExceeded": {
+									"type": "string"
 								}
 							},
 							"required": [
@@ -19657,7 +19734,10 @@
 								"runsLoadTitle",
 								"runsLoadFailed",
 								"loadMoreRunsFailed",
-								"runDetailLoadFailed"
+								"runDetailLoadFailed",
+								"heterogeneousNodeRequired",
+								"commitNotAvailable",
+								"autoReviewP0LimitExceeded"
 							]
 						},
 						"toasts": {
@@ -19711,6 +19791,336 @@
 								"deliveryRetryFailed",
 								"loadEventsFailed"
 							]
+						},
+						"candidateStatus": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"pending_review": {
+									"type": "string"
+								},
+								"in_review": {
+									"type": "string"
+								},
+								"review_failed": {
+									"type": "string"
+								},
+								"changes_requested": {
+									"type": "string"
+								},
+								"pending_qa": {
+									"type": "string"
+								},
+								"in_qa": {
+									"type": "string"
+								},
+								"qa_failed": {
+									"type": "string"
+								},
+								"ready_for_acceptance": {
+									"type": "string"
+								},
+								"accepted": {
+									"type": "string"
+								},
+								"human_rejected": {
+									"type": "string"
+								},
+								"superseded": {
+									"type": "string"
+								},
+								"blocked": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"pending_review",
+								"in_review",
+								"review_failed",
+								"changes_requested",
+								"pending_qa",
+								"in_qa",
+								"qa_failed",
+								"ready_for_acceptance",
+								"accepted",
+								"human_rejected",
+								"superseded",
+								"blocked"
+							]
+						},
+						"workflow": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"loadFailed": {
+									"type": "string"
+								},
+								"autoRejectCount": {
+									"type": "string"
+								},
+								"humanRejectCount": {
+									"type": "string"
+								},
+								"circuitBreakerTitle": {
+									"type": "string"
+								},
+								"circuitBreakerFallback": {
+									"type": "string"
+								},
+								"circuitBreakerDistinction": {
+									"type": "string"
+								},
+								"waitingTitle": {
+									"type": "string"
+								},
+								"pendingReworkTitle": {
+									"type": "string"
+								},
+								"pendingReworkP0Count": {
+									"type": "string"
+								},
+								"waitingReasons": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"AUTO_REVIEW_PENDING": {
+											"type": "string"
+										},
+										"AUTO_QA_PENDING": {
+											"type": "string"
+										},
+										"AUTO_REWORK_PENDING": {
+											"type": "string"
+										},
+										"HUMAN_ACCEPTANCE_REQUIRED": {
+											"type": "string"
+										},
+										"REVIEW_APPROVAL_REQUIRED": {
+											"type": "string"
+										},
+										"NO_ELIGIBLE_REVIEWER_NODE": {
+											"type": "string"
+										},
+										"HETEROGENEOUS_NODE_REQUIRED": {
+											"type": "string"
+										},
+										"NO_ELIGIBLE_QA_NODE": {
+											"type": "string"
+										},
+										"NO_ELIGIBLE_REWORK_NODE": {
+											"type": "string"
+										},
+										"NO_ELIGIBLE_DEVELOPER_NODE": {
+											"type": "string"
+										},
+										"REVIEW_PARSE_FAILED": {
+											"type": "string"
+										},
+										"QA_PARSE_FAILED": {
+											"type": "string"
+										},
+										"QA_FAILED": {
+											"type": "string"
+										},
+										"REVIEW_SESSION_NOT_ISOLATED": {
+											"type": "string"
+										},
+										"REWORK_NO_NEW_CANDIDATE": {
+											"type": "string"
+										},
+										"AUTO_REVIEW_P0_LIMIT_EXCEEDED": {
+											"type": "string"
+										},
+										"AUTO_DISPATCH_FAILED": {
+											"type": "string"
+										},
+										"WORKFLOW_TRANSITION_BLOCKED": {
+											"type": "string"
+										},
+										"RUN_RECONCILED": {
+											"type": "string"
+										},
+										"RUN_LOCK_RELEASED": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"AUTO_REVIEW_PENDING",
+										"AUTO_QA_PENDING",
+										"AUTO_REWORK_PENDING",
+										"HUMAN_ACCEPTANCE_REQUIRED",
+										"REVIEW_APPROVAL_REQUIRED",
+										"NO_ELIGIBLE_REVIEWER_NODE",
+										"HETEROGENEOUS_NODE_REQUIRED",
+										"NO_ELIGIBLE_QA_NODE",
+										"NO_ELIGIBLE_REWORK_NODE",
+										"NO_ELIGIBLE_DEVELOPER_NODE",
+										"REVIEW_PARSE_FAILED",
+										"QA_PARSE_FAILED",
+										"QA_FAILED",
+										"REVIEW_SESSION_NOT_ISOLATED",
+										"REWORK_NO_NEW_CANDIDATE",
+										"AUTO_REVIEW_P0_LIMIT_EXCEEDED",
+										"AUTO_DISPATCH_FAILED",
+										"WORKFLOW_TRANSITION_BLOCKED",
+										"RUN_RECONCILED",
+										"RUN_LOCK_RELEASED"
+									]
+								}
+							},
+							"required": [
+								"loadFailed",
+								"autoRejectCount",
+								"humanRejectCount",
+								"circuitBreakerTitle",
+								"circuitBreakerFallback",
+								"circuitBreakerDistinction",
+								"waitingTitle",
+								"pendingReworkTitle",
+								"pendingReworkP0Count",
+								"waitingReasons"
+							]
+						},
+						"reviews": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"filterGroupLabel": {
+									"type": "string"
+								},
+								"filterCurrent": {
+									"type": "string"
+								},
+								"filterAll": {
+									"type": "string"
+								},
+								"empty": {
+									"type": "string"
+								},
+								"emptyCurrentCandidate": {
+									"type": "string"
+								},
+								"round": {
+									"type": "string"
+								},
+								"heterogeneousBadge": {
+									"type": "string"
+								},
+								"sameAgentFallbackBadge": {
+									"type": "string"
+								},
+								"sessionIsolated": {
+									"type": "string"
+								},
+								"sessionNotIsolated": {
+									"type": "string"
+								},
+								"sessionNotIsolatedTitle": {
+									"type": "string"
+								},
+								"sessionNotIsolatedBody": {
+									"type": "string"
+								},
+								"parseFailedTitle": {
+									"type": "string"
+								},
+								"parseFailedBody": {
+									"type": "string"
+								},
+								"failedBody": {
+									"type": "string"
+								},
+								"p0Heading": {
+									"type": "string"
+								},
+								"p1Heading": {
+									"type": "string"
+								},
+								"p2Heading": {
+									"type": "string"
+								},
+								"fieldScenario": {
+									"type": "string"
+								},
+								"fieldImpact": {
+									"type": "string"
+								},
+								"fieldEvidence": {
+									"type": "string"
+								},
+								"qaPositiveChecks": {
+									"type": "string"
+								},
+								"qaNegativeChecks": {
+									"type": "string"
+								},
+								"qaEvidence": {
+									"type": "string"
+								},
+								"verdicts": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"approve": {
+											"type": "string"
+										},
+										"request_changes": {
+											"type": "string"
+										},
+										"pass": {
+											"type": "string"
+										},
+										"fail": {
+											"type": "string"
+										},
+										"parse_failed": {
+											"type": "string"
+										},
+										"failed": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"approve",
+										"request_changes",
+										"pass",
+										"fail",
+										"parse_failed",
+										"failed"
+									]
+								}
+							},
+							"required": [
+								"title",
+								"filterGroupLabel",
+								"filterCurrent",
+								"filterAll",
+								"empty",
+								"emptyCurrentCandidate",
+								"round",
+								"heterogeneousBadge",
+								"sameAgentFallbackBadge",
+								"sessionIsolated",
+								"sessionNotIsolated",
+								"sessionNotIsolatedTitle",
+								"sessionNotIsolatedBody",
+								"parseFailedTitle",
+								"parseFailedBody",
+								"failedBody",
+								"p0Heading",
+								"p1Heading",
+								"p2Heading",
+								"fieldScenario",
+								"fieldImpact",
+								"fieldEvidence",
+								"qaPositiveChecks",
+								"qaNegativeChecks",
+								"qaEvidence",
+								"verdicts"
+							]
 						}
 					},
 					"required": [
@@ -19736,7 +20146,10 @@
 						"cancelDialog",
 						"releaseDialog",
 						"errors",
-						"toasts"
+						"toasts",
+						"candidateStatus",
+						"workflow",
+						"reviews"
 					]
 				},
 				"workflowErrors": {

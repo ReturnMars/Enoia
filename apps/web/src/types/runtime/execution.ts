@@ -68,6 +68,10 @@ export type RunSnapshot = {
   templateRevisionId?: string | null;
   permissionMode?: PermissionMode;
   deliveryEnabled?: boolean;
+  candidateId?: string;
+  candidateCommit?: string;
+  sourceRunId?: string;
+  heterogeneousFallback?: boolean;
 };
 
 export type RunDiffFile = {
@@ -148,6 +152,7 @@ export type RunResultSummary = {
   usage?: RunUsageData;
   errorCode?: string;
   errorMessage?: string;
+  acpSessionId?: string;
   delivery: RunDelivery | null;
 };
 
@@ -162,6 +167,10 @@ export type TaskRun = {
   status: RunStatus;
   fence: number;
   localExecId: string | null;
+  acpSessionId?: string | null;
+  resolvedAgent?: string | null;
+  candidateId?: string | null;
+  heterogeneousFallback?: boolean;
   leaseExpiresAt: string | null;
   releasedAt: string | null;
   releaseReason: string | null;

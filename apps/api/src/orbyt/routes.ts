@@ -55,6 +55,7 @@ import { buildDispatchSnapshot, resolveDispatchBase } from "./run-dispatch";
 import { bindingInput, checkBindingProject, publicBinding, publicBindingFields, saveBinding, testGitInput } from "./project-binding";
 import { authorizeWorkflowScope, listRoleTemplates, readWorkflowView, saveProjectWorkflow, saveRoleTemplate } from "./workflow-settings";
 import { isWriteRequest, workflowRequestActor } from "./workflow-actor";
+import { readTaskWorkflow } from "./workflow-router";
 
 const id = workflowIdSchema;
 const createNode = z.strictObject({
@@ -65,7 +66,8 @@ const createNode = z.strictObject({
 const legacyDispatch = runSnapshotSchema
   .omit({ runId: true, projectId: true, fence: true, taskKey: true, baseBranch: true, skillDigest: true,
     templateSource: true, templateVersion: true, templateRevisionId: true,
-    permissionMode: true, testCommand: true, deliveryEnabled: true })
+    permissionMode: true, testCommand: true, deliveryEnabled: true, candidateId: true, candidateCommit: true,
+    candidateBundleSha256: true, sourceRunId: true, heterogeneousFallback: true })
   .extend({ nodeId: id });
 const dispatch = z.union([z.strictObject({ taskId: id, nodeId: id, role: runSnapshotSchema.shape.role, agent: id.optional(),
   baseCommit: z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/i).optional(), allowedPathsHint: z.array(id).max(128).optional(),
@@ -147,6 +149,13 @@ export function createRuntimeBundleRoutes(service: OrbytService) {
     const auth = await service.scheduler.authenticateHandshake(context.req.header("authorization"));
     if (!canIssueRuntimeToken(context, trusted)) throw new ExecutionError(403, "HTTPS_REQUIRED");
     return context.json(await service.delivery.upload(checked(id)(context.req.param("runId")), context.req.raw, auth), 201);
+  }).get("/runs/:runId/candidate-bundle", async context => {
+    const auth = await service.scheduler.authenticateHandshake(context.req.header("authorization"));
+    if (!canIssueRuntimeToken(context, trusted)) throw new ExecutionError(403, "HTTPS_REQUIRED");
+    const bytes = await service.delivery.downloadCandidate(checked(id)(context.req.param("runId")), context.req.raw, auth,
+      epoch => service.scheduler.isSessionActive(auth.nodeId, epoch));
+    return new Response(new Uint8Array(bytes), { headers: { "content-type": "application/octet-stream", "content-length": String(bytes.length),
+      "cache-control": "no-store", "x-orbyt-bundle-sha256": context.req.header("x-orbyt-bundle-sha256")! } });
   });
 }
 
@@ -519,7 +528,7 @@ export function createOrbytRoutes(service: OrbytService) {
         if ("testCommand" in input && input.testCommand && !roleToolConstraints(input.role).allowTestCommand)
           throw new ExecutionError(400, "REVIEWER_TEST_COMMAND_FORBIDDEN");
         const [task] = await db
-          .select({ id: tasks.id, projectId: tasks.projectId, title: tasks.title, description: tasks.description,
+          .select({ id: tasks.id, projectId: tasks.projectId, columnId: tasks.columnId, title: tasks.title, description: tasks.description,
             number: tasks.number, projectArchivedAt: projects.archivedAt })
           .from(tasks)
           .innerJoin(projects, eq(projects.id, tasks.projectId))
@@ -545,8 +554,8 @@ export function createOrbytRoutes(service: OrbytService) {
         const prepare = async () => {
           if ("promptBundle" in input) return { ...input, projectId: task.projectId, runId, permissionMode: "deny" as const };
           if (!binding) throw new SchedulerError("INVALID_STATE", "Project repository binding required");
-          const agent = input.agent ?? [...node.agents].sort()[0];
-          return buildDispatchSnapshot(db, binding, task, { ...input, runId, agent, baseCommit: input.baseCommit ?? await resolveDispatchBase(service, binding) });
+          return buildDispatchSnapshot(db, binding, task, { ...input, runId, nodeAgents: node.agents,
+            baseCommit: roleToolConstraints(input.role).readOnly ? undefined : input.baseCommit ?? await resolveDispatchBase(service, binding) });
         };
         const snapshot = await prepare();
         const result = await scheduler.dispatchRun({
@@ -558,6 +567,10 @@ export function createOrbytRoutes(service: OrbytService) {
         return context.json({ run, snapshot: { ...run.snapshot, fence: run.fence } }, 201);
       },
     )
+    .get("/workspaces/:workspaceId/tasks/:taskId/workflow-state", async context => {
+      const { workspaceId, taskId } = context.req.param();
+      return context.json(await readTaskWorkflow(workspaceId, checked(id)(taskId), context.get("userId")));
+    })
     .get("/workspaces/:workspaceId/tasks/:taskId/runs", validator("query", checked(runsPage)), async context => {
       const { workspaceId, taskId } = context.req.param();
       const { limit, cursor } = context.req.valid("query");

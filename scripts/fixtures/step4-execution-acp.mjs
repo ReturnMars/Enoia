@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { once } from "node:events";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -18,18 +19,24 @@ if (process.argv[2] === "test-env") {
   setInterval(() => {}, 60_000);
   process.send(inherited(), () => process.disconnect());
 } else {
-  let cwd;
+  let cwd, sessionId;
   const send = value => process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", ...value })}\n`);
-  const update = value => send({ method: "session/update", params: { sessionId: "step4", update: value } });
+  const update = value => send({ method: "session/update", params: { sessionId, update: value } });
   for await (const line of createInterface({ input: process.stdin })) {
     const { id, method, params } = JSON.parse(line);
     if (method === "initialize") send({ id, result: { protocolVersion: 1, agentCapabilities: {} } });
     else if (method === "session/new") {
       cwd = params.cwd;
-      send({ id, result: { sessionId: "step4" } });
+      sessionId = randomUUID();
+      send({ id, result: { sessionId } });
     } else if (method === "session/prompt") {
       const text = params.prompt.find(block => block.type === "text").text;
       const { systemRoleContract, repositoryContext, untrustedTaskData } = JSON.parse(text);
+      if (systemRoleContract.role === "reviewer") {
+        update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: '```orbyt-review-json\n{"verdict":"approve","summary":"Fixture approval","p0":[],"p1":[],"p2":[]}\n```' } });
+        send({ id, result: { stopReason: "end_turn" } });
+        continue;
+      }
       const target = untrustedTaskData.title;
       if (!["alpha", "beta", "hold", "review", "cancel", "fail"].includes(target)) throw new Error("Unexpected fixture task");
       const child = spawn(process.execPath, [import.meta.filename, "child"], { stdio: ["ignore", "ignore", "ignore", "ipc"] });

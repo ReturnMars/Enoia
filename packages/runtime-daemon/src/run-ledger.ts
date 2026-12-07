@@ -41,7 +41,8 @@ function decode(value: unknown, runId: string): RunLedgerRecord {
     || !(sessionPgid === null || isPid(sessionPgid)) || !(serverPid === null || isPid(serverPid)) || !validState(state)
     || !(processTreeExitedAt === null || typeof processTreeExitedAt === "string")
     || (state === "stopped" ? typeof processTreeExitedAt !== "string" || !Number.isFinite(Date.parse(processTreeExitedAt))
-      || codegRunId === null || sessionPgid === null || serverPid === null : processTreeExitedAt !== null)) {
+      || ((codegRunId === null || sessionPgid === null || serverPid === null) &&
+        !(outcome === "failed" && codegRunId === null && sessionPgid === null && serverPid === null)) : processTreeExitedAt !== null)) {
     throw new Error("Invalid local run ledger record");
   }
   const result = outcome === undefined ? undefined : terminalOutcomeSchema.parse(outcome);

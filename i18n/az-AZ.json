@@ -4437,7 +4437,9 @@
 				"agent": "Agent:",
 				"createdAt": "Started:",
 				"fence": "fence {{fence}}",
-				"template": "Template:"
+				"template": "Template:",
+				"acpSession": "ACP Session:",
+				"candidateCommit": "Candidate:"
 			},
 			"usage": {
 				"title": "Token usage",
@@ -4490,7 +4492,8 @@
 					"pushed": "Pushed",
 					"pr_created": "PR Created",
 					"failed": "Failed"
-				}
+				},
+				"readOnlyNoDelivery": "Read-only reviewer and QA runs do not push branches or open pull requests."
 			},
 			"dispatch": {
 				"title": "Dispatch task to Runtime",
@@ -4525,7 +4528,21 @@
 					"60m": "60m"
 				},
 				"submit": "Dispatch Run",
-				"backgroundError": "Project Runtime binding or execution history failed to refresh. Retry loading before dispatching."
+				"backgroundError": "Project Runtime binding or execution history failed to refresh. Retry loading before dispatching.",
+				"noAvailableRolesTitle": "No dispatch roles available for this stage",
+				"noAvailableRolesBody": "Move the task to Ready for Developer/Architect runs, or to In Review with a reviewable candidate for Reviewer/QA runs.",
+				"roleRequiresInReview": "Requires In Review with a reviewable candidate",
+				"roleRequiresReady": "Requires Ready stage",
+				"targetCandidateTitle": "Target candidate commit",
+				"candidateBaseCommit": "base {{sha}}",
+				"candidateSourceAgent": "Authored by agent: {{agent}}",
+				"strictHeterogeneousTitle": "Heterogeneous review node required",
+				"strictHeterogeneousBody": "Strict heterogeneous review is enabled for this project. Dispatch is blocked until an online node with free capacity and a different agent than \"{{agent}}\" is available.",
+				"noEligibleReviewTitle": "No eligible review nodes available",
+				"noEligibleReviewBody": "No online Runtime node currently has free slots and the candidate repository mapped for review.",
+				"sameAgentFallbackHint": "This target uses the same agent as the candidate author (or an unknown author agent) and will be recorded as a same-agent fallback.",
+				"qaReadOnlyBadge": "Disabled for QA Candidate",
+				"qaNoTestHint": "Candidate QA runs execute in read-only mode without a custom self-test command."
 			},
 			"cancelDialog": {
 				"title": "Cancel active run?",
@@ -4563,7 +4580,10 @@
 				"runsLoadTitle": "Could not load execution runs",
 				"runsLoadFailed": "Failed to load execution runs for this task.",
 				"loadMoreRunsFailed": "Failed to load older runs. Try again.",
-				"runDetailLoadFailed": "Could not load details and events for this run."
+				"runDetailLoadFailed": "Could not load details and events for this run.",
+				"heterogeneousNodeRequired": "Strict heterogeneous review is enabled. Select an online Runtime node with a different agent than the candidate author.",
+				"commitNotAvailable": "The candidate commit or bundle is not available on the selected Runtime node.",
+				"autoReviewP0LimitExceeded": "The automatic review P0 rejection circuit breaker has tripped. Inspect the review findings and intervene manually before continuing."
 			},
 			"toasts": {
 				"dispatched": "Run dispatched to Runtime.",
@@ -4577,6 +4597,88 @@
 				"deliveryRetryStillFailed": "GitHub delivery retry failed.",
 				"deliveryRetryFailed": "Could not retry GitHub delivery.",
 				"loadEventsFailed": "Could not load more execution events."
+			},
+			"candidateStatus": {
+				"pending_review": "Pending Review",
+				"in_review": "In Review",
+				"review_failed": "Review Failed",
+				"changes_requested": "Changes Requested",
+				"pending_qa": "Pending QA",
+				"in_qa": "In QA",
+				"qa_failed": "QA Failed",
+				"ready_for_acceptance": "Ready for Acceptance",
+				"accepted": "Accepted",
+				"human_rejected": "Human Rejected",
+				"superseded": "Superseded",
+				"blocked": "Blocked"
+			},
+			"workflow": {
+				"loadFailed": "Failed to load workflow state for this task.",
+				"autoRejectCount": "Auto-review P0 rejections: {{count}}",
+				"humanRejectCount": "Human rejections: {{count}}",
+				"circuitBreakerTitle": "Automatic review circuit breaker tripped",
+				"circuitBreakerFallback": "Automatic P0 review rejection threshold was exceeded.",
+				"circuitBreakerDistinction": "Automatic rework routing is paused pending manual intervention. This automatic review P0 circuit breaker is separate from crash/disconnection reconcile locks.",
+				"waitingTitle": "Workflow status",
+				"pendingReworkTitle": "Pending rework context",
+				"pendingReworkP0Count": "{{count}} P0 item(s)",
+				"waitingReasons": {
+					"AUTO_REVIEW_PENDING": "Candidate recorded. Waiting to dispatch automatic independent review.",
+					"AUTO_QA_PENDING": "Review approved. Waiting to dispatch automatic QA verification.",
+					"AUTO_REWORK_PENDING": "P0 changes requested. Waiting to dispatch automatic developer rework.",
+					"HUMAN_ACCEPTANCE_REQUIRED": "Automated review and verification passed. Ready for human acceptance.",
+					"REVIEW_APPROVAL_REQUIRED": "QA passed, but independent reviewer approval is still required before human acceptance.",
+					"NO_ELIGIBLE_REVIEWER_NODE": "Waiting for an online Runtime node with free capacity and the mapped repository to run review.",
+					"HETEROGENEOUS_NODE_REQUIRED": "Strict heterogeneous review is enabled. Waiting for an online node with an agent different from the candidate author.",
+					"NO_ELIGIBLE_QA_NODE": "Waiting for an online Runtime node with free capacity and the mapped repository to run QA.",
+					"NO_ELIGIBLE_REWORK_NODE": "Waiting for an online Runtime node with free capacity and the mapped repository to run rework.",
+					"NO_ELIGIBLE_DEVELOPER_NODE": "Waiting for an online Runtime node with free capacity and the mapped repository to run developer rework.",
+					"REVIEW_PARSE_FAILED": "Reviewer output failed structured JSON validation (fail-closed). Workflow halted for manual inspection.",
+					"QA_PARSE_FAILED": "QA output failed structured JSON validation (fail-closed). Workflow halted for manual inspection.",
+					"QA_FAILED": "QA verification failed. Workflow halted for manual inspection.",
+					"REVIEW_SESSION_NOT_ISOLATED": "Review or QA did not run in a fresh isolated ACP session. Workflow halted to enforce write/review separation.",
+					"REWORK_NO_NEW_CANDIDATE": "Rework run finished without producing a new candidate commit. Rework context was preserved and the task is blocked.",
+					"AUTO_REVIEW_P0_LIMIT_EXCEEDED": "Automatic review P0 rejections exceeded the configured limit. Automatic rework has stopped.",
+					"AUTO_DISPATCH_FAILED": "Automatic dispatch could not start the next workflow stage. Check node availability or dispatch manually.",
+					"WORKFLOW_TRANSITION_BLOCKED": "Automatic stage transition was blocked by workflow guards or approval gates.",
+					"RUN_RECONCILED": "Previous review or QA run was reconciled after disconnect. Candidate marked failed without advancing workflow.",
+					"RUN_LOCK_RELEASED": "Previous review or QA lock was manually released. Candidate marked failed without advancing workflow."
+				}
+			},
+			"reviews": {
+				"title": "Review & QA Findings",
+				"filterGroupLabel": "Filter review history",
+				"filterCurrent": "Current Candidate",
+				"filterAll": "All History",
+				"empty": "No structured review or QA reports have been recorded for this task yet.",
+				"emptyCurrentCandidate": "No review or QA findings have been recorded for the current candidate yet.",
+				"round": "#{{round}}",
+				"heterogeneousBadge": "Heterogeneous",
+				"sameAgentFallbackBadge": "Same-Agent Fallback",
+				"sessionIsolated": "Isolated Session",
+				"sessionNotIsolated": "Session Not Isolated",
+				"sessionNotIsolatedTitle": "Review rejected: ACP session was not isolated",
+				"sessionNotIsolatedBody": "The review run reused a prior ACP session ID or failed to report a fresh session. Workflow progression halted to enforce write/review separation.",
+				"parseFailedTitle": "Structured report validation failed (fail-closed)",
+				"parseFailedBody": "The agent output did not satisfy the required structured JSON contract. Workflow routing halted instead of advancing.",
+				"failedBody": "This review run failed before producing a valid verdict.",
+				"p0Heading": "P0 — Must Fix ({{count}})",
+				"p1Heading": "P1 — Evaluate ({{count}})",
+				"p2Heading": "P2 — Note ({{count}})",
+				"fieldScenario": "Scenario:",
+				"fieldImpact": "Impact:",
+				"fieldEvidence": "Evidence:",
+				"qaPositiveChecks": "Positive Checks ({{count}})",
+				"qaNegativeChecks": "Negative Checks ({{count}})",
+				"qaEvidence": "Evidence ({{count}})",
+				"verdicts": {
+					"approve": "Approve",
+					"request_changes": "Changes Requested",
+					"pass": "Pass",
+					"fail": "Fail",
+					"parse_failed": "Parse Failed",
+					"failed": "Failed"
+				}
 			}
 		},
 		"workflowErrors": {

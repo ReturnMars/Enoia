@@ -13,6 +13,7 @@ it("blocks QA delivery even when the run snapshot claims developer delivery priv
     runId: "run", workspaceId: "workspace", projectId: "project", taskId: "task", nodeId: "node",
     initiatedBy: "user", role: "qa", status: "running", fence: 1, lastAckedSeq: 0,
     leaseExpiresAt: null, releasedAt: null, releaseReason: null, releaseEvidence: null, localExecId: null,
+    acpSessionId: null, resolvedAgent: null, candidateId: null, heterogeneousFallback: false,
     resultSummary: null, createdAt: now, updatedAt: now,
     snapshot: { runId: "run", projectId: "project", taskId: "task", role: "developer", repoId: "repo", timeoutSec: 30,
       fence: 1, baseCommit: "a".repeat(40), promptBundle: "fixture", allowedPathsHint: [], deliveryEnabled: true },

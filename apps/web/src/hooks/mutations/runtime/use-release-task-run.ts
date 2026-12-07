@@ -16,22 +16,21 @@ import type {
   ReleaseTaskRunRequest,
 } from "@/types/runtime";
 
-export function useReleaseTaskRun(
-  workspaceId: string,
-  projectId: string,
-  taskId: string,
-) {
+export type ReleaseTaskRunVariables = {
+  workspaceId: string;
+  projectId: string;
+  taskId: string;
+  runId: string;
+  body: ReleaseTaskRunRequest;
+};
+
+export function useReleaseTaskRun() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({
-      runId,
-      body,
-    }: {
-      runId: string;
-      body: ReleaseTaskRunRequest;
-    }) => releaseTaskRun(workspaceId, runId, body),
-    onSuccess: (response) => {
+    mutationFn: ({ workspaceId, runId, body }: ReleaseTaskRunVariables) =>
+      releaseTaskRun(workspaceId, runId, body),
+    onSuccess: (response, { workspaceId, projectId, taskId }) => {
       queryClient.setQueryData<
         InfiniteData<ListTaskRunsResponse, string | undefined>
       >(taskRunsQueryKey(workspaceId, taskId), (prev) =>

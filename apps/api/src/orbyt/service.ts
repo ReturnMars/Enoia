@@ -7,6 +7,7 @@ import { PgRuntimeSchedulerStore } from "./pg-store";
 import { RealtimeBus } from "./realtime-bus";
 import { DeliveryService } from "./delivery-service";
 import type { ControlledGitAdapter } from "@orbyt/git-adapter";
+import { WorkflowRouter } from "./workflow-router";
 
 function interval(name: string, fallback: number) {
   const value = process.env[name];
@@ -27,10 +28,13 @@ function interval(name: string, fallback: number) {
 
 export function createOrbytService(options: { adapter?: ControlledGitAdapter; directory?: string } = {}) {
   const bus = new RealtimeBus();
-  const delivery = new DeliveryService((workspaceId) => bus.publishRuns(workspaceId), options);
+  const delivery = new DeliveryService((workspaceId) => bus.publishRuns(workspaceId), options, taskId => workflow.trigger(taskId));
   const store = new PgRuntimeSchedulerStore(undefined, (workspaceId, nodeId) =>
     bus.publish(workspaceId, nodeId),
-  delivery);
+  delivery, (taskId, supersededId) => {
+    if (supersededId) void delivery.discardCandidate(supersededId);
+    workflow.trigger(taskId);
+  });
   const scheduler = new RuntimeGatewayScheduler(store, {
     heartbeatIntervalMs: interval(
       "ORBYT_HEARTBEAT_INTERVAL_MS",
@@ -42,6 +46,7 @@ export function createOrbytService(options: { adapter?: ControlledGitAdapter; di
     ),
     onNodeEvent: ({ node }) => bus.publish(node.workspaceId, node.nodeId),
   });
+  const workflow = new WorkflowRouter(request => scheduler.dispatchRun(request), delivery, workspaceId => bus.publishRuns(workspaceId));
   const sweepIntervalMs = interval("ORBYT_OFFLINE_SWEEP_INTERVAL_MS", 5_000);
   let timer: ReturnType<typeof setInterval> | undefined;
   let sweeping: Promise<void> | undefined;
@@ -55,7 +60,7 @@ export function createOrbytService(options: { adapter?: ControlledGitAdapter; di
       timer = setInterval(() => {
         sweeping ??= scheduler
           .sweepOfflineNodes()
-          .then(() => undefined)
+          .then(() => workflow.sweep())
           .catch(() => {
             console.error("Orbyt runtime offline sweep failed");
           })
@@ -70,6 +75,7 @@ export function createOrbytService(options: { adapter?: ControlledGitAdapter; di
       bus.close();
       await sweeping;
       await delivery.stop();
+      await workflow.stop();
     },
   };
 }

@@ -35,7 +35,7 @@ try {
   pool = new Pool({ connectionString: databaseUrl, connectionTimeoutMillis: 3000, statement_timeout: 6000 });
   const query = async (sql, params = []) => (await pool.query(sql, params)).rows;
   await migrate(drizzle(pool), { migrationsFolder });
-  assert.equal((await query("select count(*)::int as count from drizzle.__drizzle_migrations"))[0].count, 83);
+  assert.equal((await query("select count(*)::int as count from drizzle.__drizzle_migrations"))[0].count, 84);
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const origin = `http://127.0.0.1:${server.address().port}`;
@@ -338,6 +338,14 @@ try {
   assert.equal(rollback.version, 3);
   await http(`${projectRoleUrl}/rollback`, { ...ownerAuth, body: { revisionId: workspaceRevision.revisionId }, status: 404 });
   const [bound] = await db.select().from(projectOrbytBindingsTable).where(eq(projectOrbytBindingsTable.projectId, primary.id));
+  const seedCandidate = async (task, repo) => {
+    const runId = randomUUID();
+    await query(`insert into ticket_runs (run_id,workspace_id,project_id,task_id,initiated_by,role,status,fence,snapshot,released_at)
+      values ($1,$2,$3,$4,$5,'developer','succeeded',1,'{}',now())`, [runId, workspaceId, repo.projectId, task.id, owner.user.id]);
+    await query(`insert into task_candidates (candidate_id,workspace_id,project_id,task_id,source_run_id,source_fence,source_role,repo_id,base_commit,head_commit,status)
+      values ($1,$2,$3,$4,$5,1,'developer',$6,$7,$8,'pending_review')`, [randomUUID(), workspaceId, repo.projectId, task.id, runId, repo.repoId, "a".repeat(40), "b".repeat(40)]);
+  };
+  await seedCandidate(blockedTask, bound);
   const snapshot = await buildDispatchSnapshot(db, { ...bound, gitProvider: "github", gitCredentialCiphertext: "fixture-only", repoUrl: "https://github.com/example/fixture" }, blockedTask,
     { runId: randomUUID(), baseCommit: "a".repeat(40), role: "reviewer", testCommand: "never-run" });
   assert.equal(snapshot.templateRevisionId, rollback.revisionId);
@@ -359,7 +367,8 @@ try {
     gitAuthToken: randomBytes(24).toString("hex") })).binding;
   assert.equal(qaRepo.hasGitCredential, true);
   const qa = await create(legacy);
-  await change(qa, "ready");
+  await change(qa, "review");
+  await seedCandidate(qa, { ...qaRepo, projectId: legacy.id });
   const agent = "verification-agent";
   const node = await http(`${base}/runtimes`, { ...ownerAuth, body: { name: "Workflow verification", visibility: "team", deploymentKind: "local" }, status: 201 });
   const testCommand = "node --test";
@@ -385,13 +394,13 @@ try {
   ]);
   assert.equal(publicDispatch.snapshot.deliveryEnabled, false);
   assert.ok(!("testCommand" in publicDispatch.snapshot) && !("promptBundle" in publicDispatch.snapshot));
-  assert.equal(qaSnapshot.testCommand, testCommand);
+  assert.equal(qaSnapshot.testCommand, undefined);
   assert.equal(qaSnapshot.permissionMode, "reads");
   assert.equal(qaSnapshot.deliveryEnabled, false);
   const [qaRow] = await query("select snapshot from ticket_runs where run_id=$1", [qaSnapshot.runId]);
-  assert.equal(qaRow.snapshot.testCommand, testCommand);
+  assert.equal(qaRow.snapshot.testCommand, undefined);
   assert.equal(qaRow.snapshot.deliveryEnabled, false);
-  console.log("PASS QA dispatch retains controlled testCommand on disk and runtime wire, read-only/no delivery; reviewer input rejected at REST");
+  console.log("PASS QA dispatch pins a candidate and stays read-only; no test command or delivery on the runtime wire");
 
   stage = "QA delivery defense in depth against a permissive snapshot";
   const deceptiveSnapshot = { ...qaRow.snapshot, role: "developer", deliveryEnabled: true };

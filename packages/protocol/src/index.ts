@@ -36,6 +36,8 @@ export const runSnapshotSchema = offer.extend({
   taskKey: z.string().regex(/^[a-z0-9][a-z0-9-]{0,63}$/).optional(), baseBranch: id.optional(),
   skillDigest: z.string().regex(/^(?:sha256:)?[a-f0-9]{64}$/).optional(), permissionMode: permissionModeSchema.optional(),
   testCommand: id.optional(), deliveryEnabled: z.boolean().optional(),
+  candidateId: id.optional(), candidateCommit: z.string().regex(/^[0-9a-f]{40}$/i).optional(),
+  candidateBundleSha256: z.string().regex(/^[0-9a-f]{64}$/i).optional(), sourceRunId: id.optional(), heterogeneousFallback: z.boolean().optional(),
 });
 export const resumeRunSchema = fenced.extend({
   localExecId: id.nullable(), lastSeq: nonnegative, processAlive: z.boolean(),

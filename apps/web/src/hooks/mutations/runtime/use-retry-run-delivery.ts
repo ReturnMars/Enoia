@@ -7,16 +7,20 @@ import {
 } from "@/hooks/queries/runtime/run-cache";
 import type { GetRunDetailResponse } from "@/types/runtime";
 
-export function useRetryRunDelivery(
-  workspaceId: string,
-  projectId: string,
-  taskId: string,
-) {
+export type RetryRunDeliveryVariables = {
+  workspaceId: string;
+  projectId: string;
+  taskId: string;
+  runId: string;
+};
+
+export function useRetryRunDelivery() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (runId: string) => retryRunDelivery(workspaceId, runId),
-    onSuccess: (response, runId) => {
+    mutationFn: ({ workspaceId, runId }: RetryRunDeliveryVariables) =>
+      retryRunDelivery(workspaceId, runId),
+    onSuccess: (response, { workspaceId, projectId, taskId, runId }) => {
       queryClient.setQueryData<GetRunDetailResponse>(
         runDetailQueryKey(workspaceId, runId),
         (prev) => patchRunDeliveryInDetail(prev, response.delivery),

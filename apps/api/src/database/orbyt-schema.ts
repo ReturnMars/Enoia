@@ -1,5 +1,5 @@
 import { createId } from "@paralleldrive/cuid2";
-import type { WorkflowConfig, WorkflowRole } from "@orbyt/workflow-engine";
+import type { ReworkContext, WorkflowConfig, WorkflowRole } from "@orbyt/workflow-engine";
 import { sql } from "drizzle-orm";
 import {
   boolean,
@@ -14,6 +14,7 @@ import {
   timestamp,
   unique,
   uniqueIndex,
+  type AnyPgColumn,
 } from "drizzle-orm/pg-core";
 import {
   columnTable,
@@ -149,6 +150,10 @@ export const ticketRunsTable = pgTable(
     releaseReason: text("release_reason"),
     releaseEvidence: jsonb("release_evidence"),
     localExecId: text("local_exec_id"),
+    acpSessionId: text("acp_session_id"),
+    resolvedAgent: text("resolved_agent"),
+    candidateId: text("candidate_id").references((): AnyPgColumn => taskCandidatesTable.candidateId, { onDelete: "set null" }),
+    heterogeneousFallback: boolean("heterogeneous_fallback").notNull().default(false),
     lastAckedSeq: integer("last_acked_seq").notNull().default(0),
     resultSummary: jsonb("result_summary"),
     createdAt: timestamp("created_at", { mode: "date" })
@@ -517,6 +522,73 @@ export const projectOrbytBindingsTable = pgTable(
     check("project_orbyt_bindings_git_credential_check", sql`num_nonnulls(${table.gitCredentialKeyId}, ${table.gitCredentialNonce}, ${table.gitCredentialTag}, ${table.gitCredentialCiphertext}, ${table.gitCredentialMask}) in (0, 5)`),
   ],
 );
+
+export const taskCandidatesTable = pgTable("task_candidates", {
+  candidateId: text("candidate_id").primaryKey().$defaultFn(createId),
+  workspaceId: text("workspace_id").notNull(), projectId: text("project_id").notNull(),
+  taskId: text("task_id").notNull().references(() => taskTable.id, { onDelete: "cascade" }),
+  sourceRunId: text("source_run_id").notNull().references(() => ticketRunsTable.runId, { onDelete: "cascade" }),
+  sourceFence: integer("source_fence").notNull(), sourceRole: text("source_role").$type<"architect" | "developer">().notNull(),
+  sourceAgent: text("source_agent"), sourceSessionId: text("source_session_id"), repoId: text("repo_id").notNull(),
+  baseCommit: text("base_commit").notNull(), headCommit: text("head_commit").notNull(), branchName: text("branch_name"),
+  bundleSha256: text("bundle_sha256"), bundleBytes: integer("bundle_bytes"),
+  deliveryId: text("delivery_id").references(() => runDeliveriesTable.deliveryId, { onDelete: "set null" }),
+  handoffSummary: text("handoff_summary"), diffSummary: jsonb("diff_summary"), testSummary: jsonb("test_summary"),
+  status: text("status").$type<"pending_review" | "in_review" | "review_failed" | "changes_requested" | "pending_qa" | "in_qa" | "qa_failed" |
+    "ready_for_acceptance" | "accepted" | "human_rejected" | "superseded" | "blocked">().notNull(),
+  isCurrent: boolean("is_current").notNull().default(true),
+  createdAt: timestamp("created_at", { mode: "date" }).default(utcNow).notNull(),
+  updatedAt: timestamp("updated_at", { mode: "date" }).default(utcNow).$onUpdate(() => new Date()).notNull(),
+}, table => [
+  foreignKey({ name: "task_candidates_workspace_project_fk", columns: [table.workspaceId, table.projectId],
+    foreignColumns: [projectTable.workspaceId, projectTable.id] }).onDelete("cascade"),
+  unique("task_candidates_source_unique").on(table.sourceRunId, table.sourceFence),
+  uniqueIndex("task_candidates_current_unique").on(table.taskId).where(sql`${table.isCurrent} = true`),
+  index("task_candidates_history_idx").on(table.taskId, table.createdAt.desc(), table.candidateId.desc()),
+  check("task_candidates_fence_check", sql`${table.sourceFence} >= 1`),
+  check("task_candidates_role_check", sql`${table.sourceRole} in ('architect', 'developer')`),
+  check("task_candidates_bundle_pair_check", sql`(${table.bundleSha256} is null) = (${table.bundleBytes} is null)`),
+  check("task_candidates_bundle_bytes_check", sql`${table.bundleBytes} between 0 and 16777216`),
+  check("task_candidates_status_check", sql`${table.status} in ('pending_review', 'in_review', 'review_failed', 'changes_requested', 'pending_qa', 'in_qa', 'qa_failed', 'ready_for_acceptance', 'accepted', 'human_rejected', 'superseded', 'blocked')`),
+]);
+
+export const candidateReviewsTable = pgTable("candidate_reviews", {
+  reviewId: text("review_id").primaryKey().$defaultFn(createId), workspaceId: text("workspace_id").notNull(), projectId: text("project_id").notNull(),
+  taskId: text("task_id").notNull().references(() => taskTable.id, { onDelete: "cascade" }),
+  candidateId: text("candidate_id").notNull().references(() => taskCandidatesTable.candidateId, { onDelete: "cascade" }),
+  runId: text("run_id").notNull().unique().references(() => ticketRunsTable.runId, { onDelete: "cascade" }),
+  role: text("role").$type<"reviewer" | "qa">().notNull(), reviewRound: integer("review_round").notNull(),
+  developerSessionId: text("developer_session_id"), reviewerSessionId: text("reviewer_session_id"), sessionIsolated: boolean("session_isolated").notNull(),
+  sourceAgent: text("source_agent"), reviewerAgent: text("reviewer_agent"), heterogeneous: boolean("heterogeneous").notNull().default(false),
+  heterogeneousFallback: boolean("heterogeneous_fallback").notNull().default(false),
+  verdict: text("verdict").$type<"approve" | "request_changes" | "pass" | "fail" | "parse_failed" | "failed">().notNull(),
+  p0Count: integer("p0_count").notNull(), p1Count: integer("p1_count").notNull(), p2Count: integer("p2_count").notNull(),
+  findings: jsonb("findings").notNull(), createdAt: timestamp("created_at", { mode: "date" }).default(utcNow).notNull(),
+}, table => [
+  foreignKey({ name: "candidate_reviews_workspace_project_fk", columns: [table.workspaceId, table.projectId],
+    foreignColumns: [projectTable.workspaceId, projectTable.id] }).onDelete("cascade"),
+  index("candidate_reviews_candidate_idx").on(table.candidateId, table.createdAt.desc()),
+  index("candidate_reviews_task_idx").on(table.taskId, table.createdAt.desc()),
+  check("candidate_reviews_role_check", sql`${table.role} in ('reviewer', 'qa')`),
+  check("candidate_reviews_round_check", sql`${table.reviewRound} >= 1`),
+  check("candidate_reviews_verdict_check", sql`${table.verdict} in ('approve', 'request_changes', 'pass', 'fail', 'parse_failed', 'failed')`),
+  check("candidate_reviews_counts_check", sql`${table.p0Count} >= 0 and ${table.p1Count} >= 0 and ${table.p2Count} >= 0`),
+]);
+
+export const taskWorkflowStatesTable = pgTable("task_workflow_states", {
+  taskId: text("task_id").primaryKey().references(() => taskTable.id, { onDelete: "cascade" }),
+  workspaceId: text("workspace_id").notNull(), projectId: text("project_id").notNull(),
+  currentCandidateId: text("current_candidate_id").references(() => taskCandidatesTable.candidateId, { onDelete: "set null" }),
+  autoReviewRejectCount: integer("auto_review_reject_count").notNull().default(0), humanRejectCount: integer("human_reject_count").notNull().default(0),
+  circuitBreakerTripped: boolean("circuit_breaker_tripped").notNull().default(false), circuitBreakerReason: text("circuit_breaker_reason"),
+  pendingReworkContext: jsonb("pending_rework_context").$type<ReworkContext>(), lastAutoDispatchKey: text("last_auto_dispatch_key"), waitingReason: text("waiting_reason"),
+  updatedAt: timestamp("updated_at", { mode: "date" }).default(utcNow).$onUpdate(() => new Date()).notNull(),
+}, table => [
+  foreignKey({ name: "task_workflow_states_workspace_project_fk", columns: [table.workspaceId, table.projectId],
+    foreignColumns: [projectTable.workspaceId, projectTable.id] }).onDelete("cascade"),
+  index("task_workflow_states_project_idx").on(table.workspaceId, table.projectId),
+  check("task_workflow_states_counts_check", sql`${table.autoReviewRejectCount} >= 0 and ${table.humanRejectCount} >= 0`),
+]);
 
 export const projectWorkflowsTable = pgTable("project_workflows", {
   projectId: text("project_id").primaryKey(),

@@ -107,6 +107,11 @@ export class RuntimeGatewayScheduler {
     if (session?.epoch === connectionSessionEpoch) this.#detach(nodeId, session);
   }
 
+  isSessionActive(nodeId: string, epoch: number) {
+    const session = this.#sessions.get(nodeId);
+    return session?.epoch === epoch && session.reconciled;
+  }
+
   async handleInboundFrame(nodeId: string, connectionSessionEpoch: number, rawFrame: string | Uint8Array) {
     const session = this.#sessions.get(nodeId);
     if (!session || session.epoch !== connectionSessionEpoch) {
@@ -302,6 +307,7 @@ export class RuntimeGatewayScheduler {
     if (!run.nodeId) return;
     const session = this.#sessions.get(run.nodeId);
     if (run.fence > 0 && run.releasedAt !== null) return;
+    if (run.fence > 0) await this.#store.markCancellationRequested?.(run);
     if (!session?.reconciled) {
       if (run.fence > 0) throw new SchedulerError("NODE_OFFLINE", "RUN_CANCEL not delivered; lock retained");
       return;

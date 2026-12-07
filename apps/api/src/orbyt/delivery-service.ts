@@ -1,17 +1,17 @@
 import { createHash, randomUUID } from "node:crypto";
-import { link, lstat, mkdir, open, unlink } from "node:fs/promises";
+import { link, lstat, mkdir, open, readdir, unlink } from "node:fs/promises";
 import { constants } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DEFAULT_MAX_BUNDLE_BYTES, GitAdapterError, GitHubAdapter, assertDeliveryBranch, decryptGitCredential,
   parseGitHubRepoUrl, type ControlledGitAdapter } from "@orbyt/git-adapter";
-import { limitTerminalDelivery, runSnapshotSchema, type TerminalData } from "@orbyt/protocol";
+import { limitTerminalDelivery, runSnapshotSchema, terminalDataSchema, type TerminalData } from "@orbyt/protocol";
 import { SchedulerError, type RuntimeNodeRecord } from "@orbyt/runtime-scheduler";
 import { roleToolConstraints } from "@orbyt/workflow-engine";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, inArray, notInArray } from "drizzle-orm";
 import { z } from "zod";
 import db from "../database";
-import { projectOrbytBindingsTable as bindings, runDeliveriesTable as deliveries, runtimeNodesTable as nodes,
+import { projectOrbytBindingsTable as bindings, runDeliveriesTable as deliveries, runtimeNodesTable as nodes, taskCandidatesTable as candidates,
   ticketRunsTable as runs, type ProjectOrbytBinding, type TicketRun } from "../database/orbyt-schema";
 import { columnTable as columns, externalLinkTable as links, taskTable as tasks } from "../database/schema";
 import { publishEvent } from "../events";
@@ -19,6 +19,7 @@ import { withoutOutboundTelemetry } from "../utils/sensitive-outbound";
 import { assertExecutionScope, assertProjectVisible, canUpdateWorkspaceTasks, ExecutionError,
   isWorkspaceManager, workspaceRole } from "./access";
 import { workflowAllowsAutomation, type OrbytTransaction } from "./guards";
+import { cleanRouteEvidence, recordCandidate } from "./workflow-router";
 
 const positiveInteger = z.string().regex(/^[1-9]\d{0,9}$/).transform(Number).pipe(z.int().max(2_147_483_647));
 const bundleHeaders = z.object({ fence: positiveInteger, epoch: positiveInteger, bytes: positiveInteger,
@@ -73,7 +74,8 @@ export class DeliveryService {
   readonly #notify: (workspaceId: string, runId: string) => void;
   readonly #active = new Map<string, Promise<Delivery>>();
 
-  constructor(notify: (workspaceId: string, runId: string) => void, options: { adapter?: ControlledGitAdapter; directory?: string } = {}) {
+  constructor(notify: (workspaceId: string, runId: string) => void, options: { adapter?: ControlledGitAdapter; directory?: string } = {},
+    private readonly candidateReady?: (taskId: string) => void) {
     this.#notify = notify;
     this.adapter = options.adapter ?? new GitHubAdapter({ withoutTelemetry: withoutOutboundTelemetry });
     this.#directory = resolve(options.directory ?? process.env.ORBYT_BUNDLE_DIRECTORY ?? join(tmpdir(), `orbyt-bundles-${process.getuid?.() ?? "local"}`));
@@ -86,6 +88,92 @@ export class DeliveryService {
   }
 
   #path(runId: string, fence: number) { return join(this.#directory, `${digest(Buffer.from(runId))}-${fence}.bundle`); }
+
+  #candidatePath(candidateId: string) {
+    if (!/^[a-z0-9-]{1,80}$/.test(candidateId)) throw new Error("Invalid candidate bundle path");
+    return join(this.#directory, "candidates", `${candidateId}.bundle`);
+  }
+
+  async #retainCandidate(candidateId: string, run: TicketRun, terminal: TerminalData) {
+    const staged = await this.#load(run.runId, run.fence);
+    if (!staged) return null;
+    if (staged.metadata.sha256 !== terminal.bundleSha256 || staged.metadata.headCommit !== terminal.headCommit ||
+      staged.bundle.length !== terminal.bundleBytes) throw new ExecutionError(409, "BUNDLE_NOT_STAGED");
+    await this.#prepareDirectory();
+    const directory = join(this.#directory, "candidates");
+    await mkdir(directory, { recursive: true, mode: 0o700 });
+    const info = await lstat(directory);
+    if (!info.isDirectory() || (info.mode & 0o077) || (process.getuid && info.uid !== process.getuid())) throw new Error("Unsafe candidate bundle directory");
+    const file = await open(this.#candidatePath(candidateId), "wx", 0o600);
+    try {
+      try { await file.writeFile(staged.bundle); await file.sync(); } finally { await file.close(); }
+      const parent = await open(directory, "r");
+      try { await parent.sync(); } finally { await parent.close(); }
+    } catch (error) {
+      await this.discardCandidate(candidateId);
+      throw error;
+    }
+    return { sha256: staged.metadata.sha256, bytes: staged.metadata.bytes };
+  }
+
+  async downloadCandidate(runId: string, request: Request, auth: Pick<RuntimeNodeRecord, "nodeId" | "workspaceId">,
+    live: (epoch: number) => boolean) {
+    const parsed = bundleHeaders.pick({ fence: true, epoch: true, sha256: true }).safeParse({
+      fence: request.headers.get("x-orbyt-run-fence"), epoch: request.headers.get("x-orbyt-session-epoch"), sha256: request.headers.get("x-orbyt-bundle-sha256"),
+    });
+    if (!parsed.success) throw new ExecutionError(400, "INVALID_BUNDLE_HEADERS");
+    const { epoch, fence, sha256 } = parsed.data;
+    return db.transaction(async tx => {
+      const [node] = await tx.select({ status: nodes.status, epoch: nodes.sessionEpoch }).from(nodes).where(eq(nodes.nodeId, auth.nodeId)).for("share");
+      const [run] = await tx.select().from(runs).where(eq(runs.runId, runId)).for("share");
+      if (!node || node.status === "revoked" || !run || run.nodeId !== auth.nodeId || run.workspaceId !== auth.workspaceId ||
+        (run.role !== "reviewer" && run.role !== "qa")) throw new SchedulerError("FORBIDDEN");
+      if (node.epoch !== epoch || !live(epoch)) throw new SchedulerError("CONFLICT_STALE_EPOCH");
+      if (node.status === "offline" || run.releasedAt || run.fence !== fence || (run.status !== "offered" && run.status !== "running"))
+        throw new SchedulerError("INVALID_STATE");
+      await assertExecutionScope(run.workspaceId, run.projectId, tx);
+      const snapshot = runSnapshotSchema.parse(run.snapshot);
+      if (snapshot.role !== run.role || !run.candidateId || run.candidateId !== snapshot.candidateId || snapshot.candidateBundleSha256 !== sha256)
+        throw new SchedulerError("INVALID_STATE");
+      const [candidate] = await tx.select().from(candidates).where(and(eq(candidates.candidateId, run.candidateId), eq(candidates.taskId, run.taskId),
+        eq(candidates.projectId, run.projectId), eq(candidates.workspaceId, run.workspaceId), eq(candidates.isCurrent, true),
+        eq(candidates.bundleSha256, sha256), notInArray(candidates.status, ["accepted", "human_rejected", "superseded", "changes_requested", "blocked"])));
+      if (!candidate?.bundleBytes || candidate.bundleBytes > DEFAULT_MAX_BUNDLE_BYTES) throw new SchedulerError("INVALID_STATE");
+      const file = await open(this.#candidatePath(candidate.candidateId), constants.O_RDONLY | constants.O_NOFOLLOW).catch(error => {
+        if (missing(error)) throw new SchedulerError("INVALID_STATE", "Candidate bundle is unavailable");
+        throw error;
+      });
+      try {
+        const stat = await file.stat();
+        if (!stat.isFile() || stat.size !== candidate.bundleBytes) throw new SchedulerError("INVALID_STATE");
+        const bytes = await file.readFile();
+        if (bytes.length !== stat.size || digest(bytes) !== sha256) throw new SchedulerError("INVALID_STATE", "Candidate bundle digest mismatch");
+        if (!live(epoch)) throw new SchedulerError("CONFLICT_STALE_EPOCH");
+        return bytes;
+      } finally { await file.close(); }
+    });
+  }
+
+  async discardCandidate(candidateId: string) {
+    try { await unlink(this.#candidatePath(candidateId)); }
+    catch (error) { if (!missing(error)) console.error("Orbyt candidate bundle cleanup failed"); }
+  }
+
+  async cleanupCandidateBundles() {
+    const directory = join(this.#directory, "candidates");
+    const files = await readdir(directory).catch(error => { if (missing(error)) return []; throw error; });
+    const ids = files.flatMap(file => /^[a-z0-9-]{1,80}\.bundle$/.test(file) ? [file.slice(0, -7)] : []);
+    if (!ids.length) return;
+    const rows = await db.select({ id: candidates.candidateId, status: candidates.status, current: candidates.isCurrent })
+      .from(candidates).where(inArray(candidates.candidateId, ids));
+    const byId = new Map(rows.map(row => [row.id, row]));
+    for (const id of ids) {
+      const row = byId.get(id);
+      if (row ? !row.current || row.status === "accepted" || row.status === "human_rejected" :
+        await lstat(this.#candidatePath(id)).then(stat => Date.now() - stat.mtimeMs > 60_000, error => { if (missing(error)) return false; throw error; }))
+        await this.discardCandidate(id);
+    }
+  }
 
   async #load(runId: string, fence: number) {
     const file = await open(this.#path(runId, fence), constants.O_RDONLY | constants.O_NOFOLLOW).catch(error => {
@@ -122,7 +210,7 @@ export class DeliveryService {
       if (run.status !== "running" || run.fence !== fence) throw new SchedulerError("INVALID_STATE");
       const snapshot = runSnapshotSchema.parse(run.snapshot);
       if (!snapshot.deliveryEnabled || !roleToolConstraints(run.role).allowDelivery ||
-        !roleToolConstraints(snapshot.role).allowDelivery || metadata.headCommit === snapshot.baseCommit) throw new SchedulerError("FORBIDDEN");
+        !roleToolConstraints(snapshot.role).allowDelivery || metadata.headCommit.toLowerCase() === snapshot.baseCommit.toLowerCase()) throw new SchedulerError("FORBIDDEN");
       assertDeliveryBranch(metadata.branchName, snapshot.baseBranch ?? "main");
       const taskPrefix = snapshot.taskKey?.slice(0, 52).replace(/-+$/, "");
       const branch = `orbyt/${taskPrefix ? `${taskPrefix}-` : ""}${digest(Buffer.from(runId)).slice(0, 24)}-${fence}`;
@@ -182,16 +270,16 @@ export class DeliveryService {
 
   async recordTerminal(tx: OrbytTransaction, run: TicketRun, terminal: TerminalData) {
     const { outcome, processTreeExitedAt, branchName, headCommit, hasCommits, bundleSha256, bundleBytes,
-      diffSummary, testSummary, usage, errorCode, errorMessage } = terminal;
+      diffSummary, testSummary, usage, errorCode, errorMessage, acpSessionId, finalOutput } = terminal;
     const summary = { outcome, processTreeExitedAt, ...limitTerminalDelivery({ branchName, headCommit, hasCommits,
-      bundleSha256, bundleBytes, diffSummary, testSummary, usage, errorCode, errorMessage }) };
+      bundleSha256, bundleBytes, diffSummary, testSummary, usage, errorCode, errorMessage, acpSessionId, finalOutput }) };
     let delivery: Delivery | undefined;
     let holdReview = false;
     const snapshot = snapshotSchema.safeParse(omitFence(run.snapshot));
     if (snapshot.success && snapshot.data.deliveryEnabled && roleToolConstraints(run.role).allowDelivery &&
-      roleToolConstraints(snapshot.data.role).allowDelivery && outcome === "succeeded" && processTreeExitedAt) {
+      roleToolConstraints(snapshot.data.role).allowDelivery && outcome === "succeeded" && !errorCode && processTreeExitedAt) {
       holdReview = hasCommits !== false;
-      if (hasCommits && branchName && headCommit && snapshot.data.baseCommit !== headCommit) {
+      if (hasCommits && branchName && headCommit && snapshot.data.baseCommit.toLowerCase() !== headCommit.toLowerCase()) {
         const [binding] = await tx.select().from(bindings).where(eq(bindings.projectId, run.projectId)).for("share");
         const repo = binding?.repoUrl && parseGitHubRepoUrl(binding.repoUrl);
         if (repo && snapshot.data.baseBranch) {
@@ -280,6 +368,7 @@ export class DeliveryService {
     };
     let prepared = await prepare();
     if (!prepared.pending) return prepared.row;
+    const recoveringDelivery = userId !== undefined || prepared.row.status === "failed" || prepared.row.status === "pushed";
     if (prepared.row.pushedAt === null) {
       const { row, pending: { input } } = prepared;
       try {
@@ -303,21 +392,39 @@ export class DeliveryService {
     try {
       pr = await this.adapter.findOrCreatePullRequest({ ...input, title, headBranch: prepared.row.headBranch, draft: binding.gitPrDraft });
     } catch (error) { return failed(error); }
-    const result = await withTask(async (tx, run, row) => {
-      if (row.status === "pr_created") return row;
-      const [existing] = await tx.select().from(links).where(and(eq(links.taskId, row.taskId), eq(links.resourceType, "pull_request"), eq(links.url, pr.prUrl))).for("update");
-      const values = { taskId: row.taskId, resourceType: "pull_request", externalId: String(pr.prNumber), url: pr.prUrl, title,
-        metadata: JSON.stringify({ provider: "github", runId, fence: row.fence, branch: row.headBranch, state: "open", draft: binding.gitPrDraft }) };
-      const [external] = existing ? await tx.update(links).set(values).where(eq(links.id, existing.id)).returning()
-        : await tx.insert(links).values(values).returning();
-      await moveAfterDelivery(tx, run, true);
-      return set(tx, run, row, { status: "pr_created", prNumber: pr.prNumber, prUrl: pr.prUrl,
-        externalLinkId: external!.id, errorCode: null, errorMessage: null });
-    });
-    await this.#remove(runId, result.fence);
-    this.#notify(workspaceId, runId);
-    await this.#publish(initial);
-    return result;
+    const candidateId = randomUUID();
+    const originalTerminal = terminalDataSchema.safeParse(initial.resultSummary);
+    const bundle = cleanRouteEvidence(initial) && originalTerminal.success && !originalTerminal.data.errorCode && originalTerminal.data.hasCommits
+      ? await this.#retainCandidate(candidateId, initial, originalTerminal.data) : null;
+    let keepBundle = false;
+    try {
+      const result = await withTask(async (tx, run, row) => {
+        await this.#assertRetryAccess(tx, run, userId);
+        if (row.status === "pr_created") return { row, candidate: null };
+        const [existing] = await tx.select().from(links).where(and(eq(links.taskId, row.taskId), eq(links.resourceType, "pull_request"), eq(links.url, pr.prUrl))).for("update");
+        const values = { taskId: row.taskId, resourceType: "pull_request", externalId: String(pr.prNumber), url: pr.prUrl, title,
+          metadata: JSON.stringify({ provider: "github", runId, fence: row.fence, branch: row.headBranch, state: "open", draft: binding.gitPrDraft }) };
+        const [external] = existing ? await tx.update(links).set(values).where(eq(links.id, existing.id)).returning()
+          : await tx.insert(links).values(values).returning();
+        const delivered = await set(tx, run, row, { status: "pr_created", prNumber: pr.prNumber, prUrl: pr.prUrl,
+          externalLinkId: external!.id, errorCode: null, errorMessage: null });
+        const terminal = terminalDataSchema.safeParse(run.resultSummary);
+        const candidate = cleanRouteEvidence(run) && terminal.success && !terminal.data.errorCode ? await recordCandidate(tx, run, terminal.data, {
+          deliveryId: delivered.deliveryId, candidateId, bundle, recoveringDelivery,
+        }) : null;
+        if (!candidate && cleanRouteEvidence(run)) await moveAfterDelivery(tx, run, true);
+        return { row: delivered, candidate };
+      });
+      keepBundle = result.candidate?.retainedBundle ?? false;
+      await this.#remove(runId, result.row.fence);
+      if (result.candidate?.supersededId) await this.discardCandidate(result.candidate.supersededId);
+      if (result.candidate?.startReview) this.candidateReady?.(initial.taskId);
+      this.#notify(workspaceId, runId);
+      await this.#publish(initial);
+      return result.row;
+    } finally {
+      if (bundle && !keepBundle) await this.discardCandidate(candidateId);
+    }
   }
 
   async #publish(run: TicketRun) {

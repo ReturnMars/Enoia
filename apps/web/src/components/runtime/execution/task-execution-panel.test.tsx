@@ -68,6 +68,7 @@ function resolveTranslation(
 const mocks = vi.hoisted(() => ({
   getProjectBinding: vi.fn(),
   getTaskRuns: vi.fn(),
+  getTaskWorkflowState: vi.fn(),
   getRunDetail: vi.fn(),
   getRunEvents: vi.fn(),
   getRuntimes: vi.fn(),
@@ -145,6 +146,12 @@ vi.mock("@/fetchers/runtime/get-project-binding", () => ({
 vi.mock("@/fetchers/runtime/get-task-runs", () => ({
   getTaskRuns: (...args: unknown[]) => mocks.getTaskRuns(...args),
   default: (...args: unknown[]) => mocks.getTaskRuns(...args),
+}));
+
+vi.mock("@/fetchers/runtime/get-task-workflow-state", () => ({
+  getTaskWorkflowState: (...args: unknown[]) =>
+    mocks.getTaskWorkflowState(...args),
+  default: (...args: unknown[]) => mocks.getTaskWorkflowState(...args),
 }));
 
 vi.mock("@/fetchers/runtime/get-run-detail", () => ({
@@ -376,6 +383,27 @@ beforeEach(() => {
     hasMore: false,
     nextCursor: null,
   });
+  mocks.getTaskWorkflowState.mockResolvedValue({
+    workflowState: {
+      workspaceId: "ws-1",
+      projectId: "proj-1",
+      taskId: "task-1",
+      currentCandidateId: null,
+      autoReviewRejectCount: 0,
+      humanRejectCount: 0,
+      circuitBreakerTripped: false,
+      circuitBreakerReason: null,
+      pendingReworkContext: null,
+      lastAutoDispatchKey: null,
+      waitingReason: null,
+      updatedAt: null,
+    },
+    currentCandidate: null,
+    candidates: [],
+    reviews: [],
+    availableDispatchRoles: ["architect", "developer"],
+    eligibleReviewNodes: [],
+  });
   mocks.getRunDetail.mockResolvedValue(null);
   mocks.getRuntimes.mockResolvedValue([ONLINE_NODE, DRAINING_NODE]);
   mocks.streamRunEvents.mockImplementation(
@@ -418,6 +446,58 @@ describe("TaskExecutionPanel", () => {
   });
 
   it("disables and clears testCommand when reviewer role is selected in dispatch dialog and maps dependency conflicts", async () => {
+    mocks.getTaskWorkflowState.mockResolvedValue({
+      workflowState: {
+        workspaceId: "ws-1",
+        projectId: "proj-1",
+        taskId: "task-1",
+        currentCandidateId: "cand-1",
+        autoReviewRejectCount: 0,
+        humanRejectCount: 0,
+        circuitBreakerTripped: false,
+        circuitBreakerReason: null,
+        pendingReworkContext: null,
+        lastAutoDispatchKey: null,
+        waitingReason: null,
+        updatedAt: "2026-12-06T12:00:00.000Z",
+      },
+      currentCandidate: {
+        candidateId: "cand-1",
+        workspaceId: "ws-1",
+        projectId: "proj-1",
+        taskId: "task-1",
+        sourceRunId: "run-dev-1",
+        sourceFence: 1,
+        sourceRole: "developer",
+        sourceAgent: "codex",
+        sourceSessionId: "sess-dev-1",
+        repoId: "orbyt-core",
+        baseCommit: "a".repeat(40),
+        headCommit: "b".repeat(40),
+        branchName: "orbyt/orb-1-abcd1234-1",
+        bundleSha256: null,
+        bundleBytes: null,
+        deliveryId: null,
+        handoffSummary: null,
+        diffSummary: null,
+        testSummary: null,
+        status: "pending_review",
+        isCurrent: true,
+        createdAt: "2026-12-06T12:00:00.000Z",
+        updatedAt: "2026-12-06T12:00:00.000Z",
+      },
+      candidates: [],
+      reviews: [],
+      availableDispatchRoles: ["developer", "reviewer"],
+      eligibleReviewNodes: [
+        {
+          nodeId: "node-online",
+          agent: "claude-code",
+          heterogeneous: true,
+          heterogeneousFallback: false,
+        },
+      ],
+    });
     mocks.dispatchTaskRun.mockRejectedValue(
       new RuntimeApiError(409, "Blocked", {
         code: "CONFLICT_BLOCKED_DEPENDENCY",

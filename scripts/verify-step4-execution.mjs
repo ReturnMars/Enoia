@@ -154,7 +154,7 @@ async function main(signal) {
     pool = new Pool({ connectionString, connectionTimeoutMillis: 3000, statement_timeout: 6000 });
     const query = async (sql, parameters = []) => (await pool.query(sql, parameters)).rows;
     await migrate(drizzle(pool), { migrationsFolder });
-    assert.equal((await query("select count(*)::int as count from drizzle.__drizzle_migrations"))[0].count, 83);
+    assert.equal((await query("select count(*)::int as count from drizzle.__drizzle_migrations"))[0].count, 84);
     assert.deepEqual(await query(`select data_type, is_nullable, column_default from information_schema.columns
       where table_schema='public' and table_name='run_deliveries' and column_name='pushed_at'`),
     [{ data_type: "timestamp without time zone", is_nullable: "YES", column_default: null }]);
@@ -457,7 +457,7 @@ async function main(signal) {
     assert.equal((await query("select count(*)::int as count from external_link where task_id=$1 and external_id=$2 and resource_type='branch'",
       [alpha.id, a.delivery.headBranch]))[0].count, 1);
     await pushBranch(`exec-${alpha.number}-unmanaged`);
-    assert.equal(await dbTaskColumn(alpha.id), binding.doneColumnId);
+    assert.equal(await dbTaskColumn(alpha.id), binding.inReviewColumnId);
 
     stage = "PR failure, idempotent retry and human column guard";
     const third = await task("alpha", retryProject);
@@ -533,7 +533,8 @@ async function main(signal) {
     assert.equal(deliveryCalls.findOrCreatePullRequest, guarded.findOrCreatePullRequest + 1);
     assert.equal(await dbTaskColumn(third.id), retryBinding.doneColumnId);
     assert.equal((await query("select count(*)::int as count from external_link where task_id=$1", [third.id]))[0].count, 1);
-    await waitFor("successful bundles are removed", async () => (await readdir(staging)).length === 0);
+    await waitFor("successful uploads are removed while active candidate bundles remain", async () =>
+      (await readdir(staging)).every(entry => entry === "candidates") && (await readdir(join(staging, "candidates"))).length === 2);
 
     stage = "retry creates a missing PR with no bundle or second push";
     mock.failBeforePrCreation();
@@ -624,13 +625,7 @@ async function main(signal) {
     const reviewing = await task("review");
     assert.equal((await dispatch(reviewing, managed, { role: "reviewer", testCommand: command("review") }, { status: 400 })).code,
       "REVIEWER_TEST_COMMAND_FORBIDDEN");
-    const review = await dispatch(reviewing, managed, { role: "reviewer" });
-    const done = await complete(review.run.runId, ({ run }) => run.status === "succeeded");
-    assert.equal(done.run.snapshot.permissionMode, "reads");
-    assert.equal(done.run.resultSummary.hasCommits, false);
-    assert.equal(done.run.resultSummary.testSummary, undefined);
-    assert.equal(done.delivery, null);
-    assert.equal(await dbTaskColumn(reviewing.id), binding.inReviewColumnId);
+    assert.equal((await dispatch(reviewing, managed, { role: "reviewer" }, { status: 409 })).code, "INVALID_STATE");
     const unboundProject = await createProject("local-only");
     const localBinding = await bindingFor(unboundProject);
     await writeBinding({ ...localBinding, repoUrl: null, gitAuthMode: null }, 200, unboundProject);
@@ -641,6 +636,13 @@ async function main(signal) {
     assert.equal(localDone.run.resultSummary.hasCommits, true);
     assert.equal(localDone.run.resultSummary.testSummary.exitCode, 7);
     assert.equal(localDone.delivery, null);
+    assert.equal(await dbTaskColumn(localTask.id), localBinding.inReviewColumnId);
+    const review = await dispatch(localTask, managed, { role: "reviewer" });
+    const done = await complete(review.run.runId, ({ run }) => run.status === "succeeded");
+    assert.equal(done.run.snapshot.permissionMode, "reads");
+    assert.equal(done.run.snapshot.candidateCommit, localDone.run.resultSummary.headCommit);
+    assert.equal(done.run.resultSummary.testSummary, undefined);
+    assert.equal(done.delivery, null);
     assert.equal(await dbTaskColumn(localTask.id), localBinding.inReviewColumnId);
     for (const [title, status] of [["cancel", "cancelled"], ["fail", "failed"]]) {
       const item = await task(title);
@@ -655,7 +657,7 @@ async function main(signal) {
     }
     assert.equal(mock.counters.unauthorized, 0);
     assert.equal(leaks.length, 0);
-    console.log(`PASS: Step 4 isolated PostgreSQL (83 migrations), two real Codeg runtimes, controlled Git/PR, SSE, timeout ${timeoutSec}s and security guards`);
+    console.log(`PASS: Step 4 isolated PostgreSQL (84 migrations), two real Codeg runtimes, controlled Git/PR, SSE, timeout ${timeoutSec}s and security guards`);
   } catch (error) {
     const safe = error instanceof Error && !error.message.includes(prefix) && !error.message.includes(password) ? error.message.split("\n")[0] : "details suppressed";
     const location = error instanceof Error ? /verify-step4-execution\.mjs:(\d+):\d+/.exec(error.stack ?? "")?.[1] : undefined;

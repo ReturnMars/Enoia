@@ -9,6 +9,9 @@
 
 ## Kaneo
 
+- Phase 2 Step 6（多阶段写审分离自动路由、跨节点受控候选检出、双熔断与全栈 UI）：`apps/api/drizzle/meta/_journal.json` 仅追加 `0083`；根 `package.json` 增加隔离验证入口。候选数据、工作流路由与跨节点只读 Bundle 下载留在 Orbyt 增量模块；未改 Kaneo 原生表、既有迁移 `0000`–`0082` 或 Codeg ACP wire。
+  - 第一轮安全复审及 P1 收口仅调整 `0083` 的候选审阅任务外键与 Bundle 约束以及 Orbyt 增量模块；未新增上游补丁。
+  - Web 界面与国际化：全部增量代码收敛在 `apps/web/src/{types,fetchers,hooks/queries,hooks/mutations,components}/runtime/`（`workflow-state` 类型/请求/查询、冻结变量 mutation、`DispatchRunDialog` 多阶段与异构节点优先级、`CandidateReviewsSection` 会话隔离与结构化 P0/P1/P2 及 QA 面板、`TaskExecutionPanel` 熔断/等待状态与 Run 溯源），未改 Kaneo 原生路由或生成树；在 `i18n/schema.json` 及全部 21 份 `i18n/*.json` 同步补齐 92 项新增叶子键（`en-US`、`zh-CN`、`zh-TW` 为原生译文，其余 18 份为英文占位）。
 - Phase 2 Step 5（工作流引擎底座、审批门控、三层版本化角色模板与全栈 UI）：`apps/api/package.json` 增加 `@orbyt/workflow-engine`；`apps/api/drizzle/meta/_journal.json` 仅附加 `0082`。未改原生表定义、既有迁移 `0000`–`0081` 或 Codeg ACP。
   - API 挂载与服务端 MCP 来源识别：`apps/api/src/index.ts`、`apps/api/src/mcp/{index,legacy-server,modern,oauth,tools}.ts`。
   - 第一轮安全复审：`apps/api/src/auth.ts` 在服务端标记设备会话并拦截非交互认证敏感操作；`apps/api/src/utils/forward-auth-request.ts` 和 `apps/api/src/index.ts` 在转发/重定向前复用 `apps/api/src/utils/interactive-auth.ts`。`packages/mcp/src/tools/register.ts` 将工作区列表切到 `/api/workspace`，配套更新 `packages/mcp/src/tools/register.test.ts`、`tests/api-integration/device-authorization.test.ts`；GitLab/Gitea 的 `issue-opened.ts` 守卫先于编号分配。

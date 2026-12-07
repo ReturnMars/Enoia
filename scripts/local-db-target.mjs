@@ -4,7 +4,7 @@ export class LocalDatabaseTargetError extends Error {}
 
 export function requireLocalDatabaseUrl(value, { allowVerificationDatabase = false, verificationOnly = false } = {}) {
   const url = URL.parse(value ?? "");
-  const isolated = (allowVerificationDatabase || verificationOnly) && /^\/orbyt_v[45]_[0-9a-f]{16}$/.test(url?.pathname ?? "") && url?.username === url.pathname.slice(1);
+  const isolated = (allowVerificationDatabase || verificationOnly) && /^\/orbyt_v[456]_[0-9a-f]{16}$/.test(url?.pathname ?? "") && url?.username === url.pathname.slice(1);
   if (
     url?.protocol !== "postgresql:" ||
     url.hostname !== "127.0.0.1" ||

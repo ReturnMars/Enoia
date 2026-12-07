@@ -115,7 +115,9 @@ pnpm run verify:step4-execution --verify-previous
 
 ### Step 5 工作流实库回归
 
-`pnpm run verify:step5-workflow` 只需要 Node、pnpm、Docker CLI 和运行中的 `orbyt-dev-postgres`。脚本自行创建 `127.0.0.1:15432/orbyt_v5_<随机后缀>` 临时库及同名角色，应用 83 个迁移，再启动回环随机端口的 API；退出时删除库、角色和临时目录。不读根 `.env`、不访问主开发库或真实供应商，也不需要 Rust。Step 2 数据库及 Step 3 回归可通过 Step 4 的 `--verify-previous` 注入隔离连接，在禁止读取根 `.env` 的场合不可直接无参数运行。
+`pnpm run verify:step5-workflow` 只需要 Node、pnpm、Docker CLI 和运行中的 `orbyt-dev-postgres`。脚本自行创建 `127.0.0.1:15432/orbyt_v5_<随机后缀>` 临时库及同名角色，应用当前 84 个迁移，再启动回环随机端口的 API；退出时删除库、角色和临时目录。不读根 `.env`、不访问主开发库或真实供应商，也不需要 Rust。`verify:step2-db` 和 `verify:step3-chat` 的 pnpm 入口同样创建隔离库；直接运行其底层脚本也只接受经过 `local-db-target.mjs` 验证的临时库连接。
+
+`pnpm run verify:step6-review-routing` 使用同一个容器的 `orbyt_v6_<随机后缀>` 临时库及同名角色，另需 Git 和已构建的 `apps/runtime-core/target/debug/codeg-server`（可先运行 `pnpm run runtime:build`）。回归在两个回环节点运行真实 Codeg，无需供应商凭据：确定性 ACP fixture 模拟两个不同 Agent，GitHub 交付在控制面使用测试替身。退出时删除临时库、角色和工作目录；不使用主开发库或端口 `13000/14000`。
 
 ### Step 2 数据库与多机 WSS 故障注入验证
 

@@ -2,11 +2,21 @@ import { Link } from "@tanstack/react-router";
 import {
   AlertTriangleIcon,
   CpuIcon,
+  GitBranchIcon,
+  GitCommitHorizontalIcon,
   PlayIcon,
   ServerIcon,
   ShieldAlertIcon,
+  ShieldCheckIcon,
 } from "lucide-react";
-import { type FormEvent, useEffect, useId, useMemo, useState } from "react";
+import {
+  type FormEvent,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -36,13 +46,16 @@ import {
 } from "@/hooks/mutations/runtime/runtime-error";
 import { useDispatchTaskRun } from "@/hooks/mutations/runtime/use-dispatch-task-run";
 import { useGetRuntimes } from "@/hooks/queries/runtime/use-get-runtimes";
+import { useGetTaskWorkflowState } from "@/hooks/queries/runtime/use-get-task-workflow-state";
 import { cn } from "@/lib/cn";
 import { toast } from "@/lib/toast";
 import type {
+  EligibleReviewNode,
   ProjectOrbytBinding,
   RunRole,
   RuntimeNodeSummary,
 } from "@/types/runtime";
+import { shortSha } from "./run-event-utils";
 
 type DispatchRunDialogProps = {
   open: boolean;
@@ -65,11 +78,30 @@ const TIMEOUT_PRESETS = [
   { seconds: 3600, labelKey: "60m", fallback: "60m" },
 ] as const;
 
+type ReviewNodeGroup = {
+  nodeId: string;
+  node: RuntimeNodeSummary | null;
+  targets: EligibleReviewNode[];
+  hasHeterogeneous: boolean;
+};
+
 function parseAllowedPathsHint(raw: string): string[] {
   return raw
     .split(/[\n,]/)
     .map((entry) => entry.trim())
     .filter((entry) => entry.length > 0);
+}
+
+function isReadOnlyRole(role: RunRole): boolean {
+  return role === "reviewer" || role === "qa";
+}
+
+function pickDefaultRole(availableRoles: readonly RunRole[]): RunRole {
+  return (
+    ROLES.find((candidateRole) => availableRoles.includes(candidateRole)) ??
+    availableRoles[0] ??
+    "developer"
+  );
 }
 
 function formatNodeOptionLabel(node: RuntimeNodeSummary): string {
@@ -97,12 +129,27 @@ export function DispatchRunDialog({
     enabled: open && Boolean(workspaceId),
     enableStream: false,
   });
-  const dispatchMutation = useDispatchTaskRun(workspaceId, projectId, taskId);
+  const workflowStateQuery = useGetTaskWorkflowState(workspaceId, taskId, {
+    enabled: open && Boolean(workspaceId) && Boolean(taskId),
+  });
+  const dispatchMutation = useDispatchTaskRun();
 
-  const eligibleNodes = useMemo(
+  const onlineNodes = useMemo(
     () => (runtimesQuery.data ?? []).filter((node) => node.status === "online"),
     [runtimesQuery.data],
   );
+
+  const workflowData = workflowStateQuery.data;
+  const availableDispatchRoles = useMemo(
+    () => workflowData?.availableDispatchRoles ?? [],
+    [workflowData?.availableDispatchRoles],
+  );
+  const eligibleReviewNodes = useMemo(
+    () => workflowData?.eligibleReviewNodes ?? [],
+    [workflowData?.eligibleReviewNodes],
+  );
+  const currentCandidate = workflowData?.currentCandidate ?? null;
+  const workflowState = workflowData?.workflowState ?? null;
 
   const [nodeId, setNodeId] = useState("");
   const [role, setRole] = useState<RunRole>("developer");
@@ -123,23 +170,109 @@ export function DispatchRunDialog({
   const testCommandId = useId();
   const timeoutId = useId();
 
-  const selectedNode = useMemo(
-    () => eligibleNodes.find((node) => node.nodeId === nodeId) ?? null,
-    [eligibleNodes, nodeId],
+  const reviewMode = isReadOnlyRole(role);
+
+  const reviewNodeGroups = useMemo<ReviewNodeGroup[]>(() => {
+    const onlineById = new Map(onlineNodes.map((node) => [node.nodeId, node]));
+    const groups = new Map<string, ReviewNodeGroup>();
+
+    for (const target of eligibleReviewNodes) {
+      const existing = groups.get(target.nodeId);
+      if (existing) {
+        existing.targets.push(target);
+        if (target.heterogeneous) {
+          existing.hasHeterogeneous = true;
+        }
+      } else {
+        groups.set(target.nodeId, {
+          nodeId: target.nodeId,
+          node: onlineById.get(target.nodeId) ?? null,
+          targets: [target],
+          hasHeterogeneous: target.heterogeneous,
+        });
+      }
+    }
+
+    return Array.from(groups.values()).sort(
+      (left, right) =>
+        Number(right.hasHeterogeneous) - Number(left.hasHeterogeneous) ||
+        left.nodeId.localeCompare(right.nodeId),
+    );
+  }, [eligibleReviewNodes, onlineNodes]);
+
+  const reviewNodeGroupById = useMemo(
+    () => new Map(reviewNodeGroups.map((group) => [group.nodeId, group])),
+    [reviewNodeGroups],
   );
 
-  const availableAgents = useMemo(
-    () => [...(selectedNode?.agents ?? [])].sort(),
-    [selectedNode],
+  const selectableNodeOptions = useMemo(() => {
+    if (reviewMode) {
+      return reviewNodeGroups.map((group) => ({
+        nodeId: group.nodeId,
+        node: group.node,
+        reviewGroup: group,
+      }));
+    }
+    return onlineNodes.map((node) => ({
+      nodeId: node.nodeId,
+      node,
+      reviewGroup: null as ReviewNodeGroup | null,
+    }));
+  }, [onlineNodes, reviewMode, reviewNodeGroups]);
+
+  const selectedNodeOption = useMemo(
+    () =>
+      selectableNodeOptions.find((option) => option.nodeId === nodeId) ?? null,
+    [nodeId, selectableNodeOptions],
   );
 
+  const selectedNode = selectedNodeOption?.node ?? null;
+  const selectedReviewGroup = selectedNodeOption?.reviewGroup ?? null;
+
+  const reviewAgentTargets = useMemo(() => {
+    if (!reviewMode || !selectedReviewGroup) return [];
+    return [...selectedReviewGroup.targets].sort(
+      (left, right) =>
+        Number(right.heterogeneous) - Number(left.heterogeneous) ||
+        left.agent.localeCompare(right.agent),
+    );
+  }, [reviewMode, selectedReviewGroup]);
+
+  const availableAgents = useMemo(() => {
+    if (reviewMode) {
+      return reviewAgentTargets.map((target) => target.agent);
+    }
+    return [...(selectedNode?.agents ?? [])].sort();
+  }, [reviewAgentTargets, reviewMode, selectedNode]);
+
+  const selectedReviewTarget = useMemo(
+    () =>
+      reviewMode
+        ? (reviewAgentTargets.find((target) => target.agent === agent) ?? null)
+        : null,
+    [agent, reviewAgentTargets, reviewMode],
+  );
+
+  const availableDispatchRolesRef = useRef(availableDispatchRoles);
+  availableDispatchRolesRef.current = availableDispatchRoles;
+  const userSelectedNodeRef = useRef(false);
+  const userSelectedAgentRef = useRef(false);
+
+  // Reset form state when opening or switching tasks
   useEffect(() => {
     if (!open) {
       setSubmitError(null);
       setTimeoutError(null);
       return;
     }
-    setRole("developer");
+    userSelectedNodeRef.current = false;
+    userSelectedAgentRef.current = false;
+    const currentAvailableRoles = availableDispatchRolesRef.current;
+    setRole(
+      currentAvailableRoles.length > 0
+        ? pickDefaultRole(currentAvailableRoles)
+        : "developer",
+    );
     setAllowedPathsText("");
     setTestCommand("");
     setTimeoutSecText("1200");
@@ -147,23 +280,56 @@ export function DispatchRunDialog({
     setTimeoutError(null);
   }, [open, taskId]);
 
+  // Reset auto-selection preference when crossing between write and review modes
   useEffect(() => {
     if (!open) return;
-    if (eligibleNodes.length === 0) {
+    userSelectedNodeRef.current = false;
+    userSelectedAgentRef.current = false;
+  }, [open, reviewMode]);
+
+  // Synchronize default/selected role with availableDispatchRoles
+  useEffect(() => {
+    if (!open || !workflowData) return;
+    if (availableDispatchRoles.length === 0) return;
+    if (!availableDispatchRoles.includes(role)) {
+      const nextRole = pickDefaultRole(availableDispatchRoles);
+      setRole(nextRole);
+      if (isReadOnlyRole(nextRole)) {
+        setTestCommand("");
+      }
+    }
+  }, [availableDispatchRoles, open, role, workflowData]);
+
+  // Synchronize selected node with eligible nodes (prioritizing heterogeneous in review mode)
+  useEffect(() => {
+    if (!open) return;
+    if (selectableNodeOptions.length === 0) {
       setNodeId("");
       return;
     }
-    const stillValid = eligibleNodes.some((node) => node.nodeId === nodeId);
-    if (!stillValid) {
-      const repoMatched = binding?.repoId
-        ? eligibleNodes.find((node) => node.repoIds.includes(binding.repoId))
-        : undefined;
-      setNodeId((repoMatched ?? eligibleNodes[0])?.nodeId ?? "");
+    const stillValid = selectableNodeOptions.some(
+      (option) => option.nodeId === nodeId,
+    );
+    if (!stillValid || !userSelectedNodeRef.current) {
+      if (reviewMode) {
+        const preferredNodeId = selectableNodeOptions[0]?.nodeId ?? "";
+        if (preferredNodeId !== nodeId) {
+          setNodeId(preferredNodeId);
+        }
+      } else if (!stillValid) {
+        const repoMatched = binding?.repoId
+          ? selectableNodeOptions.find((option) =>
+              option.node?.repoIds.includes(binding.repoId),
+            )
+          : undefined;
+        setNodeId((repoMatched ?? selectableNodeOptions[0])?.nodeId ?? "");
+      }
     }
-  }, [binding?.repoId, eligibleNodes, nodeId, open]);
+  }, [binding?.repoId, nodeId, open, reviewMode, selectableNodeOptions]);
 
+  // Synchronize selected agent with available agents on the selected node
   useEffect(() => {
-    if (!selectedNode) {
+    if (!selectedNodeOption) {
       setAgent("");
       return;
     }
@@ -171,22 +337,79 @@ export function DispatchRunDialog({
       setAgent("");
       return;
     }
-    if (!availableAgents.includes(agent)) {
-      setAgent(availableAgents[0] ?? "");
+    if (
+      !availableAgents.includes(agent) ||
+      (reviewMode && !userSelectedAgentRef.current)
+    ) {
+      const preferredAgent = availableAgents[0] ?? "";
+      if (preferredAgent !== agent) {
+        setAgent(preferredAgent);
+      }
     }
-  }, [agent, availableAgents, selectedNode]);
+  }, [agent, availableAgents, reviewMode, selectedNodeOption]);
 
   const handleRoleChange = (nextRole: RunRole) => {
+    if (!availableDispatchRoles.includes(nextRole)) return;
     setRole(nextRole);
     setSubmitError(null);
-    if (nextRole === "reviewer") {
+    if (isReadOnlyRole(nextRole)) {
       setTestCommand("");
     }
   };
 
+  const hasWorkflowStateError = workflowStateQuery.isError;
+  const effectiveBackgroundError =
+    backgroundQueryError || hasWorkflowStateError;
+  const effectiveBackgroundErrorMessage = backgroundQueryError
+    ? backgroundQueryErrorMessage
+    : hasWorkflowStateError
+      ? resolveRunExecutionErrorMessage(
+          workflowStateQuery.error,
+          "tasks:execution.workflow.loadFailed",
+          "Failed to load task workflow state.",
+          t,
+        )
+      : undefined;
+
+  const noRolesAvailable =
+    workflowStateQuery.isSuccess && availableDispatchRoles.length === 0;
+  const isCurrentRoleAllowed = availableDispatchRoles.includes(role);
+
+  const onlineRepoNodes = useMemo(
+    () =>
+      onlineNodes.filter(
+        (node) =>
+          node.activeRunCount < node.maxConcurrency &&
+          (!currentCandidate?.repoId ||
+            node.repoIds.includes(currentCandidate.repoId)),
+      ),
+    [currentCandidate?.repoId, onlineNodes],
+  );
+
+  const reviewStrictModeBlocked =
+    reviewMode &&
+    workflowStateQuery.isSuccess &&
+    eligibleReviewNodes.length === 0 &&
+    (workflowState?.waitingReason === "HETEROGENEOUS_NODE_REQUIRED" ||
+      (onlineRepoNodes.length > 0 && Boolean(currentCandidate?.sourceAgent)));
+
+  const reviewNoEligibleNodes =
+    reviewMode &&
+    workflowStateQuery.isSuccess &&
+    eligibleReviewNodes.length === 0;
+
+  const submitDisabled =
+    dispatchMutation.isPending ||
+    workflowStateQuery.isLoading ||
+    effectiveBackgroundError ||
+    noRolesAvailable ||
+    !isCurrentRoleAllowed ||
+    selectableNodeOptions.length === 0 ||
+    reviewNoEligibleNodes;
+
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (dispatchMutation.isPending || backgroundQueryError) return;
+    if (submitDisabled) return;
 
     if (!nodeId) {
       setSubmitError({
@@ -216,17 +439,25 @@ export function DispatchRunDialog({
     setSubmitError(null);
 
     const parsedPaths = parseAllowedPathsHint(allowedPathsText);
-    const trimmedTestCommand = role === "reviewer" ? "" : testCommand.trim();
+    const trimmedTestCommand = reviewMode ? "" : testCommand.trim();
+    const frozenWorkspaceId = workspaceId;
+    const frozenProjectId = projectId;
+    const frozenTaskId = taskId;
 
     try {
       const response = await dispatchMutation.mutateAsync({
-        taskId,
-        nodeId,
-        role,
-        ...(agent.trim() ? { agent: agent.trim() } : {}),
-        ...(parsedPaths.length > 0 ? { allowedPathsHint: parsedPaths } : {}),
-        ...(trimmedTestCommand ? { testCommand: trimmedTestCommand } : {}),
-        timeoutSec: parsedTimeout,
+        workspaceId: frozenWorkspaceId,
+        projectId: frozenProjectId,
+        taskId: frozenTaskId,
+        payload: {
+          taskId: frozenTaskId,
+          nodeId,
+          role,
+          ...(agent.trim() ? { agent: agent.trim() } : {}),
+          ...(parsedPaths.length > 0 ? { allowedPathsHint: parsedPaths } : {}),
+          ...(trimmedTestCommand ? { testCommand: trimmedTestCommand } : {}),
+          timeoutSec: parsedTimeout,
+        },
       });
 
       toast.success(
@@ -250,8 +481,8 @@ export function DispatchRunDialog({
     }
   };
 
-  const isReviewer = role === "reviewer";
   const repoNotMappedWarning =
+    !reviewMode &&
     selectedNode &&
     binding?.repoId &&
     selectedNode.repoIds.length > 0 &&
@@ -276,11 +507,11 @@ export function DispatchRunDialog({
           </DialogHeader>
 
           <DialogPanel className="space-y-4">
-            {backgroundQueryError ? (
+            {effectiveBackgroundError ? (
               <Alert variant="error" data-testid="dispatch-background-error">
                 <AlertTriangleIcon aria-hidden="true" />
                 <AlertDescription className="text-xs text-destructive-foreground">
-                  {backgroundQueryErrorMessage ||
+                  {effectiveBackgroundErrorMessage ||
                     t("tasks:execution.dispatch.backgroundError", {
                       defaultValue:
                         "Project Runtime binding or execution history failed to refresh. Retry loading before dispatching.",
@@ -302,6 +533,173 @@ export function DispatchRunDialog({
               </Alert>
             ) : null}
 
+            {noRolesAvailable ? (
+              <Alert
+                variant="warning"
+                data-testid="dispatch-no-available-roles-alert"
+              >
+                <ShieldAlertIcon aria-hidden="true" />
+                <AlertTitle className="text-xs">
+                  {t("tasks:execution.dispatch.noAvailableRolesTitle", {
+                    defaultValue: "No dispatch roles available for this stage",
+                  })}
+                </AlertTitle>
+                <AlertDescription className="text-xs">
+                  {t("tasks:execution.dispatch.noAvailableRolesBody", {
+                    defaultValue:
+                      "Move the task to Ready for Developer/Architect runs, or to In Review with a reviewable candidate for Reviewer/QA runs.",
+                  })}
+                </AlertDescription>
+              </Alert>
+            ) : null}
+
+            {/* Role selection placed first so multi-stage candidate/node filtering is obvious */}
+            <fieldset className="space-y-2 border-0 p-0">
+              <legend
+                id={roleLegendId}
+                className="text-sm font-medium text-foreground"
+              >
+                {t("tasks:execution.dispatch.roleLabel", {
+                  defaultValue: "Execution role",
+                })}
+              </legend>
+              <div className="grid grid-cols-2 gap-2">
+                {ROLES.map((option) => {
+                  const available = availableDispatchRoles.includes(option);
+                  const selected = available && role === option;
+                  const disabled =
+                    dispatchMutation.isPending ||
+                    workflowStateQuery.isLoading ||
+                    !available;
+                  const disabledReason = isReadOnlyRole(option)
+                    ? t("tasks:execution.dispatch.roleRequiresInReview", {
+                        defaultValue:
+                          "Requires In Review with a reviewable candidate",
+                      })
+                    : t("tasks:execution.dispatch.roleRequiresReady", {
+                        defaultValue: "Requires Ready stage",
+                      });
+                  return (
+                    <label
+                      key={option}
+                      data-testid={`dispatch-role-option-${option}`}
+                      data-role-available={available ? "true" : "false"}
+                      className={cn(
+                        "relative flex items-start gap-2 rounded-lg border p-2.5 text-left transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring",
+                        disabled
+                          ? "cursor-not-allowed border-border/60 bg-muted/30 opacity-60"
+                          : selected
+                            ? "cursor-pointer border-primary bg-primary/5"
+                            : "cursor-pointer border-border bg-background hover:bg-accent/50",
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name={roleLegendId}
+                        value={option}
+                        checked={selected}
+                        disabled={disabled}
+                        onChange={() => handleRoleChange(option)}
+                        className="sr-only"
+                      />
+                      <CpuIcon
+                        aria-hidden="true"
+                        className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
+                      />
+                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+                        <span className="text-xs font-semibold text-foreground">
+                          {t(`tasks:execution.roles.${option}`, {
+                            defaultValue: option,
+                          })}
+                        </span>
+                        <span className="text-[11px] leading-snug text-muted-foreground">
+                          {!available && workflowStateQuery.isSuccess
+                            ? disabledReason
+                            : t(`tasks:execution.roleHints.${option}`, {
+                                defaultValue: isReadOnlyRole(option)
+                                  ? "Read-only verification"
+                                  : "Workspace read & write",
+                              })}
+                        </span>
+                      </span>
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+
+            {/* Target Candidate Summary for Reviewer / QA */}
+            {reviewMode && currentCandidate ? (
+              <div
+                data-testid="dispatch-target-candidate"
+                className="space-y-1.5 rounded-lg border border-border bg-muted/30 px-3 py-2.5 text-xs"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-medium text-foreground">
+                    {t("tasks:execution.dispatch.targetCandidateTitle", {
+                      defaultValue: "Target candidate commit",
+                    })}
+                  </span>
+                  <Badge variant="secondary" size="sm">
+                    {t(
+                      `tasks:execution.candidateStatus.${currentCandidate.status}`,
+                      {
+                        defaultValue: currentCandidate.status.replace(
+                          /_/g,
+                          " ",
+                        ),
+                      },
+                    )}
+                  </Badge>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[11px] text-muted-foreground">
+                  <span
+                    className="inline-flex items-center gap-1 text-foreground"
+                    title={currentCandidate.headCommit}
+                    data-testid="dispatch-candidate-head-commit"
+                  >
+                    <GitCommitHorizontalIcon
+                      aria-hidden="true"
+                      className="size-3.5 shrink-0 text-muted-foreground"
+                    />
+                    {shortSha(currentCandidate.headCommit)}
+                  </span>
+                  <span
+                    title={currentCandidate.baseCommit}
+                    data-testid="dispatch-candidate-base-commit"
+                  >
+                    {t("tasks:execution.dispatch.candidateBaseCommit", {
+                      sha: shortSha(currentCandidate.baseCommit) ?? "—",
+                      defaultValue: `base ${shortSha(currentCandidate.baseCommit) ?? "—"}`,
+                    })}
+                  </span>
+                  {currentCandidate.branchName ? (
+                    <span
+                      className="inline-flex max-w-full items-center gap-1 truncate"
+                      data-testid="dispatch-candidate-branch"
+                    >
+                      <GitBranchIcon
+                        aria-hidden="true"
+                        className="size-3 shrink-0"
+                      />
+                      <span className="truncate">
+                        {currentCandidate.branchName}
+                      </span>
+                    </span>
+                  ) : null}
+                </div>
+                {currentCandidate.sourceAgent ? (
+                  <p className="text-[11px] text-muted-foreground">
+                    {t("tasks:execution.dispatch.candidateSourceAgent", {
+                      agent: currentCandidate.sourceAgent,
+                      defaultValue: `Authored by agent: ${currentCandidate.sourceAgent}`,
+                    })}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+
+            {/* Runtime node selection */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
                 <Label htmlFor={nodeSelectId}>
@@ -309,14 +707,82 @@ export function DispatchRunDialog({
                     defaultValue: "Runtime node",
                   })}
                 </Label>
-                {binding?.repoId ? (
-                  <span className="font-mono text-[11px] text-muted-foreground">
-                    {binding.repoId}
-                  </span>
-                ) : null}
+                <div className="flex items-center gap-1.5">
+                  {reviewMode && selectedReviewGroup ? (
+                    selectedReviewGroup.hasHeterogeneous ? (
+                      <Badge
+                        variant="success"
+                        size="sm"
+                        data-testid="dispatch-selected-node-heterogeneous-badge"
+                      >
+                        <ShieldCheckIcon aria-hidden="true" />
+                        {t("tasks:execution.reviews.heterogeneousBadge", {
+                          defaultValue: "Heterogeneous",
+                        })}
+                      </Badge>
+                    ) : (
+                      <Badge
+                        variant="warning"
+                        size="sm"
+                        data-testid="dispatch-selected-node-fallback-badge"
+                      >
+                        <AlertTriangleIcon aria-hidden="true" />
+                        {t("tasks:execution.reviews.sameAgentFallbackBadge", {
+                          defaultValue: "Same-Agent Fallback",
+                        })}
+                      </Badge>
+                    )
+                  ) : null}
+                  {binding?.repoId ? (
+                    <span className="font-mono text-[11px] text-muted-foreground">
+                      {binding.repoId}
+                    </span>
+                  ) : null}
+                </div>
               </div>
 
-              {eligibleNodes.length === 0 ? (
+              {reviewNoEligibleNodes ? (
+                <Alert
+                  variant={reviewStrictModeBlocked ? "error" : "warning"}
+                  data-testid="dispatch-no-eligible-review-nodes-alert"
+                >
+                  <ShieldAlertIcon aria-hidden="true" />
+                  <AlertTitle className="text-xs">
+                    {reviewStrictModeBlocked
+                      ? t("tasks:execution.dispatch.strictHeterogeneousTitle", {
+                          defaultValue: "Heterogeneous review node required",
+                        })
+                      : t("tasks:execution.dispatch.noEligibleReviewTitle", {
+                          defaultValue: "No eligible review nodes available",
+                        })}
+                  </AlertTitle>
+                  <AlertDescription className="text-xs">
+                    <span>
+                      {reviewStrictModeBlocked
+                        ? t(
+                            "tasks:execution.dispatch.strictHeterogeneousBody",
+                            {
+                              agent: currentCandidate?.sourceAgent ?? "unknown",
+                              defaultValue: `Strict heterogeneous review is enabled for this project. Dispatch is blocked until an online node with free capacity and a different agent than "${currentCandidate?.sourceAgent ?? "unknown"}" is available.`,
+                            },
+                          )
+                        : t("tasks:execution.dispatch.noEligibleReviewBody", {
+                            defaultValue:
+                              "No online Runtime node currently has free slots and the candidate repository mapped for review.",
+                          })}
+                    </span>
+                    <Link
+                      to="/dashboard/workspace/$workspaceId/runtimes"
+                      params={{ workspaceId }}
+                      className="w-fit font-medium text-foreground underline underline-offset-2"
+                    >
+                      {t("tasks:execution.dispatch.manageRuntimesLink", {
+                        defaultValue: "Open Runtime Nodes",
+                      })}
+                    </Link>
+                  </AlertDescription>
+                </Alert>
+              ) : selectableNodeOptions.length === 0 ? (
                 <Alert variant="warning" data-testid="no-online-runtimes-alert">
                   <ServerIcon aria-hidden="true" />
                   <AlertTitle>
@@ -347,7 +813,11 @@ export function DispatchRunDialog({
                   <Select
                     value={nodeId}
                     onValueChange={(value) => {
-                      if (value) setNodeId(value);
+                      if (value) {
+                        userSelectedNodeRef.current = true;
+                        userSelectedAgentRef.current = false;
+                        setNodeId(value);
+                      }
                       setSubmitError(null);
                     }}
                     disabled={dispatchMutation.isPending}
@@ -366,35 +836,65 @@ export function DispatchRunDialog({
                       >
                         {selectedNode
                           ? formatNodeOptionLabel(selectedNode)
-                          : undefined}
+                          : selectedNodeOption?.nodeId}
                       </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
-                      {eligibleNodes.map((node) => {
-                        const freeSlots = Math.max(
-                          0,
-                          node.maxConcurrency - node.activeRunCount,
-                        );
+                      {selectableNodeOptions.map((option) => {
+                        const node = option.node;
+                        const group = reviewNodeGroupById.get(option.nodeId);
+                        const freeSlots = node
+                          ? Math.max(
+                              0,
+                              node.maxConcurrency - node.activeRunCount,
+                            )
+                          : null;
                         const platform =
-                          node.platformOs && node.platformArch
+                          node?.platformOs && node?.platformArch
                             ? `${node.platformOs}/${node.platformArch}`
-                            : node.platformOs || "—";
+                            : node?.platformOs || "—";
+                        const agentsLabel =
+                          reviewMode && group
+                            ? group.targets.map((item) => item.agent).join(", ")
+                            : (node?.agents.join(", ") ?? "");
+
                         return (
-                          <SelectItem key={node.nodeId} value={node.nodeId}>
+                          <SelectItem key={option.nodeId} value={option.nodeId}>
                             <div className="flex flex-col gap-0.5">
-                              <span className="font-medium text-foreground">
-                                {node.name}
-                              </span>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="font-medium text-foreground">
+                                  {node?.name ?? option.nodeId}
+                                </span>
+                                {reviewMode && group ? (
+                                  group.hasHeterogeneous ? (
+                                    <Badge variant="success" size="sm">
+                                      {t(
+                                        "tasks:execution.reviews.heterogeneousBadge",
+                                        { defaultValue: "Heterogeneous" },
+                                      )}
+                                    </Badge>
+                                  ) : (
+                                    <Badge variant="warning" size="sm">
+                                      {t(
+                                        "tasks:execution.reviews.sameAgentFallbackBadge",
+                                        { defaultValue: "Same-Agent Fallback" },
+                                      )}
+                                    </Badge>
+                                  )
+                                ) : null}
+                              </div>
                               <span className="text-[11px] text-muted-foreground">
-                                {platform} ·{" "}
-                                {t("tasks:execution.dispatch.freeSlots", {
-                                  free: freeSlots,
-                                  max: node.maxConcurrency,
-                                  defaultValue: `${freeSlots}/${node.maxConcurrency} slots free`,
-                                })}
-                                {node.agents.length > 0
-                                  ? ` · ${node.agents.join(", ")}`
-                                  : ""}
+                                {node
+                                  ? `${platform} · ${t(
+                                      "tasks:execution.dispatch.freeSlots",
+                                      {
+                                        free: freeSlots ?? 0,
+                                        max: node.maxConcurrency,
+                                        defaultValue: `${freeSlots ?? 0}/${node.maxConcurrency} slots free`,
+                                      },
+                                    )}`
+                                  : option.nodeId}
+                                {agentsLabel ? ` · ${agentsLabel}` : ""}
                               </span>
                             </div>
                           </SelectItem>
@@ -414,75 +914,49 @@ export function DispatchRunDialog({
               )}
             </div>
 
-            <fieldset className="space-y-2 border-0 p-0">
-              <legend
-                id={roleLegendId}
-                className="text-sm font-medium text-foreground"
-              >
-                {t("tasks:execution.dispatch.roleLabel", {
-                  defaultValue: "Execution role",
-                })}
-              </legend>
-              <div className="grid grid-cols-2 gap-2">
-                {ROLES.map((option) => {
-                  const selected = role === option;
-                  return (
-                    <label
-                      key={option}
-                      className={cn(
-                        "relative flex cursor-pointer items-start gap-2 rounded-lg border p-2.5 text-left transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-64",
-                        selected
-                          ? "border-primary bg-primary/5"
-                          : "border-border bg-background hover:bg-accent/50",
-                      )}
-                    >
-                      <input
-                        type="radio"
-                        name={roleLegendId}
-                        value={option}
-                        checked={selected}
-                        disabled={dispatchMutation.isPending}
-                        onChange={() => handleRoleChange(option)}
-                        className="sr-only"
-                      />
-                      <CpuIcon
-                        aria-hidden="true"
-                        className="mt-0.5 size-3.5 shrink-0 text-muted-foreground"
-                      />
-                      <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                        <span className="text-xs font-semibold text-foreground">
-                          {t(`tasks:execution.roles.${option}`, {
-                            defaultValue: option,
-                          })}
-                        </span>
-                        <span className="text-[11px] leading-snug text-muted-foreground">
-                          {t(`tasks:execution.roleHints.${option}`, {
-                            defaultValue:
-                              option === "reviewer"
-                                ? "Read-only code review"
-                                : "Workspace read & write",
-                          })}
-                        </span>
-                      </span>
-                    </label>
-                  );
-                })}
-              </div>
-            </fieldset>
-
+            {/* Agent selector */}
             <div className="space-y-1.5">
-              <Label htmlFor={agentSelectId}>
-                {t("tasks:execution.dispatch.agentLabel", {
-                  defaultValue: "Coding agent",
-                })}
-              </Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label htmlFor={agentSelectId}>
+                  {t("tasks:execution.dispatch.agentLabel", {
+                    defaultValue: "Coding agent",
+                  })}
+                </Label>
+                {reviewMode && selectedReviewTarget ? (
+                  selectedReviewTarget.heterogeneous ? (
+                    <Badge
+                      variant="success"
+                      size="sm"
+                      data-testid="dispatch-agent-heterogeneous-badge"
+                    >
+                      {t("tasks:execution.reviews.heterogeneousBadge", {
+                        defaultValue: "Heterogeneous",
+                      })}
+                    </Badge>
+                  ) : (
+                    <Badge
+                      variant="warning"
+                      size="sm"
+                      data-testid="dispatch-agent-fallback-badge"
+                    >
+                      {t("tasks:execution.reviews.sameAgentFallbackBadge", {
+                        defaultValue: "Same-Agent Fallback",
+                      })}
+                    </Badge>
+                  )
+                ) : null}
+              </div>
+
               {availableAgents.length > 0 ? (
                 <Select
                   value={agent}
                   onValueChange={(value) => {
-                    if (value) setAgent(value);
+                    if (value) {
+                      userSelectedAgentRef.current = true;
+                      setAgent(value);
+                    }
                   }}
-                  disabled={dispatchMutation.isPending || !selectedNode}
+                  disabled={dispatchMutation.isPending || !selectedNodeOption}
                 >
                   <SelectTrigger
                     id={agentSelectId}
@@ -498,18 +972,42 @@ export function DispatchRunDialog({
                     />
                   </SelectTrigger>
                   <SelectContent>
-                    {availableAgents.map((item) => (
-                      <SelectItem key={item} value={item}>
-                        {item}
-                      </SelectItem>
-                    ))}
+                    {reviewMode
+                      ? reviewAgentTargets.map((target) => (
+                          <SelectItem key={target.agent} value={target.agent}>
+                            <span className="flex items-center gap-2">
+                              <span>{target.agent}</span>
+                              <Badge
+                                variant={
+                                  target.heterogeneous ? "success" : "warning"
+                                }
+                                size="sm"
+                              >
+                                {target.heterogeneous
+                                  ? t(
+                                      "tasks:execution.reviews.heterogeneousBadge",
+                                      { defaultValue: "Heterogeneous" },
+                                    )
+                                  : t(
+                                      "tasks:execution.reviews.sameAgentFallbackBadge",
+                                      { defaultValue: "Same-Agent Fallback" },
+                                    )}
+                              </Badge>
+                            </span>
+                          </SelectItem>
+                        ))
+                      : availableAgents.map((item) => (
+                          <SelectItem key={item} value={item}>
+                            {item}
+                          </SelectItem>
+                        ))}
                   </SelectContent>
                 </Select>
               ) : (
                 <Input
                   id={agentSelectId}
                   value={agent}
-                  disabled={dispatchMutation.isPending || !selectedNode}
+                  disabled={dispatchMutation.isPending || !selectedNodeOption}
                   autoCorrect="off"
                   autoCapitalize="none"
                   spellCheck={false}
@@ -520,6 +1018,17 @@ export function DispatchRunDialog({
                   onChange={(event) => setAgent(event.target.value)}
                 />
               )}
+              {reviewMode && selectedReviewTarget?.heterogeneousFallback ? (
+                <p
+                  data-testid="dispatch-fallback-agent-hint"
+                  className="text-[11px] text-warning-foreground"
+                >
+                  {t("tasks:execution.dispatch.sameAgentFallbackHint", {
+                    defaultValue:
+                      "This target uses the same agent as the candidate author (or an unknown author agent) and will be recorded as a same-agent fallback.",
+                  })}
+                </p>
+              ) : null}
             </div>
 
             <div className="space-y-1.5">
@@ -557,26 +1066,30 @@ export function DispatchRunDialog({
                     defaultValue: "Self-test command (optional)",
                   })}
                 </Label>
-                {isReviewer ? (
+                {reviewMode ? (
                   <Badge variant="warning" size="sm">
-                    {t("tasks:execution.dispatch.readOnlyBadge", {
-                      defaultValue: "Disabled for Reviewer",
-                    })}
+                    {role === "qa"
+                      ? t("tasks:execution.dispatch.qaReadOnlyBadge", {
+                          defaultValue: "Disabled for QA Candidate",
+                        })
+                      : t("tasks:execution.dispatch.readOnlyBadge", {
+                          defaultValue: "Disabled for Reviewer",
+                        })}
                   </Badge>
                 ) : null}
               </div>
               <Input
                 id={testCommandId}
-                value={isReviewer ? "" : testCommand}
-                disabled={dispatchMutation.isPending || isReviewer}
+                value={reviewMode ? "" : testCommand}
+                disabled={dispatchMutation.isPending || reviewMode}
                 autoCorrect="off"
                 autoCapitalize="none"
                 spellCheck={false}
                 className="font-mono text-xs"
                 placeholder={
-                  isReviewer
+                  reviewMode
                     ? t("tasks:execution.dispatch.reviewerNoTestPlaceholder", {
-                        defaultValue: "Unavailable in read-only reviewer mode",
+                        defaultValue: "Unavailable in read-only review mode",
                       })
                     : t("tasks:execution.dispatch.testCommandPlaceholder", {
                         defaultValue: "pnpm run test:ts",
@@ -584,7 +1097,7 @@ export function DispatchRunDialog({
                 }
                 onChange={(event) => setTestCommand(event.target.value)}
               />
-              {isReviewer ? (
+              {reviewMode ? (
                 <div
                   data-testid="reviewer-test-command-notice"
                   className="flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/8 px-2.5 py-2 text-[11px] text-warning-foreground"
@@ -594,10 +1107,15 @@ export function DispatchRunDialog({
                     className="mt-0.5 size-3.5 shrink-0"
                   />
                   <span>
-                    {t("tasks:execution.dispatch.reviewerNoTestHint", {
-                      defaultValue:
-                        "Read-only reviewer runs cannot execute self-test commands.",
-                    })}
+                    {role === "qa"
+                      ? t("tasks:execution.dispatch.qaNoTestHint", {
+                          defaultValue:
+                            "Candidate QA runs execute in read-only mode without a custom self-test command.",
+                        })
+                      : t("tasks:execution.dispatch.reviewerNoTestHint", {
+                          defaultValue:
+                            "Read-only reviewer runs cannot execute self-test commands.",
+                        })}
                   </span>
                 </div>
               ) : (
@@ -676,11 +1194,7 @@ export function DispatchRunDialog({
             <Button
               type="submit"
               loading={dispatchMutation.isPending}
-              disabled={
-                dispatchMutation.isPending ||
-                eligibleNodes.length === 0 ||
-                backgroundQueryError
-              }
+              disabled={submitDisabled}
             >
               <PlayIcon aria-hidden="true" className="size-3.5" />
               {t("tasks:execution.dispatch.submit", {

@@ -52,6 +52,7 @@ import {
   type OrbytTransaction,
 } from "./guards";
 import { publicDelivery, type DeliveryService } from "./delivery-service";
+import { assertCandidateDispatch, blockUnresolvedRework, claimAutomaticDispatch, recordCandidate, recordCandidateStart, recordFailedCandidateRun, reviewTerminal } from "./workflow-router";
 
 const queuedSnapshot = runSnapshotSchema.omit({ fence: true });
 const releaseEvidence = z.discriminatedUnion("source", [
@@ -85,9 +86,12 @@ function runRecord(row: TicketRun) {
 }
 
 export function publicRun(run: TicketRunRecord, delivery: ReturnType<typeof publicDelivery> = null) {
-  const { promptBundle: _promptBundle, testCommand: _testCommand, ...snapshot } = run.snapshot;
-  return { ...run, snapshot: { ...snapshot, allowedPathsHint: snapshot.allowedPathsHint.map(path => redactRunEventText(path)) },
-    resultSummary: run.resultSummary === null ? null : { ...resultSummary.parse(run.resultSummary), delivery }, delivery };
+  const { promptBundle: _promptBundle, testCommand: _testCommand, candidateBundleSha256: _candidateBundleSha256, ...snapshot } = run.snapshot;
+  const summary = run.resultSummary === null ? null : resultSummary.omit({ finalOutput: true }).parse(run.resultSummary);
+  return { ...run, acpSessionId: run.acpSessionId ?? null, resolvedAgent: run.resolvedAgent ?? null, candidateId: run.candidateId ?? null,
+    heterogeneousFallback: run.heterogeneousFallback ?? false,
+    snapshot: { ...snapshot, allowedPathsHint: snapshot.allowedPathsHint.map(path => redactRunEventText(path)) },
+    resultSummary: summary && { ...summary, delivery }, delivery };
 }
 
 function eventRecord(row: RunEvent): Omit<RunEventRecord, "data"> & { data: Record<string, unknown> } {
@@ -128,6 +132,7 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
       nodeId: string,
     ) => void,
     private readonly deliveryService?: DeliveryService,
+    private readonly workflowChanged?: (taskId: string, supersededId?: string) => void,
   ) {}
 
   async findNodeByTokenId(tokenId: string) {
@@ -244,7 +249,7 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
     if (
       task.status === "archived" ||
       current?.isFinal ||
-      (binding && task.columnId !== binding.readyColumnId)
+      (binding && task.columnId !== (request.snapshot.role === "reviewer" || request.snapshot.role === "qa" ? binding.inReviewColumnId : binding.readyColumnId))
     ) {
       if (lockProject) {
         const [locked] = await tx
@@ -264,6 +269,7 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
     if (request.snapshot.baseBranch && (!binding || request.snapshot.baseBranch !== binding.baseBranch ||
       (request.bindingRevision !== undefined && request.bindingRevision !== binding.updatedAt.getTime())))
       throw new SchedulerError("INVALID_STATE", "Project binding changed while preparing dispatch");
+    await assertCandidateDispatch(tx, binding, task, request, node);
     return binding;
   }
 
@@ -338,11 +344,12 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
   async queueRunTx(tx: OrbytTransaction, request: DispatchRequest) {
     try {
       const node = await this.lockNode(tx, request.nodeId);
-      await this.assertDispatchable(tx, request, node, true);
+      const binding = await this.assertDispatchable(tx, request, node, true);
       if (node.status === "revoked") throw new SchedulerError("NODE_REVOKED");
       if (node.status === "draining") throw new SchedulerError("NODE_DRAINING");
       if (node.status !== "online") throw new SchedulerError("NODE_OFFLINE");
       const { runId, taskId, projectId, role } = request.snapshot;
+      await claimAutomaticDispatch(tx, request, node.workspaceId);
       const [run] = await tx
         .insert(runs)
         .values({
@@ -354,6 +361,9 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
           workspaceId: node.workspaceId,
           initiatedBy: request.actorUserId,
           snapshot: request.snapshot,
+          candidateId: binding && (role === "reviewer" || role === "qa") ? request.snapshot.candidateId : undefined,
+          resolvedAgent: request.snapshot.agent,
+          heterogeneousFallback: request.snapshot.heterogeneousFallback ?? false,
         })
         .returning();
       return runRecord(run!);
@@ -439,7 +449,8 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
         .where(eq(runs.runId, runId))
         .returning();
       await this.syncNodeSlots(tx, node.nodeId);
-      await this.moveTask(tx, run, binding?.inProgressColumnId ?? null);
+      if (!binding || (run.role !== "reviewer" && run.role !== "qa")) await this.moveTask(tx, run, binding?.inProgressColumnId ?? null);
+      if (binding) await recordCandidateStart(tx, started!);
       return { run: runRecord(started!), snapshot };
     });
   }
@@ -585,13 +596,15 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
           ) {
             await tx
               .update(runs)
-              .set({ localExecId: report.localExecId })
+              .set({ localExecId: report.localExecId, releaseReason: "runtime_reconciled" })
               .where(eq(runs.runId, run.runId));
             const waitingForTerminal = report.lastSeq > run.lastAckedSeq;
+            const reviewRun = Boolean(run.candidateId && (run.role === "reviewer" || run.role === "qa"));
             await this.settle(tx, run, "failed", now, {
               source: "daemon_resume",
               processTreeExitedAt: report.processTreeExitedAt,
-            }, waitingForTerminal && queuedSnapshot.parse(stripFence(run.snapshot)).skillDigest !== undefined);
+            }, reviewRun || (waitingForTerminal && queuedSnapshot.parse(stripFence(run.snapshot)).skillDigest !== undefined));
+            if (reviewRun) await recordFailedCandidateRun(tx, run, "RUN_RECONCILED");
           } else if (
             report?.state === "running" &&
             report.processAlive &&
@@ -603,6 +616,7 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
                 status: "running",
                 localExecId: report.localExecId,
                 leaseExpiresAt,
+                releaseReason: "runtime_reconciled",
               })
               .where(eq(runs.runId, run.runId));
             active.push({ runId: run.runId, fence: run.fence });
@@ -667,6 +681,8 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
       let terminalHandled = false;
       let automatic = false;
       let discardBundle = false;
+      let workflowChanged = false;
+      let supersededId: string | undefined;
       let releaseSource = releaseEvidence
         .nullable()
         .parse(run.releaseEvidence)?.source;
@@ -687,12 +703,18 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
           );
           const { outcome, processTreeExitedAt } = terminal;
           const proof = outcome !== "reconcile_required" && processTreeExitedAt;
+          const clean = Boolean(proof && run.status === "running" && !run.releaseReason && !released && !retired);
+          const invalidHead = (run.role === "developer" || run.role === "architect") && terminal.hasCommits && terminal.headCommit &&
+            terminal.headCommit.toLowerCase() === queuedSnapshot.parse(stripFence(run.snapshot)).baseCommit.toLowerCase();
+          const cleanSuccess = clean && outcome === "succeeded" && !terminal.errorCode && !invalidHead;
           const canApply = !released || Boolean(proof && releaseSource === "daemon_resume");
           const result = canApply ? await this.deliveryService?.recordTerminal(tx, run, terminal) : undefined;
-          automatic ||= Boolean(result?.automatic);
+          automatic ||= cleanSuccess && Boolean(result?.automatic);
           discardBundle ||= canApply && !result?.deferMove;
-          const moveOutcome = result?.failed ? "failed" : outcome;
+          const moveOutcome = result?.failed || (outcome === "succeeded" && (terminal.errorCode || invalidHead)) ? "failed" : outcome;
+          const reviewRun = Boolean(run.candidateId && (run.role === "reviewer" || run.role === "qa"));
           if (!released) {
+            const stageCandidate = cleanSuccess && !result?.deferMove && !result?.failed;
             await this.settle(
               tx,
               run,
@@ -700,14 +722,25 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
               next.createdAt,
               proof
                 ? { source: "daemon_event", processTreeExitedAt: proof }
-                : null, result?.deferMove, moveOutcome,
+                : null, (result?.deferMove && moveOutcome === "succeeded") || stageCandidate || reviewRun || (moveOutcome === "succeeded" && !cleanSuccess), moveOutcome,
             );
             released = Boolean(proof);
+            if (proof && terminal.acpSessionId) await tx.update(runs).set({ acpSessionId: terminal.acpSessionId }).where(eq(runs.runId, run.runId));
+            if (stageCandidate && reviewRun) workflowChanged = await reviewTerminal(tx, run, terminal);
+            else if (stageCandidate) {
+              const candidate = await recordCandidate(tx, run, terminal);
+              if (candidate) { workflowChanged = true; supersededId = candidate.supersededId; }
+              else if (await blockUnresolvedRework(tx, run)) workflowChanged = true;
+              else await this.moveAfterTerminal(tx, run, moveOutcome);
+            } else if (proof && reviewRun) {
+              await recordFailedCandidateRun(tx, run, terminal.errorCode ?? (outcome === "succeeded" ? "RUN_NOT_CLEAN" : `RUN_${outcome.toUpperCase()}`));
+            }
           } else if (proof && releaseSource === "daemon_resume") {
             await tx
               .update(runs)
               .set({
                 status: outcome,
+                ...(terminal.acpSessionId ? { acpSessionId: terminal.acpSessionId } : {}),
                 releaseEvidence: {
                   source: "daemon_event",
                   processTreeExitedAt: proof,
@@ -721,7 +754,8 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
                 and(eq(runs.taskId, run.taskId), gt(runs.fence, run.fence)),
               )
               .limit(1);
-            if (!successor && !result?.deferMove)
+            if (!successor && reviewRun) await recordFailedCandidateRun(tx, run, terminal.errorCode ?? "RUN_RECONCILED");
+            else if (!successor && !result?.deferMove && (moveOutcome !== "succeeded" || queuedSnapshot.parse(stripFence(run.snapshot)).skillDigest === undefined))
               await this.moveAfterTerminal(tx, run, moveOutcome, { fromResumePromotion: true,
                 strictProgress: queuedSnapshot.parse(stripFence(run.snapshot)).skillDigest !== undefined });
             releaseSource = "daemon_event";
@@ -739,15 +773,16 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
         ackedSeq,
         retired,
         changedWorkspaceId: ackedSeq !== run.lastAckedSeq || terminalHandled ? run.workspaceId : null,
-        automatic, discardBundle,
+        automatic, discardBundle, workflowTaskId: workflowChanged ? run.taskId : undefined, supersededId,
       };
     });
     if (!result) return null;
-    const { changedWorkspaceId, automatic, discardBundle, ...receipt } = result;
+    const { changedWorkspaceId, automatic, discardBundle, workflowTaskId, supersededId, ...receipt } = result;
     if (changedWorkspaceId)
       this.nodeChanged?.(changedWorkspaceId, session.nodeId);
     if (changedWorkspaceId && automatic) this.deliveryService?.trigger(changedWorkspaceId, event.runId);
     if (discardBundle && !automatic) void this.deliveryService?.discard(event.runId, event.fence);
+    if (workflowTaskId) this.workflowChanged?.(workflowTaskId, supersededId);
     return receipt;
   }
 
@@ -766,7 +801,7 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
       if (offline.length)
         await tx
           .update(runs)
-          .set({ status: "interrupted", leaseExpiresAt: null })
+          .set({ status: "interrupted", leaseExpiresAt: null, releaseReason: "runtime_disconnected" })
           .where(
             and(
               inArray(
@@ -784,7 +819,7 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
   async interruptRun(run: RunFence) {
     await this.database
       .update(runs)
-      .set({ status: "interrupted", leaseExpiresAt: null })
+      .set({ status: "interrupted", leaseExpiresAt: null, releaseReason: "runtime_disconnected" })
       .where(and(matchedFence(run), eq(runs.status, "running"), unreleased));
   }
 
@@ -796,6 +831,10 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
     if (!run) throw new SchedulerError("NOT_FOUND");
     await this.assertRunManager(this.database, run, actorUserId);
     return runRecord(run);
+  }
+
+  async markCancellationRequested(fence: RunFence) {
+    await this.database.update(runs).set({ releaseReason: "cancellation_requested" }).where(and(matchedFence(fence), unreleased));
   }
 
   private async assertRunManager(
@@ -866,11 +905,12 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
       throw new SchedulerError("INVALID_STATE", "Release reason required");
     const releasedRun = await this.database.transaction(async (tx) => {
       const [identity] = await tx
-        .select({ nodeId: runs.nodeId })
+        .select({ nodeId: runs.nodeId, taskId: runs.taskId })
         .from(runs)
         .where(eq(runs.runId, runId));
       if (!identity) throw new SchedulerError("NOT_FOUND");
       if (identity.nodeId) await this.lockNode(tx, identity.nodeId);
+      await this.lockTask(tx, identity.taskId);
       const run = await this.lockRun(tx, runId);
       await this.assertRunManager(tx, run, actorUserId);
       if (
@@ -896,6 +936,7 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
         })
         .where(eq(runs.runId, runId))
         .returning();
+      await recordFailedCandidateRun(tx, run, "RUN_LOCK_RELEASED");
       if (run.nodeId) await this.syncNodeSlots(tx, run.nodeId);
       return runRecord(released!);
     });

@@ -4365,7 +4365,9 @@
 				"agent": "Agent：",
 				"createdAt": "开始时间：",
 				"fence": "Fence #{{fence}}",
-				"template": "模板来源："
+				"template": "模板来源：",
+				"acpSession": "ACP 会话：",
+				"candidateCommit": "审阅候选："
 			},
 			"usage": {
 				"title": "Token 用量",
@@ -4418,7 +4420,8 @@
 					"pushed": "已推送分支",
 					"pr_created": "PR 已创建",
 					"failed": "交付失败"
-				}
+				},
+				"readOnlyNoDelivery": "只读审阅与 QA 运行不会推送分支或创建 Pull Request。"
 			},
 			"dispatch": {
 				"title": "派发任务至 Runtime",
@@ -4453,7 +4456,21 @@
 					"60m": "60分钟"
 				},
 				"submit": "确认派发",
-				"backgroundError": "项目 Runtime 绑定或执行记录刷新失败，请先重试加载成功后再派发。"
+				"backgroundError": "项目 Runtime 绑定或执行记录刷新失败，请先重试加载成功后再派发。",
+				"noAvailableRolesTitle": "当前阶段没有可派发的执行角色",
+				"noAvailableRolesBody": "请将任务移至 Ready 阶段以派发研发/架构角色，或移至 In Review 且存在可审阅候选时派发审阅/QA 角色。",
+				"roleRequiresInReview": "需要任务处于 In Review 且存在可审阅候选",
+				"roleRequiresReady": "需要任务处于 Ready 阶段",
+				"targetCandidateTitle": "目标候选提交",
+				"candidateBaseCommit": "基准 {{sha}}",
+				"candidateSourceAgent": "产出 Agent：{{agent}}",
+				"strictHeterogeneousTitle": "需要异构审阅节点",
+				"strictHeterogeneousBody": "该项目启用了严格异构审阅。在有空闲槽位且运行与“{{agent}}”不同 Agent 的在线节点可用前，无法派发审阅。",
+				"noEligibleReviewTitle": "暂无可用的合格审阅节点",
+				"noEligibleReviewBody": "当前没有同时在线、具备空闲槽位且已映射目标仓库的 Runtime 节点。",
+				"sameAgentFallbackHint": "该目标与候选产出使用相同 Agent（或来源 Agent 未知），派发后将明确标记为同构降级。",
+				"qaReadOnlyBadge": "候选 QA 模式禁用",
+				"qaNoTestHint": "绑定项目的候选 QA 运行处于只读模式，不接收自定义自测命令。"
 			},
 			"cancelDialog": {
 				"title": "确认取消当前运行？",
@@ -4491,7 +4508,10 @@
 				"runsLoadTitle": "无法加载任务执行记录",
 				"runsLoadFailed": "读取该任务的执行 Run 列表失败。",
 				"loadMoreRunsFailed": "加载更多历史 Run 失败，请重试。",
-				"runDetailLoadFailed": "读取该 Run 的详情与事件日志失败。"
+				"runDetailLoadFailed": "读取该 Run 的详情与事件日志失败。",
+				"heterogeneousNodeRequired": "项目已开启严格异构审阅，请选择运行与候选作者不同 Agent 的在线 Runtime 节点。",
+				"commitNotAvailable": "所选 Runtime 节点上无法获取该候选提交或 Bundle。",
+				"autoReviewP0LimitExceeded": "自动审阅 P0 打回已触发熔断阈值，请先查看审阅发现并人工介入后再继续。"
 			},
 			"toasts": {
 				"dispatched": "已派发至 Runtime 执行。",
@@ -4505,6 +4525,88 @@
 				"deliveryRetryStillFailed": "重试 GitHub 交付仍失败。",
 				"deliveryRetryFailed": "重试 GitHub 交付失败。",
 				"loadEventsFailed": "加载更多执行事件失败。"
+			},
+			"candidateStatus": {
+				"pending_review": "待审阅",
+				"in_review": "审阅中",
+				"review_failed": "审阅失败",
+				"changes_requested": "需修改",
+				"pending_qa": "待 QA",
+				"in_qa": "QA 验证中",
+				"qa_failed": "QA 未通过",
+				"ready_for_acceptance": "待人工验收",
+				"accepted": "已验收",
+				"human_rejected": "人工打回",
+				"superseded": "已替代",
+				"blocked": "已阻塞"
+			},
+			"workflow": {
+				"loadFailed": "加载任务工作流状态失败。",
+				"autoRejectCount": "自动审阅 P0 打回：{{count}}",
+				"humanRejectCount": "人工打回：{{count}}",
+				"circuitBreakerTitle": "自动审阅熔断已触发",
+				"circuitBreakerFallback": "自动审阅 P0 打回次数已超过阈值。",
+				"circuitBreakerDistinction": "自动返工路由已暂停，需要人工介入处理。此自动审阅 P0 熔断独立于崩溃/断线触发的对账执行锁。",
+				"waitingTitle": "工作流状态",
+				"pendingReworkTitle": "待处理返工上下文",
+				"pendingReworkP0Count": "{{count}} 项 P0 必改",
+				"waitingReasons": {
+					"AUTO_REVIEW_PENDING": "已登记新候选，等待自动派发独立审阅。",
+					"AUTO_QA_PENDING": "独立审阅已通过，等待自动派发 QA 验证。",
+					"AUTO_REWORK_PENDING": "审阅提出 P0 必改项，等待自动派发研发返工。",
+					"HUMAN_ACCEPTANCE_REQUIRED": "自动审阅与验证已通过，等待人工验收。",
+					"REVIEW_APPROVAL_REQUIRED": "QA 已通过，但在进入人工验收前仍需独立审阅通过。",
+					"NO_ELIGIBLE_REVIEWER_NODE": "正在等待在线、有空闲槽位且已映射目标仓库的 Runtime 节点执行审阅。",
+					"HETEROGENEOUS_NODE_REQUIRED": "已启用严格异构审阅，正在等待与候选产出 Agent 不同的在线节点。",
+					"NO_ELIGIBLE_QA_NODE": "正在等待在线、有空闲槽位且已映射目标仓库的 Runtime 节点执行 QA。",
+					"NO_ELIGIBLE_REWORK_NODE": "正在等待在线、有空闲槽位且已映射目标仓库的 Runtime 节点执行返工。",
+					"NO_ELIGIBLE_DEVELOPER_NODE": "正在等待在线、有空闲槽位且已映射目标仓库的 Runtime 节点执行研发返工。",
+					"REVIEW_PARSE_FAILED": "审阅输出未通过结构化 JSON 校验（失败关闭），工作流已停止流转，请人工排查。",
+					"QA_PARSE_FAILED": "QA 输出未通过结构化 JSON 校验（失败关闭），工作流已停止流转，请人工排查。",
+					"QA_FAILED": "QA 验证未通过，工作流已暂停，请人工检查证据与失败项。",
+					"REVIEW_SESSION_NOT_ISOLATED": "审阅或 QA 未使用全新隔离的 ACP 会话，工作流已阻塞以强制写审分离。",
+					"REWORK_NO_NEW_CANDIDATE": "返工运行结束但未产生新候选提交，返工上下文已保留且任务已阻塞。",
+					"AUTO_REVIEW_P0_LIMIT_EXCEEDED": "自动审阅 P0 打回次数已超过配置阈值，自动返工已停止。",
+					"AUTO_DISPATCH_FAILED": "自动派发未能启动下一工作流阶段，请检查节点状态或手动派发。",
+					"WORKFLOW_TRANSITION_BLOCKED": "自动阶段流转被工作流守卫或审批门控拦截。",
+					"RUN_RECONCILED": "上一次审阅或 QA 运行在断线对账后结束，候选已标记失败且未推进工作流。",
+					"RUN_LOCK_RELEASED": "上一次审阅或 QA 执行锁已被人工释放，候选已标记失败且未推进工作流。"
+				}
+			},
+			"reviews": {
+				"title": "审阅与 QA 发现",
+				"filterGroupLabel": "筛选审阅历史",
+				"filterCurrent": "当前候选",
+				"filterAll": "全部历史",
+				"empty": "该任务尚无结构化审阅或 QA 报告。",
+				"emptyCurrentCandidate": "当前候选尚无审阅或 QA 发现记录。",
+				"round": "#{{round}}",
+				"heterogeneousBadge": "异构审阅",
+				"sameAgentFallbackBadge": "同构降级",
+				"sessionIsolated": "会话已隔离",
+				"sessionNotIsolated": "会话未隔离",
+				"sessionNotIsolatedTitle": "审阅已拒绝：ACP 会话未隔离",
+				"sessionNotIsolatedBody": "该审阅运行复用了历史 ACP 会话 ID 或未上报全新会话，工作流已停止推进以强制写审分离。",
+				"parseFailedTitle": "结构化报告校验失败（失败关闭）",
+				"parseFailedBody": "Agent 输出不符合要求的结构化 JSON 契约，工作流已停止流转而不会自动放行。",
+				"failedBody": "本次审阅运行在产出有效结论前失败。",
+				"p0Heading": "P0 — 必改硬伤（{{count}}）",
+				"p1Heading": "P1 — 评估项（{{count}}）",
+				"p2Heading": "P2 — 仅记录（{{count}}）",
+				"fieldScenario": "场景：",
+				"fieldImpact": "影响：",
+				"fieldEvidence": "证据：",
+				"qaPositiveChecks": "正向检查（{{count}}）",
+				"qaNegativeChecks": "反向挑刺检查（{{count}}）",
+				"qaEvidence": "验收证据（{{count}}）",
+				"verdicts": {
+					"approve": "通过",
+					"request_changes": "要求修改",
+					"pass": "通过",
+					"fail": "未通过",
+					"parse_failed": "解析失败",
+					"failed": "运行失败"
+				}
 			}
 		},
 		"workflowErrors": {

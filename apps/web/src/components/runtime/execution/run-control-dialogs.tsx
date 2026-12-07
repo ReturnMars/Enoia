@@ -45,12 +45,15 @@ export function CancelRunDialog({
   run: TaskRun | null;
 }) {
   const { t } = useTranslation();
-  const cancelMutation = useCancelTaskRun(workspaceId, projectId, taskId);
+  const cancelMutation = useCancelTaskRun();
 
   const handleConfirm = async () => {
     if (!run || cancelMutation.isPending) return;
     try {
       await cancelMutation.mutateAsync({
+        workspaceId,
+        projectId,
+        taskId,
         runId: run.runId,
         body: { reason: "user" },
       });
@@ -130,7 +133,7 @@ export function ReleaseRunLockDialog({
   run: TaskRun | null;
 }) {
   const { t } = useTranslation();
-  const releaseMutation = useReleaseTaskRun(workspaceId, projectId, taskId);
+  const releaseMutation = useReleaseTaskRun();
   const [confirmedIsolated, setConfirmedIsolated] = useState(false);
   const [reason, setReason] = useState("");
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -157,6 +160,9 @@ export function ReleaseRunLockDialog({
     setSubmitError(null);
     try {
       await releaseMutation.mutateAsync({
+        workspaceId,
+        projectId,
+        taskId,
         runId: run.runId,
         body: {
           reason: trimmedReason,

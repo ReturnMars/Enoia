@@ -40,6 +40,10 @@ export interface TicketRunRecord {
   releaseReason: string | null;
   releaseEvidence: RunReleaseEvidence | null;
   localExecId: string | null;
+  acpSessionId?: string | null;
+  resolvedAgent?: string | null;
+  candidateId?: string | null;
+  heterogeneousFallback?: boolean;
   lastAckedSeq: number;
   resultSummary: unknown;
   createdAt: Date;
@@ -52,6 +56,7 @@ export interface DispatchRequest {
   actorUserId: string;
   snapshot: Omit<RunSnapshot, "fence">;
   bindingRevision?: number;
+  autoDispatch?: { candidateId: string; originRunId: string; key: string };
 }
 export interface DispatchResult { run: TicketRunRecord; snapshot: RunSnapshot }
 export type BlockingDependencyCheck = { blocked: false } | { blocked: true; blockingTaskIds: readonly string[] };
@@ -98,6 +103,7 @@ export interface RuntimeSchedulerStore {
   commitRunStartTransaction(request: DispatchRequest, session: NodeSession, leaseExpiresAt: Date): Promise<DispatchResult>;
   interruptRun(run: RunFence): Promise<void>;
   getRunForCancellation(runId: string, actorUserId: string): Promise<TicketRunRecord>;
+  markCancellationRequested?(run: RunFence): Promise<void>;
   setNodeStatus(nodeId: string, status: RuntimeNodeRecord["status"], now: Date): Promise<RuntimeNodeRecord>;
   revokeNodeTransaction(nodeId: string, now: Date): Promise<{ node: RuntimeNodeRecord; activeRuns: readonly RunFence[] }>;
   releaseRunLock(runId: string, actorUserId: string, reason: string, now: Date): Promise<TicketRunRecord>;

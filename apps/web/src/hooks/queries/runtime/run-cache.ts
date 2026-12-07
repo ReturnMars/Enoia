@@ -14,6 +14,10 @@ export function taskRunsQueryKey(workspaceId: string, taskId: string) {
   return ["orbyt-task-runs", workspaceId, taskId] as const;
 }
 
+export function taskWorkflowStateQueryKey(workspaceId: string, taskId: string) {
+  return ["orbyt-task-workflow-state", workspaceId, taskId] as const;
+}
+
 export function runDetailQueryKey(workspaceId: string, runId: string) {
   return ["orbyt-run-detail", workspaceId, runId] as const;
 }
@@ -227,6 +231,26 @@ export function mergeTaskRun(existing: TaskRun, incoming: TaskRun): TaskRun {
 
   return {
     ...preferred,
+    acpSessionId:
+      preferred.acpSessionId ??
+      existing.acpSessionId ??
+      incoming.acpSessionId ??
+      null,
+    resolvedAgent:
+      preferred.resolvedAgent ??
+      existing.resolvedAgent ??
+      incoming.resolvedAgent ??
+      null,
+    candidateId:
+      preferred.candidateId ??
+      existing.candidateId ??
+      incoming.candidateId ??
+      null,
+    heterogeneousFallback:
+      preferred.heterogeneousFallback ??
+      existing.heterogeneousFallback ??
+      incoming.heterogeneousFallback ??
+      false,
     lastAckedSeq: highestAckedSeq,
     delivery: preferredDelivery,
     resultSummary: baseSummary
@@ -425,6 +449,9 @@ export function invalidateTaskExecutionCaches(
   const tasks: Array<Promise<unknown>> = [
     queryClient.invalidateQueries({
       queryKey: taskRunsQueryKey(workspaceId, taskId),
+    }),
+    queryClient.invalidateQueries({
+      queryKey: taskWorkflowStateQueryKey(workspaceId, taskId),
     }),
     queryClient.invalidateQueries({ queryKey: ["task", taskId] }),
     queryClient.invalidateQueries({ queryKey: ["tasks", projectId] }),

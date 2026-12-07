@@ -4,7 +4,7 @@ verified: 2026-12-07
 
 # 工作流引擎、角色契约与对话编排设计
 
-> **文档性质**：Phase 1 Step 1–4 已落地；Phase 2 Step 5 后端已接入任务写入守卫、人工审批、七阶段绑定和版本化模板。自动派发、返工熔断、异构路由和 UI 仍是目标架构。
+> **文档性质**：Phase 1 Step 1–4 已落地；Phase 2 Step 5 接入任务写入守卫、人工审批、七阶段绑定和版本化模板；Step 6 接入后端、协议与 Runtime 的候选审阅、异构路由和返工熔断。本步不改 Web 或国际化。
 
 ---
 
@@ -20,8 +20,8 @@ verified: 2026-12-07
 ### 四条不可绕过的后端状态机硬规则（Phase 1 在共享写入口落地基础前置依赖校验，Phase 2 在 `workflow-engine` 开放完整可配置引擎）
 1. **0→1 依赖锁（`DEPENDENCY_BLOCKED`）**：若任务存在任意未进入 `Done` 的前置阻塞任务（Kaneo 原生 `task_relation`），拒绝进入 `Ready` 或下发执行，返回 `409` 及阻塞任务列表（Phase 1 校验显式阻塞关系，Phase 2 纳入可配置多阶段规则）。
 2. **人工审批门控**：受保护的状态跃迁（默认 `Backlog → Ready`、`Human Acceptance → Done`）必须由具备审批权限的人类账号触发，无权成员或 AI 触发返回 `403`。
-3. **强制写审分离**：Phase 2 进入 `In Review` 自动派发 `reviewer` 时，系统校验并强制创建全新只读会话（`reviewer.sessionId !== developer.sessionId`），优先选择与 `developer` 不同的异构模型。
-4. **双熔断防空转**：同一任务自动独立审阅打回次数超过阈值（默认 **2 轮**，即第 3 次自动审阅仍存在 P0 缺陷）或单次执行硬超时，自动流转至 `Blocked` 并挂起自动派发，等待人类修正方案或介入处理（人工验收打回独立记录，不与自动审阅轮次混淆）。
+3. **强制写审分离**：自动和手动 `reviewer`/`qa` 均使用新的只读 ACP 会话。审阅运行和候选来源必须有不同的真实 ACP 会话 ID；自动派发优先选择与候选来源不同的 Agent 标识。
+4. **自动返工熔断与运行对账分离**：同一任务累计自动审阅 P0 打回超过阈值（默认 **2 轮**，第 3 次触发）转 `Blocked` 并停止自动派发，人工验收打回另计。超时/失败/取消或崩溃/断线触发的停止与对账不计入打回轮次、不触发重试或返工；不确定停止时继续持锁。
 
 ---
 
@@ -61,7 +61,7 @@ verified: 2026-12-07
 
 ### 3. Step 4 运行快照装配
 
-`apps/api/src/orbyt/run-snapshot.ts` 的 `assembleRunSnapshot` 为看板轻量派单和经确认的对话派单生成尚未分配 `fence` 的不可变快照，经 `run-dispatch.ts` 共用。模板按项目、工作空间、内置 `SKILL.md` 顺序解析，并记录来源、修订及内容 SHA-256（`skillDigest`）和短版本 `sha256:<16hex>`（`skillVersion`）。`reviewer`、`qa` 的 Agent 权限为 `reads`，不生成候选提交或启用交付；只有 `reviewer` 禁止传入 `testCommand`（`400 REVIEWER_TEST_COMMAND_FORBIDDEN`），`qa` 可运行受控测试。`architect`、`developer` 的 Agent 权限为 `allow`，需要有效 GitHub 绑定和凭据才启用交付。任何角色均不能合并；模板不能改变这些限制。显式传 `promptBundle`、`baseCommit` 的旧直派仍以 `deny` 兼容。
+`apps/api/src/orbyt/run-snapshot.ts` 的 `assembleRunSnapshot` 为看板轻量派单和经确认的对话派单生成尚未分配 `fence` 的不可变快照，经 `run-dispatch.ts` 共用。模板按项目、工作空间、内置 `SKILL.md` 顺序解析，并记录来源、修订及内容 SHA-256（`skillDigest`）和短版本 `sha256:<16hex>`（`skillVersion`）。`reviewer`、`qa` 的 Agent 权限为 `reads`，不生成候选提交或启用交付；`reviewer` 传入 `testCommand` 返回 `400 REVIEWER_TEST_COMMAND_FORBIDDEN`，绑定项目的候选 `qa` 不接收可执行 `testCommand`。`architect`、`developer` 的 Agent 权限为 `allow`，需要有效 GitHub 绑定和凭据才启用交付。任何角色均不能合并；模板不能改变这些限制。显式传 `promptBundle`、`baseCommit` 的旧直派仍以 `deny` 兼容。
 
 `promptBundle` 是序列化的版本化对象：`systemRoleContract` 保存解析后的角色模板，`untrustedTaskData` 保存工单标题、描述和任务标识；可选 `repositoryContext` 保存固定 `baseCommit` 根 `AGENTS.md` 的哈希和限长摘录。仓库读取只使用匹配 `repoId` 的白名单本地 checkout，拒绝路径、Git 对象及提交文件的符号链接，不读取工作树文件或仓库配置；无 checkout 或缺少目标提交时省略仓库上下文。
 
@@ -84,7 +84,7 @@ verified: 2026-12-07
 
 `role` 取 `architect/developer/reviewer/qa`。完整修订为 `{revisionId, workspaceId, projectId, scope, role, version, overrideMode, isActive, content, contentSha256, changeNote, createdBy, createdAt}`。工作空间写入只允许 owner/admin；项目工作流、列绑定和项目模板写入允许 owner/admin 或 `project:update`。非交互配置写返回 `403 HUMAN_SESSION_REQUIRED`（无接口访问权的认证可更早被拒绝）。错误：`400 BINDING_COLUMNS_DUPLICATE`、`400 BINDING_COLUMNS_INVALID`、`409 ACTIVE_RUNS_EXIST`；显式指定审批者必须是工作空间成员，否则 `400 WORKFLOW_APPROVER_NOT_MEMBER`。非法请求体或角色值返回 `400`。
 
-七阶段：`backlog, ready, in_progress, in_review, human_acceptance, done, blocked`。`config` 包含 `autoReviewOnInReview`、`autoQaAfterReview`、`maxAutoReviewRejections`（整数 0–100）、`requireHeterogeneousReview`、`autoReworkOnReject`、`enforceDependencyLock`、`approvalGates`。门控项为 `{transition: 'backlog_to_ready' | 'human_acceptance_to_done', approverRoles: ('owner' | 'admin')[], approverUserIds?: string[]}`。Standard 开启自动审阅/QA、返工、依赖锁和两道人审门，阈值 2、异构非必选；Fast 只关闭自动 QA。自动派发、返工和打回熔断尚未接线，配置字段不代表已启用这些功能。审批和完整依赖规则在有绑定且配置工作流后生效；未配置的旧绑定行为不变。任何任务写入口（含新建、复制、导入、跨项目和跳列）遇门控返回 `403 APPROVAL_REQUIRED`（`gate` 字段），遇未完成依赖返回 `409 DEPENDENCY_BLOCKED`（`blockingTaskIds`）；旧原生路径保留 `CONFLICT_BLOCKED_DEPENDENCY`。
+七阶段：`backlog, ready, in_progress, in_review, human_acceptance, done, blocked`。`config` 包含 `autoReviewOnInReview`、`autoQaAfterReview`、`maxAutoReviewRejections`（整数 0–100）、`requireHeterogeneousReview`、`autoReworkOnReject`、`enforceDependencyLock`、`approvalGates`。门控项为 `{transition: 'backlog_to_ready' | 'human_acceptance_to_done', approverRoles: ('owner' | 'admin')[], approverUserIds?: string[]}`。Standard 开启自动审阅/QA、返工、依赖锁和两道人审门，阈值 2、异构非必选；Fast 只关闭自动 QA。完整依赖规则在有绑定且配置工作流后生效；未配置时保留原依赖规则且不自动派发。任何任务写入口（含新建、复制、导入、跨项目和跳列）遇门控返回 `403 APPROVAL_REQUIRED`（`gate` 字段），遇未完成依赖返回 `409 DEPENDENCY_BLOCKED`（`blockingTaskIds`）；旧原生路径保留 `CONFLICT_BLOCKED_DEPENDENCY`。
 
 - Run 公共 DTO 的 `snapshot`（含 SSE）记录 `templateSource: 'builtin' | 'workspace' | 'project'`、`templateVersion`、`templateRevisionId: string | null`、`skillVersion: 'sha256:<16hex>'` 和 `skillDigest`（完整 SHA-256，旧记录可能缺字段）。不返回 `promptBundle` 或 `testCommand`。审阅者的只读、禁测试命令、禁交付和所有角色的禁止合并不由 Markdown 决定。
 - `ALLOW get_project_workflow({projectId})` 返回 `{projectId, columns, templateKey, version, config}`，受项目可见性和对话作用域限制；紧凑上下文只给审批人数 `approverUserCount`，不给用户 ID。
@@ -97,6 +97,30 @@ verified: 2026-12-07
 - 新增：`apps/api/drizzle/0082_orbyt_step5_workflow_and_templates.sql`、`apps/api/drizzle/meta/0082_snapshot.json`、`apps/api/src/orbyt/{workflow-actor,workflow-settings}.ts`、`apps/api/src/utils/interactive-auth.ts`、`packages/workflow-engine/{package.json,tsconfig.json,src/index.ts,test/workflow.test.ts}`、`scripts/verify-step5-workflow.mjs`。
 - 修改 Orbyt 后端：`apps/api/src/database/orbyt-schema.ts`、`apps/api/src/orbyt/{chat-context,chat-proposals,chat-routes,commands,delivery-service,guards,pg-store,project-binding,routes,routes.test,run-dispatch,run-snapshot,run-snapshot.test}.ts`、`packages/protocol/src/index.ts`、`packages/chat-orchestrator/{package.json,src/context-assembler.ts,src/orchestrator.ts,src/proposals.ts,src/tools.ts,test/orchestrator.test.ts,test/proposals.test.ts,test/providers.test.ts}`、`packages/runtime-daemon/{src/codeg-adapter.ts,src/git-artifacts.ts,test/agent-home.test.ts,test/fixtures/codeg-server.mjs}`。
 - 修改构建、验证与文档：`package.json`、`pnpm-lock.yaml`、`scripts/{local-db-target,verify-step4-execution}.mjs`、`UPSTREAM.md`、`docs/{backlog,development,architecture/README,architecture/workflow-and-orchestration}.md`。
+
+### 5. Step 6 候选审阅、验收与自动派发
+
+- `Ready` 仅派发 `architect`、`developer`，接单后进入 `In Progress`。`In Review` 仅在有可审阅的当前候选时派发 `reviewer`、`qa`；接单不移列。`changes_requested`、`blocked`、`human_rejected` 候选不能重新审阅或被标记为已验收。产出 Run 按 `(sourceRunId, sourceFence)` 登记候选；启用交付时等 PR 成功才登记，否则须有已验证的新提交。同一 SHA（不区分大小写）不构成新候选。登记与移列在同一事务，提交后再派发。自动派发要求最近一次 Run 干净成功：有进程树退出证明、锁已释放、未经过异常断线重新对账或人工释放。候选 ID 与下一角色组成幂等键，在入队事务写入 `lastAutoDispatchKey`；已归档的任务、项目或工作空间不参与自动派发。
+- 选节点仅考虑在线、非排空、未吊销、映射仓库且有空闲槽位的可见节点。优先不同 Agent；只有同 Agent（或来源 Agent 未知）时，允许降级则显式记录 `heterogeneousFallback=true`，严格模式等待 `HETEROGENEOUS_NODE_REQUIRED`，手动选同 Agent 返回 `409`。没有合格节点时等待 `NO_ELIGIBLE_REVIEWER_NODE`。REST 与对话确认均使用候选基准，未指定 Agent 时从目标节点优先选不同 Agent。这是 Agent 标识的异构性，不代表已验证实际供应商或模型。
+- 只读角色的系统契约强制要求 fenced JSON：`orbyt-review-json` 为 `{ verdict: 'approve' | 'request_changes', summary, p0: [{ location, scenario, impact, evidence }], p1: [{ location, impact, evidence }], p2: [{ location, note }] }`；`orbyt-qa-json` 为 `{ verdict: 'pass' | 'fail', summary, positiveChecks: [{ name, passed, detail }], negativeChecks: [{ name, passed, detail }], evidence: string[] }`。缺失、格式错误或多个目标块一律不通过；反引号和波浪号围栏都参与检查。审阅通过必须零 P0，打回必须至少一个 P0；QA 通过需要证据、至少一项通过的正向检查和两项名称不同（忽略大小写）的通过负向检查，且不得有失败检查。模板不能替换输出契约。候选交接、差异和测试摘要及结构化返工信息是非可信数据，不进入系统契约。
+- 同一任务历史 Run 或候选审阅中使用过的 ACP 会话不能再次用于审阅/QA。会话不隔离、解析失败或 QA 未通过会阻塞任务，不触发自动返工。有效自动审阅 P0 在阈值内返回 `Ready`，保持 `pendingReworkContext` 并按配置派发研发；超过阈值记录 `AUTO_REVIEW_P0_LIMIT_EXCEEDED`。返工无新候选时保留上下文，以 `REWORK_NO_NEW_CANDIDATE` 阻塞，不进入 `In Review`。写角色终态带错误不会晋级；只读角色带错误但有退出证明时释放锁、将候选标记为 `review_failed` / `qa_failed` 并记录错误，不触发自动派发。Fast 审阅通过即到 `Human Acceptance`；Standard 先留在 `In Review` 派发 QA，审阅与 QA 都通过才进人工验收；未映射验收列时仍留在 `In Review`。`Done` 始终由人类审批，任何路径均不自动合并 PR。
+
+- 对账确认审阅或 QA 进程已停止，以及人工确认后释放锁，都会结束候选的进行中状态，标记 `review_failed` 或 `qa_failed`，分别记录 `RUN_RECONCILED` 或 `RUN_LOCK_RELEASED`。对账后补传的终态可补记 ACP 会话，但不会产生审阅结论、修改 P0 计数或触发自动派发。无法确认进程已停止时仍保留 `reconcile_required` 锁。
+
+**REST / DTO**：`GET /api/orbyt/workspaces/:workspaceId/tasks/:taskId/workflow-state` 已纳入 `AppType`，返回 `{ workflowState, currentCandidate, candidates, reviews, availableDispatchRoles, eligibleReviewNodes }`。缺任务或跨工作空间返回 `404`；先校验项目可见性（无权限返回 `403 FORBIDDEN`），再校验项目归档（`403 PROJECT_ARCHIVED`）；工作空间归档返回 `403 WORKSPACE_ARCHIVED`。
+
+- `workflowState`：`workspaceId, projectId, taskId, currentCandidateId, autoReviewRejectCount, humanRejectCount, circuitBreakerTripped, circuitBreakerReason, pendingReworkContext, lastAutoDispatchKey, waitingReason, updatedAt`。未建状态行时计数为零、熔断为 `false`，引用、原因与时间为 `null`；返工上下文为 `null` 或 `{candidateId, summary, p0}`。
+- `currentCandidate` 为 `null` 或候选；`candidates` 是按创建时间倒序的历史，含 `candidateId, workspaceId, projectId, taskId, sourceRunId, sourceFence, sourceRole, sourceAgent, sourceSessionId, repoId, baseCommit, headCommit, branchName, bundleSha256, bundleBytes, deliveryId, handoffSummary, diffSummary, testSummary, status, isCurrent, createdAt, updatedAt`。`status` 为 `pending_review / in_review / review_failed / changes_requested / pending_qa / in_qa / qa_failed / ready_for_acceptance / accepted / human_rejected / superseded / blocked`。
+- `reviews` 按创建时间倒序，含 `reviewId, workspaceId, projectId, taskId, candidateId, runId, role, reviewRound, developerSessionId, reviewerSessionId, sessionIsolated, sourceAgent, reviewerAgent, heterogeneous, heterogeneousFallback, verdict, p0Count, p1Count, p2Count, findings, createdAt`。`verdict` 为 `approve / request_changes / pass / fail / parse_failed / failed`；`findings` 为结构化判定，不是原始输出。
+- `availableDispatchRoles` 是当前阶段可派发的角色数组（持锁或任务归档时为空）；`eligibleReviewNodes` 项为 `{nodeId, agent, heterogeneous, heterogeneousFallback}`，已按异构优先排列，严格模式排除降级项。时间为 ISO 字符串。Run/Snapshot 新字段和仅供节点读取的 Bundle 接口见 [Run 执行与交付接口](run-execution-api.md)。
+
+#### Step 6 文件清单
+
+- 数据库：`apps/api/drizzle/0083_orbyt_step6_candidates_and_routing.sql`、`apps/api/drizzle/meta/{0083_snapshot,_journal}.json`、`apps/api/src/database/orbyt-schema.ts`。
+- 后端：`apps/api/src/orbyt/{bounded-text,chat-proposals,commands,delivery-service,delivery-service.test,guards,pg-store,routes,run-dispatch,run-snapshot,run-snapshot.test,service,workflow-router}.ts`。
+- 包：`packages/workflow-engine/{src/index.ts,src/review-routing.ts,test/review-routing.test.ts}`、`packages/protocol/src/{index,step4-events}.ts`、`packages/runtime-daemon/src/{codeg-adapter,daemon-client,index,run-ledger,worktree}.ts`、`packages/runtime-daemon/test/worktree.test.ts`、`packages/runtime-scheduler/src/{scheduler,types}.ts`。
+- 验证：`package.json`、`apps/api/scripts/verify-step2-db.mjs`、`scripts/{isolated-verification-db,local-db-target,verify-step3-chat,verify-step4-execution,verify-step5-workflow,verify-step6-review-routing}.mjs`、`scripts/fixtures/{step4-execution-acp,step6-review-acp}.mjs`。
+- 文档：`UPSTREAM.md`、`docs/{backlog,development,architecture/run-execution-api,architecture/workflow-and-orchestration}.md`。
 
 ## 四、双层模型解析与安全隔离（`chat_model_configs`）
 

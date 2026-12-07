@@ -10,6 +10,7 @@ import { EventBufferStore } from "./event-buffer.ts";
 import { RepositoryResolutionError, resolveRepositoryRootRealpath } from "./repo-whitelist.ts";
 import type { CodegAdapter, LocalRunIdentity, LocalRunState, RepositoryMapping } from "./index.ts";
 import { bundleDigest, collectGitArtifacts, runWorkspaceTest } from "./git-artifacts.ts";
+import { MAX_CANDIDATE_BUNDLE_BYTES } from "./worktree.ts";
 
 export type RuntimeWebSocketFactory = (url: URL, options: ClientOptions) => WebSocket;
 export type RuntimeDaemonFault = "transport" | "protocol" | "repository" | "adapter" | "persistence" | "artifacts";
@@ -320,8 +321,9 @@ export class RuntimeDaemonClient {
     const run = this.#track({ runId, fence }, snapshot.timeoutSec * 1000, null);
     run.snapshot = snapshot;
     run.adapterInvoked = false;
-    const failBeforeStart = () => this.#settle(run, {
+    const failBeforeStart = (errorCode?: string) => this.#settle(run, {
       status: "stopped", localExecId: "", outcome: "failed", processTreeExitedAt: this.#clock().toISOString(),
+      ...(errorCode ? { errorCode } : {}),
     });
     run.starting = this.#queue(run, async () => {
       const ledger = (await this.#options.adapter.listLedger?.())?.find(record => record.orbytRunId === runId);
@@ -333,17 +335,46 @@ export class RuntimeDaemonClient {
       }
       let root: string;
       try { root = await resolveRepositoryRootRealpath(this.#options, repoId); }
-      catch { this.#fault("repository"); return failBeforeStart(); }
+      catch { this.#fault("repository"); return failBeforeStart(snapshot.candidateCommit ? "COMMIT_NOT_AVAILABLE" : undefined); }
       this.#stream(await this.#options.eventBuffer.append(runId, fence, "phase", { phase: "starting" }));
       if (this.#session !== session || this.#stopping) return failBeforeStart();
       run.adapterInvoked = true;
-      run.state = await this.#callAdapter(() => this.#options.adapter.start(snapshot, root));
+      run.state = await this.#callAdapter(() => this.#options.adapter.start(snapshot, root,
+        snapshot.candidateBundleSha256 ? () => this.#fetchCandidate(snapshot, session) : undefined));
       if (run.state.status !== "running") await this.#settle(run, run.state);
       else {
         this.#stream(await this.#options.eventBuffer.append(runId, fence, "phase", { phase: "running" }));
         this.#poll(run);
       }
     }).finally(() => { delete run.starting; });
+  }
+
+  async #fetchCandidate(snapshot: RunSnapshot, session: Session) {
+    if (this.#session !== session) throw new Error("Candidate session is no longer active");
+    const digest = snapshot.candidateBundleSha256?.toLowerCase();
+    if (!digest) throw new Error("Candidate bundle digest is required");
+    const url = new URL(`/api/runtime/v1/runs/${encodeURIComponent(snapshot.runId)}/candidate-bundle`, this.#httpUrl);
+    const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(15_000), headers: {
+      authorization: `Bearer ${this.#options.token}`, "x-orbyt-session-epoch": String(session.epoch),
+      "x-orbyt-run-fence": String(snapshot.fence), "x-orbyt-bundle-sha256": digest,
+    } });
+    if (!response.ok || !response.body || response.headers.get("x-orbyt-bundle-sha256")?.toLowerCase() !== digest ||
+      Number(response.headers.get("content-length")) > MAX_CANDIDATE_BUNDLE_BYTES) {
+      await response.body?.cancel();
+      throw new Error("Candidate bundle download rejected");
+    }
+    let total = 0;
+    const parts: Uint8Array[] = [];
+    const reader = response.body.getReader();
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) return Buffer.concat(parts, total);
+        total += value.byteLength;
+        if (total > MAX_CANDIDATE_BUNDLE_BYTES) throw new Error("Candidate bundle exceeds size limit");
+        parts.push(value);
+      }
+    } finally { await reader.cancel(); }
   }
 
   #track(identity: LocalRunIdentity, timeoutMs: number, state: LocalRunState | null) {
@@ -417,9 +448,11 @@ export class RuntimeDaemonClient {
     run.finalizing = true;
     if (!proof) this.#uncertain.add(runId);
     let delivery: TerminalDelivery = {};
-    if (proof && state.status === "stopped" && state.workspace && run.snapshot && this.#options.adapter.artifactEnvironment) {
+    if (proof && state.status === "stopped" && state.workspace && run.snapshot && !run.snapshot.candidateCommit && this.#options.adapter.artifactEnvironment) {
       delivery = await this.#artifacts(run.snapshot, state.workspace, outcome);
     }
+    if (proof && state.status === "stopped") delivery = limitTerminalDelivery({ ...delivery,
+      acpSessionId: state.acpSessionId, finalOutput: state.finalOutput, errorCode: state.errorCode ?? delivery.errorCode }, [this.#options.token]);
     this.#stream(await this.#options.eventBuffer.append(runId, fence, "terminal", { outcome, processTreeExitedAt: proof, ...delivery }));
     this.#forget(run);
   }

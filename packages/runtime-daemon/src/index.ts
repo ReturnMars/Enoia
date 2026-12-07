@@ -20,13 +20,14 @@ export type LocalRunState =
   | { readonly status: "running"; readonly localExecId: string }
   | { readonly status: "stopped"; readonly localExecId: string; readonly processTreeExitedAt: string;
       readonly outcome?: Exclude<TerminalOutcome, "reconcile_required">;
+      readonly acpSessionId?: string; readonly finalOutput?: string; readonly errorCode?: string;
       readonly workspace?: RunWorkspace }
   | { readonly status: "reconcile_required" };
 
 export type LocalRunEvent = Pick<RunEvent, "kind" | "data" | "truncated">;
 
 export interface CodegAdapter {
-  start(snapshot: RunSnapshot, worktree: string): Promise<LocalRunState>;
+  start(snapshot: RunSnapshot, worktree: string, fetchCandidate?: () => Promise<Uint8Array>): Promise<LocalRunState>;
   inspect(identity: LocalRunIdentity): Promise<LocalRunState>;
   isProcessTreeExited?(identity: LocalRunIdentity): Promise<boolean>;
   cancel(identity: LocalRunIdentity): Promise<LocalRunState>;

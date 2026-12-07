@@ -147,7 +147,8 @@ export function resolveRunExecutionErrorMessage(
     extractRuntimeErrorInfo(error);
 
   switch (code) {
-    case "CONFLICT_BLOCKED_DEPENDENCY": {
+    case "CONFLICT_BLOCKED_DEPENDENCY":
+    case "DEPENDENCY_BLOCKED": {
       const count = blockingTaskIds?.length ?? 0;
       return count > 0
         ? translate("tasks:execution.errors.blockedDependencyWithCount", {
@@ -230,13 +231,33 @@ export function resolveRunExecutionErrorMessage(
         defaultValue:
           "GitHub delivery failed due to a repository or credential error.",
       });
+    case "HETEROGENEOUS_NODE_REQUIRED":
+      return translate("tasks:execution.errors.heterogeneousNodeRequired", {
+        defaultValue:
+          "Strict heterogeneous review is enabled. Select an online Runtime node with a different agent than the candidate author.",
+      });
+    case "COMMIT_NOT_AVAILABLE":
+      return translate("tasks:execution.errors.commitNotAvailable", {
+        defaultValue:
+          "The candidate commit or bundle is not available on the selected Runtime node.",
+      });
+    case "AUTO_REVIEW_P0_LIMIT_EXCEEDED":
+      return translate("tasks:execution.errors.autoReviewP0LimitExceeded", {
+        defaultValue:
+          "The automatic review P0 rejection circuit breaker has tripped. Inspect the review findings and intervene manually before continuing.",
+      });
+    case "HUMAN_SESSION_REQUIRED":
+      return translate("settings:projectRuntime.errors.humanSessionRequired", {
+        defaultValue:
+          "An interactive human session is required to modify Orbyt settings.",
+      });
     case "INVALID_STATE":
       if (message && !/^invalid_state$/i.test(message)) {
         return message;
       }
       return translate("tasks:execution.errors.invalidState", {
         defaultValue:
-          "The task or run is not in a valid state for this action (ensure the task is in the Ready column and project binding is configured).",
+          "The task or run is not in a valid state for this action (verify the workflow stage, project binding, and current candidate).",
       });
     default:
       break;

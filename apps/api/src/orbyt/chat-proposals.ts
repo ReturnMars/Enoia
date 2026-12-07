@@ -10,7 +10,7 @@ import {
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { SchedulerError } from "@orbyt/runtime-scheduler";
 import { z } from "zod";
-import { roleSchema, workflowProposalSchema } from "@orbyt/workflow-engine";
+import { roleSchema, roleToolConstraints, workflowProposalSchema } from "@orbyt/workflow-engine";
 import db from "../database";
 import {
   chatProposalsTable as proposals,
@@ -525,7 +525,7 @@ async function prepareDispatchRevision(service: OrbytService, actor: ChatActor, 
   const binding = await projectBinding(db, projectId, false);
   if (!binding) return null;
   const { repoId, repoUrl, baseBranch, updatedAt } = binding;
-  const revision = await resolveDispatchBase(service, binding).then(
+  const revision = roleToolConstraints(action.args.role).readOnly ? { baseCommit: undefined } : await resolveDispatchBase(service, binding).then(
     (baseCommit) => ({ baseCommit }),
     (error: unknown) => ({ error }),
   );

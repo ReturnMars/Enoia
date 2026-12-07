@@ -1,7 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import { parseEnv } from "node:util";
 import { readMigrationFiles } from "drizzle-orm/migrator";
 import pg from "pg";
 import {
@@ -457,19 +455,8 @@ async function verifyConstraints(pool) {
 
 let stage = "connection setup";
 try {
-  const databaseUrl =
-    process.env.DATABASE_URL ??
-    parseEnv(
-      await readFile(new URL("../../../.env", import.meta.url), "utf8").catch(
-        () => {
-          throw new VerificationError(
-            "Missing local .env; create it from .env.example",
-          );
-        },
-      ),
-    ).DATABASE_URL;
   const pool = new pg.Pool({
-    connectionString: requireLocalDatabaseUrl(databaseUrl, { allowVerificationDatabase: true }),
+    connectionString: requireLocalDatabaseUrl(process.env.DATABASE_URL, { verificationOnly: true }),
     connectionTimeoutMillis: 5_000,
     statement_timeout: 5_000,
     max: 2,

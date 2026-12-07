@@ -16,17 +16,20 @@ import type {
   ListTaskRunsResponse,
 } from "@/types/runtime";
 
-export function useDispatchTaskRun(
-  workspaceId: string,
-  projectId: string,
-  taskId: string,
-) {
+export type DispatchTaskRunVariables = {
+  workspaceId: string;
+  projectId: string;
+  taskId: string;
+  payload: DispatchTaskRunRequest;
+};
+
+export function useDispatchTaskRun() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (payload: DispatchTaskRunRequest) =>
+    mutationFn: ({ workspaceId, payload }: DispatchTaskRunVariables) =>
       dispatchTaskRun(workspaceId, payload),
-    onSuccess: (response) => {
+    onSuccess: (response, { workspaceId, projectId, taskId }) => {
       queryClient.setQueryData<
         InfiniteData<ListTaskRunsResponse, string | undefined>
       >(taskRunsQueryKey(workspaceId, taskId), (prev) =>
