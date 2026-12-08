@@ -17,6 +17,7 @@ import {
   decryptApiKey,
   encryptApiKey,
   OpenAICompatibleAdapter,
+  PersonalModelError,
 } from "./chat-core";
 import * as chatMessages from "./chat-messages";
 import * as chatProposals from "./chat-proposals";
@@ -314,6 +315,13 @@ it.each([
     const sessionId = "session-test";
     const messageId = "assistant-test";
     const findEnabledTeam = vi.fn(async () => null);
+    const chosen = {
+      configId: "personal-test",
+      source: "personal",
+      provider: "openai_compatible",
+      baseUrl: "https://model.invalid/v1",
+      model: "fixture-model",
+    } as const;
     vi.spyOn(chatMessages, "reserveTurn").mockResolvedValue({
       kind: "turn",
       session: {
@@ -343,14 +351,9 @@ it.each([
       },
       history: [],
       selectedModel: {
+        chosen,
         modelStore: {
-          findEnabledPersonal: async () => ({
-            configId: "personal-test",
-            source: "personal",
-            provider: "openai_compatible",
-            baseUrl: "https://model.invalid/v1",
-            model: "fixture-model",
-          }),
+          findEnabledPersonal: async () => chosen,
           findEnabledTeam,
         },
         getApiKey: () => "abcdefghi",
@@ -381,6 +384,7 @@ it.each([
       where: () => ({ returning: async () => [{ id: messageId }] }),
     }));
     update.mockReturnValue({ set: save });
+    const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     const response = await request(
       `/sessions/${sessionId}/messages`,
@@ -398,8 +402,8 @@ it.each([
       `event: error\ndata: ${JSON.stringify({
         type: "error",
         code: "PERSONAL_MODEL_ERROR",
-        message: "The personal model failed. No team model was used.",
-        reasonCode: "MODEL_PROVIDER_ERROR",
+        message: new PersonalModelError("MODEL_OUTPUT_TRUNCATED").message,
+        reasonCode: "MODEL_OUTPUT_TRUNCATED",
       })}`,
     );
     expect(body).not.toContain("event: done");
@@ -409,11 +413,21 @@ it.each([
         status: "failed",
         errorCode: "PERSONAL_MODEL_ERROR",
         toolResults: expect.objectContaining({
-          reasonCode: "MODEL_PROVIDER_ERROR",
+          reasonCode: "MODEL_OUTPUT_TRUNCATED",
         }),
       }),
     );
     expect(Buffer.byteLength(save.mock.calls[0]![0].content)).toBe(savedBytes);
+    expect(warnings.mock.calls).toEqual([["Chat model request failed", {
+      workspaceId: member.workspace.id,
+      sessionId,
+      provider: chosen.provider,
+      model: chosen.model,
+      source: "personal",
+      code: "PERSONAL_MODEL_ERROR",
+      reasonCode: "MODEL_OUTPUT_TRUNCATED",
+      httpStatus: undefined,
+    }]]);
   },
 );
 

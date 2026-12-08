@@ -68,12 +68,10 @@ export function useAiModelsWorkspace(requestedWorkspaceId?: string) {
     : isActiveOrgPending;
 
   const refetchWorkspace = useCallback(() => {
-    const activeRefetch = (
-      activeOrgState as { refetch?: () => unknown }
-    ).refetch;
-    const listRefetch = (
-      organizationsState as { refetch?: () => unknown }
-    ).refetch;
+    const activeRefetch = (activeOrgState as { refetch?: () => unknown })
+      .refetch;
+    const listRefetch = (organizationsState as { refetch?: () => unknown })
+      .refetch;
     void activeRefetch?.();
     void listRefetch?.();
   }, [activeOrgState, organizationsState]);
@@ -83,10 +81,11 @@ export function useAiModelsWorkspace(requestedWorkspaceId?: string) {
     enabled: Boolean(workspaceId),
     staleTime: 60_000,
     queryFn: async () => {
-      const { data, error } =
-        await authClient.organization.getActiveMemberRole({
+      const { data, error } = await authClient.organization.getActiveMemberRole(
+        {
           query: { organizationId: workspaceId },
-        });
+        },
+      );
       if (error) {
         throw new Error(
           error.message || "Failed to resolve workspace member role",

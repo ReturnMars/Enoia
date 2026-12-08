@@ -2,9 +2,14 @@ import { handleUnauthorized } from "@/lib/http-error";
 import type {
   ChatSseEvent,
   ContextTruncation,
+  ModelDetailCode,
   ModelSource,
 } from "@/types/chat";
-import { ChatApiError } from "./chat-http";
+import {
+  ChatApiError,
+  parseModelDetailCode,
+  sanitizeHttpStatus,
+} from "./chat-http";
 import { getChatMessagesUrl } from "./chat-urls";
 
 export type StreamChatMessagePayload = {
@@ -14,12 +19,14 @@ export type StreamChatMessagePayload = {
 };
 
 export type StreamChatMessageResult =
-  | { outcome: "done"; source: ModelSource | null }
+  | { outcome: "done"; source: ModelSource | null; outputTruncated?: true }
   | {
       outcome: "error";
       code: string;
       message: string;
       reasonCode?: string;
+      httpStatus?: number;
+      detailCode?: ModelDetailCode;
     }
   | { outcome: "aborted" }
   | { outcome: "disconnected" };
@@ -141,9 +148,15 @@ function parseSseDataEvent(
     case "done": {
       const source =
         obj.source === "team" || obj.source === "personal" ? obj.source : null;
-      return { type: "done", source };
+      return {
+        type: "done",
+        source,
+        ...(obj.outputTruncated === true ? { outputTruncated: true } : {}),
+      };
     }
-    case "error":
+    case "error": {
+      const httpStatus = sanitizeHttpStatus(obj.httpStatus);
+      const detailCode = parseModelDetailCode(obj.detailCode);
       return {
         type: "error",
         code: typeof obj.code === "string" ? obj.code : "CHAT_TURN_FAILED",
@@ -152,7 +165,10 @@ function parseSseDataEvent(
         ...(typeof obj.reasonCode === "string"
           ? { reasonCode: obj.reasonCode }
           : {}),
+        ...(httpStatus !== undefined ? { httpStatus } : {}),
+        ...(detailCode !== undefined ? { detailCode } : {}),
       };
+    }
     default:
       return null;
   }
@@ -296,7 +312,10 @@ export async function streamChatMessage(
 
   if (!response.ok) {
     const error = await ChatApiError.fromResponse(response);
-    if (error.status === 401 && (!error.code || error.code === "UNAUTHORIZED")) {
+    if (
+      error.status === 401 &&
+      (!error.code || error.code === "UNAUTHORIZED")
+    ) {
       handleUnauthorized();
     }
     throw error;
@@ -314,6 +333,7 @@ export async function streamChatMessage(
       terminalResult = {
         outcome: "done",
         source: event.source ?? null,
+        ...(event.outputTruncated ? { outputTruncated: true } : {}),
       };
     } else if (event.type === "error") {
       terminalResult = {
@@ -321,6 +341,12 @@ export async function streamChatMessage(
         code: event.code,
         message: event.message,
         ...(event.reasonCode ? { reasonCode: event.reasonCode } : {}),
+        ...(event.httpStatus !== undefined
+          ? { httpStatus: event.httpStatus }
+          : {}),
+        ...(event.detailCode !== undefined
+          ? { detailCode: event.detailCode }
+          : {}),
       };
     }
   });

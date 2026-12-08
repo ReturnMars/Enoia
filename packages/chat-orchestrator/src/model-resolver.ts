@@ -67,8 +67,8 @@ export async function* streamWithResolvedModel<Event>(
   }
 }
 
-function modelExecutionError(
-  resolved: ResolvedModel,
+export function modelExecutionError(
+  resolved: Pick<ResolvedModel, "source">,
   error: unknown,
 ): ChatError {
   const failure =
@@ -78,7 +78,7 @@ function modelExecutionError(
     failure.code !== "CHAT_ABORTED" &&
     !(failure instanceof PersonalModelError)
   ) {
-    return new PersonalModelError(failure.code);
+    return new PersonalModelError(failure.code, failure);
   }
   return failure;
 }

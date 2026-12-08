@@ -1,5 +1,5 @@
 ---
-verified: 2026-12-07
+verified: 2026-12-08
 ---
 
 # 开发与运行环境说明
@@ -75,6 +75,8 @@ pnpm run probe:runtime-core
 # 5. Linux 容器探针（需 ≥12–16 GiB Docker VM 或 Linux 宿主机内存；已于 16 GiB Docker VM 实测通过）
 ./scripts/run-linux-runtime-probe.sh
 ```
+
+`build:ts` 会继续构建不依赖失败任务的包，并在任何任务失败时返回非零退出码。`@orbyt/chat-orchestrator` 每次直接从 `src/` 完整发射 `dist/`（不使用增量编译状态）；`apps/api` 从该包的 `dist/` 解析运行时代码与类型。
 
 ### Step 4 宿主机 Agent 探针
 

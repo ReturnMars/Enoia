@@ -44,6 +44,10 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  parseModelDetailCode,
+  sanitizeHttpStatus,
+} from "@/fetchers/chat/chat-http";
 import { streamChatMessage } from "@/fetchers/chat/stream-chat-message";
 import {
   extractChatErrorInfo,
@@ -61,9 +65,11 @@ import { cn } from "@/lib/cn";
 import { toast } from "@/lib/toast";
 import type {
   ChatMessage,
+  ChatMessagesResponse,
   ChatScope,
   ChatSession,
   ContextTruncation,
+  ModelDetailCode,
   ModelSource,
   Proposal,
   ToolResultEvent,
@@ -90,9 +96,12 @@ type OrbytChatPanelProps = {
   scopeOverride?: ChatScope;
 };
 
+export const POST_STREAM_RECONCILE_TIMEOUT_MS = 5_000;
+
 type LiveTurn = {
   sessionId: string;
   clientMessageId: string;
+  baselineSeq: number;
   userText: string;
   content: string;
   status: "streaming" | "done" | "error" | "disconnected" | "aborted";
@@ -101,7 +110,17 @@ type LiveTurn = {
   proposals: Proposal[];
   errorCode: string | null;
   reasonCode: string | null;
+  httpStatus: number | null;
+  detailCode: ModelDetailCode | null;
+  outputTruncated: boolean;
   source: ModelSource | null;
+};
+
+type RememberedTurnMeta = {
+  reasonCode?: string;
+  httpStatus?: number;
+  detailCode?: ModelDetailCode;
+  outputTruncated?: true;
 };
 
 // Ephemeral in-memory recovery store (never written to browser storage) so collapsing
@@ -188,24 +207,34 @@ export function OrbytChatPanel({
   >({});
   const [liveTurn, setLiveTurn] = useState<LiveTurn | null>(null);
   const [isCreatingTurnSession, setIsCreatingTurnSession] = useState(false);
-  const [reasonCodeByClientMsgId, setReasonCodeByClientMsgId] = useState<
-    Record<string, string>
+  const [isSubmittingTurn, setIsSubmittingTurn] = useState(false);
+  const [turnMetaByClientMsgId, setTurnMetaByClientMsgId] = useState<
+    Record<string, RememberedTurnMeta>
   >({});
 
   // Monotonic generation counter guards all async transitions against stale responses.
   const generationRef = useRef(0);
+  const submittingGenerationRef = useRef<number | null>(null);
   const abortControllerRef = useRef<AbortController | null>(null);
+  const reconcileCancelRef = useRef<(() => void) | null>(null);
   const scrollBottomRef = useRef<HTMLDivElement | null>(null);
   const prevScopeKeyRef = useRef<string>(pageScopeKey);
   const prevWorkspaceIdRef = useRef<string>(workspaceId);
   const liveTurnRef = useRef<LiveTurn | null>(null);
   const workspaceIdRef = useRef<string>(workspaceId);
+  const activeSessionIdRef = useRef<string | null>(null);
+  const renderableMessagesRef = useRef<RenderableChatMessage[]>([]);
+  const hasNextMessagesPageRef = useRef<boolean>(false);
 
   liveTurnRef.current = liveTurn;
   workspaceIdRef.current = workspaceId;
 
   const cancelInFlightOperations = useCallback(() => {
     generationRef.current += 1;
+    submittingGenerationRef.current = null;
+    setIsSubmittingTurn(false);
+    reconcileCancelRef.current?.();
+    reconcileCancelRef.current = null;
     abortControllerRef.current?.abort();
     abortControllerRef.current = null;
     setIsCreatingTurnSession(false);
@@ -239,12 +268,17 @@ export function OrbytChatPanel({
         );
       }
       generationRef.current += 1;
+      reconcileCancelRef.current?.();
+      reconcileCancelRef.current = null;
       abortControllerRef.current?.abort();
       abortControllerRef.current = null;
     };
   }, []);
 
-  const sessions = sessionsQuery.data ?? [];
+  const sessions = useMemo(
+    () => sessionsQuery.data ?? [],
+    [sessionsQuery.data],
+  );
   const latestScopedSession = useMemo(
     () => findLatestSessionForScope(sessions, pageScope),
     [sessions, pageScope],
@@ -311,7 +345,7 @@ export function OrbytChatPanel({
   // server-side turn completion auto-reconciles and clears the stale local banner.
   const shouldPollReconcile = Boolean(
     liveTurn &&
-      (liveTurn.status === "disconnected" || liveTurn.status === "aborted"),
+    (liveTurn.status === "disconnected" || liveTurn.status === "aborted"),
   );
   const messagesQuery = useChatMessages(workspaceId, activeSessionId, {
     refetchInterval: shouldPollReconcile ? 2500 : false,
@@ -351,16 +385,14 @@ export function OrbytChatPanel({
     if (liveTurn.status === "streaming") return;
     const userIndex = persistedMessages.findIndex(
       (msg) =>
-        msg.role === "user" &&
-        msg.clientMessageId === liveTurn.clientMessageId,
+        msg.role === "user" && msg.clientMessageId === liveTurn.clientMessageId,
     );
     if (userIndex === -1) return;
     const nextAssistant = persistedMessages[userIndex + 1];
     if (!nextAssistant || nextAssistant.role !== "assistant") return;
 
     const serverTerminal =
-      nextAssistant.status === "completed" ||
-      nextAssistant.status === "failed";
+      nextAssistant.status === "completed" || nextAssistant.status === "failed";
 
     if (serverTerminal) {
       recoverableTurnStore.delete(
@@ -399,9 +431,9 @@ export function OrbytChatPanel({
           ? persistedMessages[i - 1]
           : null;
 
-      const rememberedReasonCode = prevUser?.clientMessageId
-        ? (reasonCodeByClientMsgId[prevUser.clientMessageId] ?? null)
-        : null;
+      const rememberedMeta = prevUser?.clientMessageId
+        ? turnMetaByClientMsgId[prevUser.clientMessageId]
+        : undefined;
 
       items.push({
         id: msg.messageId,
@@ -413,7 +445,18 @@ export function OrbytChatPanel({
         toolResults: msg.toolResults ?? [],
         proposals: msg.proposals ?? [],
         errorCode: msg.errorCode,
-        reasonCode: rememberedReasonCode,
+        reasonCode: msg.reasonCode ?? rememberedMeta?.reasonCode ?? null,
+        httpStatus:
+          sanitizeHttpStatus(msg.httpStatus) ??
+          sanitizeHttpStatus(rememberedMeta?.httpStatus) ??
+          null,
+        detailCode:
+          parseModelDetailCode(msg.detailCode) ??
+          rememberedMeta?.detailCode ??
+          null,
+        outputTruncated:
+          msg.outputTruncated === true ||
+          Boolean(rememberedMeta?.outputTruncated),
         clientMessageId:
           msg.role === "assistant"
             ? (prevUser?.clientMessageId ?? msg.clientMessageId)
@@ -433,6 +476,9 @@ export function OrbytChatPanel({
         proposals: [],
         errorCode: null,
         reasonCode: null,
+        httpStatus: null,
+        detailCode: null,
+        outputTruncated: false,
         clientMessageId: activeLive.clientMessageId,
       });
       items.push({
@@ -451,20 +497,19 @@ export function OrbytChatPanel({
         proposals: activeLive.proposals,
         errorCode: activeLive.errorCode,
         reasonCode: activeLive.reasonCode,
+        httpStatus: activeLive.httpStatus,
+        detailCode: activeLive.detailCode,
+        outputTruncated: activeLive.outputTruncated,
         clientMessageId: activeLive.clientMessageId,
         sourceUserText: activeLive.userText,
       });
     }
 
     return items;
-  }, [
-    persistedMessages,
-    liveTurn,
-    activeSessionId,
-    reasonCodeByClientMsgId,
-  ]);
+  }, [persistedMessages, liveTurn, activeSessionId, turnMetaByClientMsgId]);
 
   const isStreaming = liveTurn?.status === "streaming";
+  const isTurnBusy = isStreaming || isCreatingTurnSession || isSubmittingTurn;
   const effectiveModel = modelConfigsQuery.data?.effective ?? null;
   const hasModelConfigError = modelConfigsQuery.isError;
   const hasSessionsError = sessionsQuery.isError;
@@ -475,11 +520,14 @@ export function OrbytChatPanel({
       effectiveModel === null) ||
     liveTurn?.errorCode === "MODEL_NOT_CONFIGURED";
 
+  activeSessionIdRef.current = activeSessionId;
+  renderableMessagesRef.current = renderableMessages;
+  hasNextMessagesPageRef.current = Boolean(messagesQuery.hasNextPage);
+
   // P1-3: Also disable sending while initial sessions load is pending so we never
   // create a duplicate session before existing sessions arrive.
   const isComposerBlocked =
-    isStreaming ||
-    isCreatingTurnSession ||
+    isTurnBusy ||
     sessionsQuery.isPending ||
     isModelNotConfigured ||
     hasModelConfigError ||
@@ -488,7 +536,65 @@ export function OrbytChatPanel({
 
   useEffect(() => {
     scrollBottomRef.current?.scrollIntoView?.({ behavior: "smooth" });
-  }, [renderableMessages.length, liveTurn?.content, liveTurn?.proposals.length]);
+  }, [
+    renderableMessages.length,
+    liveTurn?.content,
+    liveTurn?.proposals.length,
+  ]);
+
+  const reconcileMessagesAfterTurn = useCallback(
+    async (sessionId: string, generation: number) => {
+      const queryKey = chatQueryKeys.messages(workspaceId, sessionId);
+      const invalidatePromise = queryClient
+        .invalidateQueries({ queryKey })
+        .catch(() => {});
+
+      let timeoutId: ReturnType<typeof setTimeout> | null = null;
+      let settled = false;
+      let resolveRace: (() => void) | null = null;
+
+      const finishRace = () => {
+        if (settled) return;
+        settled = true;
+        if (timeoutId !== null) {
+          clearTimeout(timeoutId);
+          timeoutId = null;
+        }
+        resolveRace?.();
+      };
+
+      const cancelReconcile = () => {
+        finishRace();
+        void queryClient.cancelQueries({ queryKey });
+      };
+
+      reconcileCancelRef.current = cancelReconcile;
+
+      try {
+        await new Promise<void>((resolve) => {
+          resolveRace = resolve;
+          if (generationRef.current !== generation) {
+            finishRace();
+            return;
+          }
+          timeoutId = setTimeout(() => {
+            finishRace();
+          }, POST_STREAM_RECONCILE_TIMEOUT_MS);
+          void invalidatePromise.finally(() => {
+            finishRace();
+          });
+        });
+      } finally {
+        if (timeoutId !== null) {
+          clearTimeout(timeoutId);
+        }
+        if (reconcileCancelRef.current === cancelReconcile) {
+          reconcileCancelRef.current = null;
+        }
+      }
+    },
+    [queryClient, workspaceId],
+  );
 
   const runStreamTurn = useCallback(
     async (params: {
@@ -505,9 +611,18 @@ export function OrbytChatPanel({
       // Pin active session when streaming begins
       setSelectedSessionId(params.sessionId);
 
+      const cachedForBaseline = queryClient.getQueryData<{
+        pages: ChatMessagesResponse[];
+      }>(chatQueryKeys.messages(workspaceId, params.sessionId));
+      const baselineSeq =
+        cachedForBaseline?.pages
+          .flatMap((page) => page.messages)
+          .reduce((maxSeq, msg) => Math.max(maxSeq, msg.seq), 0) ?? 0;
+
       const initialTurn: LiveTurn = {
         sessionId: params.sessionId,
         clientMessageId: params.clientMessageId,
+        baselineSeq,
         userText: params.text,
         content: "",
         status: "streaming",
@@ -516,9 +631,14 @@ export function OrbytChatPanel({
         proposals: [],
         errorCode: null,
         reasonCode: null,
+        httpStatus: null,
+        detailCode: null,
+        outputTruncated: false,
         source: null,
       };
-      recoverableTurnStore.delete(recoverableKey(workspaceId, params.sessionId));
+      recoverableTurnStore.delete(
+        recoverableKey(workspaceId, params.sessionId),
+      );
       setLiveTurn(initialTurn);
 
       const isCurrentGen = () => generationRef.current === params.generation;
@@ -602,6 +722,7 @@ export function OrbytChatPanel({
                       ...prev,
                       status: "done",
                       source: event.source ?? null,
+                      outputTruncated: event.outputTruncated === true,
                     };
                   case "error":
                     return {
@@ -609,6 +730,9 @@ export function OrbytChatPanel({
                       status: "error",
                       errorCode: event.code,
                       reasonCode: event.reasonCode ?? null,
+                      httpStatus: sanitizeHttpStatus(event.httpStatus) ?? null,
+                      detailCode:
+                        parseModelDetailCode(event.detailCode) ?? null,
                     };
                 }
               });
@@ -626,27 +750,52 @@ export function OrbytChatPanel({
           recoverableTurnStore.delete(
             recoverableKey(workspaceId, params.sessionId),
           );
+          if (result.outputTruncated === true) {
+            setTurnMetaByClientMsgId((prev) => ({
+              ...prev,
+              [params.clientMessageId]: {
+                ...prev[params.clientMessageId],
+                outputTruncated: true,
+              },
+            }));
+          }
           setLiveTurn((prev) =>
             prev && prev.clientMessageId === params.clientMessageId
-              ? { ...prev, status: "done", source: result.source }
+              ? {
+                  ...prev,
+                  status: "done",
+                  source: result.source,
+                  outputTruncated: result.outputTruncated === true,
+                }
               : prev,
           );
-          await Promise.all([
-            queryClient.invalidateQueries({
-              queryKey: chatQueryKeys.messages(workspaceId, params.sessionId),
-            }),
-            queryClient.invalidateQueries({
-              queryKey: chatQueryKeys.sessions(workspaceId),
-            }),
-          ]);
+          void queryClient.invalidateQueries({
+            queryKey: chatQueryKeys.sessions(workspaceId),
+          });
+          await reconcileMessagesAfterTurn(params.sessionId, params.generation);
         } else if (result.outcome === "error") {
           recoverableTurnStore.delete(
             recoverableKey(workspaceId, params.sessionId),
           );
-          if (result.reasonCode) {
-            setReasonCodeByClientMsgId((prev) => ({
+          const safeHttpStatus = sanitizeHttpStatus(result.httpStatus);
+          const safeDetailCode = parseModelDetailCode(result.detailCode);
+          if (
+            result.reasonCode ||
+            safeHttpStatus !== undefined ||
+            safeDetailCode !== undefined
+          ) {
+            setTurnMetaByClientMsgId((prev) => ({
               ...prev,
-              [params.clientMessageId]: result.reasonCode!,
+              [params.clientMessageId]: {
+                ...prev[params.clientMessageId],
+                ...(result.reasonCode ? { reasonCode: result.reasonCode } : {}),
+                ...(safeHttpStatus !== undefined
+                  ? { httpStatus: safeHttpStatus }
+                  : {}),
+                ...(safeDetailCode !== undefined
+                  ? { detailCode: safeDetailCode }
+                  : {}),
+              },
             }));
           }
           setLiveTurn((prev) =>
@@ -656,12 +805,12 @@ export function OrbytChatPanel({
                   status: "error",
                   errorCode: result.code,
                   reasonCode: result.reasonCode ?? null,
+                  httpStatus: safeHttpStatus ?? null,
+                  detailCode: safeDetailCode ?? null,
                 }
               : prev,
           );
-          await queryClient.invalidateQueries({
-            queryKey: chatQueryKeys.messages(workspaceId, params.sessionId),
-          });
+          await reconcileMessagesAfterTurn(params.sessionId, params.generation);
         } else if (result.outcome === "aborted") {
           setLiveTurn((prev) => {
             if (!prev || prev.clientMessageId !== params.clientMessageId) {
@@ -701,10 +850,23 @@ export function OrbytChatPanel({
         }
         if (!isCurrentGen()) return;
         const info = extractChatErrorInfo(error);
-        if (info.reasonCode) {
-          setReasonCodeByClientMsgId((prev) => ({
+        if (
+          info.reasonCode ||
+          info.httpStatus !== undefined ||
+          info.detailCode !== undefined
+        ) {
+          setTurnMetaByClientMsgId((prev) => ({
             ...prev,
-            [params.clientMessageId]: info.reasonCode!,
+            [params.clientMessageId]: {
+              ...prev[params.clientMessageId],
+              ...(info.reasonCode ? { reasonCode: info.reasonCode } : {}),
+              ...(info.httpStatus !== undefined
+                ? { httpStatus: info.httpStatus }
+                : {}),
+              ...(info.detailCode !== undefined
+                ? { detailCode: info.detailCode }
+                : {}),
+            },
           }));
         }
         setLiveTurn((prev) =>
@@ -714,67 +876,87 @@ export function OrbytChatPanel({
                 status: "error",
                 errorCode: info.code ?? "CHAT_TURN_FAILED",
                 reasonCode: info.reasonCode ?? null,
+                httpStatus: info.httpStatus ?? null,
+                detailCode: info.detailCode ?? null,
               }
             : prev,
         );
       }
     },
-    [workspaceId, queryClient],
+    [workspaceId, queryClient, reconcileMessagesAfterTurn],
   );
 
   const ensureSessionAndSend = useCallback(
-    async (text: string, clientMessageId: string) => {
+    async (
+      text: string,
+      clientMessageId: string,
+      options?: { onAccepted?: () => void },
+    ): Promise<boolean> => {
       const trimmed = text.trim();
-      if (!trimmed || isComposerBlocked) return;
+      if (!trimmed || isComposerBlocked) return false;
 
       const requestGen = generationRef.current;
-      let targetSessionId = activeSessionId;
-      let projectIdHint =
-        displayedScope.kind === "global" ? "" : displayedScope.projectId;
+      if (submittingGenerationRef.current === requestGen) return false;
+      submittingGenerationRef.current = requestGen;
+      setIsSubmittingTurn(true);
 
-      if (!targetSessionId) {
-        setIsCreatingTurnSession(true);
-        try {
-          const created = await createSessionMutation.mutateAsync({
-            scope: pageScope,
-            title: trimmed.slice(0, 80),
-          });
-          if (generationRef.current !== requestGen) {
-            return;
+      try {
+        let targetSessionId = activeSessionId;
+        let projectIdHint =
+          displayedScope.kind === "global" ? "" : displayedScope.projectId;
+
+        if (!targetSessionId) {
+          setIsCreatingTurnSession(true);
+          try {
+            const created = await createSessionMutation.mutateAsync({
+              scope: pageScope,
+              title: trimmed.slice(0, 80),
+            });
+            if (generationRef.current !== requestGen) {
+              return false;
+            }
+            targetSessionId = created.sessionId;
+            projectIdHint = created.projectId ?? projectIdHint;
+            setSelectedSessionId(created.sessionId);
+            setPinnedSessionFallback(created);
+            setIsNewChatDraft(false);
+          } catch (error) {
+            if (generationRef.current !== requestGen) return false;
+            toast.error(
+              resolveChatErrorMessage(error, {
+                fallbackKey: "workspace:chat.toasts.createSessionFailed",
+                fallbackDefault: "Could not start a chat session.",
+                t,
+              }),
+            );
+            return false;
+          } finally {
+            if (generationRef.current === requestGen) {
+              setIsCreatingTurnSession(false);
+            }
           }
-          targetSessionId = created.sessionId;
-          projectIdHint = created.projectId ?? projectIdHint;
-          setSelectedSessionId(created.sessionId);
-          setPinnedSessionFallback(created);
-          setIsNewChatDraft(false);
-        } catch (error) {
-          if (generationRef.current !== requestGen) return;
-          toast.error(
-            resolveChatErrorMessage(error, {
-              fallbackKey: "workspace:chat.toasts.createSessionFailed",
-              fallbackDefault: "Could not start a chat session.",
-              t,
-            }),
-          );
-          return;
-        } finally {
-          if (generationRef.current === requestGen) {
-            setIsCreatingTurnSession(false);
-          }
+        } else if (activeSession?.projectId) {
+          projectIdHint = activeSession.projectId;
         }
-      } else if (activeSession?.projectId) {
-        projectIdHint = activeSession.projectId;
+
+        if (generationRef.current !== requestGen) return false;
+
+        options?.onAccepted?.();
+
+        await runStreamTurn({
+          sessionId: targetSessionId,
+          text: trimmed,
+          clientMessageId,
+          projectIdHint,
+          generation: requestGen,
+        });
+        return true;
+      } finally {
+        if (submittingGenerationRef.current === requestGen) {
+          submittingGenerationRef.current = null;
+          setIsSubmittingTurn(false);
+        }
       }
-
-      if (generationRef.current !== requestGen) return;
-
-      await runStreamTurn({
-        sessionId: targetSessionId,
-        text: trimmed,
-        clientMessageId,
-        projectIdHint,
-        generation: requestGen,
-      });
     },
     [
       activeSessionId,
@@ -791,13 +973,17 @@ export function OrbytChatPanel({
   const handleSubmit = async () => {
     const trimmed = draftInput.trim();
     if (!trimmed || isComposerBlocked) return;
-    setDraftInput("");
-    await ensureSessionAndSend(trimmed, generateClientMessageId());
+    const submitDraftKey = displayedDraftKey;
+    await ensureSessionAndSend(trimmed, generateClientMessageId(), {
+      onAccepted: () =>
+        setDraftsByScopeKey((prev) => ({
+          ...prev,
+          [submitDraftKey]: "",
+        })),
+    });
   };
 
-  const handleComposerKeyDown = (
-    event: KeyboardEvent<HTMLTextAreaElement>,
-  ) => {
+  const handleComposerKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (
       event.key === "Enter" &&
       !event.shiftKey &&
@@ -816,22 +1002,133 @@ export function OrbytChatPanel({
     clientMessageId: string,
     userText: string,
   ) => {
-    if (!activeSessionId || isStreaming) return;
-    const projectIdHint =
-      activeSession?.projectId ??
-      (displayedScope.kind === "global" ? "" : displayedScope.projectId);
-    await runStreamTurn({
-      sessionId: activeSessionId,
-      text: userText,
-      clientMessageId,
-      projectIdHint,
-      generation: generationRef.current,
-    });
+    if (!activeSessionId || isTurnBusy) return;
+    const requestGen = generationRef.current;
+    if (submittingGenerationRef.current === requestGen) return;
+    submittingGenerationRef.current = requestGen;
+    setIsSubmittingTurn(true);
+    try {
+      const projectIdHint =
+        activeSession?.projectId ??
+        (displayedScope.kind === "global" ? "" : displayedScope.projectId);
+      await runStreamTurn({
+        sessionId: activeSessionId,
+        text: userText,
+        clientMessageId,
+        projectIdHint,
+        generation: requestGen,
+      });
+    } finally {
+      if (submittingGenerationRef.current === requestGen) {
+        submittingGenerationRef.current = null;
+        setIsSubmittingTurn(false);
+      }
+    }
   };
 
   const handleRetryWithFreshId = async (userText: string) => {
     await ensureSessionAndSend(userText, generateClientMessageId());
   };
+
+  const handleContinueOutput = useCallback(
+    async (targetMessageId: string, expectedSessionId?: string | null) => {
+      if (isComposerBlocked) return;
+
+      const currentSessionId = activeSessionIdRef.current;
+      if (
+        !currentSessionId ||
+        (expectedSessionId !== undefined &&
+          expectedSessionId !== currentSessionId)
+      ) {
+        return;
+      }
+
+      const triggerMessagesRefresh = () => {
+        void queryClient.invalidateQueries({
+          queryKey: chatQueryKeys.messages(workspaceId, currentSessionId),
+        });
+      };
+
+      const latestRendered = renderableMessagesRef.current.at(-1) ?? null;
+      const renderedMatches =
+        !hasNextMessagesPageRef.current &&
+        latestRendered !== null &&
+        latestRendered.id === targetMessageId &&
+        latestRendered.role === "assistant" &&
+        latestRendered.status === "completed" &&
+        latestRendered.outputTruncated === true;
+
+      if (!renderedMatches) {
+        triggerMessagesRefresh();
+        return;
+      }
+
+      const cachedData = queryClient.getQueryData<{
+        pages: ChatMessagesResponse[];
+      }>(chatQueryKeys.messages(workspaceId, currentSessionId));
+
+      if (cachedData && cachedData.pages.length > 0) {
+        const lastCachedPage = cachedData.pages.at(-1);
+        if (lastCachedPage?.nextCursor !== null) {
+          triggerMessagesRefresh();
+          return;
+        }
+        const cachedMessages = cachedData.pages
+          .flatMap((page) => page.messages)
+          .sort((a, b) => a.seq - b.seq);
+        const latestCached = cachedMessages.at(-1) ?? null;
+        if (latestCached) {
+          if (targetMessageId.startsWith("live-assistant-")) {
+            const liveClientId = targetMessageId.slice(
+              "live-assistant-".length,
+            );
+            const currentLive = liveTurnRef.current;
+            const baselineSeq =
+              currentLive && currentLive.clientMessageId === liveClientId
+                ? currentLive.baselineSeq
+                : 0;
+            const userIdx = cachedMessages.findIndex(
+              (msg) =>
+                msg.role === "user" && msg.clientMessageId === liveClientId,
+            );
+            if (userIdx !== -1) {
+              const persistedReply = cachedMessages[userIdx + 1];
+              const isLatestTruncatedReply =
+                persistedReply !== undefined &&
+                latestCached.messageId === persistedReply.messageId &&
+                persistedReply.role === "assistant" &&
+                persistedReply.status === "completed" &&
+                persistedReply.outputTruncated === true;
+              if (!isLatestTruncatedReply) {
+                triggerMessagesRefresh();
+                return;
+              }
+            } else if (latestCached.seq > baselineSeq) {
+              triggerMessagesRefresh();
+              return;
+            }
+          } else {
+            const cachedMatches =
+              latestCached.messageId === targetMessageId &&
+              latestCached.role === "assistant" &&
+              latestCached.status === "completed" &&
+              latestCached.outputTruncated === true;
+            if (!cachedMatches) {
+              triggerMessagesRefresh();
+              return;
+            }
+          }
+        }
+      }
+
+      const prompt = t("workspace:chat.outputTruncated.continuePrompt", {
+        defaultValue:
+          "Please continue from where your previous reply stopped without repeating what you already wrote.",
+      });
+      await ensureSessionAndSend(prompt, generateClientMessageId());
+    },
+    [ensureSessionAndSend, isComposerBlocked, queryClient, t, workspaceId],
+  );
 
   const handleSelectSession = (session: ChatSession) => {
     cancelInFlightOperations();
@@ -968,8 +1265,7 @@ export function OrbytChatPanel({
       const base = getScopeKindLabel(scope);
       if (!includeTarget || scope.kind === "global") return base;
       const parts = resolveScopeTargetParts(scope);
-      const targetId =
-        scope.kind === "task" ? scope.taskId : scope.projectId;
+      const targetId = scope.kind === "task" ? scope.taskId : scope.projectId;
       const target = formatScopeTargetLabel(targetId, parts.name);
       return target ? `${base} · ${target}` : base;
     },
@@ -979,7 +1275,19 @@ export function OrbytChatPanel({
   const displayedScopeBase = getScopeKindLabel(displayedScope);
   const displayedScopeParts = resolveScopeTargetParts(displayedScope);
   const displayedScopeLabel = formatScopeLabel(displayedScope, true);
+  const displayedScopeTooltip = useMemo(() => {
+    if (displayedScope.kind === "global") return displayedScopeBase;
+    const targetId =
+      displayedScope.kind === "task"
+        ? displayedScope.taskId
+        : displayedScope.projectId;
+    if (displayedScopeParts.name) {
+      return `${displayedScopeBase} · ${displayedScopeParts.name} (#${targetId})`;
+    }
+    return `${displayedScopeBase} · ${targetId}`;
+  }, [displayedScope, displayedScopeBase, displayedScopeParts.name]);
   const pageScopeLabel = formatScopeLabel(pageScope, true);
+  const latestRenderableMessage = renderableMessages.at(-1) ?? null;
 
   const sortedSessions = useMemo(() => {
     const inScope = sessions.filter((s) => sessionMatchesScope(s, pageScope));
@@ -997,261 +1305,282 @@ export function OrbytChatPanel({
       className="flex h-full min-h-0 flex-col bg-card text-card-foreground"
     >
       {/* Top Header */}
-      <header className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2.5">
-        <div className="flex min-w-0 items-center gap-2">
-          <div className="flex size-6 shrink-0 items-center justify-center rounded-md border border-border bg-background text-foreground">
-            <BotIcon aria-hidden="true" className="size-3.5" />
+      <header
+        data-testid="chat-panel-header"
+        className="flex shrink-0 flex-col gap-1.5 border-b border-border px-3 py-2"
+      >
+        <div
+          data-testid="chat-header-bar"
+          className="flex min-w-0 items-center justify-between gap-2"
+        >
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <div className="flex size-6 shrink-0 items-center justify-center rounded-md border border-border bg-background text-foreground">
+              <BotIcon aria-hidden="true" className="size-3.5" />
+            </div>
+            <span className="truncate text-sm font-semibold tracking-tight text-foreground">
+              {t("workspace:chat.title", { defaultValue: "Orbyt" })}
+            </span>
           </div>
-          <span className="shrink-0 text-sm font-semibold tracking-tight text-foreground">
-            {t("workspace:chat.title", { defaultValue: "Orbyt" })}
-          </span>
+
+          <div className="flex shrink-0 items-center gap-1">
+            <Popover open={sessionMenuOpen} onOpenChange={setSessionMenuOpen}>
+              <PopoverTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    data-testid="chat-session-switcher"
+                    aria-label={t("workspace:chat.sessions.switcherAria", {
+                      defaultValue: "Switch chat session",
+                    })}
+                    className="max-w-36 min-w-0"
+                  />
+                }
+              >
+                <span className="min-w-0 truncate">
+                  {activeSession?.title ||
+                    t("workspace:chat.sessions.newSessionLabel", {
+                      defaultValue: "New chat",
+                    })}
+                </span>
+                <ChevronDownIcon
+                  aria-hidden="true"
+                  className="size-3 shrink-0"
+                />
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-72 p-1.5">
+                <div className="space-y-1.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="xs"
+                    className="w-full justify-start"
+                    loading={isCreatingTurnSession}
+                    disabled={
+                      sessionsQuery.isPending ||
+                      hasSessionsError ||
+                      hasModelConfigError
+                    }
+                    onClick={handleStartNewChat}
+                  >
+                    <MessageSquarePlusIcon aria-hidden="true" />
+                    {t("workspace:chat.sessions.newChat", {
+                      defaultValue: "New chat in current scope",
+                    })}
+                  </Button>
+
+                  {hasSessionsError ? (
+                    <div
+                      role="alert"
+                      data-testid="chat-sessions-menu-error"
+                      className="space-y-2 rounded-md border border-destructive/30 bg-destructive/6 p-2.5 text-xs text-destructive-foreground"
+                    >
+                      <p>
+                        {resolveChatErrorMessage(sessionsQuery.error, {
+                          fallbackKey:
+                            "workspace:chat.errors.sessionsLoadTitle",
+                          fallbackDefault: "Could not load chat sessions.",
+                          t,
+                        })}
+                      </p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        onClick={() => void sessionsQuery.refetch()}
+                      >
+                        <RefreshCwIcon aria-hidden="true" />
+                        {t("workspace:chat.actions.retry", {
+                          defaultValue: "Retry",
+                        })}
+                      </Button>
+                    </div>
+                  ) : sessions.length === 0 ? (
+                    <p className="px-2 py-3 text-center text-xs text-muted-foreground">
+                      {t("workspace:chat.sessions.empty", {
+                        defaultValue: "No sessions yet.",
+                      })}
+                    </p>
+                  ) : (
+                    <div className="max-h-64 space-y-2 overflow-y-auto pt-1">
+                      {sortedSessions.inScope.length > 0 ? (
+                        <div className="space-y-0.5">
+                          <p className="px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                            {t("workspace:chat.sessions.currentScopeGroup", {
+                              defaultValue: "Current scope",
+                            })}
+                          </p>
+                          {sortedSessions.inScope.map((session) => {
+                            const isActive =
+                              activeSessionId === session.sessionId;
+                            return (
+                              <div
+                                key={session.sessionId}
+                                className={cn(
+                                  "group flex items-center gap-1 rounded-md px-1.5 py-1 text-xs",
+                                  isActive
+                                    ? "bg-accent text-accent-foreground"
+                                    : "hover:bg-accent/50",
+                                )}
+                              >
+                                <button
+                                  type="button"
+                                  className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+                                  onClick={() => handleSelectSession(session)}
+                                >
+                                  <CheckIcon
+                                    aria-hidden="true"
+                                    className={cn(
+                                      "size-3 shrink-0",
+                                      isActive ? "opacity-100" : "opacity-0",
+                                    )}
+                                  />
+                                  <span className="truncate">
+                                    {session.title ||
+                                      t("workspace:chat.sessions.untitled", {
+                                        defaultValue: "Untitled chat",
+                                      })}
+                                  </span>
+                                </button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon-xs"
+                                  aria-label={t(
+                                    "workspace:chat.sessions.deleteAria",
+                                    {
+                                      defaultValue: "Delete session",
+                                    },
+                                  )}
+                                  onClick={() => {
+                                    setSessionMenuOpen(false);
+                                    setSessionToDelete(session);
+                                  }}
+                                >
+                                  <Trash2Icon
+                                    aria-hidden="true"
+                                    className="size-3 text-muted-foreground hover:text-destructive-foreground"
+                                  />
+                                </Button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : null}
+
+                      {sortedSessions.otherScope.length > 0 ? (
+                        <div className="space-y-0.5 border-t border-border pt-1.5">
+                          <p className="px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                            {t("workspace:chat.sessions.otherScopesGroup", {
+                              defaultValue: "Other scopes",
+                            })}
+                          </p>
+                          {sortedSessions.otherScope.map((session) => {
+                            const isActive =
+                              activeSessionId === session.sessionId;
+                            return (
+                              <div
+                                key={session.sessionId}
+                                className={cn(
+                                  "group flex items-center gap-1 rounded-md px-1.5 py-1 text-xs",
+                                  isActive
+                                    ? "bg-accent text-accent-foreground"
+                                    : "hover:bg-accent/50",
+                                )}
+                              >
+                                <button
+                                  type="button"
+                                  className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+                                  onClick={() => handleSelectSession(session)}
+                                >
+                                  <ScopeIcon
+                                    kind={session.scopeKind}
+                                    className="size-3 shrink-0 text-muted-foreground"
+                                  />
+                                  <span className="truncate">
+                                    {session.title ||
+                                      t("workspace:chat.sessions.untitled", {
+                                        defaultValue: "Untitled chat",
+                                      })}
+                                  </span>
+                                </button>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon-xs"
+                                  aria-label={t(
+                                    "workspace:chat.sessions.deleteAria",
+                                    {
+                                      defaultValue: "Delete session",
+                                    },
+                                  )}
+                                  onClick={() => {
+                                    setSessionMenuOpen(false);
+                                    setSessionToDelete(session);
+                                  }}
+                                >
+                                  <Trash2Icon
+                                    aria-hidden="true"
+                                    className="size-3 text-muted-foreground hover:text-destructive-foreground"
+                                  />
+                                </Button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : null}
+                    </div>
+                  )}
+                </div>
+              </PopoverContent>
+            </Popover>
+
+            {onClose ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-xs"
+                className="shrink-0"
+                aria-label={t("workspace:chat.actions.closePanel", {
+                  defaultValue: "Close Orbyt chat panel",
+                })}
+                onClick={onClose}
+              >
+                <XIcon aria-hidden="true" />
+              </Button>
+            ) : null}
+          </div>
+        </div>
+
+        <div
+          data-testid="chat-scope-strip"
+          className="flex min-w-0 items-center"
+        >
           <Badge
             variant={isSessionScopeMismatched ? "warning" : "outline"}
             size="sm"
             data-testid="chat-scope-badge"
-            className="max-w-52 gap-1"
-            title={displayedScopeLabel}
+            className="h-auto min-h-5 max-w-full min-w-0 shrink justify-start gap-1 overflow-hidden px-1.5 py-0.5"
+            title={displayedScopeTooltip}
           >
             <ScopeIcon kind={displayedScope.kind} className="size-3 shrink-0" />
             {displayedScopeParts.name && displayedScopeParts.idToken ? (
               <>
-                <span className="min-w-0 truncate">
+                <span className="min-w-0 flex-1 truncate">
                   {displayedScopeBase} · {displayedScopeParts.name}
                 </span>
-                <span className="shrink-0 font-mono text-[10px] opacity-80">
+                <span className="shrink-0 font-mono text-[10px] opacity-75">
                   {" "}
                   (#{displayedScopeParts.idToken})
                 </span>
               </>
             ) : (
-              <span className="min-w-0 truncate">{displayedScopeLabel}</span>
+              <span className="min-w-0 flex-1 truncate">
+                {displayedScopeLabel}
+              </span>
             )}
           </Badge>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1">
-          <Popover open={sessionMenuOpen} onOpenChange={setSessionMenuOpen}>
-            <PopoverTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="xs"
-                  data-testid="chat-session-switcher"
-                  aria-label={t("workspace:chat.sessions.switcherAria", {
-                    defaultValue: "Switch chat session",
-                  })}
-                  className="max-w-32"
-                />
-              }
-            >
-              <span className="truncate">
-                {activeSession?.title ||
-                  t("workspace:chat.sessions.newSessionLabel", {
-                    defaultValue: "New chat",
-                  })}
-              </span>
-              <ChevronDownIcon aria-hidden="true" className="size-3 shrink-0" />
-            </PopoverTrigger>
-            <PopoverContent align="end" className="w-72 p-1.5">
-              <div className="space-y-1.5">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="xs"
-                  className="w-full justify-start"
-                  loading={isCreatingTurnSession}
-                  disabled={
-                    sessionsQuery.isPending ||
-                    hasSessionsError ||
-                    hasModelConfigError
-                  }
-                  onClick={handleStartNewChat}
-                >
-                  <MessageSquarePlusIcon aria-hidden="true" />
-                  {t("workspace:chat.sessions.newChat", {
-                    defaultValue: "New chat in current scope",
-                  })}
-                </Button>
-
-                {hasSessionsError ? (
-                  <div
-                    role="alert"
-                    data-testid="chat-sessions-menu-error"
-                    className="space-y-2 rounded-md border border-destructive/30 bg-destructive/6 p-2.5 text-xs text-destructive-foreground"
-                  >
-                    <p>
-                      {resolveChatErrorMessage(sessionsQuery.error, {
-                        fallbackKey: "workspace:chat.errors.sessionsLoadTitle",
-                        fallbackDefault: "Could not load chat sessions.",
-                        t,
-                      })}
-                    </p>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="xs"
-                      onClick={() => void sessionsQuery.refetch()}
-                    >
-                      <RefreshCwIcon aria-hidden="true" />
-                      {t("workspace:chat.actions.retry", {
-                        defaultValue: "Retry",
-                      })}
-                    </Button>
-                  </div>
-                ) : sessions.length === 0 ? (
-                  <p className="px-2 py-3 text-center text-xs text-muted-foreground">
-                    {t("workspace:chat.sessions.empty", {
-                      defaultValue: "No sessions yet.",
-                    })}
-                  </p>
-                ) : (
-                  <div className="max-h-64 space-y-2 overflow-y-auto pt-1">
-                    {sortedSessions.inScope.length > 0 ? (
-                      <div className="space-y-0.5">
-                        <p className="px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                          {t("workspace:chat.sessions.currentScopeGroup", {
-                            defaultValue: "Current scope",
-                          })}
-                        </p>
-                        {sortedSessions.inScope.map((session) => {
-                          const isActive =
-                            activeSessionId === session.sessionId;
-                          return (
-                            <div
-                              key={session.sessionId}
-                              className={cn(
-                                "group flex items-center gap-1 rounded-md px-1.5 py-1 text-xs",
-                                isActive
-                                  ? "bg-accent text-accent-foreground"
-                                  : "hover:bg-accent/50",
-                              )}
-                            >
-                              <button
-                                type="button"
-                                className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
-                                onClick={() => handleSelectSession(session)}
-                              >
-                                <CheckIcon
-                                  aria-hidden="true"
-                                  className={cn(
-                                    "size-3 shrink-0",
-                                    isActive ? "opacity-100" : "opacity-0",
-                                  )}
-                                />
-                                <span className="truncate">
-                                  {session.title ||
-                                    t("workspace:chat.sessions.untitled", {
-                                      defaultValue: "Untitled chat",
-                                    })}
-                                </span>
-                              </button>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-xs"
-                                aria-label={t(
-                                  "workspace:chat.sessions.deleteAria",
-                                  {
-                                    defaultValue: "Delete session",
-                                  },
-                                )}
-                                onClick={() => {
-                                  setSessionMenuOpen(false);
-                                  setSessionToDelete(session);
-                                }}
-                              >
-                                <Trash2Icon
-                                  aria-hidden="true"
-                                  className="size-3 text-muted-foreground hover:text-destructive-foreground"
-                                />
-                              </Button>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    ) : null}
-
-                    {sortedSessions.otherScope.length > 0 ? (
-                      <div className="space-y-0.5 border-t border-border pt-1.5">
-                        <p className="px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                          {t("workspace:chat.sessions.otherScopesGroup", {
-                            defaultValue: "Other scopes",
-                          })}
-                        </p>
-                        {sortedSessions.otherScope.map((session) => {
-                          const isActive =
-                            activeSessionId === session.sessionId;
-                          return (
-                            <div
-                              key={session.sessionId}
-                              className={cn(
-                                "group flex items-center gap-1 rounded-md px-1.5 py-1 text-xs",
-                                isActive
-                                  ? "bg-accent text-accent-foreground"
-                                  : "hover:bg-accent/50",
-                              )}
-                            >
-                              <button
-                                type="button"
-                                className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
-                                onClick={() => handleSelectSession(session)}
-                              >
-                                <ScopeIcon
-                                  kind={session.scopeKind}
-                                  className="size-3 shrink-0 text-muted-foreground"
-                                />
-                                <span className="truncate">
-                                  {session.title ||
-                                    t("workspace:chat.sessions.untitled", {
-                                      defaultValue: "Untitled chat",
-                                    })}
-                                </span>
-                              </button>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="icon-xs"
-                                aria-label={t(
-                                  "workspace:chat.sessions.deleteAria",
-                                  {
-                                    defaultValue: "Delete session",
-                                  },
-                                )}
-                                onClick={() => {
-                                  setSessionMenuOpen(false);
-                                  setSessionToDelete(session);
-                                }}
-                              >
-                                <Trash2Icon
-                                  aria-hidden="true"
-                                  className="size-3 text-muted-foreground hover:text-destructive-foreground"
-                                />
-                              </Button>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    ) : null}
-                  </div>
-                )}
-              </div>
-            </PopoverContent>
-          </Popover>
-
-          {onClose ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-xs"
-              aria-label={t("workspace:chat.actions.closePanel", {
-                defaultValue: "Close Orbyt chat panel",
-              })}
-              onClick={onClose}
-            >
-              <XIcon aria-hidden="true" />
-            </Button>
-          ) : null}
         </div>
       </header>
 
@@ -1280,10 +1609,13 @@ export function OrbytChatPanel({
             }
             search={{ workspaceId }}
             data-testid="chat-active-model-pill"
-            className="flex min-w-0 items-center gap-1.5 text-muted-foreground hover:text-foreground"
+            title={effectiveModel.model}
+            className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden text-muted-foreground hover:text-foreground"
           >
             <Badge
-              variant={effectiveModel.source === "personal" ? "info" : "outline"}
+              variant={
+                effectiveModel.source === "personal" ? "info" : "outline"
+              }
               size="sm"
             >
               {effectiveModel.source === "personal"
@@ -1294,7 +1626,7 @@ export function OrbytChatPanel({
                     defaultValue: "Team default",
                   })}
             </Badge>
-            <span className="truncate font-mono text-[11px] text-foreground">
+            <span className="min-w-0 truncate font-mono text-[11px] text-foreground">
               {effectiveModel.model}
             </span>
           </Link>
@@ -1333,7 +1665,10 @@ export function OrbytChatPanel({
           className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-warning/25 bg-warning/8 px-3 py-1.5 text-[11px] text-warning-foreground"
         >
           <span className="inline-flex min-w-0 flex-1 items-start gap-1.5">
-            <CompassIcon aria-hidden="true" className="mt-0.5 size-3 shrink-0" />
+            <CompassIcon
+              aria-hidden="true"
+              className="mt-0.5 size-3 shrink-0"
+            />
             <span className="min-w-0 whitespace-normal break-words">
               {t("workspace:chat.scope.mismatchNotice", {
                 sessionScope: displayedScopeLabel,
@@ -1683,9 +2018,21 @@ export function OrbytChatPanel({
                 workspaceId={workspaceId}
                 sessionScope={displayedScope}
                 message={msg}
-                isBusy={isStreaming || isCreatingTurnSession}
+                isBusy={isTurnBusy}
+                isRetryDisabled={isComposerBlocked}
+                canContinueOutput={
+                  !messagesQuery.hasNextPage &&
+                  latestRenderableMessage?.id === msg.id &&
+                  msg.role === "assistant" &&
+                  msg.status === "completed" &&
+                  msg.outputTruncated === true
+                }
+                isContinueDisabled={isComposerBlocked}
                 onRetry={handleRetryWithFreshId}
                 onReconnectReplay={handleReconnectReplay}
+                onContinueOutput={(targetMessageId) =>
+                  void handleContinueOutput(targetMessageId, activeSessionId)
+                }
               />
             ))}
 

@@ -61,9 +61,9 @@ export function ContextTruncationBanner({
           </p>
           {truncation.omittedItems.length > 0 ? (
             <ul className="space-y-1">
-              {truncation.omittedItems.map((item, idx) => (
+              {truncation.omittedItems.map((item) => (
                 <li
-                  key={`${item.section}-${idx}`}
+                  key={`${item.section}-${item.originalCount}-${item.keptCount}-${item.reason}`}
                   className="flex items-center justify-between gap-2 rounded bg-background/60 px-2 py-1"
                 >
                   <span className="font-mono text-[11px] text-foreground">

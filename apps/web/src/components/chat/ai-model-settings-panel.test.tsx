@@ -398,9 +398,9 @@ describe("AiModelSettingsPanel", () => {
       within(dialog).getByRole("button", { name: "Save changes" }),
     );
     expect(mocks.patchModelConfig).not.toHaveBeenCalled();
-    expect(
-      await within(dialog).findByRole("alert"),
-    ).toHaveTextContent("Re-enter the API key");
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(
+      "Re-enter the API key",
+    );
 
     // 2. Providing replacement key allows updating Base URL cleanly
     const replacementKey = "sk-replacement-endpoint-key-8888";
@@ -473,7 +473,10 @@ describe("AiModelSettingsPanel", () => {
   });
 
   it("tests connectivity (success + SSRF), toggles enabled, and deletes with confirmation", async () => {
-    mocks.patchModelConfig.mockResolvedValue({ ...TEAM_CONFIG, enabled: false });
+    mocks.patchModelConfig.mockResolvedValue({
+      ...TEAM_CONFIG,
+      enabled: false,
+    });
     mocks.testModelConfig
       .mockResolvedValueOnce({
         ok: true,
@@ -623,9 +626,7 @@ describe("AiModelSettingsPanel", () => {
     mocks.activeOrg = null;
     mocks.activeOrgError = new Error("Session fetch failed");
     const third = renderPanel("personal");
-    expect(
-      screen.getByTestId("ai-models-workspace-error"),
-    ).toBeInTheDocument();
+    expect(screen.getByTestId("ai-models-workspace-error")).toBeInTheDocument();
     expect(
       screen.queryByTestId("ai-models-no-workspace"),
     ).not.toBeInTheDocument();
@@ -709,5 +710,88 @@ describe("AiModelSettingsPanel", () => {
 
     fireEvent.click(within(wsErr).getByRole("button", { name: "Retry" }));
     expect(mocks.refetchOrganizations).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders accurate localized diagnostics and sanitized HTTP status pills for connectivity test failures", async () => {
+    mocks.testModelConfig
+      .mockRejectedValueOnce(
+        new ChatApiError(502, "Unauthorized", {
+          code: "MODEL_AUTH_FAILED",
+          httpStatus: 401,
+          detailCode: "upstream_http_error",
+        }),
+      )
+      .mockRejectedValueOnce(
+        new ChatApiError(502, "Rate limited", {
+          code: "MODEL_RATE_LIMITED",
+          httpStatus: 429,
+          detailCode: "upstream_http_error",
+        }),
+      )
+      .mockRejectedValueOnce(
+        new ChatApiError(502, "Network failed", {
+          code: "MODEL_PROVIDER_ERROR",
+          detailCode: "network_error",
+        }),
+      )
+      .mockRejectedValueOnce(
+        new ChatApiError(504, "Timed out", {
+          code: "MODEL_TIMEOUT",
+        }),
+      );
+
+    renderPanel("team");
+    const row = await screen.findByTestId("model-config-cfg-team-1");
+    const testBtn = within(row).getByRole("button", { name: "Test" });
+
+    // 1. MODEL_AUTH_FAILED + HTTP 401
+    fireEvent.click(testBtn);
+    const authErr = await within(row).findByTestId(
+      "model-test-error-cfg-team-1",
+    );
+    expect(authErr).toHaveAttribute("data-error-code", "MODEL_AUTH_FAILED");
+    expect(authErr).toHaveTextContent("MODEL_AUTH_FAILED");
+    expect(
+      within(authErr).getByTestId("model-test-http-status-cfg-team-1"),
+    ).toHaveTextContent("HTTP 401");
+    expect(authErr).toHaveTextContent(/authentication or permission/i);
+
+    // 2. MODEL_RATE_LIMITED + HTTP 429
+    fireEvent.click(testBtn);
+    await waitFor(() =>
+      expect(
+        within(row).getByTestId("model-test-error-cfg-team-1"),
+      ).toHaveAttribute("data-error-code", "MODEL_RATE_LIMITED"),
+    );
+    const rateErr = within(row).getByTestId("model-test-error-cfg-team-1");
+    expect(
+      within(rateErr).getByTestId("model-test-http-status-cfg-team-1"),
+    ).toHaveTextContent("HTTP 429");
+    expect(rateErr).toHaveTextContent(/rate-limited|quota/i);
+    expect(rateErr.textContent).not.toMatch(/base url|api key/i);
+
+    // 3. MODEL_PROVIDER_ERROR + detailCode network_error (no HTTP status pill)
+    fireEvent.click(testBtn);
+    await waitFor(() =>
+      expect(
+        within(row).getByTestId("model-test-error-cfg-team-1"),
+      ).toHaveAttribute("data-detail-code", "network_error"),
+    );
+    const netErr = within(row).getByTestId("model-test-error-cfg-team-1");
+    expect(
+      within(netErr).queryByTestId("model-test-http-status-cfg-team-1"),
+    ).not.toBeInTheDocument();
+    expect(netErr).toHaveTextContent(/unable to reach the model gateway/i);
+
+    // 4. MODEL_TIMEOUT
+    fireEvent.click(testBtn);
+    await waitFor(() =>
+      expect(
+        within(row).getByTestId("model-test-error-cfg-team-1"),
+      ).toHaveAttribute("data-error-code", "MODEL_TIMEOUT"),
+    );
+    expect(
+      within(row).getByTestId("model-test-error-cfg-team-1"),
+    ).toHaveTextContent(/timed out/i);
   });
 });

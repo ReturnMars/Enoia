@@ -29,6 +29,7 @@ import { OrbytChatDock } from "./orbyt-chat-dock";
 import {
   clearRecoverableChatTurnsForTests,
   OrbytChatPanel,
+  POST_STREAM_RECONCILE_TIMEOUT_MS,
 } from "./orbyt-chat-panel";
 
 function resolveTranslation(
@@ -143,9 +144,9 @@ vi.mock("@/fetchers/chat/sessions", () => ({
 }));
 
 vi.mock("@/fetchers/column/get-columns", () => ({
-  default: vi.fn().mockResolvedValue([
-    { id: "col-todo", name: "To Do", slug: "to-do" },
-  ]),
+  default: vi
+    .fn()
+    .mockResolvedValue([{ id: "col-todo", name: "To Do", slug: "to-do" }]),
 }));
 
 vi.mock("@/lib/toast", () => ({
@@ -252,7 +253,10 @@ function renderPanel(scopeOverride?: ChatScope) {
   return {
     queryClient,
     ...render(
-      <OrbytChatPanel workspaceId={WORKSPACE_ID} scopeOverride={scopeOverride} />,
+      <OrbytChatPanel
+        workspaceId={WORKSPACE_ID}
+        scopeOverride={scopeOverride}
+      />,
       { wrapper: Wrapper },
     ),
   };
@@ -299,7 +303,10 @@ afterEach(() => {
 describe("OrbytChatPanel", () => {
   it("derives real route scope (global, project, /task/$taskId, and ?taskId= drawer) without scopeOverride and never creates empty sessions (P1-2)", async () => {
     const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
     });
 
     // 1. Global route
@@ -463,9 +470,9 @@ describe("OrbytChatPanel", () => {
 
     // Defense-in-depth: Markdown `<img>` MUST NOT render an actual <img> element
     expect(container.querySelector("img")).toBeNull();
-    expect(
-      screen.getByTestId("markdown-image-placeholder"),
-    ).toHaveTextContent("[Image: tracking pixel]");
+    expect(screen.getByTestId("markdown-image-placeholder")).toHaveTextContent(
+      "[Image: tracking pixel]",
+    );
 
     const runtimeTool = screen.getByTestId("tool-result-runtime-call-rt-1");
     expect(within(runtimeTool).getByText("1/2 online")).toBeInTheDocument();
@@ -521,14 +528,14 @@ describe("OrbytChatPanel", () => {
     );
 
     const firstBody = JSON.parse(
-      String((fetchMock.mock.calls[0]?.[1] as RequestInit).body),
+      String((fetchMock.mock.calls[0]?.[1] as RequestInit | undefined)?.body),
     ) as { clientMessageId: string };
 
     fireEvent.click(within(callout).getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
 
     const secondBody = JSON.parse(
-      String((fetchMock.mock.calls[1]?.[1] as RequestInit).body),
+      String((fetchMock.mock.calls[1]?.[1] as RequestInit | undefined)?.body),
     ) as { clientMessageId: string };
     expect(secondBody.clientMessageId).not.toBe(firstBody.clientMessageId);
     expect(await screen.findByText("Recovered answer")).toBeInTheDocument();
@@ -571,7 +578,9 @@ describe("OrbytChatPanel", () => {
       new ChatApiError(500, "DB error", { code: "INTERNAL_ERROR" }),
     );
     renderPanel({ kind: "global" });
-    expect(await screen.findByTestId("chat-messages-error")).toBeInTheDocument();
+    expect(
+      await screen.findByTestId("chat-messages-error"),
+    ).toBeInTheDocument();
     expect(screen.queryByTestId("chat-empty-state")).not.toBeInTheDocument();
   });
 
@@ -636,7 +645,10 @@ describe("OrbytChatPanel", () => {
     );
 
     const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
     });
 
     const { rerender } = render(
@@ -728,7 +740,9 @@ describe("OrbytChatPanel", () => {
     );
 
     fireEvent.click(screen.getByTestId("chat-session-switcher"));
-    fireEvent.click(await screen.findByRole("button", { name: "Project planning" }));
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Project planning" }),
+    );
 
     // Header badge shows the active session's actual scope ("Project · proj-1") + mismatch notice
     expect(screen.getByTestId("chat-scope-badge")).toHaveTextContent(
@@ -767,7 +781,10 @@ describe("OrbytChatPanel", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
     });
 
     render(
@@ -792,7 +809,7 @@ describe("OrbytChatPanel", () => {
     ).toBeInTheDocument();
 
     const firstBody = JSON.parse(
-      String((fetchMock.mock.calls[0]?.[1] as RequestInit).body),
+      String((fetchMock.mock.calls[0]?.[1] as RequestInit | undefined)?.body),
     ) as { clientMessageId: string; text: string };
 
     // Collapse dock and reopen -> replay recovery banner MUST still be present!
@@ -816,7 +833,7 @@ describe("OrbytChatPanel", () => {
 
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
     const replayBody = JSON.parse(
-      String((fetchMock.mock.calls[1]?.[1] as RequestInit).body),
+      String((fetchMock.mock.calls[1]?.[1] as RequestInit | undefined)?.body),
     ) as { clientMessageId: string; text: string };
     expect(replayBody.clientMessageId).toBe(firstBody.clientMessageId);
     expect(
@@ -837,7 +854,10 @@ describe("OrbytChatPanel", () => {
     }));
 
     const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
     });
 
     render(
@@ -956,7 +976,9 @@ describe("OrbytChatPanel", () => {
 
     renderPanel({ kind: "global" });
 
-    const staleBanner = await screen.findByTestId("chat-stale-streaming-banner");
+    const staleBanner = await screen.findByTestId(
+      "chat-stale-streaming-banner",
+    );
     expect(
       within(staleBanner).getByRole("button", { name: /Reconnect & replay/i }),
     ).toBeEnabled();
@@ -974,7 +996,10 @@ describe("OrbytChatPanel", () => {
 
   it("isolates composer drafts per scope, distinguishes Task A vs Task B, and pins active session across background refetches (P1-3, P1-4)", async () => {
     const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
     });
     const newerGlobalSession: ChatSession = {
       ...GLOBAL_SESSION,
@@ -1192,7 +1217,10 @@ describe("OrbytChatPanel", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
     });
 
     const first = render(
@@ -1217,7 +1245,7 @@ describe("OrbytChatPanel", () => {
     expect(await screen.findByText("Streaming...")).toBeInTheDocument();
 
     const sentBody = JSON.parse(
-      String((fetchMock.mock.calls[0]?.[1] as RequestInit).body),
+      String((fetchMock.mock.calls[0]?.[1] as RequestInit | undefined)?.body),
     ) as { clientMessageId: string };
 
     // Unmount WHILE still streaming -> must save interrupted turn for replay
@@ -1302,7 +1330,10 @@ describe("OrbytChatPanel", () => {
     }));
 
     const queryClient = new QueryClient({
-      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
     });
 
     render(
@@ -1334,7 +1365,9 @@ describe("OrbytChatPanel", () => {
     expect(newChatBtn).toHaveFocus();
 
     // Close popover first, then Escape closes drawer and restores focus to boardButton!
-    fireEvent.click(screen.getByRole("button", { name: "Close Orbyt chat panel" }));
+    fireEvent.click(
+      screen.getByRole("button", { name: "Close Orbyt chat panel" }),
+    );
     await waitFor(() =>
       expect(
         screen.queryByRole("dialog", { name: "Orbyt chat panel" }),
@@ -1346,11 +1379,13 @@ describe("OrbytChatPanel", () => {
   it("auto-reconciles disconnected overlays via periodic polling without manual refresh (P1-5)", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
-      const fetchMock = vi.fn().mockResolvedValueOnce(
-        makeSseResponse([
-          `event: delta\ndata: ${JSON.stringify({ type: "delta", text: "Partial before drop..." })}\n\n`,
-        ]),
-      );
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(
+          makeSseResponse([
+            `event: delta\ndata: ${JSON.stringify({ type: "delta", text: "Partial before drop..." })}\n\n`,
+          ]),
+        );
       vi.stubGlobal("fetch", fetchMock);
 
       renderPanel({ kind: "global" });
@@ -1369,7 +1404,7 @@ describe("OrbytChatPanel", () => {
       ).toBeInTheDocument();
 
       const sentBody = JSON.parse(
-        String((fetchMock.mock.calls[0]?.[1] as RequestInit).body),
+        String((fetchMock.mock.calls[0]?.[1] as RequestInit | undefined)?.body),
       ) as { clientMessageId: string };
 
       // Server finishes persisting the completed assistant response while panel stays open
@@ -1515,11 +1550,13 @@ describe("OrbytChatPanel", () => {
   it("reconciles disconnected overlay and stops polling when server persists a terminal failed assistant message (P1-5)", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
-      const fetchMock = vi.fn().mockResolvedValueOnce(
-        makeSseResponse([
-          `event: delta\ndata: ${JSON.stringify({ type: "delta", text: "Partial before server failure..." })}\n\n`,
-        ]),
-      );
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(
+          makeSseResponse([
+            `event: delta\ndata: ${JSON.stringify({ type: "delta", text: "Partial before server failure..." })}\n\n`,
+          ]),
+        );
       vi.stubGlobal("fetch", fetchMock);
 
       renderPanel({ kind: "global" });
@@ -1538,7 +1575,7 @@ describe("OrbytChatPanel", () => {
       ).toBeInTheDocument();
 
       const sentBody = JSON.parse(
-        String((fetchMock.mock.calls[0]?.[1] as RequestInit).body),
+        String((fetchMock.mock.calls[0]?.[1] as RequestInit | undefined)?.body),
       ) as { clientMessageId: string };
 
       // Server finishes persisting a terminal FAILED assistant message
@@ -1601,5 +1638,1126 @@ describe("OrbytChatPanel", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("renders completed text truncation notice on live SSE and persisted reload, and sends continuation prompt only from the latest turn", async () => {
+    let persisted: ChatMessage[] = [];
+    let releasePersistedRefetch: (() => void) | null = null;
+    let holdNextRefetch = false;
+    mocks.getChatMessages.mockImplementation(async () => {
+      if (holdNextRefetch) {
+        holdNextRefetch = false;
+        await new Promise<void>((resolve) => {
+          releasePersistedRefetch = resolve;
+        });
+      }
+      return {
+        messages: persisted,
+        nextCursor: null,
+      };
+    });
+
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(async (_url: string, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body)) as {
+          clientMessageId: string;
+          text: string;
+        };
+        holdNextRefetch = true;
+        persisted = [
+          {
+            messageId: "u-trunc-1",
+            sessionId: GLOBAL_SESSION.sessionId,
+            seq: 1,
+            role: "user",
+            clientMessageId: body.clientMessageId,
+            content: body.text,
+            status: "completed",
+            toolResults: null,
+            contextTruncation: null,
+            errorCode: null,
+            errorMessage: null,
+            createdAt: "2026-12-08T10:00:00.000Z",
+            proposals: [],
+          },
+          {
+            messageId: "a-trunc-1",
+            sessionId: GLOBAL_SESSION.sessionId,
+            seq: 2,
+            role: "assistant",
+            clientMessageId: null,
+            content: "First half of the architecture writeup.",
+            status: "completed",
+            toolResults: null,
+            contextTruncation: null,
+            errorCode: null,
+            errorMessage: null,
+            outputTruncated: true,
+            createdAt: "2026-12-08T10:00:02.000Z",
+            proposals: [],
+          },
+        ];
+        return makeSseResponse([
+          `event: delta\ndata: ${JSON.stringify({
+            type: "delta",
+            text: "First half of the architecture writeup.",
+          })}\n\n`,
+          `event: done\ndata: ${JSON.stringify({
+            type: "done",
+            source: "personal",
+            outputTruncated: true,
+          })}\n\n`,
+        ]);
+      })
+      .mockImplementationOnce(async (_url: string, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body)) as {
+          clientMessageId: string;
+          text: string;
+        };
+        persisted = [
+          ...persisted,
+          {
+            messageId: "u-cont-2",
+            sessionId: GLOBAL_SESSION.sessionId,
+            seq: 3,
+            role: "user",
+            clientMessageId: body.clientMessageId,
+            content: body.text,
+            status: "completed",
+            toolResults: null,
+            contextTruncation: null,
+            errorCode: null,
+            errorMessage: null,
+            createdAt: "2026-12-08T10:01:00.000Z",
+            proposals: [],
+          },
+          {
+            messageId: "a-cont-2",
+            sessionId: GLOBAL_SESSION.sessionId,
+            seq: 4,
+            role: "assistant",
+            clientMessageId: null,
+            content: "Remaining conclusion of the writeup.",
+            status: "completed",
+            toolResults: null,
+            contextTruncation: null,
+            errorCode: null,
+            errorMessage: null,
+            createdAt: "2026-12-08T10:01:02.000Z",
+            proposals: [],
+          },
+        ];
+        return makeSseResponse([
+          `event: delta\ndata: ${JSON.stringify({
+            type: "delta",
+            text: "Remaining conclusion of the writeup.",
+          })}\n\n`,
+          `event: done\ndata: ${JSON.stringify({
+            type: "done",
+            source: "personal",
+          })}\n\n`,
+        ]);
+      });
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderPanel({ kind: "global" });
+    await waitFor(() =>
+      expect(screen.getByTestId("chat-session-switcher")).toHaveTextContent(
+        "Workspace overview",
+      ),
+    );
+
+    fireEvent.change(screen.getByLabelText("Message Orbyt"), {
+      target: { value: "Write a full design doc" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+
+    // Phase 1: Live SSE `done` with `outputTruncated: true` while post-stream refetch is STILL pending
+    // Composer, Send, and Continue MUST stay locked until post-stream refetch finishes!
+    const liveBanner = await screen.findByTestId(
+      "chat-output-truncated-banner",
+    );
+    expect(liveBanner).toHaveAttribute("role", "status");
+    expect(liveBanner).toHaveTextContent(/reached the model's token limit/i);
+    expect(
+      screen.getByText("First half of the architecture writeup."),
+    ).toBeInTheDocument();
+    expect(screen.queryByTestId("chat-error-banner")).not.toBeInTheDocument();
+    expect(
+      within(liveBanner).getByTestId("chat-continue-output-button"),
+    ).toBeDisabled();
+    expect(screen.getByLabelText("Message Orbyt")).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Send message" })).toBeDisabled();
+
+    // Phase 2: Persisted `GET .../messages` resolves and reconciles -> notice & Continue unlock cleanly!
+    await act(async () => {
+      releasePersistedRefetch?.();
+    });
+    const persistedMsg = await screen.findByTestId(
+      "chat-message-assistant-a-trunc-1",
+    );
+    expect(persistedMsg).toHaveTextContent(
+      "First half of the architecture writeup.",
+    );
+    const persistedBanner = within(persistedMsg).getByTestId(
+      "chat-output-truncated-banner",
+    );
+    const continueBtn = within(persistedBanner).getByTestId(
+      "chat-continue-output-button",
+    );
+    await waitFor(() => expect(continueBtn).toBeEnabled());
+    expect(screen.getByLabelText("Message Orbyt")).toBeEnabled();
+
+    // Phase 3: Double-clicking Continue only fires ONE continuation turn with clean localized prompt
+    fireEvent.click(continueBtn);
+    fireEvent.click(continueBtn);
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    const continueBody = JSON.parse(
+      String((fetchMock.mock.calls[1]?.[1] as RequestInit | undefined)?.body),
+    ) as { text: string };
+    expect(continueBody.text).toBe(
+      "Please continue from where your previous reply stopped without repeating what you already wrote.",
+    );
+
+    const contMsg = await screen.findByTestId(
+      "chat-message-assistant-a-cont-2",
+    );
+    expect(contMsg).toHaveTextContent("Remaining conclusion of the writeup.");
+    expect(
+      within(contMsg).queryByTestId("chat-output-truncated-banner"),
+    ).not.toBeInTheDocument();
+
+    // Older truncated turn keeps its subtle truncation notice, but NO Continue button!
+    const olderMsg = screen.getByTestId("chat-message-assistant-a-trunc-1");
+    expect(
+      within(olderMsg).getByTestId("chat-output-truncated-banner"),
+    ).toBeInTheDocument();
+    expect(
+      within(olderMsg).queryByTestId("chat-continue-output-button"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("propagates live SSE error diagnostics (detailCode & httpStatus) on PERSONAL_MODEL_ERROR before persisted reload", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      makeSseResponse([
+        `event: error\ndata: ${JSON.stringify({
+          type: "error",
+          code: "PERSONAL_MODEL_ERROR",
+          message: "Rate limit exceeded",
+          reasonCode: "MODEL_RATE_LIMITED",
+          httpStatus: 429,
+          detailCode: "upstream_http_error",
+        })}\n\n`,
+      ]),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderPanel({ kind: "global" });
+    await waitFor(() =>
+      expect(screen.getByTestId("chat-session-switcher")).toHaveTextContent(
+        "Workspace overview",
+      ),
+    );
+
+    fireEvent.change(screen.getByLabelText("Message Orbyt"), {
+      target: { value: "Trigger live personal 429" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+
+    const callout = await screen.findByTestId("personal-model-error-callout");
+    expect(callout).toHaveAttribute("data-reason-code", "MODEL_RATE_LIMITED");
+    expect(callout).toHaveAttribute("data-detail-code", "upstream_http_error");
+    expect(callout).toHaveTextContent("MODEL_RATE_LIMITED");
+    expect(
+      within(callout).getByTestId("chat-error-http-status"),
+    ).toHaveTextContent("HTTP 429");
+    expect(callout).toHaveTextContent(/rate-limited|quota/i);
+    expect(callout.textContent).not.toMatch(/base url|api key/i);
+  });
+
+  it("renders accurate error diagnostics, ADR 0005 personal isolation, and sanitized HTTP status pills across live SSE and persisted reloads", async () => {
+    mocks.getChatMessages.mockResolvedValue({
+      messages: [
+        {
+          messageId: "u-pers-trunc",
+          sessionId: GLOBAL_SESSION.sessionId,
+          seq: 1,
+          role: "user",
+          clientMessageId: "cm-pers-trunc",
+          content: "Create 20 tasks at once",
+          status: "completed",
+          toolResults: null,
+          contextTruncation: null,
+          errorCode: null,
+          errorMessage: null,
+          createdAt: "2026-12-08T10:00:00.000Z",
+          proposals: [],
+        },
+        {
+          messageId: "a-pers-trunc",
+          sessionId: GLOBAL_SESSION.sessionId,
+          seq: 2,
+          role: "assistant",
+          clientMessageId: null,
+          content: "",
+          status: "failed",
+          toolResults: null,
+          contextTruncation: null,
+          errorCode: "PERSONAL_MODEL_ERROR",
+          errorMessage: "Personal model output truncated",
+          reasonCode: "MODEL_OUTPUT_TRUNCATED",
+          detailCode: "tool_call_truncated",
+          createdAt: "2026-12-08T10:00:02.000Z",
+          proposals: [],
+        },
+        {
+          messageId: "u-pers-rate",
+          sessionId: GLOBAL_SESSION.sessionId,
+          seq: 3,
+          role: "user",
+          clientMessageId: "cm-pers-rate",
+          content: "Check status",
+          status: "completed",
+          toolResults: null,
+          contextTruncation: null,
+          errorCode: null,
+          errorMessage: null,
+          createdAt: "2026-12-08T10:01:00.000Z",
+          proposals: [],
+        },
+        {
+          messageId: "a-pers-rate",
+          sessionId: GLOBAL_SESSION.sessionId,
+          seq: 4,
+          role: "assistant",
+          clientMessageId: null,
+          content: "",
+          status: "failed",
+          toolResults: null,
+          contextTruncation: null,
+          errorCode: "PERSONAL_MODEL_ERROR",
+          errorMessage: "Rate limited",
+          reasonCode: "MODEL_RATE_LIMITED",
+          httpStatus: 429,
+          detailCode: "upstream_http_error",
+          createdAt: "2026-12-08T10:01:02.000Z",
+          proposals: [],
+        },
+        {
+          messageId: "u-team-auth",
+          sessionId: GLOBAL_SESSION.sessionId,
+          seq: 5,
+          role: "user",
+          clientMessageId: "cm-team-auth",
+          content: "Team call",
+          status: "completed",
+          toolResults: null,
+          contextTruncation: null,
+          errorCode: null,
+          errorMessage: null,
+          createdAt: "2026-12-08T10:02:00.000Z",
+          proposals: [],
+        },
+        {
+          messageId: "a-team-auth",
+          sessionId: GLOBAL_SESSION.sessionId,
+          seq: 6,
+          role: "assistant",
+          clientMessageId: null,
+          content: "",
+          status: "failed",
+          toolResults: null,
+          contextTruncation: null,
+          errorCode: "MODEL_AUTH_FAILED",
+          errorMessage: "Unauthorized",
+          httpStatus: 401,
+          detailCode: "upstream_http_error",
+          createdAt: "2026-12-08T10:02:02.000Z",
+          proposals: [],
+        },
+        {
+          messageId: "u-team-cap",
+          sessionId: GLOBAL_SESSION.sessionId,
+          seq: 7,
+          role: "user",
+          clientMessageId: "cm-team-cap",
+          content: "Huge text output",
+          status: "completed",
+          toolResults: null,
+          contextTruncation: null,
+          errorCode: null,
+          errorMessage: null,
+          createdAt: "2026-12-08T10:03:00.000Z",
+          proposals: [],
+        },
+        {
+          messageId: "a-team-cap",
+          sessionId: GLOBAL_SESSION.sessionId,
+          seq: 8,
+          role: "assistant",
+          clientMessageId: null,
+          content: "",
+          status: "failed",
+          toolResults: null,
+          contextTruncation: null,
+          errorCode: "MODEL_OUTPUT_TRUNCATED",
+          errorMessage: "Output cap exceeded",
+          httpStatus: 999,
+          createdAt: "2026-12-08T10:03:02.000Z",
+          proposals: [],
+        },
+      ],
+      nextCursor: null,
+    });
+
+    renderPanel({ kind: "global" });
+
+    // 1. Personal model + MODEL_OUTPUT_TRUNCATED + tool_call_truncated
+    const personalTruncMsg = await screen.findByTestId(
+      "chat-message-assistant-a-pers-trunc",
+    );
+    const personalTruncCard = within(personalTruncMsg).getByTestId(
+      "personal-model-error-callout",
+    );
+    expect(personalTruncCard).toHaveTextContent("team quota was not used");
+    expect(personalTruncCard).toHaveTextContent("MODEL_OUTPUT_TRUNCATED");
+    expect(personalTruncCard).toHaveTextContent(/proposal or tool parameters/i);
+    expect(personalTruncCard).toHaveTextContent(/safely discarded/i);
+    expect(personalTruncCard.textContent).not.toMatch(/base url|api key/i);
+
+    // 2. Personal model + MODEL_RATE_LIMITED + HTTP 429 pill
+    const personalRateMsg = screen.getByTestId(
+      "chat-message-assistant-a-pers-rate",
+    );
+    const personalRateCard = within(personalRateMsg).getByTestId(
+      "personal-model-error-callout",
+    );
+    expect(personalRateCard).toHaveTextContent("MODEL_RATE_LIMITED");
+    expect(
+      within(personalRateCard).getByTestId("chat-error-http-status"),
+    ).toHaveTextContent("HTTP 429");
+    expect(personalRateCard).toHaveTextContent(/rate-limited|quota/i);
+
+    // 3. Team model + MODEL_AUTH_FAILED + HTTP 401 pill
+    const teamAuthMsg = screen.getByTestId(
+      "chat-message-assistant-a-team-auth",
+    );
+    const teamAuthBanner = within(teamAuthMsg).getByTestId("chat-error-banner");
+    expect(teamAuthBanner).toHaveTextContent("MODEL_AUTH_FAILED");
+    expect(
+      within(teamAuthBanner).getByTestId("chat-error-http-status"),
+    ).toHaveTextContent("HTTP 401");
+    expect(teamAuthBanner).toHaveTextContent(/authentication or permission/i);
+
+    // 4. Team model + MODEL_OUTPUT_TRUNCATED (128 KiB cap, no detailCode) + invalid httpStatus 999 suppressed
+    const teamCapMsg = screen.getByTestId("chat-message-assistant-a-team-cap");
+    const teamCapBanner = within(teamCapMsg).getByTestId("chat-error-banner");
+    expect(teamCapBanner).toHaveTextContent("MODEL_OUTPUT_TRUNCATED");
+    expect(teamCapBanner).toHaveTextContent(/output size limit/i);
+    expect(
+      within(teamCapBanner).queryByTestId("chat-error-http-status"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("keeps chat header controls and long project scope strip cleanly separated without overlap at narrow widths", async () => {
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
+    });
+    const longProjectName =
+      "My Very Long Cross-Functional Enterprise Platform Project";
+    const longProjectId = "eu2fl6abcdef9876543210ojn";
+
+    queryClient.setQueryData(
+      ["projects", WORKSPACE_ID],
+      [{ id: longProjectId, name: longProjectName }],
+    );
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <OrbytChatPanel
+          workspaceId={WORKSPACE_ID}
+          onClose={() => {}}
+          scopeOverride={{ kind: "project", projectId: longProjectId }}
+        />
+      </QueryClientProvider>,
+    );
+
+    const header = screen.getByTestId("chat-panel-header");
+    const headerBar = within(header).getByTestId("chat-header-bar");
+    const scopeStrip = within(header).getByTestId("chat-scope-strip");
+    const scopeBadge = within(scopeStrip).getByTestId("chat-scope-badge");
+
+    // Top header bar contains only identity + session switcher + close button (never the scope chip)
+    expect(
+      within(headerBar).getByTestId("chat-session-switcher"),
+    ).toBeInTheDocument();
+    expect(
+      within(headerBar).getByRole("button", { name: "Close Orbyt chat panel" }),
+    ).toBeInTheDocument();
+    expect(
+      within(headerBar).queryByTestId("chat-scope-badge"),
+    ).not.toBeInTheDocument();
+
+    // Scope badge lives in its own full-width strip with shrinkable truncation classes and full untruncated tooltip
+    expect(scopeBadge.className).toContain("min-w-0");
+    expect(scopeBadge.className).toContain("max-w-full");
+    expect(scopeBadge.className).toContain("overflow-hidden");
+    expect(scopeBadge.className).toContain("shrink");
+    expect(scopeBadge).toHaveAttribute(
+      "title",
+      `Project · ${longProjectName} (#${longProjectId})`,
+    );
+    expect(scopeBadge).toHaveTextContent(longProjectName);
+    expect(scopeBadge).toHaveTextContent("(#eu2fl6…0ojn)");
+  });
+
+  it("keeps Send and Continue disabled during delayed post-stream refetch without dropping composer draft, then submits cleanly once unlocked", async () => {
+    let persisted: ChatMessage[] = [];
+    let releaseRefetch: (() => void) | null = null;
+    let holdNextRefetch = false;
+    mocks.getChatMessages.mockImplementation(async () => {
+      if (holdNextRefetch) {
+        holdNextRefetch = false;
+        await new Promise<void>((resolve) => {
+          releaseRefetch = resolve;
+        });
+      }
+      return { messages: persisted, nextCursor: null };
+    });
+
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(async (_url: string, init?: RequestInit) => {
+        const body = JSON.parse(String(init?.body)) as {
+          clientMessageId: string;
+          text: string;
+        };
+        holdNextRefetch = true;
+        persisted = [
+          {
+            messageId: "u-lock-1",
+            sessionId: GLOBAL_SESSION.sessionId,
+            seq: 1,
+            role: "user",
+            clientMessageId: body.clientMessageId,
+            content: body.text,
+            status: "completed",
+            toolResults: null,
+            contextTruncation: null,
+            errorCode: null,
+            errorMessage: null,
+            createdAt: "2026-12-08T10:00:00.000Z",
+            proposals: [],
+          },
+          {
+            messageId: "a-lock-1",
+            sessionId: GLOBAL_SESSION.sessionId,
+            seq: 2,
+            role: "assistant",
+            clientMessageId: null,
+            content: "Truncated first reply.",
+            status: "completed",
+            toolResults: null,
+            contextTruncation: null,
+            errorCode: null,
+            errorMessage: null,
+            outputTruncated: true,
+            createdAt: "2026-12-08T10:00:02.000Z",
+            proposals: [],
+          },
+        ];
+        return makeSseResponse([
+          `event: delta\ndata: ${JSON.stringify({ type: "delta", text: "Truncated first reply." })}\n\n`,
+          `event: done\ndata: ${JSON.stringify({ type: "done", source: "personal", outputTruncated: true })}\n\n`,
+        ]);
+      })
+      .mockResolvedValueOnce(
+        makeSseResponse([
+          `event: delta\ndata: ${JSON.stringify({ type: "delta", text: "Follow-up answer." })}\n\n`,
+          `event: done\ndata: ${JSON.stringify({ type: "done", source: "personal" })}\n\n`,
+        ]),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    renderPanel({ kind: "global" });
+    await waitFor(() =>
+      expect(screen.getByTestId("chat-session-switcher")).toHaveTextContent(
+        "Workspace overview",
+      ),
+    );
+
+    const composer = screen.getByLabelText("Message Orbyt");
+    const sendBtn = screen.getByRole("button", { name: "Send message" });
+
+    fireEvent.change(composer, { target: { value: "Initial prompt" } });
+    fireEvent.click(sendBtn);
+
+    // Stream emits `done` with `outputTruncated: true`, while post-stream refetch is held pending
+    const liveBanner = await screen.findByTestId(
+      "chat-output-truncated-banner",
+    );
+    const liveContinueBtn = within(liveBanner).getByTestId(
+      "chat-continue-output-button",
+    );
+    expect(liveContinueBtn).toBeDisabled();
+    expect(composer).toBeDisabled();
+    expect(sendBtn).toBeDisabled();
+
+    // Even if a draft is entered/attempted via Enter while refetch lock is held, draft MUST NOT be cleared or dropped
+    fireEvent.change(composer, { target: { value: "Do not drop this draft" } });
+    fireEvent.keyDown(composer, { key: "Enter" });
+    fireEvent.click(liveContinueBtn);
+    expect(composer).toHaveValue("Do not drop this draft");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    // Release post-stream refetch -> composer, Send, and Continue unlock immediately and preserved draft submits cleanly!
+    await act(async () => {
+      releaseRefetch?.();
+    });
+    await waitFor(() => expect(composer).toBeEnabled());
+    expect(screen.getByTestId("chat-continue-output-button")).toBeEnabled();
+    expect(composer).toHaveValue("Do not drop this draft");
+    expect(sendBtn).toBeEnabled();
+
+    fireEvent.click(sendBtn);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
+    const secondBody = JSON.parse(
+      String((fetchMock.mock.calls[1]?.[1] as RequestInit | undefined)?.body),
+    ) as { text: string };
+    expect(secondBody.text).toBe("Do not drop this draft");
+    expect(composer).toHaveValue("");
+  });
+
+  it("renders accurate CHAT_KEY_DECRYPT_FAILED guidance inside PersonalModelErrorCallout on live SSE and persisted reload", async () => {
+    const fetchMock = vi.fn().mockResolvedValueOnce(
+      makeSseResponse([
+        `event: error\ndata: ${JSON.stringify({
+          type: "error",
+          code: "PERSONAL_MODEL_ERROR",
+          message: "Personal model key could not be decrypted",
+          reasonCode: "CHAT_KEY_DECRYPT_FAILED",
+        })}\n\n`,
+      ]),
+    );
+    vi.stubGlobal("fetch", fetchMock);
+
+    // 1. Live SSE PERSONAL_MODEL_ERROR + CHAT_KEY_DECRYPT_FAILED
+    const first = renderPanel({ kind: "global" });
+    await waitFor(() =>
+      expect(screen.getByTestId("chat-session-switcher")).toHaveTextContent(
+        "Workspace overview",
+      ),
+    );
+    fireEvent.change(screen.getByLabelText("Message Orbyt"), {
+      target: { value: "Trigger live decrypt error" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+
+    const liveCallout = await screen.findByTestId(
+      "personal-model-error-callout",
+    );
+    expect(liveCallout).toHaveTextContent("team quota was not used");
+    expect(liveCallout).toHaveTextContent("CHAT_KEY_DECRYPT_FAILED");
+    expect(liveCallout).toHaveTextContent(/could not be decrypted/i);
+    expect(liveCallout.textContent).not.toMatch(
+      /base url|model name|provider status/i,
+    );
+    first.unmount();
+
+    // 2. Persisted GET .../messages reload with PERSONAL_MODEL_ERROR + CHAT_KEY_DECRYPT_FAILED
+    mocks.getChatMessages.mockResolvedValueOnce({
+      messages: [
+        {
+          messageId: "u-decrypt-1",
+          sessionId: GLOBAL_SESSION.sessionId,
+          seq: 1,
+          role: "user",
+          clientMessageId: "cm-decrypt-1",
+          content: "Reload decrypt error",
+          status: "completed",
+          toolResults: null,
+          contextTruncation: null,
+          errorCode: null,
+          errorMessage: null,
+          createdAt: "2026-12-08T10:00:00.000Z",
+          proposals: [],
+        },
+        {
+          messageId: "a-decrypt-1",
+          sessionId: GLOBAL_SESSION.sessionId,
+          seq: 2,
+          role: "assistant",
+          clientMessageId: null,
+          content: "",
+          status: "failed",
+          toolResults: null,
+          contextTruncation: null,
+          errorCode: "PERSONAL_MODEL_ERROR",
+          errorMessage: "Could not decrypt key",
+          reasonCode: "CHAT_KEY_DECRYPT_FAILED",
+          createdAt: "2026-12-08T10:00:02.000Z",
+          proposals: [],
+        },
+      ],
+      nextCursor: null,
+    });
+
+    renderPanel({ kind: "global" });
+    const persistedCallout = await screen.findByTestId(
+      "personal-model-error-callout",
+    );
+    expect(persistedCallout).toHaveTextContent("team quota was not used");
+    expect(persistedCallout).toHaveTextContent("CHAT_KEY_DECRYPT_FAILED");
+    expect(persistedCallout).toHaveTextContent(/could not be decrypted/i);
+    expect(persistedCallout.textContent).not.toMatch(
+      /base url|model name|provider status/i,
+    );
+  });
+
+  it("refetches messages instead of firing a blind POST when Continue target messageId is superseded", async () => {
+    const truncatedPair: ChatMessage[] = [
+      {
+        messageId: "u-stale-cont-1",
+        sessionId: GLOBAL_SESSION.sessionId,
+        seq: 1,
+        role: "user",
+        clientMessageId: "cm-stale-cont-1",
+        content: "Long reply",
+        status: "completed",
+        toolResults: null,
+        contextTruncation: null,
+        errorCode: null,
+        errorMessage: null,
+        createdAt: "2026-12-08T10:00:00.000Z",
+        proposals: [],
+      },
+      {
+        messageId: "a-stale-cont-1",
+        sessionId: GLOBAL_SESSION.sessionId,
+        seq: 2,
+        role: "assistant",
+        clientMessageId: null,
+        content: "Truncated text",
+        status: "completed",
+        toolResults: null,
+        contextTruncation: null,
+        errorCode: null,
+        errorMessage: null,
+        outputTruncated: true,
+        createdAt: "2026-12-08T10:00:02.000Z",
+        proposals: [],
+      },
+    ];
+    const supersededMessages: ChatMessage[] = [
+      ...truncatedPair,
+      {
+        messageId: "u-stale-cont-2",
+        sessionId: GLOBAL_SESSION.sessionId,
+        seq: 3,
+        role: "user",
+        clientMessageId: "cm-stale-cont-2",
+        content: "Newer turn from another tab",
+        status: "completed",
+        toolResults: null,
+        contextTruncation: null,
+        errorCode: null,
+        errorMessage: null,
+        createdAt: "2026-12-08T10:01:00.000Z",
+        proposals: [],
+      },
+      {
+        messageId: "a-stale-cont-2",
+        sessionId: GLOBAL_SESSION.sessionId,
+        seq: 4,
+        role: "assistant",
+        clientMessageId: null,
+        content: "Already continued elsewhere",
+        status: "completed",
+        toolResults: null,
+        contextTruncation: null,
+        errorCode: null,
+        errorMessage: null,
+        createdAt: "2026-12-08T10:01:02.000Z",
+        proposals: [],
+      },
+    ];
+
+    mocks.getChatMessages
+      .mockResolvedValueOnce({ messages: truncatedPair, nextCursor: null })
+      .mockResolvedValue({ messages: supersededMessages, nextCursor: null });
+
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    const { queryClient } = renderPanel({ kind: "global" });
+    const continueBtn = await screen.findByTestId(
+      "chat-continue-output-button",
+    );
+    expect(continueBtn).toBeEnabled();
+
+    const callsBeforeClick = mocks.getChatMessages.mock.calls.length;
+
+    // Simulate cache superseding `a-stale-cont-1` before the stale button click executes
+    queryClient.setQueryData(
+      ["chat", WORKSPACE_ID, "messages", GLOBAL_SESSION.sessionId],
+      {
+        pages: [{ messages: supersededMessages, nextCursor: null }],
+        pageParams: [0],
+      },
+    );
+    fireEvent.click(continueBtn);
+
+    await waitFor(() =>
+      expect(mocks.getChatMessages.mock.calls.length).toBeGreaterThan(
+        callsBeforeClick,
+      ),
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(
+      await screen.findByText("Already continued elsewhere"),
+    ).toBeInTheDocument();
+  });
+
+  it("preserves composer draft when createSession rejects or scope switches mid-creation without firing POST /messages (P0-1)", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    // 1. createSession rejects -> draft stays intact & zero message POST fires
+    mocks.createChatSession.mockRejectedValueOnce(
+      new ChatApiError(500, "Session creation failed", {
+        code: "INTERNAL_ERROR",
+      }),
+    );
+
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false },
+        mutations: { retry: false },
+      },
+    });
+
+    const { rerender } = render(
+      <QueryClientProvider client={queryClient}>
+        <OrbytChatPanel
+          workspaceId={WORKSPACE_ID}
+          scopeOverride={{
+            kind: "task",
+            projectId: "proj-1",
+            taskId: "task-draft-fail",
+          }}
+        />
+      </QueryClientProvider>,
+    );
+
+    await waitFor(() =>
+      expect(screen.getByLabelText("Message Orbyt")).toBeEnabled(),
+    );
+
+    const composer = screen.getByLabelText("Message Orbyt");
+    fireEvent.change(composer, {
+      target: { value: "Keep this draft if session fails" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+
+    await waitFor(() =>
+      expect(mocks.createChatSession).toHaveBeenCalledTimes(1),
+    );
+    await waitFor(() => expect(mocks.toastError).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(composer).toBeEnabled());
+    expect(composer).toHaveValue("Keep this draft if session fails");
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    // 2. Scope switches while createSession is in-flight -> draft preserved on original scope & zero message POST fires
+    let resolveCreate: ((session: ChatSession) => void) | null = null;
+    mocks.createChatSession.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveCreate = resolve;
+        }),
+    );
+
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <OrbytChatPanel
+          workspaceId={WORKSPACE_ID}
+          scopeOverride={{
+            kind: "task",
+            projectId: "proj-1",
+            taskId: "task-draft-switch-a",
+          }}
+        />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.change(screen.getByLabelText("Message Orbyt"), {
+      target: { value: "Draft kept across scope switch" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+    await waitFor(() => expect(resolveCreate).not.toBeNull());
+
+    // Switch to another scope while createSession is still pending
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <OrbytChatPanel
+          workspaceId={WORKSPACE_ID}
+          scopeOverride={{
+            kind: "task",
+            projectId: "proj-1",
+            taskId: "task-draft-switch-b",
+          }}
+        />
+      </QueryClientProvider>,
+    );
+
+    await act(async () => {
+      resolveCreate?.({
+        sessionId: "sess-abandoned-create",
+        workspaceId: WORKSPACE_ID,
+        createdBy: "user-1",
+        scopeKind: "task",
+        projectId: "proj-1",
+        taskId: "task-draft-switch-a",
+        title: "Draft kept across scope switch",
+        createdAt: "2026-12-08T10:00:00.000Z",
+        updatedAt: "2026-12-08T10:00:00.000Z",
+      });
+    });
+
+    // Return to scope A -> original draft is still preserved and zero message POST happened
+    rerender(
+      <QueryClientProvider client={queryClient}>
+        <OrbytChatPanel
+          workspaceId={WORKSPACE_ID}
+          scopeOverride={{
+            kind: "task",
+            projectId: "proj-1",
+            taskId: "task-draft-switch-a",
+          }}
+        />
+      </QueryClientProvider>,
+    );
+
+    expect(screen.getByLabelText("Message Orbyt")).toHaveValue(
+      "Draft kept across scope switch",
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("never deadlocks composer when post-stream sessions or messages refetch hangs, and guards stale live-assistant Continue targets (P0-2, P1)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      // 1. Hanging sessions refetch MUST NOT block unlock once messages refetch resolves
+      mocks.getChatSessions
+        .mockResolvedValueOnce([GLOBAL_SESSION])
+        .mockImplementationOnce(() => new Promise(() => {}));
+      mocks.getChatMessages.mockResolvedValueOnce({
+        messages: [],
+        nextCursor: null,
+      });
+
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(
+          makeSseResponse([
+            `event: delta\ndata: ${JSON.stringify({ type: "delta", text: "Done despite hanging sessions." })}\n\n`,
+            `event: done\ndata: ${JSON.stringify({ type: "done", source: "personal" })}\n\n`,
+          ]),
+        )
+        .mockResolvedValueOnce(
+          makeSseResponse([
+            `event: delta\ndata: ${JSON.stringify({ type: "delta", text: "Live truncated reply." })}\n\n`,
+            `event: done\ndata: ${JSON.stringify({ type: "done", source: "personal", outputTruncated: true })}\n\n`,
+          ]),
+        );
+      vi.stubGlobal("fetch", fetchMock);
+
+      const { queryClient } = renderPanel({ kind: "global" });
+      await waitFor(() =>
+        expect(screen.getByTestId("chat-session-switcher")).toHaveTextContent(
+          "Workspace overview",
+        ),
+      );
+
+      // First turn: sessions invalidation hangs forever, messages resolves immediately -> composer unlocks promptly!
+      mocks.getChatMessages.mockResolvedValueOnce({
+        messages: [],
+        nextCursor: null,
+      });
+      fireEvent.change(screen.getByLabelText("Message Orbyt"), {
+        target: { value: "First turn" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+      await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+      await waitFor(() =>
+        expect(screen.getByLabelText("Message Orbyt")).toBeEnabled(),
+      );
+
+      // 2. Second turn: messages refetch hangs forever -> stays locked before timeout, then unlocks cleanly at timeout!
+      mocks.getChatMessages.mockImplementationOnce(() => new Promise(() => {}));
+      fireEvent.change(screen.getByLabelText("Message Orbyt"), {
+        target: { value: "Second turn with hanging messages refetch" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Send message" }));
+
+      const liveBanner = await screen.findByTestId(
+        "chat-output-truncated-banner",
+      );
+      const liveContinueBtn = within(liveBanner).getByTestId(
+        "chat-continue-output-button",
+      );
+      expect(liveContinueBtn).toBeDisabled();
+      expect(screen.getByLabelText("Message Orbyt")).toBeDisabled();
+
+      // Advance past reconcile timeout -> composer & Continue unlock cleanly without permanent deadlock!
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(
+          POST_STREAM_RECONCILE_TIMEOUT_MS + 50,
+        );
+      });
+      await waitFor(() =>
+        expect(screen.getByLabelText("Message Orbyt")).toBeEnabled(),
+      );
+      expect(liveContinueBtn).toBeEnabled();
+
+      // 3. Stale `live-assistant-*` guard: cache receives a newer persisted message (seq > baselineSeq)
+      //    -> clicking Continue on the stale live turn refetches instead of firing a blind POST!
+      mocks.getChatMessages.mockResolvedValue({
+        messages: [
+          {
+            messageId: "u-other-tab",
+            sessionId: GLOBAL_SESSION.sessionId,
+            seq: 1,
+            role: "user",
+            clientMessageId: "cm-other-tab",
+            content: "Other tab prompt",
+            status: "completed",
+            toolResults: null,
+            contextTruncation: null,
+            errorCode: null,
+            errorMessage: null,
+            createdAt: "2026-12-08T10:05:00.000Z",
+            proposals: [],
+          },
+          {
+            messageId: "a-other-tab",
+            sessionId: GLOBAL_SESSION.sessionId,
+            seq: 2,
+            role: "assistant",
+            clientMessageId: null,
+            content: "Other tab completed reply",
+            status: "completed",
+            toolResults: null,
+            contextTruncation: null,
+            errorCode: null,
+            errorMessage: null,
+            createdAt: "2026-12-08T10:05:02.000Z",
+            proposals: [],
+          },
+        ],
+        nextCursor: null,
+      });
+
+      const msgCallsBeforeLiveContinue =
+        mocks.getChatMessages.mock.calls.length;
+      queryClient.setQueryData(
+        ["chat", WORKSPACE_ID, "messages", GLOBAL_SESSION.sessionId],
+        {
+          pages: [
+            {
+              messages: [
+                {
+                  messageId: "a-other-tab",
+                  sessionId: GLOBAL_SESSION.sessionId,
+                  seq: 2,
+                  role: "assistant",
+                  clientMessageId: null,
+                  content: "Other tab completed reply",
+                  status: "completed",
+                  toolResults: null,
+                  contextTruncation: null,
+                  errorCode: null,
+                  errorMessage: null,
+                  createdAt: "2026-12-08T10:05:02.000Z",
+                  proposals: [],
+                },
+              ],
+              nextCursor: null,
+            },
+          ],
+          pageParams: [0],
+        },
+      );
+
+      fireEvent.click(liveContinueBtn);
+
+      await waitFor(() =>
+        expect(mocks.getChatMessages.mock.calls.length).toBeGreaterThan(
+          msgCallsBeforeLiveContinue,
+        ),
+      );
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("gates fresh Retry on isComposerBlocked while keeping Reconnect & replay independent", async () => {
+    mocks.getModelConfigs.mockRejectedValueOnce(
+      new ChatApiError(503, "Master key unavailable", {
+        code: "CHAT_KEY_UNAVAILABLE",
+      }),
+    );
+    mocks.getChatMessages.mockResolvedValueOnce({
+      messages: [
+        {
+          messageId: "u-gate-1",
+          sessionId: GLOBAL_SESSION.sessionId,
+          seq: 1,
+          role: "user",
+          clientMessageId: "cm-gate-1",
+          content: "Prompt with aborted reply",
+          status: "completed",
+          toolResults: null,
+          contextTruncation: null,
+          errorCode: null,
+          errorMessage: null,
+          createdAt: "2026-12-08T10:00:00.000Z",
+          proposals: [],
+        },
+        {
+          messageId: "a-gate-1",
+          sessionId: GLOBAL_SESSION.sessionId,
+          seq: 2,
+          role: "assistant",
+          clientMessageId: null,
+          content: "Partial...",
+          status: "failed",
+          toolResults: null,
+          contextTruncation: null,
+          errorCode: "CHAT_ABORTED",
+          errorMessage: "Aborted",
+          createdAt: "2026-12-08T10:00:02.000Z",
+          proposals: [],
+        },
+      ],
+      nextCursor: null,
+    });
+
+    renderPanel({ kind: "global" });
+
+    const abortedBanner = await screen.findByTestId("chat-aborted-banner");
+    expect(
+      within(abortedBanner).getByRole("button", { name: "Retry" }),
+    ).toBeDisabled();
+    expect(
+      within(abortedBanner).getByRole("button", {
+        name: /Reconnect & replay/i,
+      }),
+    ).toBeEnabled();
   });
 });

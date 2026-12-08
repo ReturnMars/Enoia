@@ -1,6 +1,7 @@
 {
   "extends": "../../tsconfig.orbyt.json",
   "compilerOptions": {
+    "incremental": false,
     "rootDir": "src",
     "outDir": "dist"
   },

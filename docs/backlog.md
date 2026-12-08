@@ -1,5 +1,5 @@
 ---
-verified: 2026-12-07
+verified: 2026-12-08
 ---
 
 # 未关闭事项（Backlog）
@@ -28,6 +28,7 @@ verified: 2026-12-07
 | V-02 | `https://nocobase.sneezio.com/main/`（NocoBase Studio CE 参考环境）接入本机 Runtime 体验观察 | 2026-12-07 已迁至本机 `127.0.0.1:15000` 并完成公网 `https://nocobase.sneezio.com/main/api/healthz` 与 `/main/` `HTTP/2 200` 实测（已开 `STUDIO_MY_AGENT_ENABLED=true`）；尚未完成强口令加固及挂载本机 Claude Code / Codex 体验 | [development.md](development.md#二当前验证环境已部署并实测) |
 | V-04 | Phase 1 出口门禁：1 个真实内部小项目端到端交付复盘（及 `claude-agent-acp` 可选探针） | **2026-12-07 已完成公网真实全闭环手测**：经 `https://orbyt.sneezio.com` 接入本机专用隔离 `agentHome` 的真实 `@agentclientprotocol/codex-acp` 与真实 GitHub 测试仓（`ReturnMars/orbyt-step4-sandbox`，单仓 Fine-grained PAT），依次通过单任务自动按 `skills/developer/SKILL.md` 改代码/自测 `exit 0`/自动创建真实 PR `#1` 并推进至 `In Review`、同仓库 2 任务并发生成独立 `git worktree` 与独立分支互不干扰，以及 30 秒硬超时彻底清理进程组 + 保留本地现场分支 + 自动转 `Blocked`；尚余 1 个真实内部小项目端到端交付复盘及可选的 `claude-agent-acp` 本机探针（此前继续禁止进程崩溃后的无人值守自动改派；另非 Orbyt 入站 Webhook 依赖守卫留待后续完善）。 | [PRD](product/prd.md#r-06-多机-runtime-任务下发与-worktree-隔离执行) · [development.md](development.md#step-4-执行与交付实库回归) |
 | V-05 | Phase 2（`R-07`–`R-09`）公网真实浏览器、真实外部编码模型与真实 GitHub 仓库端到端手测（及上线前撤销历史未标记设备会话） | **2026-12-07 已完成 Step 5–7 全栈实现、自动化隔离实库 + 真实无头 Codeg 回归（`verify:step5-workflow`、`verify:step6-review-routing`、`verify:step7-acceptance`）及双端独立只读异构复审（全部 P0 清零）**；尚待在公网环境以真实浏览器、真实编码模型与真实 GitHub 仓库完成一次全流程手测（含工作流门控、自动审阅/打回/熔断、交付验收台打回重派与二次通过后人工在 GitHub 合入 PR），且**正式部署升级前须撤销升级前签发的未标记历史设备流会话**。 | [PRD](product/prd.md#phase-2p1--自定义工作流与-4-角色治理闭环) · [工作流与编排](architecture/workflow-and-orchestration.md) |
+| V-06 | 对话输出截断与模型诊断的浏览器验收 | 后端已提供正文截断标记、提案截断错误及脱敏分类；待前端串行接入后，用真实个人模型复测长回复与续写、仅提案回复后的追问、分批提案和故障提示，确认个人失败不扣团队额度。 | [工作流与编排](architecture/workflow-and-orchestration.md#四双层模型解析与安全隔离chat_model_configs) |
 
 ---
 

@@ -19,13 +19,14 @@ import type {
 import {
   ChatError,
   ModelProviderError,
-  PersonalModelError,
+  chatErrorPayload,
   checkChatAbort,
   countAssistantOutputBytes,
 } from "./errors.ts";
-import type { ChatErrorCode } from "./errors.ts";
+import type { ChatErrorCode, ModelErrorMetadata } from "./errors.ts";
 import {
   executeWithResolvedModel,
+  modelExecutionError,
   resolveChatModel,
   streamWithResolvedModel,
 } from "./model-resolver.ts";
@@ -107,6 +108,7 @@ export interface ChatTurnRequest extends ToolExecutionContext {
   readonly maxContextTokens?: number;
   readonly maxToolIterations?: number;
   readonly modelTimeoutMs?: number;
+  readonly modelIdleTimeoutMs?: number;
   readonly maxOutputTokens?: number;
 }
 
@@ -140,13 +142,17 @@ export type ChatTurnEvent =
       readonly action: ProposalAction;
       readonly proposal: PendingChatProposal;
     }
-  | { readonly type: "done"; readonly source: ModelSource }
   | {
+      readonly type: "done";
+      readonly source: ModelSource;
+      readonly outputTruncated?: true;
+    }
+  | (ModelErrorMetadata & {
       readonly type: "error";
       readonly code: ChatErrorCode;
       readonly message: string;
       readonly reasonCode?: ChatErrorCode;
-    };
+    });
 
 async function executeReadOnly(
   executor: ReadOnlyToolExecutor,
@@ -258,6 +264,7 @@ export async function* runChatTurn(
       checkChatAbort(signal);
       const calls: ProviderToolCall[] = [];
       let content = "";
+      let outputTruncated = false;
       const stream = streamWithResolvedModel(
         resolved,
         ({ provider, baseUrl, model }) => {
@@ -272,6 +279,9 @@ export async function* runChatTurn(
             ...(request.modelTimeoutMs === undefined
               ? {}
               : { timeoutMs: request.modelTimeoutMs }),
+            ...(request.modelIdleTimeoutMs === undefined
+              ? {}
+              : { idleTimeoutMs: request.modelIdleTimeoutMs }),
             ...(request.maxOutputTokens === undefined
               ? {}
               : { maxOutputTokens: request.maxOutputTokens }),
@@ -281,16 +291,12 @@ export async function* runChatTurn(
       for await (const event of stream) {
         checkChatAbort(signal);
         if (event.type === "tool_call") calls.push(event.call);
+        else if (event.type === "output_truncated") outputTruncated = true;
         else {
           try {
             outputBytes = countAssistantOutputBytes(outputBytes, event.text);
           } catch (error) {
-            if (
-              resolved.source === "personal" &&
-              error instanceof ModelProviderError
-            )
-              throw new PersonalModelError(error.code);
-            throw error;
+            throw modelExecutionError(resolved, error);
           }
           content += event.text;
           yield event;
@@ -298,9 +304,17 @@ export async function* runChatTurn(
       }
       checkChatAbort(signal);
       if (calls.length === 0) {
-        yield { type: "done", source: resolved.source };
+        yield {
+          type: "done",
+          source: resolved.source,
+          ...(outputTruncated ? { outputTruncated: true } : {}),
+        };
         return;
       }
+      if (outputTruncated)
+        throw modelExecutionError(resolved, new ChatError("MODEL_OUTPUT_TRUNCATED", {
+          detailCode: "tool_call_truncated",
+        }));
       if (iteration >= maxToolIterations)
         throw new ChatError("TOOL_LOOP_LIMIT");
       if (new Set(calls.map(({ id }) => id)).size !== calls.length)
@@ -351,11 +365,7 @@ export async function* runChatTurn(
         : new ChatError("CHAT_TURN_FAILED");
     yield {
       type: "error",
-      code: failure.code,
-      message: new ChatError(failure.code).message,
-      ...(failure instanceof PersonalModelError
-        ? { reasonCode: failure.reasonCode }
-        : {}),
+      ...chatErrorPayload(failure),
     };
   }
 }

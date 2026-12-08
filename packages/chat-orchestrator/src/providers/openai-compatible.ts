@@ -3,11 +3,14 @@ import {
   HttpModelAdapter,
   ToolCalls,
   isRecord,
+  malformedSse,
   parseRecord,
   readSse,
   requireRecord,
   streamIndex,
   streamText,
+  truncatedToolCall,
+  type WaitForModelInput,
 } from "./http.ts";
 import type {
   ProviderMessage,
@@ -66,7 +69,9 @@ export class OpenAICompatibleAdapter extends HttpModelAdapter {
   protected streamPayload(request: ProviderStreamRequest): object {
     return {
       model: request.model.model,
-      max_tokens: request.maxOutputTokens ?? 2048,
+      ...(request.maxOutputTokens === undefined
+        ? {}
+        : { max_tokens: request.maxOutputTokens }),
       stream: true,
       messages: [
         { role: "system", content: request.systemPrompt },
@@ -85,63 +90,57 @@ export class OpenAICompatibleAdapter extends HttpModelAdapter {
 
   protected async *parse(
     body: ReadableStream<Uint8Array>,
-    signal: AbortSignal,
+    waitForInput: WaitForModelInput,
   ): AsyncGenerator<ProviderStreamEvent> {
     const calls = new ToolCalls();
     let sawChoice = false;
     let finishReason: string | undefined;
     let done = false;
-    for await (const frame of readSse(body, signal)) {
+    for await (const frame of readSse(body, waitForInput)) {
       if (frame.event === "error") throw new ModelProviderError();
       if (frame.data === "[DONE]") {
         done = true;
         break;
       }
       const chunk = parseRecord(frame.data);
-      if (
-        !chunk.error &&
-        finishReason !== undefined &&
-        chunk.choices == null &&
-        isRecord(chunk.usage)
-      )
+      if (chunk.error) throw new ModelProviderError();
+      if (chunk.choices == null && isRecord(chunk.usage))
         continue;
-      if (
-        chunk.error ||
-        !Array.isArray(chunk.choices) ||
-        chunk.choices.length > 1
-      )
-        throw new ModelProviderError();
+      if (!Array.isArray(chunk.choices) || chunk.choices.length > 1)
+        throw malformedSse();
       if (!chunk.choices.length) continue;
       sawChoice = true;
       const choice = requireRecord(chunk.choices[0]);
       const delta = choice.delta == null ? {} : requireRecord(choice.delta);
+      const reason = choice.finish_reason == null
+        ? undefined
+        : streamText(choice.finish_reason);
       if (finishReason !== undefined) {
         if (
+          (!reason || reason === finishReason) &&
           (delta.content == null || delta.content === "") &&
           (delta.tool_calls == null ||
             (Array.isArray(delta.tool_calls) && !delta.tool_calls.length))
         )
           continue;
-        throw new ModelProviderError();
+        throw malformedSse();
       }
-      if (
-        typeof choice.finish_reason === "string" &&
-        choice.finish_reason.length > 0
-      )
-        finishReason = choice.finish_reason;
+      if (reason) finishReason = reason;
       if (choice.delta == null && finishReason === undefined)
-        throw new ModelProviderError();
+        throw malformedSse();
       if (delta.content != null) {
         const text = streamText(delta.content);
         if (text) yield { type: "delta", text };
       }
       if (delta.tool_calls != null) {
-        if (!Array.isArray(delta.tool_calls)) throw new ModelProviderError();
+        if (!Array.isArray(delta.tool_calls)) throw malformedSse();
         for (const partial of delta.tool_calls) {
           const call = requireRecord(partial);
-          if (call.type != null && call.type !== "function")
-            throw new ModelProviderError();
-          const fn = call.function == null ? {} : requireRecord(call.function);
+          if (call.type != null && call.type !== "" && call.type !== "function")
+            throw malformedSse();
+          const fn = call.function == null
+            ? {}
+            : requireRecord(call.function);
           calls.add(streamIndex(call.index), {
             ...(call.id == null ? {} : { id: streamText(call.id) }),
             ...(fn.name == null ? {} : { name: streamText(fn.name) }),
@@ -153,7 +152,12 @@ export class OpenAICompatibleAdapter extends HttpModelAdapter {
       }
     }
     if (!sawChoice || (!done && finishReason === undefined))
-      throw new ModelProviderError();
+      throw malformedSse();
+    if (finishReason === "length") {
+      if (calls.size) throw truncatedToolCall();
+      yield { type: "output_truncated" };
+      return;
+    }
     const completedCalls = calls.complete();
     if (
       (finishReason === "tool_calls" && !completedCalls.length) ||
@@ -162,7 +166,7 @@ export class OpenAICompatibleAdapter extends HttpModelAdapter {
         finishReason !== "tool_calls" &&
         finishReason !== "stop")
     ) {
-      throw new ModelProviderError();
+      throw malformedSse();
     }
     for (const call of completedCalls) yield { type: "tool_call", call };
   }

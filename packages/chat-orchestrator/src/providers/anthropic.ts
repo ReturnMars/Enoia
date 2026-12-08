@@ -2,11 +2,14 @@ import { ModelProviderError } from "../errors.ts";
 import {
   HttpModelAdapter,
   ToolCalls,
+  malformedSse,
   parseRecord,
   readSse,
   requireRecord,
   streamIndex,
   streamText,
+  truncatedToolCall,
+  type WaitForModelInput,
 } from "./http.ts";
 import type {
   ProviderMessage,
@@ -84,7 +87,7 @@ export class AnthropicAdapter extends HttpModelAdapter {
   protected streamPayload(request: ProviderStreamRequest): object {
     return {
       model: request.model.model,
-      max_tokens: request.maxOutputTokens ?? 2048,
+      max_tokens: request.maxOutputTokens ?? 8192,
       stream: true,
       system: request.systemPrompt,
       messages: encodeMessages(request.messages),
@@ -102,13 +105,13 @@ export class AnthropicAdapter extends HttpModelAdapter {
 
   protected async *parse(
     body: ReadableStream<Uint8Array>,
-    signal: AbortSignal,
+    waitForInput: WaitForModelInput,
   ): AsyncGenerator<ProviderStreamEvent> {
     const calls = new ToolCalls();
     const open = new Map<number, OpenBlock>();
     const seen = new Set<number>();
     let stopReason: string | undefined;
-    for await (const frame of readSse(body, signal)) {
+    for await (const frame of readSse(body, waitForInput)) {
       if (frame.event === "error") throw new ModelProviderError();
       const data = parseRecord(frame.data);
       switch (data.type) {
@@ -116,7 +119,7 @@ export class AnthropicAdapter extends HttpModelAdapter {
           throw new ModelProviderError();
         case "content_block_start": {
           const index = streamIndex(data.index);
-          if (seen.has(index)) throw new ModelProviderError();
+          if (seen.has(index)) throw malformedSse();
           seen.add(index);
           const block = requireRecord(data.content_block);
           if (block.type === "text") {
@@ -142,14 +145,14 @@ export class AnthropicAdapter extends HttpModelAdapter {
         case "content_block_delta": {
           const index = streamIndex(data.index);
           const block = open.get(index);
-          if (!block) throw new ModelProviderError();
+          if (!block) throw malformedSse();
           const delta = requireRecord(data.delta);
           if (delta.type === "text_delta") {
-            if (block.kind !== "text") throw new ModelProviderError();
+            if (block.kind !== "text") throw malformedSse();
             const text = streamText(delta.text);
             if (text) yield { type: "delta", text };
           } else if (delta.type === "input_json_delta") {
-            if (block.kind !== "tool") throw new ModelProviderError();
+            if (block.kind !== "tool") throw malformedSse();
             const json = streamText(delta.partial_json);
             if (json) {
               calls.add(index, { argumentsJson: json });
@@ -161,7 +164,7 @@ export class AnthropicAdapter extends HttpModelAdapter {
         case "content_block_stop": {
           const index = streamIndex(data.index);
           const block = open.get(index);
-          if (!block) throw new ModelProviderError();
+          if (!block) throw malformedSse();
           if (block.kind === "tool" && !block.hasDelta)
             calls.add(index, { argumentsJson: block.fallbackInput });
           open.delete(index);
@@ -174,19 +177,24 @@ export class AnthropicAdapter extends HttpModelAdapter {
           break;
         }
         case "message_stop": {
-          if (open.size) throw new ModelProviderError();
+          if (stopReason === "max_tokens") {
+            if (calls.size) throw truncatedToolCall();
+            yield { type: "output_truncated" };
+            return;
+          }
+          if (open.size) throw malformedSse();
           const completedCalls = calls.complete();
           if (
             stopReason !== undefined &&
-            (stopReason === "tool_use") !== completedCalls.length > 0
+            (stopReason === "tool_use") !== (completedCalls.length > 0)
           ) {
-            throw new ModelProviderError();
+            throw malformedSse();
           }
           for (const call of completedCalls) yield { type: "tool_call", call };
           return;
         }
       }
     }
-    throw new ModelProviderError();
+    throw malformedSse();
   }
 }

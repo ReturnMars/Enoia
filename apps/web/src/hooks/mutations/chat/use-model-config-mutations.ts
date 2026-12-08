@@ -50,9 +50,13 @@ export function useCreateModelConfig(workspaceId: string) {
       const apiKey = secretsByTokenRef.current.get(secretToken);
       secretsByTokenRef.current.delete(secretToken);
       if (!apiKey) {
-        throw new ChatApiError(400, "API key must be re-entered before saving.", {
-          code: "BAD_REQUEST",
-        });
+        throw new ChatApiError(
+          400,
+          "API key must be re-entered before saving.",
+          {
+            code: "BAD_REQUEST",
+          },
+        );
       }
       try {
         return await createModelConfig(workspaceId, {
@@ -129,9 +133,13 @@ export function usePatchModelConfig(workspaceId: string) {
       }
 
       if (hasApiKey && !apiKey) {
-        throw new ChatApiError(400, "API key must be re-entered before saving.", {
-          code: "BAD_REQUEST",
-        });
+        throw new ChatApiError(
+          400,
+          "API key must be re-entered before saving.",
+          {
+            code: "BAD_REQUEST",
+          },
+        );
       }
 
       try {

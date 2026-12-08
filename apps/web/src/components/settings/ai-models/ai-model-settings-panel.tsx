@@ -43,10 +43,7 @@ import { cn } from "@/lib/cn";
 import { toast } from "@/lib/toast";
 import type { ModelConfig, ModelSource } from "@/types/chat";
 import { ModelConfigFormDialog } from "./model-config-form-dialog";
-import {
-  ModelConfigRow,
-  type ModelConfigTestState,
-} from "./model-config-row";
+import { ModelConfigRow, type ModelConfigTestState } from "./model-config-row";
 
 type AiModelSettingsPanelProps = {
   scope: ModelSource;
@@ -173,6 +170,8 @@ export function AiModelSettingsPanel({
         [config.configId]: {
           status: "error",
           code: info.code,
+          httpStatus: info.httpStatus,
+          detailCode: info.detailCode,
           message: resolveChatErrorMessage(error, {
             fallbackKey: "settings:aiModels.toasts.testFailed",
             fallbackDefault: "Connectivity test failed.",

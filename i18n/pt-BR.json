@@ -5288,7 +5288,8 @@
 				"reconnectReplay": "Reconnect & replay",
 				"loadMore": "Load newer messages",
 				"modelSettings": "Models",
-				"closePanel": "Close Orbyt chat panel"
+				"closePanel": "Close Orbyt chat panel",
+				"continueOutput": "Continue"
 			},
 			"streaming": {
 				"thinking": "Thinking...",
@@ -5433,8 +5434,8 @@
 				"workspaceArchived": "This workspace is archived and read-only.",
 				"modelNotConfigured": "No AI model is configured for this workspace.",
 				"modelDestinationForbidden": "Model endpoint URL was rejected by outbound security policy (private/internal networks or blocked redirects are not allowed).",
-				"modelProviderError": "The model provider returned an error. Check the Base URL, model name, and API key.",
-				"modelTimeout": "The model request timed out. Try again.",
+				"modelProviderError": "The model service returned an error. Check the Base URL, model name, or provider status.",
+				"modelTimeout": "The model request timed out while waiting for a response or stream chunk. Retry, or narrow your request.",
 				"chatKeyUnavailable": "Model encryption key is unavailable on the server. Ask an administrator to configure ORBYT_CHAT_MASTER_KEY.",
 				"personalModelError": "Your personal model failed and did not fall back to team quota.",
 				"chatAborted": "Response generation was stopped.",
@@ -5459,7 +5460,18 @@
 				"humanSessionRequired": "An interactive human session is required to confirm this proposal.",
 				"projectArchived": "This project is archived and read-only.",
 				"workflowVersionConflict": "The project workflow changed while this proposal was pending. Ask the assistant to generate an updated proposal.",
-				"workflowApproverNotMember": "One or more proposed workflow approvers are not members of this workspace."
+				"workflowApproverNotMember": "One or more proposed workflow approvers are not members of this workspace.",
+				"modelOutputTruncated": "The reply reached Orbyt's output size limit and stopped. Break the request into smaller parts or ask for a more concise response.",
+				"modelOutputTruncatedToolCall": "The model hit its output limit while generating proposal or tool parameters, so the incomplete batch was safely discarded with no changes written. Split large requests into smaller batches (for example, 3–5 tasks at a time) or shorten descriptions.",
+				"modelAuthFailed": "Model authentication or permission failed. Check the API key, model access permissions, and provider account status.",
+				"modelRateLimited": "The model provider rate-limited this request or your quota is exhausted. Wait a moment and retry, or check your provider quota.",
+				"modelProviderMalformedSse": "The model gateway returned an invalid streaming payload. Verify the provider protocol and Base URL compatibility, or try again.",
+				"modelProviderNetworkError": "Unable to reach the model gateway. Check the Base URL, DNS, and network connectivity.",
+				"chatKeyDecryptFailed": "Stored API key could not be decrypted. Re-enter and save the API key in Model Settings, or verify the server encryption key."
+			},
+			"outputTruncated": {
+				"notice": "Output reached the model's token limit and was truncated.",
+				"continuePrompt": "Please continue from where your previous reply stopped without repeating what you already wrote."
 			}
 		}
 	},

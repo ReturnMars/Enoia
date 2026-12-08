@@ -38,7 +38,7 @@ export async function validateModelBaseUrl(baseUrl: string) {
 export function createGuardedModelFetch(onForbidden?: () => void): HttpFetch {
   return async (baseUrl, init) => {
     let dispatcher: Agent | undefined;
-    const signal = AbortSignal.any([init.signal, AbortSignal.timeout(60_000)]);
+    const { signal } = init;
     const close = () => {
       signal.removeEventListener("abort", close);
       if (dispatcher) void dispatcher.destroy().catch(() => {});

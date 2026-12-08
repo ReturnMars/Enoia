@@ -391,6 +391,7 @@ export async function turnModels(
   };
   const chosen = await resolveChatModel(modelStore, { ...actor, scene });
   return {
+    chosen,
     modelStore: {
       findEnabledPersonal: async () =>
         chosen.source === "personal" ? chosen : null,

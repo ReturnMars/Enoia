@@ -1,14 +1,26 @@
-import { ChatApiError } from "@/fetchers/chat/chat-http";
+import {
+  ChatApiError,
+  parseModelDetailCode,
+  sanitizeHttpStatus,
+} from "@/fetchers/chat/chat-http";
 import { i18n } from "@/lib/i18n";
 import { formatApprovalGateLabel } from "@/lib/task-workflow-error";
+import type { ModelDetailCode } from "@/types/chat";
 
 export type ChatErrorInfo = {
   status?: number;
   code?: string;
   reasonCode?: string;
+  httpStatus?: number;
+  detailCode?: ModelDetailCode;
   gate?: string;
   blockingTaskIds?: string[];
 };
+
+export function formatHttpStatusBadge(httpStatus: unknown): string | null {
+  const valid = sanitizeHttpStatus(httpStatus);
+  return valid !== undefined ? `HTTP ${valid}` : null;
+}
 
 type TranslateFn = (key: string, options?: Record<string, unknown>) => string;
 
@@ -20,6 +32,8 @@ export function extractChatErrorInfo(error: unknown): ChatErrorInfo {
       status: error.status,
       code: error.code,
       reasonCode: error.reasonCode,
+      httpStatus: sanitizeHttpStatus(error.httpStatus),
+      detailCode: parseModelDetailCode(error.detailCode),
       gate: error.gate,
       blockingTaskIds: error.blockingTaskIds,
     };
@@ -31,6 +45,8 @@ export function extractChatErrorInfo(error: unknown): ChatErrorInfo {
       code: typeof obj.code === "string" ? obj.code : undefined,
       reasonCode:
         typeof obj.reasonCode === "string" ? obj.reasonCode : undefined,
+      httpStatus: sanitizeHttpStatus(obj.httpStatus),
+      detailCode: parseModelDetailCode(obj.detailCode),
       gate: typeof obj.gate === "string" ? obj.gate : undefined,
       blockingTaskIds:
         Array.isArray(obj.blockingTaskIds) &&
@@ -46,6 +62,8 @@ export function resolveChatErrorCodeMessage(
   code: string | undefined,
   options?: {
     reasonCode?: string;
+    httpStatus?: number;
+    detailCode?: ModelDetailCode;
     gate?: string;
     blockingTaskIds?: string[];
     fallbackKey?: string;
@@ -92,30 +110,72 @@ export function resolveChatErrorCodeMessage(
       return t("workspace:chat.errors.modelNotConfigured", {
         defaultValue: "No AI model is configured for this workspace.",
       });
+    case "MODEL_OUTPUT_TRUNCATED":
+      if (options?.detailCode === "tool_call_truncated") {
+        return t("workspace:chat.errors.modelOutputTruncatedToolCall", {
+          defaultValue:
+            "The model hit its output limit while generating proposal or tool parameters, so the incomplete batch was safely discarded with no changes written. Split large requests into smaller batches (for example, 3–5 tasks at a time) or shorten descriptions.",
+        });
+      }
+      return t("workspace:chat.errors.modelOutputTruncated", {
+        defaultValue:
+          "The reply reached Orbyt's output size limit and stopped. Break the request into smaller parts or ask for a more concise response.",
+      });
+    case "MODEL_AUTH_FAILED":
+      return t("workspace:chat.errors.modelAuthFailed", {
+        defaultValue:
+          "Model authentication or permission failed. Check the API key, model access permissions, and provider account status.",
+      });
+    case "MODEL_RATE_LIMITED":
+      return t("workspace:chat.errors.modelRateLimited", {
+        defaultValue:
+          "The model provider rate-limited this request or your quota is exhausted. Wait a moment and retry, or check your provider quota.",
+      });
     case "MODEL_DESTINATION_FORBIDDEN":
       return t("workspace:chat.errors.modelDestinationForbidden", {
         defaultValue:
           "Model endpoint URL was rejected by outbound security policy (private/internal networks or blocked redirects are not allowed).",
       });
     case "MODEL_PROVIDER_ERROR":
+      if (options?.detailCode === "malformed_sse") {
+        return t("workspace:chat.errors.modelProviderMalformedSse", {
+          defaultValue:
+            "The model gateway returned an invalid streaming payload. Verify the provider protocol and Base URL compatibility, or try again.",
+        });
+      }
+      if (options?.detailCode === "network_error") {
+        return t("workspace:chat.errors.modelProviderNetworkError", {
+          defaultValue:
+            "Unable to reach the model gateway. Check the Base URL, DNS, and network connectivity.",
+        });
+      }
       return t("workspace:chat.errors.modelProviderError", {
         defaultValue:
-          "The model provider returned an error. Check the Base URL, model name, and API key.",
+          "The model service returned an error. Check the Base URL, model name, or provider status.",
       });
     case "MODEL_TIMEOUT":
       return t("workspace:chat.errors.modelTimeout", {
-        defaultValue: "The model request timed out. Try again.",
+        defaultValue:
+          "The model request timed out while waiting for a response or stream chunk. Retry, or narrow your request.",
       });
     case "CHAT_KEY_UNAVAILABLE":
       return t("workspace:chat.errors.chatKeyUnavailable", {
         defaultValue:
           "Model encryption key is unavailable on the server. Ask an administrator to configure ORBYT_CHAT_MASTER_KEY.",
       });
+    case "CHAT_KEY_DECRYPT_FAILED":
+      return t("workspace:chat.errors.chatKeyDecryptFailed", {
+        defaultValue:
+          "Stored API key could not be decrypted. Re-enter and save the API key in Model Settings, or verify the server encryption key.",
+      });
     case "PERSONAL_MODEL_ERROR":
       return t("workspace:chat.errors.personalModelError", {
         reason: resolveChatErrorCodeMessage(options?.reasonCode, {
+          httpStatus: options?.httpStatus,
+          detailCode: options?.detailCode,
           fallbackKey: "workspace:chat.errors.modelProviderError",
-          fallbackDefault: "Provider error",
+          fallbackDefault:
+            "The model service returned an error. Check the Base URL, model name, or provider status.",
           t,
         }),
         defaultValue:
@@ -224,6 +284,8 @@ export function resolveChatErrorMessage(
   const info = extractChatErrorInfo(error);
   return resolveChatErrorCodeMessage(info.code, {
     reasonCode: info.reasonCode,
+    httpStatus: info.httpStatus,
+    detailCode: info.detailCode,
     gate: info.gate,
     blockingTaskIds: info.blockingTaskIds,
     fallbackKey: options?.fallbackKey,

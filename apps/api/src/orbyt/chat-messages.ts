@@ -1,9 +1,11 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { and, asc, desc, eq, exists, gt, lt, or } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gt, lt, or, sql } from "drizzle-orm";
+import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import db from "../database";
 import {
   chatMessagesTable as messages,
+  chatProposalsTable as proposals,
   chatSessionsTable as sessions,
   type ChatMessage,
 } from "../database/orbyt-schema";
@@ -21,12 +23,16 @@ import {
 } from "./chat-access";
 import {
   ChatError,
-  ModelProviderError,
-  PersonalModelError,
+  chatErrorPayload,
   countAssistantOutputBytes,
+  modelDetailCodes,
+  modelExecutionError,
+  PersonalModelError,
   redactSecrets,
   runChatTurn,
+  type ChatHistoryMessage,
   type ChatTurnEvent,
+  type ModelErrorMetadata,
 } from "./chat-core";
 import { chatContext, chatReadOnlyTools } from "./chat-context";
 import { modelAdapters, turnModels } from "./chat-models";
@@ -38,8 +44,14 @@ import {
 
 type EventName = ChatTurnEvent["type"];
 type Send = (name: EventName, data: object) => Promise<void>;
-const turnTimeoutMs = 90_000;
+const turnTimeoutMs = 240_000;
+const modelTimeoutMs = 180_000;
+const modelIdleTimeoutMs = 60_000;
 const abandonedAfterMs = turnTimeoutMs + 15_000;
+const replies = alias(messages, "chat_history_replies");
+const historyContentLimit = 4_000;
+const historyWhitespace = "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff";
+const emptyAssistantHistory = "[Assistant completed tool calls or created proposals.]";
 const messageMeta = z.object({
   source: z.enum(["team", "personal"]).nullable(),
   events: z.array(
@@ -50,7 +62,34 @@ const messageMeta = z.object({
     }),
   ),
   reasonCode: z.string().optional(),
+  httpStatus: z.number().int().min(100).max(599).optional(),
+  detailCode: z.enum(modelDetailCodes).optional(),
+  outputTruncated: z.literal(true).optional(),
 });
+
+function readMetadata(row: ChatMessage) {
+  return row.toolResults === null ? null : messageMeta.parse(row.toolResults);
+}
+
+function failureMetadata(metadata: {
+  reasonCode?: string | undefined;
+  httpStatus?: number | undefined;
+  detailCode?: ModelErrorMetadata["detailCode"];
+} | null) {
+  return {
+    ...(metadata?.reasonCode === undefined ? {} : { reasonCode: metadata.reasonCode }),
+    ...(metadata?.httpStatus === undefined ? {} : { httpStatus: metadata.httpStatus }),
+    ...(metadata?.detailCode === undefined ? {} : { detailCode: metadata.detailCode }),
+  };
+}
+
+function assistantHistoryContent(content: string) {
+  if (!content.trim()) return emptyAssistantHistory;
+  if (content.length <= historyContentLimit) return content;
+  const head = content.slice(0, 1_500).replace(/[\uD800-\uDBFF]$/, "");
+  const tail = content.slice(-2_400).replace(/^[\uDC00-\uDFFF]/, "");
+  return `${head}\n...\n${tail}`;
+}
 
 export function listSessions(actor: ChatActor) {
   const matchingTask = db
@@ -102,16 +141,18 @@ export async function listMessages(
     page.map((row) => row.messageId),
   );
   return {
-    messages: page.map((row) => ({
-      ...row,
-      toolResults:
-        row.toolResults === null
-          ? null
-          : messageMeta.parse(row.toolResults).events,
-      proposals: proposals.filter(
-        (proposal) => proposal.messageId === row.messageId,
-      ),
-    })),
+    messages: page.map((row) => {
+      const metadata = readMetadata(row);
+      return {
+        ...row,
+        toolResults: metadata?.events ?? null,
+        ...failureMetadata(metadata),
+        ...(metadata?.outputTruncated ? { outputTruncated: true as const } : {}),
+        proposals: proposals.filter(
+          (proposal) => proposal.messageId === row.messageId,
+        ),
+      };
+    }),
     nextCursor: rows.length > limit ? page.at(-1)!.seq : null,
   };
 }
@@ -124,21 +165,18 @@ function storedFailure(row: ChatMessage) {
   };
 }
 
-async function abandonMessage(row: ChatMessage) {
+function abandonedMessageUpdate(row: ChatMessage) {
+  const metadata = readMetadata(row);
   const error = new ChatError("MODEL_TIMEOUT");
-  return db
-    .update(messages)
-    .set({
-      status: "failed",
-      errorCode: error.code,
-      errorMessage: error.message,
-    })
-    .where(
-      and(
-        eq(messages.messageId, row.messageId),
-        eq(messages.status, "streaming"),
-      ),
-    );
+  const failure = chatErrorPayload(metadata?.source
+    ? modelExecutionError({ source: metadata.source }, error)
+    : error);
+  return {
+    status: "failed" as const,
+    errorCode: failure.code,
+    errorMessage: failure.message,
+    toolResults: metadata && { ...metadata, ...failureMetadata(failure) },
+  };
 }
 
 export async function reserveTurn(
@@ -172,14 +210,9 @@ export async function reserveTurn(
           "INVALID_STATE",
           "Another message is streaming in this session.",
         );
-      const timeout = new ChatError("MODEL_TIMEOUT");
       await tx
         .update(messages)
-        .set({
-          status: "failed",
-          errorCode: timeout.code,
-          errorMessage: timeout.message,
-        })
+        .set(abandonedMessageUpdate(latest))
         .where(eq(messages.messageId, latest.messageId));
     }
     const selectedModel = await turnModels(actor, input.scene, masterKey, tx);
@@ -201,21 +234,38 @@ export async function reserveTurn(
             role: "assistant",
             content: "",
             status: "streaming",
+            toolResults: { source: selectedModel.chosen.source, events: [] },
           },
         ])
         .returning(),
       tx
-        .select({ role: messages.role, content: messages.content })
+        .select({ user: messages.content, assistant: replies.content })
         .from(messages)
+        .innerJoin(replies, and(
+          eq(replies.sessionId, messages.sessionId),
+          eq(replies.seq, sql`${messages.seq} + 1`),
+          eq(replies.role, "assistant"),
+          eq(replies.status, "completed"),
+          or(
+            sql`btrim(${replies.content}, ${historyWhitespace}) <> ''`,
+            sql`jsonb_typeof(${replies.toolResults} -> 'events') = 'array'
+              and (${replies.toolResults} -> 'events' -> 0) is not null`,
+            exists(tx.select({ id: proposals.proposalId }).from(proposals).where(and(
+              eq(proposals.sessionId, replies.sessionId),
+              eq(proposals.messageId, replies.messageId),
+            ))),
+          ),
+        ))
         .where(
           and(
             eq(messages.sessionId, sessionId),
+            eq(messages.role, "user"),
             eq(messages.status, "completed"),
-            lt(messages.seq, seq),
+            lt(replies.seq, seq),
           ),
         )
         .orderBy(desc(messages.seq))
-        .limit(12),
+        .limit(6),
     ]);
     const assistant = rows.find((row) => row.role === "assistant")!;
     await tx
@@ -227,7 +277,10 @@ export async function reserveTurn(
       assistant,
       history: history
         .reverse()
-        .map((row) => ({ ...row, content: row.content.slice(0, 4000) })),
+        .flatMap(({ user, assistant }): ChatHistoryMessage[] => [
+          { role: "user", content: user.slice(0, historyContentLimit) },
+          { role: "assistant", content: assistantHistoryContent(assistant) },
+        ]),
       session,
       selectedModel,
     };
@@ -254,14 +307,16 @@ export async function replayTurn(
       );
     if (!row) throw badRequest();
     if (row.status === "streaming") {
-      if (Date.now() - row.createdAt.getTime() > abandonedAfterMs)
-        await abandonMessage(row);
+      if (Date.now() - row.createdAt.getTime() > abandonedAfterMs) {
+        await db.update(messages).set(abandonedMessageUpdate(row)).where(
+          and(eq(messages.messageId, row.messageId), eq(messages.status, "streaming")),
+        );
+      }
       await delay(150, undefined, { signal });
       continue;
     }
     await readSession(actor, sessionId);
-    const metadata =
-      row.toolResults === null ? null : messageMeta.parse(row.toolResults);
+    const metadata = readMetadata(row);
     if (row.contextTruncation !== null)
       await send("context_truncated", {
         type: "context_truncated",
@@ -289,9 +344,13 @@ export async function replayTurn(
     if (row.status === "failed")
       await send("error", {
         ...storedFailure(row),
-        ...(metadata?.reasonCode ? { reasonCode: metadata.reasonCode } : {}),
+        ...failureMetadata(metadata),
       });
-    else await send("done", { type: "done", source: metadata?.source });
+    else await send("done", {
+      type: "done",
+      source: metadata?.source,
+      ...(metadata?.outputTruncated ? { outputTruncated: true } : {}),
+    });
     return;
   }
 }
@@ -343,6 +402,7 @@ export async function executeTurn(
   send: Send,
 ) {
   const { assistant, session, history, selectedModel } = reservation;
+  const { chosen } = selectedModel;
   const scope = scopeOf(session);
   const timeout = AbortSignal.timeout(turnTimeoutMs);
   const signal = AbortSignal.any([disconnected, timeout]);
@@ -351,20 +411,22 @@ export async function executeTurn(
   const tools: z.infer<typeof messageMeta>["events"] = [];
   let content = "";
   let outputBytes = 0;
-  let usesPersonalModel = false;
   let contextTruncation: unknown = null;
   let terminal:
     | Extract<ChatTurnEvent, { type: "done" }>
-    | { type: "error"; code: string; message: string; reasonCode?: string }
+    | (ModelErrorMetadata & {
+        type: "error";
+        code: string;
+        message: string;
+        reasonCode?: string;
+      })
     | undefined;
   const emitDelta = async (text: string) => {
     if (!text) return;
     try {
       outputBytes = countAssistantOutputBytes(outputBytes, text);
     } catch (error) {
-      if (usesPersonalModel && error instanceof ModelProviderError)
-        throw new PersonalModelError(error.code);
-      throw error;
+      throw modelExecutionError(chosen, error);
     }
     content += text;
     if (!disconnected.aborted) await send("delta", { type: "delta", text });
@@ -380,14 +442,14 @@ export async function executeTurn(
         userMessage: input.text,
         scene: input.scene,
         signal,
-        modelTimeoutMs: 30_000,
+        modelTimeoutMs,
+        modelIdleTimeoutMs,
         maxContextTokens: 6000,
       },
       {
         ...models,
         ...selectedModel,
         getApiKey(model) {
-          usesPersonalModel = model.source === "personal";
           const key = selectedModel.getApiKey(model);
           redactor.protect(key);
           return key;
@@ -435,32 +497,19 @@ export async function executeTurn(
     await emitDelta(redactor.flush());
     await assertChatScope(actor, scope);
   } catch (error) {
-    terminal =
-      error instanceof ChatRouteError || error instanceof ChatError
-        ? {
-            type: "error",
-            code: error.code,
-            message: error.message,
-            ...(error instanceof PersonalModelError
-              ? { reasonCode: error.reasonCode }
-              : {}),
-          }
+    terminal = error instanceof ChatError
+      ? { type: "error", ...chatErrorPayload(error) }
+      : error instanceof ChatRouteError
+        ? { type: "error", code: error.code, message: error.message }
         : undefined;
   }
-  if (models.destinationForbidden()) {
+  if (!disconnected.aborted && models.destinationForbidden()) {
+    const failure = new ChatError("MODEL_DESTINATION_FORBIDDEN");
     terminal = {
       type: "error",
-      code:
-        terminal?.type === "error" && terminal.code === "PERSONAL_MODEL_ERROR"
-          ? terminal.code
-          : "MODEL_DESTINATION_FORBIDDEN",
-      message:
-        terminal?.type === "error" && terminal.code === "PERSONAL_MODEL_ERROR"
-          ? terminal.message
-          : "The model destination or redirect is not allowed.",
-      ...(terminal?.type === "error" && terminal.code === "PERSONAL_MODEL_ERROR"
-        ? { reasonCode: "MODEL_DESTINATION_FORBIDDEN" }
-        : {}),
+      ...chatErrorPayload(chosen.source === "personal"
+        ? new PersonalModelError(failure.code)
+        : failure),
     };
   } else if (!terminal || disconnected.aborted || timeout.aborted) {
     const failure = new ChatError(
@@ -470,7 +519,12 @@ export async function executeTurn(
           ? "MODEL_TIMEOUT"
           : "CHAT_TURN_FAILED",
     );
-    terminal = { type: "error", code: failure.code, message: failure.message };
+    terminal = {
+      type: "error",
+      ...chatErrorPayload(timeout.aborted && !disconnected.aborted
+        ? modelExecutionError(chosen, failure)
+        : failure),
+    };
   }
   const failure = terminal.type === "error" ? terminal : null;
   const [saved] = await db
@@ -482,9 +536,12 @@ export async function executeTurn(
       errorCode: failure?.code ?? null,
       errorMessage: failure?.message ?? null,
       toolResults: {
-        source: terminal.type === "done" ? terminal.source : null,
+        source: chosen.source,
         events: tools,
-        reasonCode: failure?.reasonCode,
+        ...failureMetadata(failure),
+        ...(terminal.type === "done" && terminal.outputTruncated
+          ? { outputTruncated: true }
+          : {}),
       },
     })
     .where(
@@ -503,4 +560,17 @@ export async function executeTurn(
       );
     await send(terminal.type, terminal);
   }
+  if (
+    saved && failure &&
+    (failure.code === "PERSONAL_MODEL_ERROR" || failure.code.startsWith("MODEL_"))
+  )
+    return {
+      workspaceId: actor.workspaceId,
+      sessionId: session.sessionId,
+      provider: chosen.provider,
+      model: redactor.clean(chosen.model),
+      source: chosen.source,
+      code: failure.code,
+      ...failureMetadata(failure),
+    };
 }

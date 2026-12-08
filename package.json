@@ -8,7 +8,7 @@
     "node": "^24.15.0 || >=26.0.0"
   },
   "scripts": {
-    "build:ts": "pnpm -r --filter '@kaneo/*' --filter './packages/*' run build",
+    "build:ts": "pnpm -r --no-bail --filter '@kaneo/*' --filter './packages/*' run build",
     "typecheck:ts": "pnpm -r --filter '@orbyt/git-adapter^...' --filter @orbyt/protocol --filter @orbyt/workflow-engine --filter @orbyt/chat-orchestrator run build && pnpm -r --filter '@kaneo/*' --filter './packages/*' run typecheck",
     "test:ts": "pnpm -r --filter '@kaneo/*' --filter './packages/*' run test",
     "test:orbyt": "pnpm -r --filter './packages/*' --filter '!@kaneo/*' run test",

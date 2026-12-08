@@ -1,5 +1,5 @@
 ---
-verified: 2026-12-07
+verified: 2026-12-08
 ---
 
 # 工作流引擎、角色契约与对话编排设计
@@ -163,3 +163,7 @@ verified: 2026-12-07
 
 - **凭据隔离**：仅在控制面服务端发请求的瞬间按 `ORBYT_CHAT_MASTER_KEY` 解密，响应接口仅返回脱敏掩码；更改 `baseUrl` 或 `provider` 时强制重填 `apiKey` 防止旧密钥发往新端点；任意成员（含工作空间 owner/admin）读取或引用他人 `chat_model_configs.id` 均返回 `403`。
 - **出站安全**：`base_url` 保存、连通性测试与对话请求统一经过出站 SSRF 校验（禁止访问未授权内网/回环/元数据地址、禁跟随 `3xx` 重定向、连接阶段复核固定解析 IP、可选 `ORBYT_MODEL_SSRF_ALLOWLIST` 放行受信任内网端点）。
+- **输出与时限**：OpenAI-compatible 流式请求默认不发送 `max_tokens`，显式指定时才发送；Anthropic 默认 `8192`。每次流式请求总时限 180 秒，等待响应头或下一块响应体的空闲时限 60 秒，整轮（含多次模型请求和工具调用）总时限 240 秒；两种提供方的连通性测试只申请 1 token，总时限 15 秒。每次上游响应最多 4 MiB、100,000 行 SSE，每轮累计助手正文最多 128 KiB（容纳 43,690 个三字节汉字），每个工具调用标识及参数合计最多 128 KiB。OpenAI-compatible 工具调用增量的可选字段可为 `null`，`type` 也可为空串；无效字段类型或非空的未知 `type` 仍按 `malformed_sse` 拒绝。
+- **结束与失败契约**：上游报告 token 用尽且没有工具调用时，保留正文，成功发送 `done { type, source, outputTruncated: true }`；正常完成不发送该字段。若该次上游响应含工具调用，丢弃整批调用，不执行或创建该批中的任何提案。助手正文或工具参数超过 Orbyt 上限也返回 `MODEL_OUTPUT_TRUNCATED`，提示拆分请求。HTTP `401/403` 为 `MODEL_AUTH_FAILED`，`429` 为 `MODEL_RATE_LIMITED`，其余上游 HTTP 错误、网络错误及无效 SSE 为 `MODEL_PROVIDER_ERROR`。个人模型在聊天中仍返回 `PERSONAL_MODEL_ERROR`，`reasonCode` 携带分类（含既有超时等），不调用团队模型。
+- **存储、回放与诊断**：SSE `error` 保持 `code`、`message`，可带 `reasonCode`、`httpStatus`（上游状态，整数 100–599）和 `detailCode`（`upstream_http_error` / `malformed_sse` / `tool_call_truncated` / `network_error`）。现有 `chat_messages.tool_results` JSON 保存这些可选字段及 `outputTruncated`；消息列表在消息顶层返回它们，`toolResults` 仍为工具结果数组或 `null`；同一 `clientMessageId` 回放保留这些信号。连通性测试 HTTP 错误也返回脱敏分类与状态。新发生的模型故障仅记录一次结构化警告，字段为工作空间、会话、提供方、脱敏模型标识、来源、错误码及可选的 `reasonCode`、`httpStatus`、四值枚举 `detailCode`；不记录 URL、提示词、原始上游响应或凭据。聊天出站地址或重定向被拒绝时，个人模型返回 `PERSONAL_MODEL_ERROR` 和 `reasonCode: MODEL_DESTINATION_FORBIDDEN`，团队模型直接返回 `MODEL_DESTINATION_FORBIDDEN`；已断开的请求保持 `CHAT_ABORTED`。
+- **模型历史**：保留最近六组已完成的用户/助手消息，条件是助手正文非空白、至少有一个工具结果或关联了提案。仅有工具结果或提案的空白回复在发给模型时写作 `[Assistant completed tool calls or created proposals.]`；不写回消息或回放。单条历史仍限制在 4,000 个 UTF-16 代码单元，过长的助手正文保留开头约 1,500 和结尾约 2,400，中间用换行和 `...` 标记省略。失败或无正文、无工具结果且无提案的回复及与之配对的用户消息不进入模型上下文，消息列表仍保留原始会话记录。

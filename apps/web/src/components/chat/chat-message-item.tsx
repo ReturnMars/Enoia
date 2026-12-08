@@ -1,6 +1,8 @@
 import {
   AlertCircleIcon,
+  AlertTriangleIcon,
   BotIcon,
+  CornerDownRightIcon,
   RefreshCwIcon,
   StopCircleIcon,
   UserIcon,
@@ -10,13 +12,19 @@ import type { ComponentPropsWithoutRef } from "react";
 import Markdown from "react-markdown";
 import { useTranslation } from "react-i18next";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
-import { resolveChatErrorCodeMessage } from "@/hooks/mutations/chat/chat-error";
+import { sanitizeHttpStatus } from "@/fetchers/chat/chat-http";
+import {
+  formatHttpStatusBadge,
+  resolveChatErrorCodeMessage,
+} from "@/hooks/mutations/chat/chat-error";
 import { cn } from "@/lib/cn";
 import type {
   ChatScope,
   ContextTruncation,
+  ModelDetailCode,
   Proposal,
   ToolResultEvent,
 } from "@/types/chat";
@@ -37,6 +45,9 @@ export type RenderableChatMessage = {
   proposals: Proposal[];
   errorCode: string | null;
   reasonCode: string | null;
+  httpStatus?: number | null;
+  detailCode?: ModelDetailCode | null;
+  outputTruncated?: boolean;
   clientMessageId?: string | null;
   sourceUserText?: string;
 };
@@ -46,8 +57,12 @@ type ChatMessageItemProps = {
   sessionScope?: ChatScope;
   message: RenderableChatMessage;
   isBusy: boolean;
+  isRetryDisabled?: boolean;
+  canContinueOutput?: boolean;
+  isContinueDisabled?: boolean;
   onRetry?: (userText: string) => void;
   onReconnectReplay?: (clientMessageId: string, userText: string) => void;
+  onContinueOutput?: (targetMessageId: string) => void;
 };
 
 /**
@@ -70,8 +85,12 @@ export function ChatMessageItem({
   sessionScope,
   message,
   isBusy,
+  isRetryDisabled = false,
+  canContinueOutput = false,
+  isContinueDisabled = false,
   onRetry,
   onReconnectReplay,
+  onContinueOutput,
 }: ChatMessageItemProps) {
   const { t } = useTranslation();
 
@@ -104,6 +123,10 @@ export function ChatMessageItem({
     message.status === "streaming" && !message.isLiveStreaming;
   const hasGenericError =
     message.status === "failed" && !isPersonalModelError && !isAborted;
+  const isOutputTruncated =
+    message.status === "completed" && message.outputTruncated === true;
+  const validHttpStatus = sanitizeHttpStatus(message.httpStatus);
+  const httpStatusLabel = formatHttpStatusBadge(message.httpStatus);
 
   return (
     <div
@@ -167,6 +190,43 @@ export function ChatMessageItem({
           </div>
         ) : null}
 
+        {isOutputTruncated ? (
+          <div
+            role="status"
+            data-testid="chat-output-truncated-banner"
+            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-warning/30 bg-warning/8 px-3 py-2 text-xs text-warning-foreground"
+          >
+            <span className="flex min-w-0 flex-1 items-start gap-1.5">
+              <AlertTriangleIcon
+                aria-hidden="true"
+                className="mt-0.5 size-3.5 shrink-0"
+              />
+              <span className="min-w-0 leading-snug">
+                {t("workspace:chat.outputTruncated.notice", {
+                  defaultValue:
+                    "Output reached the model's token limit and was truncated.",
+                })}
+              </span>
+            </span>
+            {canContinueOutput && onContinueOutput ? (
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                data-testid="chat-continue-output-button"
+                disabled={isBusy || isContinueDisabled}
+                onClick={() => onContinueOutput(message.id)}
+                className="shrink-0 border-warning/40 bg-background/80 text-foreground hover:bg-background"
+              >
+                <CornerDownRightIcon aria-hidden="true" className="size-3" />
+                {t("workspace:chat.actions.continueOutput", {
+                  defaultValue: "Continue",
+                })}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
+
         {message.proposals.length > 0 ? (
           <div className="space-y-2">
             {message.proposals.map((proposal) => (
@@ -184,7 +244,9 @@ export function ChatMessageItem({
           <PersonalModelErrorCallout
             workspaceId={workspaceId}
             reasonCode={message.reasonCode ?? undefined}
-            isRetrying={isBusy}
+            httpStatus={validHttpStatus}
+            detailCode={message.detailCode ?? undefined}
+            isRetrying={isBusy || isRetryDisabled}
             onRetry={
               message.sourceUserText && onRetry
                 ? () => onRetry(message.sourceUserText!)
@@ -234,7 +296,7 @@ export function ChatMessageItem({
                     type="button"
                     size="xs"
                     variant="ghost"
-                    disabled={isBusy}
+                    disabled={isBusy || isRetryDisabled}
                     onClick={() => onRetry(message.sourceUserText!)}
                   >
                     {t("workspace:chat.actions.retry", {
@@ -288,7 +350,7 @@ export function ChatMessageItem({
                     type="button"
                     size="xs"
                     variant="ghost"
-                    disabled={isBusy}
+                    disabled={isBusy || isRetryDisabled}
                     onClick={() => onRetry(message.sourceUserText!)}
                   >
                     {t("workspace:chat.actions.retry", {
@@ -318,7 +380,7 @@ export function ChatMessageItem({
                     type="button"
                     size="xs"
                     variant="outline"
-                    disabled={isBusy}
+                    disabled={isBusy || isRetryDisabled}
                     onClick={() => onRetry(message.sourceUserText!)}
                   >
                     <RefreshCwIcon aria-hidden="true" />
@@ -357,13 +419,35 @@ export function ChatMessageItem({
             variant="error"
             data-testid="chat-error-banner"
             data-error-code={message.errorCode ?? undefined}
+            data-detail-code={message.detailCode ?? undefined}
             className="px-3 py-2.5 text-xs"
           >
             <AlertCircleIcon aria-hidden="true" />
             <AlertDescription className="space-y-2">
+              {message.errorCode || httpStatusLabel ? (
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {message.errorCode ? (
+                    <Badge variant="error" size="sm" className="font-mono">
+                      {message.errorCode}
+                    </Badge>
+                  ) : null}
+                  {httpStatusLabel ? (
+                    <Badge
+                      variant="outline"
+                      size="sm"
+                      data-testid="chat-error-http-status"
+                      className="border-destructive/30 font-mono text-destructive-foreground tabular-nums"
+                    >
+                      {httpStatusLabel}
+                    </Badge>
+                  ) : null}
+                </div>
+              ) : null}
               <p className="text-foreground/90">
                 {resolveChatErrorCodeMessage(message.errorCode ?? undefined, {
                   reasonCode: message.reasonCode ?? undefined,
+                  httpStatus: validHttpStatus,
+                  detailCode: message.detailCode ?? undefined,
                   t,
                 })}
               </p>
@@ -373,7 +457,7 @@ export function ChatMessageItem({
                     type="button"
                     size="xs"
                     variant="outline"
-                    disabled={isBusy}
+                    disabled={isBusy || isRetryDisabled}
                     onClick={() => onRetry(message.sourceUserText!)}
                   >
                     <RefreshCwIcon aria-hidden="true" />

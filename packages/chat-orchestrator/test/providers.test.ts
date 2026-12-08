@@ -57,11 +57,14 @@ test("OpenAI streams UTF-8 text and accumulates interleaved tool calls by index 
     );
     const body = JSON.parse(String(init.body));
     assert.equal(body.stream, true);
+    assert.equal(Object.hasOwn(body, "max_tokens"), false);
     assert.equal(body.model, model.model);
     assert.equal(body.tools.length, 9);
     return sse(
       [
         ": keepalive\r\n\r\n",
+        { choices: [] },
+        { usage: { total_tokens: 0 } },
         'data: {\r\ndata: "choices": [{"delta": {"content": "你"}}]}\r\n\r\n',
         completion({ content: "好" }),
         completion({
@@ -82,7 +85,7 @@ test("OpenAI streams UTF-8 text and accumulates interleaved tool calls by index 
         }),
         completion({
           tool_calls: [
-            { index: 1, function: { arguments: "}" } },
+            { index: 1, type: "", function: { arguments: "}" } },
             { index: 0, function: { name: "tasks", arguments: '"project"}' } },
           ],
         }),
@@ -150,6 +153,23 @@ test("OpenAI-compatible gateways can repeat metadata and finish with empty delta
   ]);
 });
 
+test("OpenAI-compatible tool continuations accept null optional fields and empty types", async () => {
+  const adapter = new OpenAICompatibleAdapter(async () => sse([
+    completion({ tool_calls: [{
+      index: 0, id: "call", type: "function",
+      function: { name: "list_projects", arguments: "{" },
+    }] }),
+    completion({ tool_calls: [{
+      index: 0, id: null, type: null, function: { name: null, arguments: null },
+    }] }),
+    completion({ tool_calls: [{ index: 0, type: "", function: null }] }),
+    completion({ tool_calls: [{ index: 0, function: { arguments: "}" } }] }, "tool_calls"),
+  ]));
+  assert.deepEqual(await Array.fromAsync(adapter.stream(request)), [
+    { type: "tool_call", call: { id: "call", name: "list_projects", argumentsJson: "{}" } },
+  ]);
+});
+
 for (const [label, piece] of [
   ["total bytes", `:${"x".repeat(512 * 1024)}\n`],
   ["total lines including blank lines and comments", ": keepalive\n\n"],
@@ -184,6 +204,19 @@ test("HTTP adapters preserve a timeout raised by the transport", async () => {
   });
 });
 
+test("Anthropic accepts 8192 deltas with event headers and blank lines", async () => {
+  const frame = (type: string, fields: object = {}) =>
+    `event: ${type}\ndata: ${JSON.stringify({ type, ...fields })}\n\n`;
+  const raw = frame("content_block_start", { index: 0, content_block: { type: "text", text: "" } }) +
+    frame("content_block_delta", { index: 0, delta: { type: "text_delta", text: "x" } }).repeat(8192) +
+    frame("content_block_stop", { index: 0 }) +
+    frame("message_delta", { delta: { stop_reason: "end_turn" } }) + frame("message_stop");
+  const adapter = new AnthropicAdapter(async () => new Response(raw));
+  const events = await Array.fromAsync(adapter.stream(request));
+  assert.equal(events.length, 8192);
+  assert.deepEqual(events.at(-1), { type: "delta", text: "x" });
+});
+
 test("Anthropic drops a leading assistant history fragment before sending messages", async () => {
   const adapter = new AnthropicAdapter(async (_url, init) => {
     assert.deepEqual(JSON.parse(String(init.body)).messages, [
@@ -216,6 +249,7 @@ test("Anthropic streams content blocks, tool JSON deltas and tool_use input with
       "anthropic-version": "2023-06-01",
     });
     assert.equal(JSON.parse(String(init.body)).system, "rules");
+    assert.equal(JSON.parse(String(init.body)).max_tokens, 8192);
     return sse([
       { type: "message_start" },
       { type: "ping" },
@@ -389,25 +423,69 @@ test("both connectivity probes test the configured model with a 1-token chat req
   }
 });
 
-test("HTTP errors, thrown transports and invalid success payloads never expose credentials", async () => {
+test("both streaming providers honor an explicitly supplied token limit", async () => {
   for (const Adapter of adapters) {
-    for (const fetch of [
-      async () => Response.json({ error: apiKey }, { status: 401 }),
-      async () => {
-        throw new Error(`transport echoed ${apiKey}`);
-      },
-      async () => Response.json({ error: apiKey }),
-    ]) {
-      const adapter = new Adapter(fetch);
-      await assert.rejects(adapter.testConnection(model), {
-        code: "MODEL_PROVIDER_ERROR",
-        message: "The model provider request failed.",
-      });
-      await assert.rejects(Array.fromAsync(adapter.stream(request)), {
-        code: "MODEL_PROVIDER_ERROR",
-        message: "The model provider request failed.",
-      });
+    const adapter = new Adapter(async (_url, init) => {
+      assert.equal(JSON.parse(String(init.body)).max_tokens, 6000);
+      return sse(Adapter === OpenAICompatibleAdapter
+        ? [completion({}, "stop")]
+        : [{ type: "message_stop" }]);
+    });
+    await Array.fromAsync(adapter.stream({ ...request, maxOutputTokens: 6000 }));
+  }
+});
+
+test("HTTP status is classified identically for streaming and probes without reading error bodies", async () => {
+  for (const Adapter of adapters) {
+    for (const [httpStatus, code] of [
+      [401, "MODEL_AUTH_FAILED"],
+      [403, "MODEL_AUTH_FAILED"],
+      [429, "MODEL_RATE_LIMITED"],
+      [400, "MODEL_PROVIDER_ERROR"],
+      [502, "MODEL_PROVIDER_ERROR"],
+    ] as const) {
+      let cancelled = 0;
+      let reads = 0;
+      const adapter = new Adapter(async () => new Response(new ReadableStream({
+        pull: (controller) => {
+          reads++;
+          controller.enqueue(Buffer.from(apiKey));
+        },
+        cancel: () => { cancelled++; },
+      }, { highWaterMark: 0 }), { status: httpStatus }));
+      const expected = {
+        code,
+        httpStatus,
+        detailCode: code === "MODEL_PROVIDER_ERROR" ? "upstream_http_error" : undefined,
+        message: new ChatError(code).message,
+      };
+      await assert.rejects(adapter.testConnection(model), expected);
+      await assert.rejects(Array.fromAsync(adapter.stream(request)), expected);
+      assert.equal(cancelled, 2);
+      assert.equal(reads, 0);
     }
+  }
+});
+
+test("network and invalid success responses never expose credentials", async () => {
+  for (const Adapter of adapters) {
+    const network = new Adapter(async () => {
+      throw new Error(`transport echoed ${apiKey}`);
+    });
+    const expected = {
+      code: "MODEL_PROVIDER_ERROR",
+      detailCode: "network_error",
+      message: "The model provider request failed.",
+    };
+    await assert.rejects(network.testConnection(model), expected);
+    await assert.rejects(Array.fromAsync(network.stream(request)), expected);
+
+    const invalid = new Adapter(async () => Response.json({ error: apiKey }));
+    await assert.rejects(invalid.testConnection(model), { code: "MODEL_PROVIDER_ERROR" });
+    await assert.rejects(Array.fromAsync(invalid.stream(request)), {
+      code: "MODEL_PROVIDER_ERROR",
+      detailCode: "malformed_sse",
+    });
   }
 });
 
@@ -462,7 +540,7 @@ test("stream errors after text are sanitized and do not publish previously start
   }
 });
 
-test("interrupted or length-truncated tool streams do not publish a call", async () => {
+test("interrupted tool streams do not publish a call", async () => {
   const call = completion({
     tool_calls: [
       {
@@ -472,17 +550,10 @@ test("interrupted or length-truncated tool streams do not publish a call", async
       },
     ],
   });
-  for (const frames of [
-    [call],
-    [call, completion({}, "length"), "data: [DONE]\n\n"],
-  ]) {
-    await assert.rejects(
-      Array.fromAsync(
-        new OpenAICompatibleAdapter(async () => sse(frames)).stream(request),
-      ),
-      { code: "MODEL_PROVIDER_ERROR" },
-    );
-  }
+  await assert.rejects(
+    Array.fromAsync(new OpenAICompatibleAdapter(async () => sse([call])).stream(request)),
+    { code: "MODEL_PROVIDER_ERROR", detailCode: "malformed_sse" },
+  );
   const anthropic = new AnthropicAdapter(async () =>
     sse([
       {
@@ -501,6 +572,53 @@ test("interrupted or length-truncated tool streams do not publish a call", async
   await assert.rejects(Array.fromAsync(anthropic.stream(request)), {
     code: "MODEL_PROVIDER_ERROR",
   });
+});
+
+test("OpenAI rejects malformed SSE, unknown call types, non-string fields and incomplete or duplicate call IDs", async () => {
+  const call = { index: 0, id: "call", function: { name: "list_projects", arguments: "{}" } };
+  for (const frames of [
+    [`data: {bad ${apiKey}\n\n`],
+    [{ choices: [{ delta: {}, finish_reason: 42 }] }],
+    ...[
+      [{ ...call, type: "unknown" }],
+      [{ ...call, id: 42 }],
+      ...[42, true, {}, []].flatMap((invalid) => [
+        [{ ...call, type: invalid }],
+        [{ ...call, id: invalid }],
+        [{ ...call, function: { ...call.function, name: invalid } }],
+        [{ ...call, function: { ...call.function, arguments: invalid } }],
+      ]),
+      ...[42, true, "", []].map((invalid) => [{ ...call, function: invalid }]),
+      [{ ...call, id: "" }],
+      [{ ...call, function: { ...call.function, name: "" } }],
+      [call, { ...call, index: 1 }],
+    ].map((tool_calls) => [completion({ tool_calls }, "tool_calls")]),
+  ]) {
+    await assert.rejects(
+      Array.fromAsync(new OpenAICompatibleAdapter(async () => sse(frames)).stream(request)),
+      { code: "MODEL_PROVIDER_ERROR", detailCode: "malformed_sse", message: "The model provider request failed." },
+    );
+  }
+});
+
+test("streaming tool arguments are capped by UTF-8 bytes before the call is published", async () => {
+  const partial = "你".repeat(22_000);
+  const openai = new OpenAICompatibleAdapter(async () => sse([
+    completion({ tool_calls: [{ index: 0, id: "call", function: { name: "list_projects", arguments: partial } }] }),
+    completion({ tool_calls: [{ index: 0, function: { arguments: partial } }] }),
+  ]));
+  const anthropic = new AnthropicAdapter(async () => sse([
+    { type: "content_block_start", index: 0, content_block: { type: "tool_use", id: "call", name: "list_projects", input: {} } },
+    { type: "content_block_delta", index: 0, delta: { type: "input_json_delta", partial_json: partial } },
+    { type: "content_block_delta", index: 0, delta: { type: "input_json_delta", partial_json: partial } },
+  ]));
+  for (const adapter of [openai, anthropic]) {
+    const iterator = adapter.stream(request)[Symbol.asyncIterator]();
+    await assert.rejects(iterator.next(), {
+      code: "MODEL_OUTPUT_TRUNCATED",
+      detailCode: "tool_call_truncated",
+    });
+  }
 });
 
 test("timeout covers both response headers and a stalled stream body, and cancels the reader", async () => {
@@ -545,6 +663,58 @@ test("timeout covers both response headers and a stalled stream body, and cancel
     keepAlive.abort();
     await timer;
   }
+});
+
+test("stream idle timeout aborts the transport while waiting for headers or the next chunk", async () => {
+  const keepAlive = new AbortController();
+  const timer = delay(5_000, undefined, { signal: keepAlive.signal }).catch(() => {});
+  try {
+    for (const Adapter of adapters) {
+      for (const sendHeaders of [false, true]) {
+        let transportSignal: AbortSignal | undefined;
+        let cancelled = false;
+        const adapter = new Adapter(async (_url, init) => {
+          transportSignal = init.signal;
+          if (!sendHeaders) return new Promise(() => {});
+          return new Response(new ReadableStream({
+            start: (controller) => controller.enqueue(Buffer.from(": keepalive\n\n")),
+            cancel: () => { cancelled = true; },
+          }));
+        });
+        await assert.rejects(Array.fromAsync(adapter.stream({
+          ...request, timeoutMs: 1_000, idleTimeoutMs: 10,
+        })), { code: "MODEL_TIMEOUT" });
+        assert.equal(transportSignal?.reason?.code, "MODEL_TIMEOUT");
+        assert.equal(cancelled, sendHeaders);
+      }
+    }
+  } finally {
+    keepAlive.abort();
+    await timer;
+  }
+});
+
+test("healthy streaming can outlast the idle interval but not the total timeout", async () => {
+  const frames = [
+    ...Array.from({ length: 6 }, () => completion({ content: "next" })),
+    completion({}, "stop"),
+  ];
+  const adapter = new OpenAICompatibleAdapter(async () => {
+    const pending = frames.values();
+    return new Response(new ReadableStream({
+      async pull(controller) {
+        await delay(30);
+        const frame = pending.next();
+        if (frame.done) controller.close();
+        else controller.enqueue(Buffer.from(`data: ${JSON.stringify(frame.value)}\n\n`));
+      },
+    }));
+  });
+  const events = await Array.fromAsync(adapter.stream({ ...request, timeoutMs: 2_000, idleTimeoutMs: 160 }));
+  assert.deepEqual(events, Array.from({ length: 6 }, () => ({ type: "delta", text: "next" })));
+  await assert.rejects(Array.fromAsync(adapter.stream({ ...request, timeoutMs: 150, idleTimeoutMs: 160 })), {
+    code: "MODEL_TIMEOUT",
+  });
 });
 
 test("caller abort propagates to the transport but neither returns its reason nor falls back", async () => {

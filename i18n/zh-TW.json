@@ -5136,7 +5136,8 @@
 				"reconnectReplay": "重連並重播",
 				"loadMore": "載入更多訊息",
 				"modelSettings": "模型設定",
-				"closePanel": "收合 Orbyt 對話面板"
+				"closePanel": "收合 Orbyt 對話面板",
+				"continueOutput": "繼續產生"
 			},
 			"streaming": {
 				"thinking": "正在思考...",
@@ -5281,8 +5282,8 @@
 				"workspaceArchived": "此工作空間已封存，處於唯讀狀態。",
 				"modelNotConfigured": "目前工作空間尚未設定可用的 AI 模型。",
 				"modelDestinationForbidden": "模型端點位址遭出站安全原則攔截（禁止存取內網/私網位址或非法重新導向）。",
-				"modelProviderError": "模型服務回傳錯誤，請檢查 Base URL、模型名稱與 API Key。",
-				"modelTimeout": "模型請求逾時，請稍後重試。",
+				"modelProviderError": "模型服務回傳錯誤，請檢查 Base URL、模型名稱或服務商狀態。",
+				"modelTimeout": "等待模型回應或串流輸出逾時，請重試，或縮小單次請求範圍。",
 				"chatKeyUnavailable": "伺服器端模型主金鑰未就緒，請聯繫管理員設定 ORBYT_CHAT_MASTER_KEY。",
 				"personalModelError": "個人模型呼叫失敗，且未靜默回退團隊額度。",
 				"chatAborted": "已停止本次回覆產生。",
@@ -5307,7 +5308,18 @@
 				"humanSessionRequired": "確認此提案需要互動式人類登入工作階段。",
 				"projectArchived": "此專案已封存，目前為唯讀狀態。",
 				"workflowVersionConflict": "此提案等待確認期間專案工作流已變更，請讓助手重新產生提案。",
-				"workflowApproverNotMember": "提案中指定的部分審批人非此工作區成員。"
+				"workflowApproverNotMember": "提案中指定的部分審批人非此工作區成員。",
+				"modelOutputTruncated": "回覆內容已達到 Orbyt 單次輸出大小上限並已終止。請將請求拆分為更小的部分，或要求更精簡的回覆後重試。",
+				"modelOutputTruncatedToolCall": "模型在產生提案或工具參數時達到輸出上限，未完成的整批提案已安全捨棄，未寫入任何變更。建議將大批量請求拆分為更小批次（例如每次 3–5 筆任務）或精簡描述後重試。",
+				"modelAuthFailed": "模型驗證或權限檢查失敗，請檢查 API Key 是否有效、是否具備該模型存取權限，以及服務商帳號狀態。",
+				"modelRateLimited": "模型服務觸發限流或配額已用盡，請稍後重試，或檢查服務商配額與速率限制。",
+				"modelProviderMalformedSse": "模型閘道回傳了格式異常的串流回應，請核對協定類型與 Base URL 相容性，或稍後重試。",
+				"modelProviderNetworkError": "無法連線到模型閘道，請檢查 Base URL、網域名稱解析與網路連線狀態。",
+				"chatKeyDecryptFailed": "已儲存的 API Key 無法解密，請在模型設定中重新輸入並儲存 API Key，或檢查伺服器端主金鑰設定。"
+			},
+			"outputTruncated": {
+				"notice": "本次回覆達到模型輸出上限，內容已截斷。",
+				"continuePrompt": "請從剛才中斷的地方繼續輸出，不要重複前面已經寫完的內容。"
 			}
 		}
 	},

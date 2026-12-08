@@ -1,12 +1,13 @@
 import { getApiUrl } from "@/fetchers/get-api-url";
 
 function chatBase(workspaceId: string): string {
-  return getApiUrl(
-    `/orbyt/workspaces/${encodeURIComponent(workspaceId)}/chat`,
-  );
+  return getApiUrl(`/orbyt/workspaces/${encodeURIComponent(workspaceId)}/chat`);
 }
 
-export function getModelConfigsUrl(workspaceId: string, scene = "default"): string {
+export function getModelConfigsUrl(
+  workspaceId: string,
+  scene = "default",
+): string {
   const params = new URLSearchParams({ scene });
   return `${chatBase(workspaceId)}/model-configs?${params.toString()}`;
 }
@@ -15,11 +16,17 @@ export function getModelConfigCollectionUrl(workspaceId: string): string {
   return `${chatBase(workspaceId)}/model-configs`;
 }
 
-export function getModelConfigUrl(workspaceId: string, configId: string): string {
+export function getModelConfigUrl(
+  workspaceId: string,
+  configId: string,
+): string {
   return `${chatBase(workspaceId)}/model-configs/${encodeURIComponent(configId)}`;
 }
 
-export function getModelConfigTestUrl(workspaceId: string, configId: string): string {
+export function getModelConfigTestUrl(
+  workspaceId: string,
+  configId: string,
+): string {
   return `${getModelConfigUrl(workspaceId, configId)}/test`;
 }
 
@@ -27,7 +34,10 @@ export function getChatSessionsUrl(workspaceId: string): string {
   return `${chatBase(workspaceId)}/sessions`;
 }
 
-export function getChatSessionUrl(workspaceId: string, sessionId: string): string {
+export function getChatSessionUrl(
+  workspaceId: string,
+  sessionId: string,
+): string {
   return `${chatBase(workspaceId)}/sessions/${encodeURIComponent(sessionId)}`;
 }
 
@@ -53,7 +63,10 @@ export function getProposalsUrl(workspaceId: string): string {
   return `${chatBase(workspaceId)}/proposals`;
 }
 
-export function getProposalUrl(workspaceId: string, proposalId: string): string {
+export function getProposalUrl(
+  workspaceId: string,
+  proposalId: string,
+): string {
   return `${chatBase(workspaceId)}/proposals/${encodeURIComponent(proposalId)}`;
 }
 

@@ -42,6 +42,7 @@ export interface ProviderRequestOptions {
 }
 
 export interface ProviderStreamRequest extends ProviderRequestOptions {
+  readonly idleTimeoutMs?: number;
   readonly model: ProviderModel;
   readonly systemPrompt: string;
   readonly messages: readonly ProviderMessage[];
@@ -51,7 +52,8 @@ export interface ProviderStreamRequest extends ProviderRequestOptions {
 
 export type ProviderStreamEvent =
   | { readonly type: "delta"; readonly text: string }
-  | { readonly type: "tool_call"; readonly call: ProviderToolCall };
+  | { readonly type: "tool_call"; readonly call: ProviderToolCall }
+  | { readonly type: "output_truncated" };
 
 export interface ModelAdapter {
   readonly provider: ModelProvider;

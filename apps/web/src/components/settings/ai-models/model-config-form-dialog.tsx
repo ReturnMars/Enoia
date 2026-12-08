@@ -86,14 +86,9 @@ export function ModelConfigFormDialog({
   const { t } = useTranslation();
   const isEditing = Boolean(editingConfig);
 
-  const {
-    submitCreate,
-    reset: resetCreate,
-  } = useCreateModelConfig(workspaceId);
-  const {
-    submitPatch,
-    reset: resetPatch,
-  } = usePatchModelConfig(workspaceId);
+  const { submitCreate, reset: resetCreate } =
+    useCreateModelConfig(workspaceId);
+  const { submitPatch, reset: resetPatch } = usePatchModelConfig(workspaceId);
 
   const [provider, setProvider] = useState<Provider>("openai_compatible");
   const [baseUrl, setBaseUrl] = useState(
@@ -133,10 +128,10 @@ export function ModelConfigFormDialog({
 
   const endpointChangedOnEdit = Boolean(
     isEditing &&
-      editingConfig &&
-      (provider !== editingConfig.provider ||
-        normalizeBaseUrlForComparison(baseUrl) !==
-          normalizeBaseUrlForComparison(editingConfig.baseUrl)),
+    editingConfig &&
+    (provider !== editingConfig.provider ||
+      normalizeBaseUrlForComparison(baseUrl) !==
+        normalizeBaseUrlForComparison(editingConfig.baseUrl)),
   );
   const isApiKeyRequired = !isEditing || endpointChangedOnEdit;
 
@@ -198,13 +193,11 @@ export function ModelConfigFormDialog({
   useEffect(() => {
     return () => {
       dialogGenRef.current += 1;
-      if (apiKeyInputRef.current) {
-        apiKeyInputRef.current.value = "";
-      }
+      clearApiKeyInput();
       resetCreate();
       resetPatch();
     };
-  }, [resetCreate, resetPatch]);
+  }, [clearApiKeyInput, resetCreate, resetPatch]);
 
   const handleClose = () => {
     dialogGenRef.current += 1;
@@ -470,9 +463,12 @@ export function ModelConfigFormDialog({
                       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                         <span className="text-xs font-semibold text-foreground">
                           {option === "openai_compatible"
-                            ? t("settings:aiModels.providers.openaiCompatible", {
-                                defaultValue: "OpenAI-Compatible",
-                              })
+                            ? t(
+                                "settings:aiModels.providers.openaiCompatible",
+                                {
+                                  defaultValue: "OpenAI-Compatible",
+                                },
+                              )
                             : t("settings:aiModels.providers.anthropic", {
                                 defaultValue: "Anthropic Native",
                               })}
@@ -703,7 +699,11 @@ export function ModelConfigFormDialog({
             >
               {t("common:actions.cancel")}
             </Button>
-            <Button type="submit" loading={isSubmitting} disabled={isSubmitting}>
+            <Button
+              type="submit"
+              loading={isSubmitting}
+              disabled={isSubmitting}
+            >
               {isEditing
                 ? t("settings:aiModels.form.saveChanges", {
                     defaultValue: "Save changes",

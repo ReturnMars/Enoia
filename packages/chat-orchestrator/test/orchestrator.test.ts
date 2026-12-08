@@ -1,10 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ChatError, chatTools, runChatTurn } from "../src/index.ts";
+import {
+  AnthropicAdapter,
+  ChatError,
+  OpenAICompatibleAdapter,
+  PersonalModelError,
+  chatTools,
+  runChatTurn,
+} from "../src/index.ts";
 import type {
   ChatTurnDependencies,
   ChatTurnRequest,
   ModelConfig,
+  ModelAdapter,
   ProposalAction,
   ProviderStreamEvent,
   ProviderStreamRequest,
@@ -110,8 +118,8 @@ test("assistant byte cap spans model rounds and rejects oversized UTF-8 deltas b
   );
   assert.deepEqual(events.at(-1), {
     type: "error",
-    code: "MODEL_PROVIDER_ERROR",
-    message: new ChatError("MODEL_PROVIDER_ERROR").message,
+    code: "MODEL_OUTPUT_TRUNCATED",
+    message: new ChatError("MODEL_OUTPUT_TRUNCATED").message,
   });
 });
 
@@ -138,10 +146,92 @@ test("assistant byte cap reports a personal model failure without falling back",
     {
       type: "error",
       code: "PERSONAL_MODEL_ERROR",
-      message: new ChatError("PERSONAL_MODEL_ERROR").message,
-      reasonCode: "MODEL_PROVIDER_ERROR",
+      message: new PersonalModelError("MODEL_OUTPUT_TRUNCATED").message,
+      reasonCode: "MODEL_OUTPUT_TRUNCATED",
     },
   ]);
+});
+
+function streamResponse(...frames: object[]) {
+  return new Response(frames.map((frame) => `data: ${JSON.stringify(frame)}\n\n`).join(""));
+}
+
+function withAdapter(adapter: ModelAdapter, source: "team" | "personal") {
+  const chosen = { ...team, provider: adapter.provider };
+  return {
+    ...dependenciesFor(async function* () { assert.fail("Unexpected fallback"); }),
+    adapters: { [adapter.provider]: adapter },
+    modelStore: {
+      findEnabledPersonal: async () => source === "personal" ? chosen : null,
+      findEnabledTeam: async () => {
+        assert.equal(source, "team", "Unexpected team lookup");
+        return chosen;
+      },
+    },
+  };
+}
+
+for (const Adapter of [OpenAICompatibleAdapter, AnthropicAdapter]) {
+  const openai = Adapter === OpenAICompatibleAdapter;
+  test(`${Adapter.name} signals text truncation as a successful done`, async () => {
+    const text = "你".repeat(10_000);
+    const adapter = new Adapter(async () => openai
+      ? streamResponse({ choices: [{ delta: { content: text }, finish_reason: "length" }] })
+      : streamResponse(
+          { type: "content_block_start", index: 0, content_block: { type: "text", text } },
+          { type: "content_block_stop", index: 0 },
+          { type: "message_delta", delta: { stop_reason: "max_tokens" } },
+          { type: "message_stop" },
+        ));
+    assert.deepEqual(await Array.fromAsync(runChatTurn(turn, withAdapter(adapter, "team"))), [
+      { type: "delta", text },
+      { type: "done", source: "team", outputTruncated: true },
+    ]);
+  });
+
+  test(`${Adapter.name} never releases a length-truncated proposal batch or falls back for personal models`, async () => {
+    const adapter = new Adapter(async () => openai
+      ? streamResponse({ choices: [{
+          delta: { tool_calls: [
+            { index: 0, id: "first", function: { name: "list_projects", arguments: "{}" } },
+            { index: 1, function: { name: "propose_create_tasks", arguments: '{"tasks":[' } },
+          ] },
+          finish_reason: "length",
+        }] })
+      : streamResponse(
+          { type: "content_block_start", index: 0, content_block: { type: "tool_use", id: "first", name: "list_projects", input: {} } },
+          { type: "content_block_stop", index: 0 },
+          { type: "content_block_start", index: 1, content_block: { type: "tool_use", id: "proposal", name: "propose_create_tasks", input: {} } },
+          { type: "content_block_delta", index: 1, delta: { type: "input_json_delta", partial_json: '{"tasks":[' } },
+          { type: "message_delta", delta: { stop_reason: "max_tokens" } },
+          { type: "message_stop" },
+        ));
+    const code = "MODEL_OUTPUT_TRUNCATED";
+    for (const source of ["team", "personal"] as const) {
+      const error = source === "personal" ? new PersonalModelError(code) : new ChatError(code);
+      assert.deepEqual(await Array.fromAsync(runChatTurn(turn, withAdapter(adapter, source))), [{
+        type: "error",
+        code: error.code,
+        message: error.message,
+        ...(source === "personal" ? { reasonCode: code } : {}),
+        detailCode: "tool_call_truncated",
+      }]);
+    }
+  });
+}
+
+test("personal model HTTP errors carry the specific reason and status without falling back", async () => {
+  for (const [httpStatus, reasonCode] of [[403, "MODEL_AUTH_FAILED"], [429, "MODEL_RATE_LIMITED"], [502, "MODEL_PROVIDER_ERROR"]] as const) {
+    const adapter = new OpenAICompatibleAdapter(async () => new Response("synthetic upstream error body", { status: httpStatus }));
+    assert.deepEqual(await Array.fromAsync(runChatTurn(turn, withAdapter(adapter, "personal"))), [{
+      type: "error",
+      code: "PERSONAL_MODEL_ERROR",
+      message: new PersonalModelError(reasonCode).message,
+      reasonCode,
+      httpStatus,
+      ...(httpStatus === 502 ? { detailCode: "upstream_http_error" } : {}),
+    }]);
+  }
 });
 
 test("orchestrator exposes all nine tools, sends structured reads, creates only pending proposals and streams follow-up text", async () => {

@@ -11,14 +11,21 @@ import { useTranslation } from "react-i18next";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { formatHttpStatusBadge } from "@/hooks/mutations/chat/chat-error";
 import { cn } from "@/lib/cn";
-import type { ModelConfig } from "@/types/chat";
+import type { ModelConfig, ModelDetailCode } from "@/types/chat";
 
 export type ModelConfigTestState =
   | { status: "idle" }
   | { status: "testing" }
   | { status: "success"; latencyMs: number }
-  | { status: "error"; code?: string; message: string };
+  | {
+      status: "error";
+      code?: string;
+      httpStatus?: number;
+      detailCode?: ModelDetailCode;
+      message: string;
+    };
 
 type ModelConfigRowProps = {
   config: ModelConfig;
@@ -53,6 +60,11 @@ export function ModelConfigRow({
       : t("settings:aiModels.providers.openaiCompatible", {
           defaultValue: "OpenAI-Compatible",
         });
+
+  const testHttpStatusLabel =
+    testState.status === "error"
+      ? formatHttpStatusBadge(testState.httpStatus)
+      : null;
 
   return (
     <div
@@ -111,7 +123,10 @@ export function ModelConfigRow({
                 data-testid={`model-key-mask-${config.configId}`}
                 className="inline-flex items-center gap-1 rounded bg-muted/70 px-1.5 py-0.5 font-mono text-[11px] text-foreground/80"
               >
-                <KeyRoundIcon aria-hidden="true" className="size-3 opacity-70" />
+                <KeyRoundIcon
+                  aria-hidden="true"
+                  className="size-3 opacity-70"
+                />
                 {config.keyMask}
               </span>
             </div>
@@ -201,13 +216,35 @@ export function ModelConfigRow({
           role="alert"
           data-testid={`model-test-error-${config.configId}`}
           data-error-code={testState.code}
+          data-detail-code={testState.detailCode}
           className="flex items-start gap-2 rounded-lg border border-destructive/25 bg-destructive/6 px-3 py-2 text-xs text-destructive-foreground"
         >
           <AlertCircleIcon
             aria-hidden="true"
             className="mt-0.5 size-3.5 shrink-0"
           />
-          <span>{testState.message}</span>
+          <div className="min-w-0 flex-1 space-y-1">
+            {testState.code || testHttpStatusLabel ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                {testState.code ? (
+                  <Badge variant="error" size="sm" className="font-mono">
+                    {testState.code}
+                  </Badge>
+                ) : null}
+                {testHttpStatusLabel ? (
+                  <Badge
+                    variant="outline"
+                    size="sm"
+                    data-testid={`model-test-http-status-${config.configId}`}
+                    className="border-destructive/30 font-mono text-destructive-foreground tabular-nums"
+                  >
+                    {testHttpStatusLabel}
+                  </Badge>
+                ) : null}
+              </div>
+            ) : null}
+            <p className="text-foreground/90">{testState.message}</p>
+          </div>
         </div>
       ) : null}
     </div>

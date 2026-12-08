@@ -22407,6 +22407,9 @@
 								},
 								"closePanel": {
 									"type": "string"
+								},
+								"continueOutput": {
+									"type": "string"
 								}
 							},
 							"required": [
@@ -22416,7 +22419,8 @@
 								"reconnectReplay",
 								"loadMore",
 								"modelSettings",
-								"closePanel"
+								"closePanel",
+								"continueOutput"
 							]
 						},
 						"streaming": {
@@ -23071,6 +23075,27 @@
 								},
 								"workflowApproverNotMember": {
 									"type": "string"
+								},
+								"modelOutputTruncated": {
+									"type": "string"
+								},
+								"modelOutputTruncatedToolCall": {
+									"type": "string"
+								},
+								"modelAuthFailed": {
+									"type": "string"
+								},
+								"modelRateLimited": {
+									"type": "string"
+								},
+								"modelProviderMalformedSse": {
+									"type": "string"
+								},
+								"modelProviderNetworkError": {
+									"type": "string"
+								},
+								"chatKeyDecryptFailed": {
+									"type": "string"
 								}
 							},
 							"required": [
@@ -23107,7 +23132,30 @@
 								"humanSessionRequired",
 								"projectArchived",
 								"workflowVersionConflict",
-								"workflowApproverNotMember"
+								"workflowApproverNotMember",
+								"modelOutputTruncated",
+								"modelOutputTruncatedToolCall",
+								"modelAuthFailed",
+								"modelRateLimited",
+								"modelProviderMalformedSse",
+								"modelProviderNetworkError",
+								"chatKeyDecryptFailed"
+							]
+						},
+						"outputTruncated": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"notice": {
+									"type": "string"
+								},
+								"continuePrompt": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"notice",
+								"continuePrompt"
 							]
 						}
 					},
@@ -23128,7 +23176,8 @@
 						"proposal",
 						"deleteDialog",
 						"toasts",
-						"errors"
+						"errors",
+						"outputTruncated"
 					]
 				}
 			},

@@ -1,9 +1,34 @@
 import { handleUnauthorized } from "@/lib/http-error";
+import { MODEL_DETAIL_CODES, type ModelDetailCode } from "@/types/chat";
+
+const MODEL_DETAIL_CODE_SET = new Set<string>(MODEL_DETAIL_CODES);
+
+export function sanitizeHttpStatus(value: unknown): number | undefined {
+  if (
+    typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= 100 &&
+    value <= 599
+  ) {
+    return value;
+  }
+  return undefined;
+}
+
+export function parseModelDetailCode(
+  value: unknown,
+): ModelDetailCode | undefined {
+  return typeof value === "string" && MODEL_DETAIL_CODE_SET.has(value)
+    ? (value as ModelDetailCode)
+    : undefined;
+}
 
 export class ChatApiError extends Error {
   status: number;
   code?: string;
   reasonCode?: string;
+  httpStatus?: number;
+  detailCode?: ModelDetailCode;
   gate?: string;
   blockingTaskIds?: string[];
 
@@ -13,6 +38,8 @@ export class ChatApiError extends Error {
     options?: {
       code?: string;
       reasonCode?: string;
+      httpStatus?: number;
+      detailCode?: ModelDetailCode;
       gate?: string;
       blockingTaskIds?: string[];
     },
@@ -22,6 +49,8 @@ export class ChatApiError extends Error {
     this.status = status;
     this.code = options?.code;
     this.reasonCode = options?.reasonCode;
+    this.httpStatus = sanitizeHttpStatus(options?.httpStatus);
+    this.detailCode = parseModelDetailCode(options?.detailCode);
     this.gate = options?.gate;
     this.blockingTaskIds = options?.blockingTaskIds;
   }
@@ -30,6 +59,8 @@ export class ChatApiError extends Error {
     const rawText = await response.text().catch(() => "");
     let code: string | undefined;
     let reasonCode: string | undefined;
+    let httpStatus: number | undefined;
+    let detailCode: ModelDetailCode | undefined;
     let gate: string | undefined;
     let blockingTaskIds: string[] | undefined;
     let message = rawText.trim() || `Request failed (${response.status})`;
@@ -41,6 +72,8 @@ export class ChatApiError extends Error {
           const body = parsed as Record<string, unknown>;
           if (typeof body.code === "string") code = body.code;
           if (typeof body.reasonCode === "string") reasonCode = body.reasonCode;
+          httpStatus = sanitizeHttpStatus(body.httpStatus);
+          detailCode = parseModelDetailCode(body.detailCode);
           if (typeof body.gate === "string") gate = body.gate;
           if (typeof body.message === "string" && body.message.trim()) {
             message = body.message;
@@ -62,6 +95,8 @@ export class ChatApiError extends Error {
     return new ChatApiError(response.status, message, {
       code,
       reasonCode,
+      httpStatus,
+      detailCode,
       gate,
       blockingTaskIds,
     });

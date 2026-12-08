@@ -1,18 +1,20 @@
 import { Link } from "@tanstack/react-router";
-import {
-  AlertTriangleIcon,
-  RefreshCwIcon,
-  SettingsIcon,
-} from "lucide-react";
+import { AlertTriangleIcon, RefreshCwIcon, SettingsIcon } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { resolveChatErrorCodeMessage } from "@/hooks/mutations/chat/chat-error";
+import {
+  formatHttpStatusBadge,
+  resolveChatErrorCodeMessage,
+} from "@/hooks/mutations/chat/chat-error";
+import type { ModelDetailCode } from "@/types/chat";
 
 type PersonalModelErrorCalloutProps = {
   workspaceId: string;
   reasonCode?: string;
+  httpStatus?: number;
+  detailCode?: ModelDetailCode;
   onRetry?: () => void;
   isRetrying?: boolean;
 };
@@ -20,15 +22,21 @@ type PersonalModelErrorCalloutProps = {
 export function PersonalModelErrorCallout({
   workspaceId,
   reasonCode,
+  httpStatus,
+  detailCode,
   onRetry,
   isRetrying = false,
 }: PersonalModelErrorCalloutProps) {
   const { t } = useTranslation();
 
+  const httpStatusLabel = formatHttpStatusBadge(httpStatus);
   const reasonText = reasonCode
     ? resolveChatErrorCodeMessage(reasonCode, {
+        httpStatus,
+        detailCode,
         fallbackKey: "workspace:chat.errors.modelProviderError",
-        fallbackDefault: "The personal model provider returned an error.",
+        fallbackDefault:
+          "The model service returned an error. Check the Base URL, model name, or provider status.",
         t,
       })
     : null;
@@ -37,6 +45,8 @@ export function PersonalModelErrorCallout({
     <Alert
       variant="error"
       data-testid="personal-model-error-callout"
+      data-reason-code={reasonCode}
+      data-detail-code={detailCode}
       className="border-destructive/40 bg-destructive/6"
     >
       <AlertTriangleIcon aria-hidden="true" />
@@ -49,6 +59,16 @@ export function PersonalModelErrorCallout({
         {reasonCode ? (
           <Badge variant="error" size="sm" className="font-mono">
             {reasonCode}
+          </Badge>
+        ) : null}
+        {httpStatusLabel ? (
+          <Badge
+            variant="outline"
+            size="sm"
+            data-testid="chat-error-http-status"
+            className="border-destructive/30 font-mono text-destructive-foreground tabular-nums"
+          >
+            {httpStatusLabel}
           </Badge>
         ) : null}
       </AlertTitle>

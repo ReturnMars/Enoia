@@ -52,6 +52,7 @@ function mockProvider(style, label, secret) {
   let redirect;
   let wait = 0;
   let echo = false;
+  let finishReason;
   const server = createServer(async (request, response) => {
     try {
       let text = "";
@@ -127,14 +128,20 @@ function mockProvider(style, label, secret) {
             choices: [
               {
                 delta: {
+                  ...(finishReason === "length" ? { content: label } : {}),
                   tool_calls: batch.map(({ name, args }, index) => ({
                     index,
                     id: `call-${index}`,
                     type: "function",
-                    function: { name, arguments: JSON.stringify(args) },
+                    function: {
+                      name,
+                      arguments: finishReason === "length"
+                        ? JSON.stringify(args).slice(0, -1)
+                        : JSON.stringify(args),
+                    },
                   })),
                 },
-                finish_reason: "tool_calls",
+                finish_reason: finishReason ?? "tool_calls",
               },
             ],
           }),
@@ -152,7 +159,7 @@ function mockProvider(style, label, secret) {
         }
         response.write(
           streamFrame({
-            choices: [{ delta: { content: label }, finish_reason: "stop" }],
+            choices: [{ delta: { content: label }, finish_reason: finishReason ?? "stop" }],
           }),
         );
       }
@@ -178,6 +185,9 @@ function mockProvider(style, label, secret) {
     },
     set reply(value) {
       label = value;
+    },
+    set finishReason(value) {
+      finishReason = value;
     },
     set redirect(value) {
       redirect = value;
@@ -212,12 +222,14 @@ await runSafely(async (signal) => {
     consoleMethods.map((method) => [method, console[method]]),
   );
   let loggedSecret = false;
+  const modelWarnings = [];
   let offerCount = 0;
   const pass = (message) => originalConsole.log(message);
   const secretFree = (value) =>
     secrets.every((secret) => !value.includes(secret));
   for (const method of consoleMethods)
     console[method] = (...args) => {
+      if (method === "warn" && args[0] === "Chat model request failed") modelWarnings.push(args[1]);
       const text = args
         .map((value) =>
           value instanceof Error
@@ -658,6 +670,66 @@ await runSafely(async (signal) => {
         "PERSONAL_REPLY",
       "OpenAI personal model did not override team",
     );
+
+    stage = "output truncation, replay and paired model history";
+    const outputSession = await session();
+    const outputText = `HISTORY_HEAD${"你".repeat(5000)}HISTORY_TAIL`;
+    const outputId = randomUUID();
+    const teamBeforeOutputTest = team.requests.length;
+    personal.reply = outputText;
+    personal.finishReason = "length";
+    const partial = await turn(outputSession, "Design a CRM", member, outputId);
+    check(
+      textOf(partial) === outputText && eventsNamed(partial, "done")[0]?.outputTruncated === true &&
+        !Object.hasOwn(personal.requests.at(-1).body, "max_tokens"),
+      "OpenAI did not stream full partial text without an imposed token limit",
+    );
+    const partialReplay = await turn(outputSession, "Design a CRM", member, outputId);
+    check(JSON.stringify(partialReplay) === JSON.stringify(partial), "Text truncation did not survive SSE replay");
+
+    personal.reply = "FAILED_ASSISTANT_HISTORY_MARKER";
+    personal.tools = [{ name: "propose_create_tasks", args: { tasks: [{ title: "First" }, { title: "Second" }] } }];
+    const truncatedToolId = randomUUID();
+    const truncatedTool = await turn(outputSession, "FAILED_USER_HISTORY_MARKER", member, truncatedToolId);
+    const [toolFailure] = eventsNamed(truncatedTool, "error");
+    check(
+      toolFailure?.code === "PERSONAL_MODEL_ERROR" && toolFailure.reasonCode === "MODEL_OUTPUT_TRUNCATED" &&
+        toolFailure.detailCode === "tool_call_truncated" &&
+        !eventsNamed(truncatedTool, "proposal").length && !eventsNamed(truncatedTool, "done").length,
+      "Truncated personal tool call was not rejected atomically",
+    );
+    const truncatedToolReplay = await turn(outputSession, "FAILED_USER_HISTORY_MARKER", member, truncatedToolId);
+    check(JSON.stringify(truncatedToolReplay) === JSON.stringify(truncatedTool), "Tool truncation did not survive SSE replay");
+
+    personal.finishReason = undefined;
+    personal.reply = " \t\n\u00a0\ufeff";
+    const empty = await turn(outputSession, "EMPTY_REPLY_HISTORY_MARKER");
+    check(!textOf(empty).trim() && eventsNamed(empty, "done").length === 1, "Blank reply fixture did not complete");
+    personal.reply = "PERSONAL_REPLY";
+    await turn(outputSession, "Continue the CRM design");
+    const modelHistory = personal.requests.at(-1).body.messages.filter(({ role }) => role !== "system");
+    check(
+      modelHistory.length === 3 && modelHistory[0].role === "user" &&
+        modelHistory[0].content === "Design a CRM" && modelHistory[1].role === "assistant" &&
+        modelHistory[1].content === `${outputText.slice(0, 1500)}\n...\n${outputText.slice(-2400)}` &&
+        modelHistory[1].content.length <= 4000 && modelHistory[2].role === "user" &&
+        modelHistory[2].content.endsWith("Continue the CRM design") && team.requests.length === teamBeforeOutputTest,
+      "Failed or empty turns poisoned model history, or a truncated personal turn fell back to team",
+    );
+    const outputPage = await chat(pathFor(outputSession.sessionId), { user: member });
+    const outputRows = outputPage.messages.filter(({ role }) => role === "assistant");
+    const [storedOutput] = (await pool.query(
+      "select tool_results from chat_messages where message_id = $1", [outputRows[0].messageId],
+    )).rows;
+    check(
+      storedOutput.tool_results.outputTruncated === true && outputRows[0].outputTruncated === true &&
+        outputRows[1].reasonCode === "MODEL_OUTPUT_TRUNCATED" && outputRows[1].detailCode === "tool_call_truncated" &&
+        !Object.hasOwn(outputRows[2], "outputTruncated"),
+      "Output and diagnostic metadata did not survive persistence or the message DTO",
+    );
+    pass("Text and tool truncation, replay, message DTO and paired model history passed.");
+
+    stage = "personal model routing and isolation";
     const anth = await createModel(
       modelInput(
         "personal",
@@ -683,6 +755,7 @@ await runSafely(async (signal) => {
       "Enabling a personal config did not atomically replace its predecessor",
     );
     const teamCount = team.requests.length;
+    const warningCount = modelWarnings.length;
     anthropic.error = true;
     const failedId = randomUUID();
     const failEvents = await turn(
@@ -698,14 +771,28 @@ await runSafely(async (signal) => {
       member,
       failedId,
     );
+    const [providerFailure] = eventsNamed(failEvents, "error");
     check(
       team.requests.length === teamCount &&
         anthropic.requests.length === failedCount &&
-        eventsNamed(failEvents, "error")[0]?.code === "PERSONAL_MODEL_ERROR" &&
+        providerFailure?.code === "PERSONAL_MODEL_ERROR" &&
+        providerFailure.reasonCode === "MODEL_PROVIDER_ERROR" && providerFailure.httpStatus === 502 &&
+        providerFailure.detailCode === "upstream_http_error" &&
+        modelWarnings.length === warningCount + 1 &&
+        modelWarnings.at(-1).detailCode === "upstream_http_error" &&
         JSON.stringify(replay) === JSON.stringify(failEvents),
       "Personal failure fell back, was not explicit, or did not replay",
     );
+    const failedProbe = await testModel(anth.configId, member, 502);
+    check(failedProbe.code === "MODEL_PROVIDER_ERROR" && failedProbe.httpStatus === 502 &&
+      failedProbe.detailCode === "upstream_http_error", "Probe HTTP diagnostic metadata was lost");
     anthropic.error = false;
+    anthropic.redirect = teamUrl;
+    const blockedPersonal = eventsNamed(await turn(globalSession, "Block my model redirect"), "error")[0];
+    check(blockedPersonal?.code === "PERSONAL_MODEL_ERROR" &&
+      blockedPersonal.reasonCode === "MODEL_DESTINATION_FORBIDDEN" &&
+      team.requests.length === teamCount, "Personal redirect was followed, fell back, or lost its error classification");
+    anthropic.redirect = undefined;
     pass(
       "2. Both personal providers override team; failure and replay never call team.",
     );
@@ -853,6 +940,35 @@ await runSafely(async (signal) => {
     const privateNode = await registerNode(privateRuntimeName, "personal");
     const node = await registerNode("Chat team runtime", "team");
     const visibleScope = { kind: "project", projectId: projectA.id };
+    stage = "proposal-only and tool-result-only history";
+    const actionSession = await session(visibleScope);
+    team.reply = " \t";
+    team.tools = [{
+      name: "propose_create_tasks",
+      args: { projectId: projectA.id, tasks: [{ tempId: "history", title: "History fixture" }] },
+    }];
+    const proposalOnly = await turn(actionSession, "Draft a proposal without narrative");
+    const pending = eventsNamed(proposalOnly, "proposal")[0]?.proposal;
+    check(pending?.status === "pending" && !textOf(proposalOnly).trim() &&
+      eventsNamed(proposalOnly, "tool_result").length === 0 && eventsNamed(proposalOnly, "done").length === 1,
+      "Proposal-only turn did not complete with its linked proposal");
+    team.reply = "";
+    team.tools = [{ name: "list_projects", args: {} }];
+    const toolOnly = await turn(actionSession, "Read projects without narrative");
+    check(!textOf(toolOnly) && eventsNamed(toolOnly, "tool_result").length === 1 &&
+      eventsNamed(toolOnly, "proposal").length === 0 && eventsNamed(toolOnly, "done").length === 1,
+      "Tool-result-only turn did not complete");
+    team.reply = "TEAM_REPLY";
+    await turn(actionSession, "Continue from the proposal above");
+    const actionHistory = team.requests.at(-1).body.messages.filter(({ role }) => role !== "system");
+    const placeholder = "[Assistant completed tool calls or created proposals.]";
+    check(actionHistory.length === 5 && actionHistory[0].content === "Draft a proposal without narrative" &&
+      actionHistory[1].role === "assistant" && actionHistory[1].content === placeholder &&
+      actionHistory[2].content === "Read projects without narrative" &&
+      actionHistory[3].role === "assistant" && actionHistory[3].content === placeholder,
+      "Proposal-only or tool-result-only pairs were omitted or had empty model history content");
+    await cancel(pending.proposalId);
+    pass("Proposal-only and tool-result-only turns preserve neutral history placeholders.");
     const taskScope = {
       kind: "task",
       projectId: projectA.id,

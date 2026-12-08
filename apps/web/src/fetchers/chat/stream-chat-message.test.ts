@@ -230,4 +230,152 @@ describe("streamChatMessage (strict WHATWG SSE parser)", () => {
     // No valid terminal done/error arrived -> disconnected!
     expect(result).toEqual({ outcome: "disconnected" });
   });
+
+  it("propagates outputTruncated: true on done frames and ignores non-true values", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        makeTextStreamResponse([
+          `event: delta\ndata: ${JSON.stringify({ type: "delta", text: "Part 1..." })}\n\n`,
+          `event: done\ndata: ${JSON.stringify({ type: "done", source: "personal", outputTruncated: true })}\n\n`,
+        ]),
+      )
+      .mockResolvedValueOnce(
+        makeTextStreamResponse([
+          `event: done\ndata: ${JSON.stringify({ type: "done", source: "team", outputTruncated: "yes" })}\n\n`,
+        ]),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const events1: ChatSseEvent[] = [];
+    const result1 = await streamChatMessage(
+      "ws-1",
+      "sess-1",
+      { clientMessageId: "c-trunc-1", text: "write long doc" },
+      { onEvent: (ev) => events1.push(ev) },
+    );
+    expect(events1).toEqual([
+      { type: "delta", text: "Part 1..." },
+      { type: "done", source: "personal", outputTruncated: true },
+    ]);
+    expect(result1).toEqual({
+      outcome: "done",
+      source: "personal",
+      outputTruncated: true,
+    });
+
+    const events2: ChatSseEvent[] = [];
+    const result2 = await streamChatMessage(
+      "ws-1",
+      "sess-1",
+      { clientMessageId: "c-trunc-2", text: "short" },
+      { onEvent: (ev) => events2.push(ev) },
+    );
+    expect(events2).toEqual([{ type: "done", source: "team" }]);
+    expect(result2).toEqual({ outcome: "done", source: "team" });
+  });
+
+  it("propagates sanitized httpStatus and detailCode on SSE error frames and ChatApiError responses", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        makeTextStreamResponse([
+          `event: error\ndata: ${JSON.stringify({
+            type: "error",
+            code: "PERSONAL_MODEL_ERROR",
+            message: "Tool call truncated",
+            reasonCode: "MODEL_OUTPUT_TRUNCATED",
+            detailCode: "tool_call_truncated",
+            httpStatus: 200,
+          })}\n\n`,
+        ]),
+      )
+      .mockResolvedValueOnce(
+        makeTextStreamResponse([
+          `event: error\ndata: ${JSON.stringify({
+            type: "error",
+            code: "MODEL_PROVIDER_ERROR",
+            message: "Bad metadata",
+            httpStatus: 999,
+            detailCode: "invalid_detail",
+          })}\n\n`,
+        ]),
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            code: "MODEL_RATE_LIMITED",
+            message: "Too many requests",
+            httpStatus: 429,
+            detailCode: "upstream_http_error",
+          }),
+          {
+            status: 502,
+            headers: { "Content-Type": "application/json" },
+          },
+        ),
+      );
+    vi.stubGlobal("fetch", fetchMock);
+
+    const events1: ChatSseEvent[] = [];
+    const res1 = await streamChatMessage(
+      "ws-1",
+      "sess-1",
+      { clientMessageId: "c-err-1", text: "create 20 tasks" },
+      { onEvent: (ev) => events1.push(ev) },
+    );
+    expect(events1).toEqual([
+      {
+        type: "error",
+        code: "PERSONAL_MODEL_ERROR",
+        message: "Tool call truncated",
+        reasonCode: "MODEL_OUTPUT_TRUNCATED",
+        detailCode: "tool_call_truncated",
+        httpStatus: 200,
+      },
+    ]);
+    expect(res1).toEqual({
+      outcome: "error",
+      code: "PERSONAL_MODEL_ERROR",
+      message: "Tool call truncated",
+      reasonCode: "MODEL_OUTPUT_TRUNCATED",
+      detailCode: "tool_call_truncated",
+      httpStatus: 200,
+    });
+
+    const events2: ChatSseEvent[] = [];
+    const res2 = await streamChatMessage(
+      "ws-1",
+      "sess-1",
+      { clientMessageId: "c-err-2", text: "bad meta" },
+      { onEvent: (ev) => events2.push(ev) },
+    );
+    expect(events2).toEqual([
+      {
+        type: "error",
+        code: "MODEL_PROVIDER_ERROR",
+        message: "Bad metadata",
+      },
+    ]);
+    expect(res2).toEqual({
+      outcome: "error",
+      code: "MODEL_PROVIDER_ERROR",
+      message: "Bad metadata",
+    });
+
+    await expect(
+      streamChatMessage(
+        "ws-1",
+        "sess-1",
+        { clientMessageId: "c-err-3", text: "rate limit" },
+        { onEvent: () => {} },
+      ),
+    ).rejects.toMatchObject({
+      name: "ChatApiError",
+      status: 502,
+      code: "MODEL_RATE_LIMITED",
+      httpStatus: 429,
+      detailCode: "upstream_http_error",
+    } satisfies Partial<ChatApiError>);
+  });
 });

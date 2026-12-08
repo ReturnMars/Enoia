@@ -12,7 +12,7 @@ import type { ApiEnvironment } from "../api-environment";
 import db from "../database";
 import { chatSessionsTable as sessions } from "../database/orbyt-schema";
 import { ExecutionError } from "./access";
-import { ChatError } from "./chat-core";
+import { ChatError, chatErrorPayload } from "./chat-core";
 import {
   assertChatScope,
   assertChatWorkspace,
@@ -161,8 +161,7 @@ async function chatFailure(error: unknown) {
       return { status: 504 as const, code: error.code, message: error.message };
     return {
       status: 502 as const,
-      code: "MODEL_PROVIDER_ERROR",
-      message: new ChatError("MODEL_PROVIDER_ERROR").message,
+      ...chatErrorPayload(error),
     };
   }
   if (error instanceof HTTPException) {
@@ -413,7 +412,12 @@ export function createChatRoutes(service: OrbytService) {
           try {
             if (reservation.kind === "replay")
               await replayTurn(actor, sessionId, reservation.seq, signal, send);
-            else await executeTurn(actor, reservation, input, signal, send);
+            else {
+              const failure = await executeTurn(
+                actor, reservation, input, signal, send,
+              );
+              if (failure) console.warn("Chat model request failed", failure);
+            }
           } catch (error) {
             if (!signal.aborted) {
               const { status: _status, ...failure } = await chatFailure(error);

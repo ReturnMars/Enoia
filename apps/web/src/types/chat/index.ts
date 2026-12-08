@@ -14,6 +14,15 @@ export type ModelSource = "team" | "personal";
 
 export type Provider = "openai_compatible" | "anthropic";
 
+export const MODEL_DETAIL_CODES = [
+  "upstream_http_error",
+  "malformed_sse",
+  "tool_call_truncated",
+  "network_error",
+] as const;
+
+export type ModelDetailCode = (typeof MODEL_DETAIL_CODES)[number];
+
 export type ModelConfig = {
   configId: string;
   workspaceId: string;
@@ -296,6 +305,10 @@ export type ChatMessage = {
   contextTruncation: ContextTruncation | null;
   errorCode: string | null;
   errorMessage: string | null;
+  reasonCode?: string;
+  httpStatus?: number;
+  detailCode?: ModelDetailCode;
+  outputTruncated?: true;
   createdAt: IsoDate;
   proposals: Proposal[];
 };
@@ -318,8 +331,15 @@ export type ChatSseEvent =
         "proposalId" | "status" | "expiresAt" | "targetFingerprint"
       >;
     }
-  | { type: "done"; source?: ModelSource | null }
-  | { type: "error"; code: string; message: string; reasonCode?: string };
+  | { type: "done"; source?: ModelSource | null; outputTruncated?: true }
+  | {
+      type: "error";
+      code: string;
+      message: string;
+      reasonCode?: string;
+      httpStatus?: number;
+      detailCode?: ModelDetailCode;
+    };
 
 export type ConfirmProposalResponse = {
   proposal: Proposal;
