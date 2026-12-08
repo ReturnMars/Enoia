@@ -18,7 +18,7 @@ verified: 2026-12-08
 | **`Fast`（1→100 快速迭代流）** | 已有清晰架构下的小需求、常规 Bug 修复 | `Backlog` → **【人工批准】`Ready`** → **研发单（单路 Worktree）** → **独立审阅单** → **【人工拍板】`Human Acceptance` → `Done`** |
 
 ### 四条不可绕过的后端状态机硬规则（Phase 1 在共享写入口落地基础前置依赖校验，Phase 2 在 `workflow-engine` 开放完整可配置引擎）
-1. **0→1 依赖锁（`DEPENDENCY_BLOCKED`）**：若任务存在任意未进入 `Done` 的前置阻塞任务（Kaneo 原生 `task_relation`），拒绝进入 `Ready` 或下发执行，返回 `409` 及阻塞任务列表（Phase 1 校验显式阻塞关系，Phase 2 纳入可配置多阶段规则）。
+1. **0→1 依赖锁（`DEPENDENCY_BLOCKED`）**：只检查 `blocks` 关系。启用依赖锁时，绑定了 `backlogColumnId` 的项目允许把依赖未满足的任务放入 `Backlog`，但禁止进入 `Ready`；未绑定 `backlogColumnId` 的项目用 `Ready`（默认 `to-do`）作为执行前等待池，允许建单、导入或移入等待池，包括只绑定 `humanAcceptanceColumnId` 的 6 列项目。无论是否绑定 `backlogColumnId`，只要有前置任务未进入 `Done`，进入 `In Progress`、`In Review`、`Human Acceptance` 或 `Done` 及所有 Runtime 派发仍返回 `409` 和阻塞任务列表。
 2. **人工审批门控**：受保护的状态跃迁（默认 `Backlog → Ready`、`Human Acceptance → Done`）必须由具备审批权限的人类账号触发，无权成员或 AI 触发返回 `403`。
 3. **强制写审分离**：自动和手动 `reviewer`/`qa` 均使用新的只读 ACP 会话。审阅运行和候选来源必须有不同的真实 ACP 会话 ID；自动派发优先选择与候选来源不同的 Agent 标识。
 4. **自动返工熔断与运行对账分离**：同一任务累计自动审阅 P0 打回超过阈值（默认 **2 轮**，第 3 次触发）转 `Blocked` 并停止自动派发，人工验收打回另计。超时/失败/取消或崩溃/断线触发的停止与对账不计入打回轮次、不触发重试或返工；不确定停止时继续持锁。
@@ -51,6 +51,7 @@ verified: 2026-12-08
 ### 2. 对话写操作提案确认机制（ASK / ALLOW）
 - **只读工具（`ALLOW`）**：`list_projects`、`query_tasks`、`get_runtime_status`、`get_run_diff_summary` 等直接执行并返回结构化数据（在线节点数与槽位在 UI 中直接渲染结构化视图，防止模型口头转述失真）。
 - **写操作与调度工具（`ASK`）**：Phase 1 涵盖 `propose_create_tasks`、`propose_transition_task`、`propose_dispatch_run`；Phase 2（`R-07`/`R-08`）扩展 `propose_update_workflow`。所有写工具**绝不直接落库**，而是创建一条带 `proposalId`、目标对象版本指纹与过期时间（默认 15 分钟）的 `chat_proposals` 记录，前端渲染可交互确认卡片。
+- **建单默认列**：模型上下文提供每个项目的 `defaultStagingColumnId` 和已绑定列的 `workflowStage`。`propose_create_tasks` 在生成提案时，仅当 `status` 和 `columnId` 都省略才按 `Backlog` → `Ready` → 原有 `to-do` 规则选列；能解析的默认列以既有 `columnId` 字段写入提案载荷，同步用于实时事件、回放和确认。确认时以已持久化的 `payload.action` 为准，不重新选列；旧提案若两项均未指定，仍落到预览中的 `to-do`。任务和 `dependsOnTempIds` / `dependsOnTaskIds` 建立的关系在同一事务内提交或回滚。
 - **确认执行事务**：
   1. 用户点击「确认执行」→ 后端锁 `chat_proposals` 行（`SELECT ... FOR UPDATE`），校验操作人匹配、提案未过期（超 15 分钟持久化 `expired` 并返 `410 PROPOSAL_EXPIRED`）、未执行过（重复点击返回同一历史回执，保证严格幂等）；
   2. 在同一数据库事务内重验项目级 RBAC、动作权限（含建关系时的 `task:update`）、目标对象字段/列/依赖指纹（冲突持久化 `conflict` 并返 `409 PROPOSAL_STALE`）、前置阻塞依赖（`409 DEPENDENCY_BLOCKED`）及提案改列活动运行锁（`409`）；
@@ -84,7 +85,7 @@ verified: 2026-12-08
 
 `role` 取 `architect/developer/reviewer/qa`。完整修订为 `{revisionId, workspaceId, projectId, scope, role, version, overrideMode, isActive, content, contentSha256, changeNote, createdBy, createdAt}`。工作空间写入只允许 owner/admin；项目工作流、列绑定和项目模板写入允许 owner/admin 或 `project:update`。非交互配置写返回 `403 HUMAN_SESSION_REQUIRED`（无接口访问权的认证可更早被拒绝）。错误：`400 BINDING_COLUMNS_DUPLICATE`、`400 BINDING_COLUMNS_INVALID`、`409 ACTIVE_RUNS_EXIST`；显式指定审批者必须是工作空间成员，否则 `400 WORKFLOW_APPROVER_NOT_MEMBER`。非法请求体或角色值返回 `400`。
 
-七阶段：`backlog, ready, in_progress, in_review, human_acceptance, done, blocked`。`config` 包含 `autoReviewOnInReview`、`autoQaAfterReview`、`maxAutoReviewRejections`（整数 0–100）、`requireHeterogeneousReview`、`autoReworkOnReject`、`enforceDependencyLock`、`approvalGates`。门控项为 `{transition: 'backlog_to_ready' | 'human_acceptance_to_done', approverRoles: ('owner' | 'admin')[], approverUserIds?: string[]}`。Standard 开启自动审阅/QA、返工、依赖锁和两道人审门，阈值 2、异构非必选；Fast 只关闭自动 QA。完整依赖规则在有绑定且配置工作流后生效；未配置时保留原依赖规则且不自动派发。任何任务写入口（含新建、复制、导入、跨项目和跳列）遇门控返回 `403 APPROVAL_REQUIRED`（`gate` 字段），遇未完成依赖返回 `409 DEPENDENCY_BLOCKED`（`blockingTaskIds`）；旧原生路径保留 `CONFLICT_BLOCKED_DEPENDENCY`。
+七阶段：`backlog, ready, in_progress, in_review, human_acceptance, done, blocked`。`config` 包含 `autoReviewOnInReview`、`autoQaAfterReview`、`maxAutoReviewRejections`（整数 0–100）、`requireHeterogeneousReview`、`autoReworkOnReject`、`enforceDependencyLock`、`approvalGates`。门控项为 `{transition: 'backlog_to_ready' | 'human_acceptance_to_done', approverRoles: ('owner' | 'admin')[], approverUserIds?: string[]}`。Standard 开启自动审阅/QA、返工、依赖锁和两道人审门，阈值 2、异构非必选；Fast 只关闭自动 QA。已有项目绑定但未配置工作流时，依赖锁仍按上述列规则生效，不自动派发；原生任务接口保留 `CONFLICT_BLOCKED_DEPENDENCY`。已配置工作流时，所有任务写入口（含新建、复制、导入、跨项目和跳列）遇门控返回 `403 APPROVAL_REQUIRED`（`gate` 字段），遇依赖锁返回 `409 DEPENDENCY_BLOCKED`（`blockingTaskIds`）。把 `Ready` 用作等待池只影响依赖检查，不跳过人工审批或专用验收命令。
 
 - Run 公共 DTO 的 `snapshot`（含 SSE）记录 `templateSource: 'builtin' | 'workspace' | 'project'`、`templateVersion`、`templateRevisionId: string | null`、`skillVersion: 'sha256:<16hex>'` 和 `skillDigest`（完整 SHA-256，旧记录可能缺字段）。不返回 `promptBundle` 或 `testCommand`。审阅者的只读、禁测试命令、禁交付和所有角色的禁止合并不由 Markdown 决定。
 - `ALLOW get_project_workflow({projectId})` 返回 `{projectId, columns, templateKey, version, config}`，受项目可见性和对话作用域限制；紧凑上下文只给审批人数 `approverUserCount`，不给用户 ID。

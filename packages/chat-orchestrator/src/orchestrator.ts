@@ -98,7 +98,7 @@ export interface ProposalCreator {
   createPending(
     action: ProposalAction,
     context: ToolExecutionContext & { readonly callId: string },
-  ): Promise<PendingChatProposal>;
+  ): Promise<PendingChatProposal & { readonly resolvedAction?: ProposalAction }>;
 }
 
 export interface ChatTurnRequest extends ToolExecutionContext {
@@ -327,7 +327,7 @@ export async function* runChatTurn(
       for (const { id, action } of parsed) {
         checkChatAbort(signal);
         if (isProposalAction(action)) {
-          const proposal = await dependencies.proposalCreator.createPending(
+          const { resolvedAction, ...proposal } = await dependencies.proposalCreator.createPending(
             action,
             { ...toolContext, callId: id },
           );
@@ -340,7 +340,7 @@ export async function* runChatTurn(
               expiresAt: proposal.expiresAt,
             }),
           });
-          yield { type: "proposal", callId: id, action, proposal };
+          yield { type: "proposal", callId: id, action: resolvedAction ?? action, proposal };
         } else {
           const result = await executeReadOnly(
             dependencies.readOnlyTools,

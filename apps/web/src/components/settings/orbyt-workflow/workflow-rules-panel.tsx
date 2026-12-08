@@ -900,7 +900,7 @@ export function WorkflowRulesPanel({
               <p className="text-xs leading-relaxed text-muted-foreground">
                 {t("settings:orbytWorkflow.gates.dependencyLockHint", {
                   defaultValue:
-                    "Block advancing a task into Ready or dispatching it when any prerequisite 'blocks' task has not reached Done (returns 409 DEPENDENCY_BLOCKED).",
+                    "When a Backlog column is bound, blocks entering Ready until blocking dependencies reach Done (or a final column). When no Backlog column is bound, blocked tasks may be staged in Ready. In all layouts, entering In Progress, In Review, Human Acceptance, or Done and Runtime dispatch return 409 DEPENDENCY_BLOCKED until blockers finish (Blocked remains allowed).",
                 })}
               </p>
             </div>

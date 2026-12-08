@@ -51,6 +51,7 @@ import {
 import { resolveDispatchBase } from "./run-dispatch";
 import { GitAdapterError } from "@orbyt/git-adapter";
 import type { OrbytTransaction } from "./guards";
+import { defaultStagingColumnId } from "@orbyt/workflow-engine";
 import type { OrbytService } from "./service";
 import { authorizeWorkflowScope, projectWorkflowFingerprint, saveProjectWorkflow, saveRoleTemplate } from "./workflow-settings";
 
@@ -295,20 +296,22 @@ async function buildTarget(
       );
     const rows = await (lock ? columnsQuery.for("share") : columnsQuery);
     if (
-      action.args.tasks.some(
+      !lock && action.args.tasks.some(
         ({ columnId }) =>
           columnId && !rows.some((column) => column.id === columnId),
       )
     )
       throw badRequest();
+    const binding = await projectBinding(database, projectId, lock);
     return {
       projectId,
       task: null,
+      defaultColumnId: defaultStagingColumnId(binding) ?? rows.find(({ slug }) => slug === "to-do")?.id,
       fingerprint: computeTargetFingerprint({
         kind: "project",
         projectId,
         columns: rows,
-        binding: await projectBinding(database, projectId, lock),
+        binding,
         dependencyTasks,
       }),
     };
@@ -391,6 +394,11 @@ export const chatProposalCreator: ProposalCreator = {
         await validateProposedTransition(tx, target.task!, normalized.args);
       if (normalized.name === "propose_dispatch_run")
         await readDispatchNode(tx, context, normalized.args.nodeId);
+      const defaultColumnId = "defaultColumnId" in target ? target.defaultColumnId : undefined;
+      const resolvedAction = normalized.name === "propose_create_tasks" && defaultColumnId !== undefined
+        ? { ...normalized, args: { ...normalized.args, tasks: normalized.args.tasks.map(task =>
+          task.columnId === undefined && task.status === undefined ? { ...task, columnId: defaultColumnId } : task) } }
+        : normalized;
       const expiresAt = new Date(Date.now() + 15 * 60_000);
       const [proposal] = await tx
         .insert(proposals)
@@ -402,7 +410,7 @@ export const chatProposalCreator: ProposalCreator = {
           expiresAt,
           targetFingerprint: target.fingerprint,
           payload: {
-            action: normalized,
+            action: resolvedAction,
             scope,
             projectId: target.projectId,
             callId: chatId.parse(context.callId),
@@ -414,6 +422,7 @@ export const chatProposalCreator: ProposalCreator = {
         status: "pending",
         expiresAt: expiresAt.toISOString(),
         targetFingerprint: target.fingerprint,
+        resolvedAction,
       };
     });
   },

@@ -132,8 +132,9 @@ type OrbytEnvironment = {
 };
 
 function executionError(error: Error, context: Context) {
-  if (error instanceof SchedulerError) return context.json({ code: error.code, message: error.detail ?? error.code,
-    ...(error instanceof BlockedDependencyError ? { blockingTaskIds: error.blockingTaskIds } : {}) }, schedulerStatus[error.code]);
+  if (error instanceof BlockedDependencyError) return context.json({ code: error.responseCode,
+    message: error.detail ?? error.code, blockingTaskIds: error.blockingTaskIds }, 409);
+  if (error instanceof SchedulerError) return context.json({ code: error.code, message: error.detail ?? error.code }, schedulerStatus[error.code]);
   if (error instanceof ExecutionError || error instanceof ChatRouteError) return context.json({ code: error.code, message: error.message }, error.status);
   if (error instanceof GitAdapterError) {
     const status = error.code === "GIT_KEY_UNAVAILABLE" ? 503 : error.code === "GIT_ACCESS_DENIED" ? 403 :

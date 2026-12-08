@@ -1,5 +1,5 @@
 ---
-verified: 2026-12-07
+verified: 2026-12-08
 ---
 
 # Run 执行与交付接口
@@ -43,8 +43,8 @@ verified: 2026-12-07
 
 - `400`：请求参数非法，或 `REVIEWER_TEST_COMMAND_FORBIDDEN`、`INVALID_CURSOR`、`INVALID_BUNDLE_HEADERS`、`INVALID_HEAD_BRANCH`、`BUNDLE_LENGTH_MISMATCH`、`BUNDLE_DIGEST_MISMATCH`、`BINDING_COLUMNS_DUPLICATE`、`BINDING_COLUMNS_INVALID`、`GIT_REPOSITORY_REQUIRED`、`GIT_CREDENTIAL_REQUIRED`、`GIT_CREDENTIAL_REQUIRED_ON_REPO_CHANGE`、`GIT_CREDENTIAL_REQUIRED_ON_AUTH_MODE_CHANGE`、Git URL/分支/认证模式不受支持。
 - `401` 未认证/节点身份无效；`403` 权限不足、节点不匹配、`WORKSPACE_ARCHIVED`、`PROJECT_ARCHIVED`、`HTTPS_REQUIRED` 或 `GIT_ACCESS_DENIED`；`404 NOT_FOUND` 资源不存在或不在请求工作空间。
-- `409`：`ACTIVE_RUNS_EXIST`、`CONFLICT_TASK_LOCKED`、`CONFLICT_BLOCKED_DEPENDENCY`、`CONFLICT_STALE_EPOCH`、`CONFLICT_PAYLOAD_MISMATCH`、`INVALID_STATE`、`NODE_OFFLINE`、`NODE_DRAINING`、`NODE_REVOKED`、`OFFER_REJECTED`、`DELIVERY_BINDING_CHANGED`。`413 BUNDLE_TOO_LARGE`；`502` Git 提供方/出站或凭据解密失败；`503 GIT_KEY_UNAVAILABLE`；`504 OFFER_TIMEOUT`。
-- Run/绑定的业务错误通常返回 `{code,message}`，依赖冲突额外有 `blockingTaskIds`；认证中间件和通用请求校验沿用 API 的错误体。Run 与 Runtime SSE 均设置 `Cache-Control: no-cache, no-transform` 和 `X-Accel-Buffering: no`。Run SSE 建连前返回 HTTP 错误，建连后在下一次推送或周期复检（空闲时每 15 秒）发现归档或权限撤回即关闭流，服务停止也关闭流。
+- `409`：`ACTIVE_RUNS_EXIST`、`CONFLICT_TASK_LOCKED`、`CONFLICT_BLOCKED_DEPENDENCY`、`DEPENDENCY_BLOCKED`、`CONFLICT_STALE_EPOCH`、`CONFLICT_PAYLOAD_MISMATCH`、`INVALID_STATE`、`NODE_OFFLINE`、`NODE_DRAINING`、`NODE_REVOKED`、`OFFER_REJECTED`、`DELIVERY_BINDING_CHANGED`。`413 BUNDLE_TOO_LARGE`；`502` Git 提供方/出站或凭据解密失败；`503 GIT_KEY_UNAVAILABLE`；`504 OFFER_TIMEOUT`。
+- Run/绑定的业务错误通常返回 `{code,message}`，依赖冲突额外有 `blockingTaskIds`。已绑定项目的派发依赖冲突返回 `409 DEPENDENCY_BLOCKED`，未绑定项目的旧派发接口保留 `409 CONFLICT_BLOCKED_DEPENDENCY`。看板、对话和自动路由在排队及启动时共用依赖守卫，不因 `Ready` 是等待池而放行。认证中间件和通用请求校验沿用 API 的错误体。Run 与 Runtime SSE 均设置 `Cache-Control: no-cache, no-transform` 和 `X-Accel-Buffering: no`。Run SSE 建连前返回 HTTP 错误，建连后在下一次推送或周期复检（空闲时每 15 秒）发现归档或权限撤回即关闭流，服务停止也关闭流。
 
 ## 执行、交付与移列守卫
 

@@ -125,7 +125,7 @@ const definitions = {
   propose_create_tasks: {
     policy: "ASK",
     description:
-      "Request human confirmation to create tasks and dependency links in a project.",
+      "Request human confirmation to create tasks and dependency links. Omit both status and columnId to use the bound backlog, otherwise ready (default to-do without a binding). Stage dependent tasks in this default column.",
     inputSchema: object(
       {
         projectId: nonEmpty,

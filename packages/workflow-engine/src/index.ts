@@ -51,14 +51,23 @@ export type WorkflowActor =
 
 const advancedStages: ReadonlySet<WorkflowStage> = new Set(["ready", "in_progress", "in_review", "human_acceptance", "done"]);
 
+export function defaultStagingColumnId(binding?: { backlogColumnId?: string | null; readyColumnId?: string | null } | null) {
+  return binding?.backlogColumnId ?? binding?.readyColumnId ?? null;
+}
+
+export function requiresCompletedDependencies(to: WorkflowStage | null, hasBacklogColumn = true) {
+  return to !== null && advancedStages.has(to) && (to !== "ready" || hasBacklogColumn);
+}
+
 export function evaluateTaskTransition(input: {
   config: Pick<WorkflowConfig, "approvalGates" | "enforceDependencyLock">;
   from: WorkflowStage | null;
   to: WorkflowStage | null;
   actor: WorkflowActor;
   blockingTaskIds: readonly string[];
+  hasBacklogColumn?: boolean;
 }) {
-  const { config, from, to, actor, blockingTaskIds } = input;
+  const { config, from, to, actor, blockingTaskIds, hasBacklogColumn = true } = input;
   if (!to || from === to || !advancedStages.has(to)) return { allowed: true } as const;
   const gates = config.approvalGates.filter(gate => gate.transition === "human_acceptance_to_done"
     ? to === "done" : from === null || !advancedStages.has(from));
@@ -68,7 +77,7 @@ export function evaluateTaskTransition(input: {
       gate.approverRoles.some(role => actor.workspaceRoles?.includes(role))
     )) return { allowed: false, status: 403, code: "APPROVAL_REQUIRED", gate: gate.transition } as const;
   }
-  if (config.enforceDependencyLock && blockingTaskIds.length) {
+  if (config.enforceDependencyLock && requiresCompletedDependencies(to, hasBacklogColumn) && blockingTaskIds.length) {
     return { allowed: false, status: 409, code: "DEPENDENCY_BLOCKED", blockingTaskIds: [...new Set(blockingTaskIds)].sort() } as const;
   }
   return { allowed: true } as const;

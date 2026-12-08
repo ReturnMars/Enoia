@@ -131,7 +131,6 @@ try {
   assert.equal((await put(workflowUrl, { templateKey: "standard", expectedVersion: 0 })).workflow.version, 1);
   assert.equal((await put(workflowUrl, { templateKey: "fast", expectedVersion: 0 }, ownerAuth, 409)).code, "WORKFLOW_VERSION_CONFLICT");
   await put(workflowUrl, { templateKey: "fast" }, memberAuth, 403);
-  await put(projectUrl(legacy, "workflow"), { templateKey: "fast" });
   const badConfig = preset("standard");
   badConfig.approvalGates[0].approverUserIds = [outsider.user.id];
   assert.equal((await put(workflowUrl, { templateKey: "custom", config: badConfig }, ownerAuth, 400)).code, "WORKFLOW_APPROVER_NOT_MEMBER");
@@ -165,6 +164,32 @@ try {
       ["POST", `${taskEndpoint}/reorder`, { projectId: project.id, tasks: [{ id: task.id, status, position: 0 }] }],
     ];
   };
+  const fiveBlocker = await create(legacy);
+  const fiveDependent = await create(legacy);
+  await addEdge(fiveBlocker, fiveDependent);
+  await change(fiveDependent, "ready");
+  for (const column of ["working", "review", "finished"]) {
+    const denial = await change(fiveDependent, column, ownerAuth, 409);
+    assert.equal(denial.code, "CONFLICT_BLOCKED_DEPENDENCY");
+    assert.deepEqual(denial.blockingTaskIds, [fiveBlocker.id]);
+  }
+  await change(fiveDependent, "backlog");
+  await put(projectUrl(legacy, "workflow"), { templateKey: "fast" });
+  assert.equal((await change(fiveDependent, "ready", memberAuth, 403)).gate, "backlog_to_ready");
+  await change(fiveDependent, "ready");
+  for (const column of ["working", "review", "finished"]) {
+    for (const [method, path, body] of taskWrites(fiveDependent, legacy, column)) {
+      const denial = await http(path, { ...ownerAuth, method, body, status: 409 });
+      assert.equal(denial.code, "DEPENDENCY_BLOCKED", `${path} → ${column}`);
+      assert.deepEqual(denial.blockingTaskIds, [fiveBlocker.id]);
+    }
+  }
+  await change(fiveBlocker, "finished");
+  await change(fiveDependent, "working");
+  await change(fiveDependent, "review");
+  await change(fiveDependent, "finished");
+  await change(blockedTask, "unmapped");
+  await change(blockedTask, "backlog");
   for (const [method, path, body] of taskWrites(blockedTask, primary, "ready")) {
     const denial = await http(path, { ...ownerAuth, method, body, status: 409 });
     assert.equal(denial.code, "DEPENDENCY_BLOCKED", path);
@@ -375,6 +400,13 @@ try {
     else if (frame.type === "RUN_START") runtimeSocket.emit("workflow-start", frame.payload.snapshot);
   });
   await once(runtimeSocket, "workflow-ready", { signal: AbortSignal.timeout(10_000) });
+  const qaBlocker = await create(legacy);
+  await addEdge(qaBlocker, qa);
+  const qaDenial = await http(dispatchUrl, { ...ownerAuth, body: runInput, status: 409 });
+  assert.equal(qaDenial.code, "DEPENDENCY_BLOCKED");
+  assert.deepEqual(qaDenial.blockingTaskIds, [qaBlocker.id]);
+  assert.deepEqual(await query("select run_id from ticket_runs where task_id=$1 and role='qa'", [qa.id]), []);
+  await change(qaBlocker, "finished");
   const [[qaSnapshot], publicDispatch] = await Promise.all([
     once(runtimeSocket, "workflow-start", { signal: AbortSignal.timeout(10_000) }),
     http(dispatchUrl, { ...ownerAuth, body: runInput, status: 201 }),
@@ -438,6 +470,28 @@ try {
   const read = (project, request = actor) => chatReadOnlyTools.get_project_workflow({ projectId: project.id }, request);
   assert.equal((await read(primary)).templateKey, "standard");
   assert.equal((await chatContext.loadControlPlane(actor)).workflow.version, 1);
+  const createProposal = async tasks => {
+    const sessionId = sessionIdOf(ownerChat);
+    const messageId = randomUUID();
+    await db.insert(chatMessagesTable).values({ messageId, sessionId, seq: ++messageSequence, role: "assistant", content: "Staging fixture" });
+    return chatProposalCreator.createPending({ name: "propose_create_tasks", args: { projectId: primary.id, tasks } },
+      { ...actor, sessionId, messageId, callId: randomUUID() });
+  };
+  const staged = await createProposal([
+    { tempId: "first", title: "Seven-column prerequisite", columnId: primary.columns.backlog },
+    { tempId: "second", title: "Seven-column dependent", dependsOnTempIds: ["first"] },
+  ]);
+  const { receipt: { taskIds: stagedIds } } = await confirm(staged);
+  assert.deepEqual(await query("select column_id from task where id=any($1)", [stagedIds]),
+    [{ column_id: primary.columns.backlog }, { column_id: primary.columns.backlog }]);
+  const directReady = await createProposal([{ tempId: "direct", title: "Explicit Ready", columnId: primary.columns.ready, dependsOnTaskIds: [stagedIds[0]] }]);
+  assert.equal((await confirm(directReady, ownerAuth, 409)).code, "DEPENDENCY_BLOCKED");
+  for (const column of ["ready", "acceptance"]) {
+    assert.equal((await change({ id: stagedIds[1] }, column, ownerAuth, 409)).code, "DEPENDENCY_BLOCKED");
+  }
+  await change({ id: stagedIds[0] }, "finished");
+  await change({ id: stagedIds[1] }, "ready");
+  console.log("PASS five-column waiting and seven-column staging, preserved approval gates and atomic chat placement");
   await assert.rejects(read(legacy), { status: 403 });
   await assert.rejects(read(primary, { ...actor, userId: outsider.user.id, scope: global }), { status: 403 });
   await assert.rejects(newProposal({ workflow: { templateKey: "fast" } }, memberActor, sessionIdOf(memberChat)), { code: "FORBIDDEN" });

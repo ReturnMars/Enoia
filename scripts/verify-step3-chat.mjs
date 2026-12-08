@@ -7,7 +7,7 @@ import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { promisify } from "node:util";
+import { isDeepStrictEqual, promisify } from "node:util";
 import {
   LocalDatabaseTargetError,
   requireLocalDatabaseUrl,
@@ -869,10 +869,7 @@ await runSafely(async (signal) => {
       user: owner,
     });
     const column = (slug) => columnList.find((row) => row.slug === slug);
-    const ready = await http(`/api/column/${projectA.id}`, {
-      user: owner,
-      body: { name: "Ready" },
-    });
+    const ready = column("to-do");
     const blockedColumn = await http(`/api/column/${projectA.id}`, {
       user: owner,
       body: { name: "Blocked" },
@@ -906,18 +903,21 @@ await runSafely(async (signal) => {
     ).stdout.trim();
     process.env.ORBYT_CHAT_REPO_ID = repoId;
     process.env.ORBYT_CHAT_REPO_ROOT = await realpath(directory);
-    await http(`${base}/projects/${projectA.id}/binding`, {
+    const bindingUrl = `${base}/projects/${projectA.id}/binding`;
+    const fiveColumnBinding = {
+      repoId,
+      baseBranch: "fixture/base",
+      backlogColumnId: null,
+      readyColumnId: ready.id,
+      inProgressColumnId: column("in-progress").id,
+      inReviewColumnId: column("in-review").id,
+      doneColumnId: done.id,
+      blockedColumnId: blockedColumn.id,
+    };
+    await http(bindingUrl, {
       user: owner,
       method: "PUT",
-      body: {
-        repoId,
-        baseBranch: "fixture/base",
-        readyColumnId: ready.id,
-        inProgressColumnId: column("in-progress").id,
-        inReviewColumnId: column("in-review").id,
-        doneColumnId: done.id,
-        blockedColumnId: blockedColumn.id,
-      },
+      body: fiveColumnBinding,
     });
     const task = (project, title, status = "to-do") =>
       http(`/api/task/${project.id}`, {
@@ -1140,6 +1140,7 @@ await runSafely(async (signal) => {
           {
             tempId: "second",
             title: "Second subtask",
+            columnId: ready.id,
             dependsOnTempIds: ["first"],
           },
           {
@@ -1170,6 +1171,8 @@ await runSafely(async (signal) => {
       "Concurrent confirm did not create exactly three tasks and replay the same receipt",
     );
     const taskIds = left.receipt.taskIds;
+    check((await query("select id from task where id=any($1) and column_id=$2 and status='to-do'", [taskIds, ready.id])).length === 3,
+      "The five-column batch did not stage all tasks in to-do");
     const edgeRows = await query(
       "select source_task_id,target_task_id,relation_type from task_relation where target_task_id=any($1)",
       [taskIds],
@@ -1195,6 +1198,15 @@ await runSafely(async (signal) => {
         ),
       "Missing or duplicate subtask/serial blocking relations",
     );
+    for (const status of ["in-progress", "in-review", "done"]) {
+      const denial = await http(`/api/task/status/${taskIds[1]}`, { user: owner, method: "PUT", body: { status }, status: 409 });
+      check(denial.code === "CONFLICT_BLOCKED_DEPENDENCY" && denial.blockingTaskIds?.includes(taskIds[0]),
+        `The five-column native route did not lock ${status}`);
+    }
+    await http(`/api/task/status/${taskIds[0]}`, { user: owner, method: "PUT", body: { status: done.slug } });
+    await http(`/api/task/status/${taskIds[1]}`, { user: owner, method: "PUT", body: { status: "in-progress" } });
+    check((await query("select column_id from task where id=$1", [taskIds[1]]))[0].column_id === column("in-progress").id,
+      "Completing the five-column prerequisite did not unlock movement");
     check(
       (await cancel(proposal, 409)).code === "PROPOSAL_NOT_PENDING",
       "Executed proposal could be cancelled",
@@ -1375,7 +1387,7 @@ await runSafely(async (signal) => {
     const blockedTransition = await action(
       team,
       taskSession,
-      transition(ready.slug),
+      transition("in-progress"),
     );
     check(
       (await confirm(blockedTransition, 409)).code === "DEPENDENCY_BLOCKED" &&
@@ -1460,14 +1472,14 @@ await runSafely(async (signal) => {
         {
           tempId: "blocked",
           title: "Blocked from creation",
-          columnId: ready.id,
+          columnId: column("in-progress").id,
           dependsOnTaskIds: [incomplete.id],
         },
       ]),
     );
     check(
       (await confirm(blockedCreate, 409)).code === "DEPENDENCY_BLOCKED",
-      "A blocked task could be created directly in Ready",
+      "A blocked task could be created directly in In Progress",
     );
     check(
       (await countTasks()) === taskCount &&
@@ -1516,6 +1528,54 @@ await runSafely(async (signal) => {
     pass(
       "12. Cyclic and blocked task creation roll back; relations require task:update at proposal and confirm.",
     );
+
+    stage = "six-column default staging, legacy to-do, and explicit ready rejection";
+    const backlog = await http(`/api/column/${projectA.id}`, { user: owner, body: { name: "Intake" } });
+    await http(bindingUrl, { user: owner, method: "PUT", body: { ...fiveColumnBinding, backlogColumnId: backlog.id } });
+    team.tools = [createTasks([
+      { tempId: "first", title: "Intake prerequisite" },
+      { tempId: "second", title: "Intake dependent", dependsOnTempIds: ["first"] },
+    ])];
+    const [staged] = eventsNamed(await turn(projectSession, "Stage the new work"), "proposal");
+    check(staged?.action.args.tasks.every(({ columnId, status }) => columnId === backlog.id && status === undefined),
+      "The streamed proposal did not resolve omitted placements to the bound backlog using only columnId");
+    const storedStagingProposal = await chat(`/proposals/${staged.proposal.proposalId}`, { user: member });
+    check(isDeepStrictEqual(storedStagingProposal.proposal.payload, staged.action), "Stored and streamed placements disagree");
+    const stagedReceipt = (await confirm(staged.proposal.proposalId)).receipt;
+    check((await query("select id from task where id=any($1) and column_id=$2", [stagedReceipt.taskIds, backlog.id])).length === 2,
+      "The six-column batch did not stage both tasks in backlog");
+
+    const legacyProposal = await action(team, projectSession, createTasks([
+      { tempId: "legacy", title: "Legacy to-do placement" },
+    ]));
+    await query(
+      "update chat_proposals set payload = payload #- '{action,args,tasks,0,columnId}' where proposal_id=$1",
+      [legacyProposal],
+    );
+    const { proposal: storedLegacyProposal } = await chat(`/proposals/${legacyProposal}`, { user: member });
+    const [legacyTask] = storedLegacyProposal.payload.args.tasks;
+    check(!Object.hasOwn(legacyTask, "status") && !Object.hasOwn(legacyTask, "columnId"),
+      "The pending legacy proposal must omit both status and columnId");
+    const { receipt: legacyReceipt } = await confirm(legacyProposal);
+    const [legacyPlacement] = await query("select status, column_id from task where id=$1", [legacyReceipt.taskIds[0]]);
+    check(legacyPlacement?.status === "to-do" && legacyPlacement.column_id === ready.id,
+      "Confirm rerouted a legacy omitted-placement proposal away from to-do");
+
+    const stagedCount = await countTasks();
+    const explicitReady = await action(team, projectSession, createTasks([
+      { tempId: "sibling", title: "Must roll back" },
+      { tempId: "direct", title: "Must not enter ready", status: ready.slug, dependsOnTaskIds: [stagedReceipt.taskIds[0]] },
+    ]));
+    check((await confirm(explicitReady, 409)).code === "DEPENDENCY_BLOCKED" && (await countTasks()) === stagedCount,
+      "The six-column board did not reject and roll back explicit placement in ready");
+    const dependentId = stagedReceipt.taskIds[1];
+    const firstMove = await http(`/api/task/status/${dependentId}`, { user: owner, method: "PUT", body: { status: ready.slug }, status: 409 });
+    check(firstMove.code === "CONFLICT_BLOCKED_DEPENDENCY", "The legacy six-column native route allowed moving into ready");
+    const previousDefault = await action(team, projectSession, createTasks([{ tempId: "stale", title: "Old staging column" }]));
+    await http(bindingUrl, { user: owner, method: "PUT", body: fiveColumnBinding });
+    check((await confirm(previousDefault, 409)).code === "PROPOSAL_STALE" && (await countTasks()) === stagedCount,
+      "Changing the bound default did not invalidate a pending proposal");
+    pass("Six-column chat stages new proposals in backlog, preserves legacy to-do, and locks ready entry.");
 
     stage = "cancel/confirm race and audit after task deletion";
     const historicalTask = await task(projectA, "Historical proposal target");
@@ -1722,6 +1782,11 @@ await runSafely(async (signal) => {
       [projectA.id, "fixture/base"],
     );
     const dispatch = await action(team, runSession, dispatchAction);
+    const boardDenial = await http(`${base}/runs/dispatch`, {
+      user: owner, body: { ...dispatchAction.args, baseCommit }, status: 409,
+    });
+    check(boardDenial.code === "DEPENDENCY_BLOCKED" && boardDenial.blockingTaskIds?.includes(blocker.id),
+      "Direct board dispatch did not enforce the five-column dependency lock");
     check(
       (await confirm(dispatch, 409)).code === "DEPENDENCY_BLOCKED" &&
         !(

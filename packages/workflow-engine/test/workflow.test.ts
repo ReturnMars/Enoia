@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { evaluateTaskTransition, preset, resolveRoleTemplate, roleToolConstraints, stages, workflowConfigSchema,
+import { defaultStagingColumnId, evaluateTaskTransition, preset, resolveRoleTemplate, roleToolConstraints, stages, workflowConfigSchema,
   workflowFingerprint, workflowProposalSchema, workflowUpdateSchema, type WorkflowActor } from "../src/index.ts";
 
 const owner = { kind: "human", userId: "owner", workspaceRoles: ["owner"] } as const;
@@ -23,9 +23,9 @@ test("initial, skipped and five-column entries cannot evade approval", () => {
   const config = preset("standard");
   const actors: WorkflowActor[] = [member, { kind: "runtime" }, { kind: "integration" }, { kind: "ai_mcp" }];
   for (const actor of actors) {
-    for (const from of [null, "backlog", "blocked"] as const) {
+    for (const [from, hasBacklogColumn] of [[null, false], ["blocked", false], [null, true], ["backlog", true], ["blocked", true]] as const) {
       for (const to of ["ready", "in_progress", "in_review", "human_acceptance", "done"] as const) {
-        assert.deepEqual(evaluateTaskTransition({ from, to, actor, config, blockingTaskIds: [] }),
+        assert.deepEqual(evaluateTaskTransition({ from, to, actor, config, blockingTaskIds: [], hasBacklogColumn }),
           { allowed: false, status: 403, code: "APPROVAL_REQUIRED", gate: "backlog_to_ready" });
       }
     }
@@ -40,14 +40,24 @@ test("initial, skipped and five-column entries cannot evade approval", () => {
   assert.deepEqual(evaluateTaskTransition({ from: "done", to: "done", actor: member, config, blockingTaskIds: [] }), { allowed: true });
 });
 
-test("blocks entry into active stages with deterministic blocker IDs", () => {
+test("locks entry into all execution stages and into ready only with a separate backlog", () => {
   const config = preset("standard");
-  for (const to of ["ready", "in_progress", "in_review", "human_acceptance", "done"] as const) {
-    assert.deepEqual(evaluateTaskTransition({ from: "backlog", to, actor: owner, config, blockingTaskIds: ["z", "a", "z"] }),
-      { allowed: false, status: 409, code: "DEPENDENCY_BLOCKED", blockingTaskIds: ["a", "z"] });
+  for (const hasBacklogColumn of [true, false, undefined]) {
+    for (const to of stages) {
+      const stagingOrBlocked = to === "backlog" || to === "blocked" || (to === "ready" && hasBacklogColumn === false);
+      assert.deepEqual(evaluateTaskTransition({ from: null, to, actor: owner, config, hasBacklogColumn, blockingTaskIds: ["z", "a", "z"] }),
+        stagingOrBlocked ? { allowed: true } : { allowed: false, status: 409, code: "DEPENDENCY_BLOCKED", blockingTaskIds: ["a", "z"] });
+      assert.deepEqual(evaluateTaskTransition({ from: null, to, actor: owner, config, hasBacklogColumn, blockingTaskIds: [] }), { allowed: true });
+    }
   }
   assert.deepEqual(evaluateTaskTransition({ from: "ready", to: "in_progress", actor: { kind: "runtime" },
     config: { ...config, enforceDependencyLock: false }, blockingTaskIds: ["z"] }), { allowed: true });
+});
+
+test("staging follows bound column IDs, not column slugs", () => {
+  assert.equal(defaultStagingColumnId({ backlogColumnId: "backlog-id", readyColumnId: "ready-id" }), "backlog-id");
+  assert.equal(defaultStagingColumnId({ backlogColumnId: null, readyColumnId: "ready-id" }), "ready-id");
+  assert.equal(defaultStagingColumnId(null), null);
 });
 
 test("template resolution never changes tool permissions and hashes stable inputs", () => {

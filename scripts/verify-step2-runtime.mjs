@@ -371,10 +371,10 @@ await runSafely(async (signal) => {
       status: 400,
     });
     await json(bindingPath, { method: "PUT", user: owner, body: binding });
+    const { binding: savedBinding } = await json(bindingPath, { user: member });
     check(
-      (await json(bindingPath, { user: member })).binding?.readyColumnId ===
-        ready.id,
-      "Binding readback failed",
+      savedBinding?.readyColumnId === ready.id && !savedBinding.backlogColumnId,
+      "Five-column binding readback failed",
     );
     function move(task, status, expected = 200) {
       return json(`/api/task/status/${task.id}`, {
@@ -838,10 +838,15 @@ await runSafely(async (signal) => {
         relationType: "blocks",
       },
     });
+    await move(dependent, ready.slug);
+    check(
+      (await pgTask(dependent.id)).column_id === ready.id,
+      "Blocked dependent did not move to Ready in five-column mode",
+    );
     for (const blockerColumn of [column("to-do"), cancelled]) {
       await move(blocker, blockerColumn.slug);
       check((await pgTask(blocker.id)).column_id === blockerColumn.id, "Blocker is not in the expected column");
-      for (const status of [ready.slug, inProgress.slug]) {
+      for (const status of [inProgress.slug, inReview.slug, done.slug]) {
         const deniedMove = await move(dependent, status, 409);
         check(
           deniedMove.code === "CONFLICT_BLOCKED_DEPENDENCY" &&
@@ -851,15 +856,14 @@ await runSafely(async (signal) => {
       }
       const blockedDispatch = await dispatch(managed, dependent, 409);
       check(
-        blockedDispatch.body.code === "CONFLICT_BLOCKED_DEPENDENCY" &&
+        blockedDispatch.body.code === "DEPENDENCY_BLOCKED" &&
           blockedDispatch.body.blockingTaskIds.includes(blocker.id),
         "Dispatch guard did not identify blocker",
       );
     }
     await move(blocker, done.slug);
-    await move(dependent, ready.slug);
     console.log(
-      "5. Blocker in To Do or non-Done final column: transitions and dispatch return 409; Done unblocks dispatch",
+      "5. Five-column Ready allows blocked tasks; In Progress, In Review, Done and dispatch return 409 until the blocker reaches Done",
     );
 
     stage = "6–8: dual claim, stale fence, dropped ACK and replay";

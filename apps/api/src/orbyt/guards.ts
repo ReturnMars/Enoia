@@ -5,7 +5,7 @@ import type db from "../database";
 import { projectOrbytBindingsTable as bindings, projectWorkflowsTable as workflows, taskCandidatesTable as candidates,
   ticketRunsTable as runs } from "../database/orbyt-schema";
 import { columnTable, projectTable, taskRelationTable, taskTable, workspaceTable, workspaceUserTable } from "../database/schema";
-import { evaluateTaskTransition, workflowConfigSchema, type WorkflowActor, type WorkflowStage } from "@orbyt/workflow-engine";
+import { evaluateTaskTransition, requiresCompletedDependencies, workflowConfigSchema, type WorkflowActor, type WorkflowStage } from "@orbyt/workflow-engine";
 import { splitRoles } from "../utils/split-roles";
 
 export type OrbytTransaction = Parameters<
@@ -13,22 +13,16 @@ export type OrbytTransaction = Parameters<
 >[0];
 
 export class BlockedDependencyError extends SchedulerError {
-  constructor(readonly blockingTaskIds: string[]) {
+  constructor(readonly blockingTaskIds: string[], readonly responseCode: "DEPENDENCY_BLOCKED" | "CONFLICT_BLOCKED_DEPENDENCY") {
     super("CONFLICT_BLOCKED_DEPENDENCY", "Blocking tasks are not complete");
   }
 }
 
-export async function assertTaskDependenciesSatisfied(
-  tx: OrbytTransaction,
-  taskId: string,
-) {
-  const blockingTaskIds = await blockingTaskIdsFor(tx, taskId);
-  if (blockingTaskIds.length) throw new BlockedDependencyError(blockingTaskIds);
-}
-
-export async function assertDispatchDependencies(tx: OrbytTransaction, taskId: string, projectId: string) {
+export async function assertDispatchDependencies(tx: OrbytTransaction, taskId: string, projectId: string, hasBinding: boolean) {
   const [row] = await tx.select({ config: workflows.config }).from(workflows).where(eq(workflows.projectId, projectId));
-  if (!row || workflowConfigSchema.parse(row.config).enforceDependencyLock) await assertTaskDependenciesSatisfied(tx, taskId);
+  if (row && !workflowConfigSchema.parse(row.config).enforceDependencyLock) return;
+  const blockingTaskIds = await blockingTaskIdsFor(tx, taskId);
+  if (blockingTaskIds.length) throw new BlockedDependencyError(blockingTaskIds, hasBinding ? "DEPENDENCY_BLOCKED" : "CONFLICT_BLOCKED_DEPENDENCY");
 }
 
 export async function blockingTaskIdsFor(tx: OrbytTransaction, taskId: string) {
@@ -147,6 +141,8 @@ export async function assertWorkflowTransition(tx: OrbytTransaction, input: {
   if (row.projectArchived || row.workspaceArchived) throw new WorkflowTransitionError(403, row.projectArchived ? "PROJECT_ARCHIVED" : "WORKSPACE_ARCHIVED");
   const from = stageFor(binding.columns, fromColumnId);
   const to = toStatus === "archived" ? null : stageFor(binding.columns, toColumnId);
+  const hasBacklogColumn = binding.columns.backlog != null;
+  const dependencyLocked = requiresCompletedDependencies(to, hasBacklogColumn);
   const approvalGate = { gate: "human_acceptance_to_done" };
   if (to === "done" && requestedActor.kind !== "human") throw new WorkflowTransitionError(403, "APPROVAL_REQUIRED", approvalGate);
   const reviewExit = from === "in_review" && to !== "in_review" && !(to === "human_acceptance" && requestedActor.kind === "human");
@@ -160,7 +156,7 @@ export async function assertWorkflowTransition(tx: OrbytTransaction, input: {
     }
   }
   if (!row.config) {
-    if (taskId && (to === "ready" || to === "in_progress")) {
+    if (taskId && dependencyLocked) {
       const blockingTaskIds = await blockingTaskIdsFor(tx, taskId);
       if (blockingTaskIds.length) throw new WorkflowTransitionError(409, "CONFLICT_BLOCKED_DEPENDENCY", { blockingTaskIds });
     }
@@ -173,10 +169,11 @@ export async function assertWorkflowTransition(tx: OrbytTransaction, input: {
       .where(and(eq(workspaceUserTable.workspaceId, binding.workspaceId), eq(workspaceUserTable.userId, actor.userId))).for("share");
     actor = member ? { ...actor, workspaceRoles: splitRoles(member.role) } : { kind: "ai_mcp" };
   }
-  const decision = evaluateTaskTransition({ config, from, to, actor, blockingTaskIds: [] });
+  const transition = { config, from, to, actor, hasBacklogColumn };
+  const decision = evaluateTaskTransition({ ...transition, blockingTaskIds: [] });
   if (!decision.allowed) throw new WorkflowTransitionError(403, decision.code, "gate" in decision ? { gate: decision.gate } : {});
-  if (taskId && config.enforceDependencyLock) {
-    const locked = evaluateTaskTransition({ config, from, to, actor, blockingTaskIds: await blockingTaskIdsFor(tx, taskId) });
+  if (taskId && config.enforceDependencyLock && dependencyLocked) {
+    const locked = evaluateTaskTransition({ ...transition, blockingTaskIds: await blockingTaskIdsFor(tx, taskId) });
     if (!locked.allowed && "blockingTaskIds" in locked) throw new WorkflowTransitionError(409, locked.code, { blockingTaskIds: locked.blockingTaskIds });
   }
 }

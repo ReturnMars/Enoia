@@ -11,6 +11,30 @@ function unpack(message: string) {
   return JSON.parse(message.split("\n")[1] ?? "");
 }
 
+test("shows staging and bound stages independently of board labels or slugs", () => {
+  for (const backlogColumnId of [null, "intake"]) {
+    const layout = {
+      ...snapshot,
+      controlPlane: {
+        ...snapshot.controlPlane,
+        columns: [
+          ...snapshot.controlPlane.columns,
+          { id: "intake", projectId: "project", name: "Intake", slug: "intake", position: 1, isFinal: false },
+          { id: "review", projectId: "project", name: "Check", slug: "check", position: 2, isFinal: false },
+        ],
+        projectBindings: [{ projectId: "project", repoId: "repo", baseBranch: "main", backlogColumnId,
+          readyColumnId: "todo", inProgressColumnId: "work", inReviewColumnId: "review", doneColumnId: "done", blockedColumnId: null }],
+      },
+    };
+    const context = assembleChatContext(taskScope, layout);
+    const data = unpack(context.contextMessage);
+    assert.equal(data.projects[0].defaultStagingColumnId, backlogColumnId ?? "todo");
+    assert.deepEqual(data.project_columns.map(({ id, workflowStage }: { id: string; workflowStage?: string }) => [id, workflowStage]),
+      [["todo", "ready"], ["intake", backlogColumnId ? "backlog" : undefined], ["review", "in_review"]]);
+    assert.match(context.systemPrompt, /Omit both status and columnId to use that default/);
+  }
+});
+
 test("global, project and task scopes select only relevant accessible data and a transitive task dependency graph", () => {
   const global = unpack(
     assembleChatContext({ ...taskScope, scope: { kind: "global" } }, snapshot)

@@ -91,6 +91,17 @@ function formatRemainingCountdown(ms: number): string {
   return `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
 }
 
+function isSameColumnNameAndSlug(column: ColumnRecord): boolean {
+  return column.name.trim().toLowerCase() === column.slug.trim().toLowerCase();
+}
+
+function formatColumnTooltip(
+  column: ColumnRecord,
+  columnId: string = column.id,
+): string {
+  return `${column.name} (${column.slug}) · ${columnId}`;
+}
+
 export function ProposalCard({
   workspaceId,
   proposal,
@@ -186,9 +197,18 @@ export function ProposalCard({
   const isColumnsLoading =
     actionNeedsColumns &&
     (isHydratingProposal || (Boolean(projectId) && columnsQuery.isPending));
+  const areColumnsCleanlySettled = Boolean(
+    actionNeedsColumns &&
+    projectId &&
+    !isHydratingProposal &&
+    !columnsQuery.isPending &&
+    !columnsQuery.isFetching &&
+    !columnsQuery.isError &&
+    columnsQuery.isSuccess,
+  );
 
-  const columnsById = useMemo(() => {
-    const map = new Map<string, ColumnRecord>();
+  const normalizedColumns = useMemo(() => {
+    const result: ColumnRecord[] = [];
     const list = columnsQuery.data;
     if (Array.isArray(list)) {
       for (const col of list) {
@@ -198,20 +218,35 @@ export function ProposalCard({
           typeof col.name === "string" &&
           typeof col.slug === "string"
         ) {
-          map.set(col.id, { id: col.id, name: col.name, slug: col.slug });
+          result.push({ id: col.id, name: col.name, slug: col.slug });
         }
       }
     }
-    return map;
+    return result;
   }, [columnsQuery.data]);
 
-  const columnsBySlug = useMemo(() => {
+  const columnsById = useMemo(() => {
     const map = new Map<string, ColumnRecord>();
-    for (const col of columnsById.values()) {
-      map.set(col.slug, col);
+    for (const col of normalizedColumns) {
+      if (!map.has(col.id)) {
+        map.set(col.id, col);
+      }
     }
     return map;
-  }, [columnsById]);
+  }, [normalizedColumns]);
+
+  const { columnsBySlug, duplicateSlugs } = useMemo(() => {
+    const map = new Map<string, ColumnRecord>();
+    const duplicates = new Set<string>();
+    for (const col of normalizedColumns) {
+      if (map.has(col.slug)) {
+        duplicates.add(col.slug);
+      } else {
+        map.set(col.slug, col);
+      }
+    }
+    return { columnsBySlug: map, duplicateSlugs: duplicates };
+  }, [normalizedColumns]);
 
   const isBusy = confirmMutation.isPending || cancelMutation.isPending;
 
@@ -443,6 +478,51 @@ export function ProposalCard({
           : undefined
       : undefined;
 
+  const isTransitionSlugAmbiguous = Boolean(
+    action.name === "propose_transition_task" &&
+    ((resolvedTransitionColumn &&
+      duplicateSlugs.has(resolvedTransitionColumn.slug)) ||
+      (action.args.targetStatus !== undefined &&
+        duplicateSlugs.has(action.args.targetStatus))),
+  );
+  const isTransitionStatusMatched = Boolean(
+    action.name === "propose_transition_task" &&
+    areColumnsCleanlySettled &&
+    !isTransitionSlugAmbiguous &&
+    resolvedTransitionColumn &&
+    action.args.targetStatus !== undefined &&
+    action.args.targetStatus === resolvedTransitionColumn.slug,
+  );
+  const isTransitionStatusMismatched = Boolean(
+    action.name === "propose_transition_task" &&
+    !isColumnsLoading &&
+    resolvedTransitionColumn &&
+    action.args.targetStatus !== undefined &&
+    action.args.targetStatus !== resolvedTransitionColumn.slug,
+  );
+  const forceShowTransitionColumnSlug = Boolean(
+    isTransitionStatusMismatched ||
+    isTransitionSlugAmbiguous ||
+    !areColumnsCleanlySettled,
+  );
+
+  const formatResolvedColumnBadge = (
+    column: ColumnRecord,
+    options?: { forceShowSlug?: boolean },
+  ): string => {
+    if (!options?.forceShowSlug && isSameColumnNameAndSlug(column)) {
+      return t("workspace:chat.proposal.fields.columnResolvedNameOnly", {
+        columnName: column.name,
+        defaultValue: `Column: ${column.name}`,
+      });
+    }
+    return t("workspace:chat.proposal.fields.columnResolved", {
+      columnName: column.name,
+      slug: column.slug,
+      defaultValue: `Column: ${column.name} (${column.slug})`,
+    });
+  };
+
   return (
     <div
       data-testid={`proposal-card-${proposal.proposalId}`}
@@ -550,6 +630,37 @@ export function ProposalCard({
                 const hasNeitherPlacement = !task.status && !task.columnId;
                 const hasColumnOnly = Boolean(task.columnId && !task.status);
                 const hasStatusOnly = Boolean(task.status && !task.columnId);
+                const isColumnResolved = Boolean(
+                  !isColumnsLoading && resolvedColumn,
+                );
+                const isSlugAmbiguous = Boolean(
+                  (resolvedColumn && duplicateSlugs.has(resolvedColumn.slug)) ||
+                  (task.status && duplicateSlugs.has(task.status)),
+                );
+                const canDeduplicateColumnOnly = Boolean(
+                  areColumnsCleanlySettled &&
+                  isColumnResolved &&
+                  resolvedColumn &&
+                  !isSlugAmbiguous,
+                );
+                const isStatusMatched = Boolean(
+                  areColumnsCleanlySettled &&
+                  isColumnResolved &&
+                  resolvedColumn &&
+                  !isSlugAmbiguous &&
+                  task.status === resolvedColumn.slug,
+                );
+                const isStatusMismatched = Boolean(
+                  isColumnResolved &&
+                  resolvedColumn &&
+                  task.status &&
+                  task.status !== resolvedColumn.slug,
+                );
+                const forceShowColumnSlug = Boolean(
+                  isStatusMismatched ||
+                  isSlugAmbiguous ||
+                  !areColumnsCleanlySettled,
+                );
 
                 return (
                   <li
@@ -629,121 +740,78 @@ export function ProposalCard({
                           </>
                         ) : hasColumnOnly ? (
                           <>
-                            <Badge
-                              variant={
-                                !isColumnsLoading && !resolvedColumn
-                                  ? "warning"
-                                  : "outline"
-                              }
-                              size="sm"
-                              className={cn(WRAPPABLE_BADGE_CLASS, "font-mono")}
-                              data-testid={`proposal-task-column-${task.tempId}`}
-                            >
-                              <Columns3Icon aria-hidden="true" />
-                              {!isColumnsLoading && !resolvedColumn
-                                ? t(
-                                    "workspace:chat.proposal.fields.columnIdUnavailable",
-                                    {
-                                      columnId: task.columnId,
-                                      defaultValue: `Column ID: ${task.columnId} (column name unavailable)`,
-                                    },
-                                  )
-                                : t(
-                                    "workspace:chat.proposal.fields.columnShort",
-                                    {
-                                      columnId: task.columnId,
-                                      defaultValue: `col:${task.columnId}`,
-                                    },
-                                  )}
-                            </Badge>
-                            <Badge
-                              variant={
-                                isColumnsLoading ? "outline" : "secondary"
-                              }
-                              size="sm"
-                              className={WRAPPABLE_BADGE_CLASS}
-                              data-testid={`proposal-task-placement-${task.tempId}`}
-                            >
-                              {resolvedColumn
-                                ? t(
-                                    "workspace:chat.proposal.fields.effectiveStatusFromColumn",
-                                    {
-                                      status: resolvedColumn.slug,
-                                      columnName: resolvedColumn.name,
-                                      defaultValue: `Status: ${resolvedColumn.slug} (${resolvedColumn.name})`,
-                                    },
-                                  )
-                                : isColumnsLoading
+                            {isColumnResolved && resolvedColumn ? (
+                              <Badge
+                                variant={
+                                  canDeduplicateColumnOnly
+                                    ? "secondary"
+                                    : "outline"
+                                }
+                                size="sm"
+                                className={WRAPPABLE_BADGE_CLASS}
+                                title={formatColumnTooltip(
+                                  resolvedColumn,
+                                  task.columnId,
+                                )}
+                                data-testid={`proposal-task-column-status-${task.tempId}`}
+                              >
+                                <Columns3Icon aria-hidden="true" />
+                                {formatResolvedColumnBadge(resolvedColumn, {
+                                  forceShowSlug: !canDeduplicateColumnOnly,
+                                })}
+                              </Badge>
+                            ) : null}
+                            {!canDeduplicateColumnOnly ? (
+                              <Badge
+                                variant={
+                                  !isColumnsLoading && !isColumnResolved
+                                    ? "warning"
+                                    : "outline"
+                                }
+                                size="sm"
+                                className={cn(
+                                  WRAPPABLE_BADGE_CLASS,
+                                  "font-mono",
+                                )}
+                                data-testid={`proposal-task-column-${task.tempId}`}
+                              >
+                                <Columns3Icon aria-hidden="true" />
+                                {!isColumnsLoading && !isColumnResolved
                                   ? t(
-                                      "workspace:chat.proposal.fields.targetColumnResolving",
+                                      "workspace:chat.proposal.fields.columnIdUnavailable",
                                       {
-                                        defaultValue:
-                                          "Target column: resolving…",
+                                        columnId: task.columnId,
+                                        defaultValue: `Column ID: ${task.columnId} (column name unavailable)`,
                                       },
                                     )
                                   : t(
-                                      "workspace:chat.proposal.fields.statusFromColumnPending",
+                                      "workspace:chat.proposal.fields.columnShort",
                                       {
-                                        defaultValue:
-                                          "Status resolved from column",
+                                        columnId: task.columnId,
+                                        defaultValue: `col:${task.columnId}`,
                                       },
                                     )}
-                            </Badge>
+                              </Badge>
+                            ) : null}
+                            {isColumnsLoading ? (
+                              <Badge
+                                variant="outline"
+                                size="sm"
+                                className={WRAPPABLE_BADGE_CLASS}
+                                data-testid={`proposal-task-placement-${task.tempId}`}
+                              >
+                                {t(
+                                  "workspace:chat.proposal.fields.targetColumnResolving",
+                                  {
+                                    defaultValue: "Target column: resolving…",
+                                  },
+                                )}
+                              </Badge>
+                            ) : null}
                           </>
                         ) : hasStatusOnly ? (
                           <>
-                            <Badge
-                              variant="secondary"
-                              size="sm"
-                              className={WRAPPABLE_BADGE_CLASS}
-                              data-testid={`proposal-task-placement-${task.tempId}`}
-                            >
-                              {t("workspace:chat.proposal.fields.statusValue", {
-                                status: task.status,
-                                defaultValue: `Status: ${task.status}`,
-                              })}
-                            </Badge>
-                            <Badge
-                              variant={
-                                resolvedColumn
-                                  ? "outline"
-                                  : isColumnsLoading
-                                    ? "outline"
-                                    : "warning"
-                              }
-                              size="sm"
-                              className={WRAPPABLE_BADGE_CLASS}
-                              data-testid={`proposal-task-column-status-${task.tempId}`}
-                            >
-                              {resolvedColumn
-                                ? t(
-                                    "workspace:chat.proposal.fields.columnResolved",
-                                    {
-                                      columnName: resolvedColumn.name,
-                                      slug: resolvedColumn.slug,
-                                      defaultValue: `Column: ${resolvedColumn.name} (${resolvedColumn.slug})`,
-                                    },
-                                  )
-                                : isColumnsLoading
-                                  ? t(
-                                      "workspace:chat.proposal.fields.targetColumnResolving",
-                                      {
-                                        defaultValue:
-                                          "Target column: resolving…",
-                                      },
-                                    )
-                                  : t(
-                                      "workspace:chat.proposal.fields.targetColumnUnresolvedByStatus",
-                                      {
-                                        defaultValue:
-                                          "Target column: unresolved — will resolve by status on confirm",
-                                      },
-                                    )}
-                            </Badge>
-                          </>
-                        ) : (
-                          <>
-                            {task.status ? (
+                            {!isStatusMatched ? (
                               <Badge
                                 variant="secondary"
                                 size="sm"
@@ -759,71 +827,164 @@ export function ProposalCard({
                                 )}
                               </Badge>
                             ) : null}
-                            {task.columnId ? (
-                              <>
-                                {resolvedColumn ? (
-                                  <Badge
-                                    variant="outline"
-                                    size="sm"
-                                    className={WRAPPABLE_BADGE_CLASS}
-                                    data-testid={`proposal-task-column-status-${task.tempId}`}
-                                  >
-                                    {t(
-                                      "workspace:chat.proposal.fields.columnResolved",
-                                      {
-                                        columnName: resolvedColumn.name,
-                                        slug: resolvedColumn.slug,
-                                        defaultValue: `Column: ${resolvedColumn.name} (${resolvedColumn.slug})`,
-                                      },
-                                    )}
-                                  </Badge>
-                                ) : isColumnsLoading ? (
-                                  <Badge
-                                    variant="outline"
-                                    size="sm"
-                                    className={WRAPPABLE_BADGE_CLASS}
-                                    data-testid={`proposal-task-column-status-${task.tempId}`}
-                                  >
-                                    {t(
-                                      "workspace:chat.proposal.fields.targetColumnResolving",
-                                      {
-                                        defaultValue:
-                                          "Target column: resolving…",
-                                      },
-                                    )}
-                                  </Badge>
-                                ) : null}
-                                <Badge
-                                  variant={
-                                    !isColumnsLoading && !resolvedColumn
-                                      ? "warning"
-                                      : "outline"
-                                  }
-                                  size="sm"
-                                  className={cn(
-                                    WRAPPABLE_BADGE_CLASS,
-                                    "font-mono",
-                                  )}
-                                  data-testid={`proposal-task-column-${task.tempId}`}
-                                >
+                            <Badge
+                              variant={
+                                isStatusMatched
+                                  ? "secondary"
+                                  : isColumnResolved || isColumnsLoading
+                                    ? "outline"
+                                    : "warning"
+                              }
+                              size="sm"
+                              className={WRAPPABLE_BADGE_CLASS}
+                              title={
+                                isColumnResolved && resolvedColumn
+                                  ? formatColumnTooltip(resolvedColumn)
+                                  : undefined
+                              }
+                              data-testid={`proposal-task-column-status-${task.tempId}`}
+                            >
+                              {isColumnResolved && resolvedColumn ? (
+                                <>
                                   <Columns3Icon aria-hidden="true" />
-                                  {!isColumnsLoading && !resolvedColumn
-                                    ? t(
-                                        "workspace:chat.proposal.fields.columnIdUnavailable",
-                                        {
-                                          columnId: task.columnId,
-                                          defaultValue: `Column ID: ${task.columnId} (column name unavailable)`,
-                                        },
+                                  {formatResolvedColumnBadge(resolvedColumn, {
+                                    forceShowSlug: forceShowColumnSlug,
+                                  })}
+                                </>
+                              ) : isColumnsLoading ? (
+                                t(
+                                  "workspace:chat.proposal.fields.targetColumnResolving",
+                                  {
+                                    defaultValue: "Target column: resolving…",
+                                  },
+                                )
+                              ) : (
+                                t(
+                                  "workspace:chat.proposal.fields.targetColumnUnresolvedByStatus",
+                                  {
+                                    defaultValue:
+                                      "Target column: unresolved — will resolve by status on confirm",
+                                  },
+                                )
+                              )}
+                            </Badge>
+                            {isStatusMismatched ? (
+                              <Badge
+                                variant="warning"
+                                size="sm"
+                                className={WRAPPABLE_BADGE_CLASS}
+                                data-testid={`proposal-task-column-mismatch-${task.tempId}`}
+                              >
+                                <AlertTriangleIcon aria-hidden="true" />
+                                {t(
+                                  "workspace:chat.proposal.fields.statusColumnMismatch",
+                                  {
+                                    defaultValue: "Status/column mismatch",
+                                  },
+                                )}
+                              </Badge>
+                            ) : null}
+                          </>
+                        ) : (
+                          <>
+                            {!isStatusMatched && task.status ? (
+                              <Badge
+                                variant="secondary"
+                                size="sm"
+                                className={WRAPPABLE_BADGE_CLASS}
+                                data-testid={`proposal-task-placement-${task.tempId}`}
+                              >
+                                {t(
+                                  "workspace:chat.proposal.fields.statusValue",
+                                  {
+                                    status: task.status,
+                                    defaultValue: `Status: ${task.status}`,
+                                  },
+                                )}
+                              </Badge>
+                            ) : null}
+                            {(isColumnResolved && resolvedColumn) ||
+                            isColumnsLoading ? (
+                              <Badge
+                                variant={
+                                  isStatusMatched ? "secondary" : "outline"
+                                }
+                                size="sm"
+                                className={WRAPPABLE_BADGE_CLASS}
+                                title={
+                                  isColumnResolved && resolvedColumn
+                                    ? formatColumnTooltip(
+                                        resolvedColumn,
+                                        task.columnId,
                                       )
-                                    : t(
-                                        "workspace:chat.proposal.fields.columnShort",
-                                        {
-                                          columnId: task.columnId,
-                                          defaultValue: `col:${task.columnId}`,
-                                        },
-                                      )}
-                                </Badge>
-                              </>
+                                    : undefined
+                                }
+                                data-testid={`proposal-task-column-status-${task.tempId}`}
+                              >
+                                {isColumnResolved && resolvedColumn ? (
+                                  <>
+                                    <Columns3Icon aria-hidden="true" />
+                                    {formatResolvedColumnBadge(resolvedColumn, {
+                                      forceShowSlug: forceShowColumnSlug,
+                                    })}
+                                  </>
+                                ) : (
+                                  t(
+                                    "workspace:chat.proposal.fields.targetColumnResolving",
+                                    {
+                                      defaultValue: "Target column: resolving…",
+                                    },
+                                  )
+                                )}
+                              </Badge>
+                            ) : null}
+                            {!isStatusMatched && task.columnId ? (
+                              <Badge
+                                variant={
+                                  !isColumnsLoading && !isColumnResolved
+                                    ? "warning"
+                                    : "outline"
+                                }
+                                size="sm"
+                                className={cn(
+                                  WRAPPABLE_BADGE_CLASS,
+                                  "font-mono",
+                                )}
+                                data-testid={`proposal-task-column-${task.tempId}`}
+                              >
+                                <Columns3Icon aria-hidden="true" />
+                                {!isColumnsLoading && !isColumnResolved
+                                  ? t(
+                                      "workspace:chat.proposal.fields.columnIdUnavailable",
+                                      {
+                                        columnId: task.columnId,
+                                        defaultValue: `Column ID: ${task.columnId} (column name unavailable)`,
+                                      },
+                                    )
+                                  : t(
+                                      "workspace:chat.proposal.fields.columnShort",
+                                      {
+                                        columnId: task.columnId,
+                                        defaultValue: `col:${task.columnId}`,
+                                      },
+                                    )}
+                              </Badge>
+                            ) : null}
+                            {isStatusMismatched ? (
+                              <Badge
+                                variant="warning"
+                                size="sm"
+                                className={WRAPPABLE_BADGE_CLASS}
+                                data-testid={`proposal-task-column-mismatch-${task.tempId}`}
+                              >
+                                <AlertTriangleIcon aria-hidden="true" />
+                                {t(
+                                  "workspace:chat.proposal.fields.statusColumnMismatch",
+                                  {
+                                    defaultValue: "Status/column mismatch",
+                                  },
+                                )}
+                              </Badge>
                             ) : null}
                           </>
                         )}
@@ -1000,8 +1161,12 @@ export function ProposalCard({
                 )}
               </dd>
             </div>
-            {action.args.targetStatus !== undefined ? (
-              <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
+            {action.args.targetStatus !== undefined &&
+            !isTransitionStatusMatched ? (
+              <div
+                data-testid={`proposal-transition-status-${proposal.proposalId}`}
+                className="flex min-w-0 flex-wrap items-center justify-between gap-2"
+              >
                 <dt className="text-muted-foreground">
                   {t("workspace:chat.proposal.fields.targetStatus", {
                     defaultValue: "Target status",
@@ -1060,11 +1225,15 @@ export function ProposalCard({
                         variant="secondary"
                         size="sm"
                         className={WRAPPABLE_BADGE_CLASS}
+                        title={formatColumnTooltip(
+                          resolvedTransitionColumn,
+                          action.args.targetColumnId ??
+                            resolvedTransitionColumn.id,
+                        )}
                       >
-                        {t("workspace:chat.proposal.fields.columnResolved", {
-                          columnName: resolvedTransitionColumn.name,
-                          slug: resolvedTransitionColumn.slug,
-                          defaultValue: `Column: ${resolvedTransitionColumn.name} (${resolvedTransitionColumn.slug})`,
+                        <Columns3Icon aria-hidden="true" />
+                        {formatResolvedColumnBadge(resolvedTransitionColumn, {
+                          forceShowSlug: forceShowTransitionColumnSlug,
                         })}
                       </Badge>
                       {action.args.targetColumnId !== undefined ? (
@@ -1074,6 +1243,22 @@ export function ProposalCard({
                           className={cn(WRAPPABLE_BADGE_CLASS, "font-mono")}
                         >
                           {action.args.targetColumnId}
+                        </Badge>
+                      ) : null}
+                      {isTransitionStatusMismatched ? (
+                        <Badge
+                          variant="warning"
+                          size="sm"
+                          className={WRAPPABLE_BADGE_CLASS}
+                          data-testid={`proposal-transition-column-mismatch-${proposal.proposalId}`}
+                        >
+                          <AlertTriangleIcon aria-hidden="true" />
+                          {t(
+                            "workspace:chat.proposal.fields.statusColumnMismatch",
+                            {
+                              defaultValue: "Status/column mismatch",
+                            },
+                          )}
                         </Badge>
                       ) : null}
                     </>

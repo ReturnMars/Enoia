@@ -238,7 +238,7 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
       const candidate = await currentCandidate(tx, task, node.workspaceId);
       if (candidate?.candidateId !== request.expectedCandidateId) throw new ExecutionError(409, "STALE_CANDIDATE");
     }
-    await assertDispatchDependencies(tx, taskId, projectId);
+    await assertDispatchDependencies(tx, taskId, projectId, binding != null);
     const [current] =
       !binding && task.columnId
         ? await tx

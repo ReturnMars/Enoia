@@ -22646,6 +22646,12 @@
 										"columnResolved": {
 											"type": "string"
 										},
+										"columnResolvedNameOnly": {
+											"type": "string"
+										},
+										"statusColumnMismatch": {
+											"type": "string"
+										},
 										"targetColumnResolving": {
 											"type": "string"
 										},
@@ -22702,6 +22708,8 @@
 										"columnShort",
 										"statusValue",
 										"columnResolved",
+										"columnResolvedNameOnly",
+										"statusColumnMismatch",
 										"targetColumnResolving",
 										"targetColumnUnresolvedByStatus",
 										"columnIdUnavailable",

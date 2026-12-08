@@ -30,6 +30,8 @@ verified: 2026-12-08
 | V-05 | Phase 2（`R-07`–`R-09`）公网真实浏览器、真实外部编码模型与真实 GitHub 仓库端到端手测（及上线前撤销历史未标记设备会话） | **2026-12-07 已完成 Step 5–7 全栈实现、自动化隔离实库 + 真实无头 Codeg 回归（`verify:step5-workflow`、`verify:step6-review-routing`、`verify:step7-acceptance`）及双端独立只读异构复审（全部 P0 清零）**；尚待在公网环境以真实浏览器、真实编码模型与真实 GitHub 仓库完成一次全流程手测（含工作流门控、自动审阅/打回/熔断、交付验收台打回重派与二次通过后人工在 GitHub 合入 PR），且**正式部署升级前须撤销升级前签发的未标记历史设备流会话**。 | [PRD](product/prd.md#phase-2p1--自定义工作流与-4-角色治理闭环) · [工作流与编排](architecture/workflow-and-orchestration.md) |
 | V-06 | 对话输出截断与模型诊断的浏览器验收 | 后端已提供正文截断标记、提案截断错误及脱敏分类；待前端串行接入后，用真实个人模型复测长回复与续写、仅提案回复后的追问、分批提案和故障提示，确认个人失败不扣团队额度。 | [工作流与编排](architecture/workflow-and-orchestration.md#四双层模型解析与安全隔离chat_model_configs) |
 
+`V-05` 的浏览器回归另需检查：未绑定 `backlogColumnId` 的项目在 `Ready` 批量建单并保留阻塞关系；已绑定 `backlogColumnId` 的项目，新生成的建单提案确认卡片正确显示默认 `Backlog`，不重复显示同一列；前置任务完成前不能派发。
+
 ---
 
 ## 待办（已确认方向，待进入实施）
