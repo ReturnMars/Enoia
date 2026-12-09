@@ -1,3 +1,4 @@
+import { assertLegacyTaskWritersTx } from "../orbyt/v2-project-writer";
 import { withVerifiedStorageObject } from "../storage/cleanup-queue";
 import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
@@ -1243,26 +1244,30 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
       throw new HTTPException(404, { message: "Task not found" });
     }
 
-    try {
-      const upload = await createTaskImageUploadUrl({
-        workspaceId: taskContext.workspaceId,
-        projectId: taskContext.projectId,
-        taskId: taskContext.taskId,
-        surface,
-        filename,
-        contentType,
-        size,
-      });
+    return db.transaction(async tx => {
+      const [locked] = await assertLegacyTaskWritersTx(tx, [id], taskContext.workspaceId);
+      if (locked?.projectId !== taskContext.projectId) throw new HTTPException(409, { message: "Task moved" });
+      try {
+        const upload = await createTaskImageUploadUrl({
+          workspaceId: taskContext.workspaceId,
+          projectId: taskContext.projectId,
+          taskId: taskContext.taskId,
+          surface,
+          filename,
+          contentType,
+          size,
+        });
 
-      return c.json(upload, 200);
-    } catch (error) {
-      throw new HTTPException(503, {
-        message:
-          error instanceof Error
-            ? error.message
-            : "Image uploads are not configured",
-      });
-    }
+        return c.json(upload, 200);
+      } catch (error) {
+        throw new HTTPException(503, {
+          message:
+            error instanceof Error
+              ? error.message
+              : "Image uploads are not configured",
+        });
+      }
+    });
   })
   .openapi(finalizeTaskImageUploadRoute, async (c) => {
     const { id } = c.req.valid("param");
@@ -1299,6 +1304,7 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
       throw new HTTPException(404, { message: "Task not found" });
     }
 
+    await db.transaction(tx => assertLegacyTaskWritersTx(tx, [id], taskContext.workspaceId));
     const normalizedKey = key.trim();
     if (
       !assertTaskImageKeyMatchesContext(normalizedKey, {
@@ -1334,6 +1340,8 @@ const task = apiRouter<BaseVariables & { workspaceId: string }>()
         }
       },
       async (db, uploaded) => {
+        const [locked] = await assertLegacyTaskWritersTx(db, [id], taskContext.workspaceId);
+        if (locked?.projectId !== taskContext.projectId) throw new HTTPException(409, { message: "Task changed projects" });
         const [existingAsset] = await db
           .select({ id: assetTable.id })
           .from(assetTable)

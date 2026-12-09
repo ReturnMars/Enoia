@@ -1,13 +1,13 @@
-import { eq, or } from "drizzle-orm";
+import { guardRelationCascadeTx } from "../../orbyt/v2-project-writer";
+import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import {
   assetTable,
-  taskRelationTable,
   taskTable,
 } from "../../database/schema";
 import { publishEvent } from "../../events";
-import { assertTasksHaveNoUnreleasedRuns } from "../../orbyt/guards";
+import { assertTasksCanBeRemoved } from "../../orbyt/guards";
 import { queueStorageCleanup } from "../../storage/cleanup-queue";
 import getTask from "./get-task";
 
@@ -15,18 +15,8 @@ async function deleteTask(taskId: string, currentUserId: string) {
   const task = await getTask(taskId);
   const workspaceId = "workspaceId" in task ? task.workspaceId : undefined;
 
-  const relations = await db
-    .select()
-    .from(taskRelationTable)
-    .where(
-      or(
-        eq(taskRelationTable.sourceTaskId, taskId),
-        eq(taskRelationTable.targetTaskId, taskId),
-      ),
-    )
-    .execute();
-
-  const deletedTask = await db.transaction(async (tx) => {
+  const { deletedTask, relations } = await db.transaction(async (tx) => {
+    const relations = await guardRelationCascadeTx(tx, [taskId]);
     const [locked] = await tx
       .select({ id: taskTable.id, projectId: taskTable.projectId })
       .from(taskTable)
@@ -37,7 +27,7 @@ async function deleteTask(taskId: string, currentUserId: string) {
       throw new HTTPException(409, {
         message: "Task changed projects; retry the operation",
       });
-    await assertTasksHaveNoUnreleasedRuns(tx, [taskId]);
+    await assertTasksCanBeRemoved(tx, [taskId]);
     const assets = await tx
       .select({ objectKey: assetTable.objectKey })
       .from(assetTable)
@@ -50,7 +40,7 @@ async function deleteTask(taskId: string, currentUserId: string) {
       .delete(taskTable)
       .where(eq(taskTable.id, taskId))
       .returning();
-    return deleted;
+    return {deletedTask: deleted, relations};
   });
 
   if (!deletedTask) {

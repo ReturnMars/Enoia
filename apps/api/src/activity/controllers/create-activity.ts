@@ -1,3 +1,4 @@
+import { assertLegacyTaskWritersTx } from "../../orbyt/v2-project-writer";
 import db from "../../database";
 import { activityTable } from "../../database/schema";
 
@@ -8,16 +9,19 @@ async function createActivity(
   content: string | null,
   eventData?: Record<string, unknown> | null,
 ) {
-  const [activity] = await db
-    .insert(activityTable)
-    .values({
-      taskId,
-      type,
-      userId,
-      content,
-      eventData: eventData ?? null,
-    })
-    .returning();
+  const [activity] = await db.transaction(async (tx) => {
+    await assertLegacyTaskWritersTx(tx, [taskId]);
+    return tx
+      .insert(activityTable)
+      .values({
+        taskId,
+        type,
+        userId,
+        content,
+        eventData: eventData ?? null,
+      })
+      .returning();
+  });
   return activity;
 }
 

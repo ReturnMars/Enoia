@@ -1,4 +1,5 @@
-import { and, eq, isNotNull, isNull } from "drizzle-orm";
+import { assertLegacyTaskWritersTx } from "../../orbyt/v2-project-writer";
+import { and, inArray, eq, isNotNull, isNull } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { labelTable, projectTable, taskTable } from "../../database/schema";
@@ -26,6 +27,23 @@ async function updateLabel(id: string, name: string, color: string) {
             message: "This label is being deleted; resume its deletion instead",
           });
 
+        const copies =
+          label.taskId || !label.workspaceId
+            ? []
+            : await tx
+                .select({ taskId: labelTable.taskId })
+                .from(labelTable)
+                .where(
+                  and(
+                    eq(labelTable.workspaceId, label.workspaceId),
+                    eq(labelTable.name, label.name),
+                    isNotNull(labelTable.taskId),
+                  ),
+                );
+        const affected = label.taskId
+          ? [label.taskId]
+          : copies.flatMap((row) => (row.taskId ? [row.taskId] : []));
+        await assertLegacyTaskWritersTx(tx, affected);
         const [updatedLabel] = await tx
           .update(labelTable)
           .set({ name, color })
@@ -49,7 +67,7 @@ async function updateLabel(id: string, name: string, color: string) {
               and(
                 eq(labelTable.workspaceId, label.workspaceId),
                 eq(labelTable.name, label.name),
-                isNotNull(labelTable.taskId),
+                inArray(labelTable.taskId, affected),
               ),
             );
         }

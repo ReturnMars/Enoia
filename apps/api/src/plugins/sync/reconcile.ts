@@ -1,3 +1,4 @@
+import { readLockedWriterModeTx } from "../../orbyt/v2-project-writer";
 import { and, asc, eq, gt } from "drizzle-orm";
 import db from "../../database";
 import {
@@ -28,7 +29,12 @@ async function reconcileTaskWithIntegrations(
   taskId: string,
   integrations: Awaited<ReturnType<typeof getSyncIntegrations>>,
 ) {
-  if (!integrations.length) return false;
+  if (
+    !integrations.length ||
+    (await db.transaction((tx) => readLockedWriterModeTx(tx, projectId))) !==
+      "legacy"
+  )
+    return false;
   const links = () =>
     db.query.externalLinkTable.findMany({
       where: and(
@@ -93,7 +99,12 @@ export async function reconcileProjectSync(
   integrationId?: string,
 ) {
   const integrations = await getSyncIntegrations(projectId, integrationId);
-  if (!integrations.length) return;
+  if (
+    !integrations.length ||
+    (await db.transaction((tx) => readLockedWriterModeTx(tx, projectId))) !==
+      "legacy"
+  )
+    return;
   const project = await db.query.projectTable.findFirst({
     where: eq(projectTable.id, projectId),
     columns: { workspaceId: true },

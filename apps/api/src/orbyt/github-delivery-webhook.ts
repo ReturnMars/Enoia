@@ -1,8 +1,9 @@
+import { readDeliveryModeTx } from "./v2-project-writer";
 import { and, eq } from "drizzle-orm";
 import { redactRunEventText } from "@orbyt/protocol";
 import db from "../database";
 import { projectOrbytBindingsTable as bindings, runDeliveriesTable as deliveries } from "../database/orbyt-schema";
-import { externalLinkTable as links } from "../database/schema";
+import { externalLinkTable as links, taskTable as tasks, projectTable as projects } from "../database/schema";
 import { publishEvent } from "../events";
 import { parseLinkMetadata } from "../plugins/github/utils/parse-link-metadata";
 
@@ -25,10 +26,19 @@ export async function syncDeliveredPr(repository: { owner: { login: string }; na
   if (pr.html_url.toLowerCase() !== url) return new Set<string>();
   const updated = await db.transaction(async tx => {
     const matching = await tx.select().from(deliveries).where(and(eq(deliveries.repoOwner, repoOwner), eq(deliveries.repoName, repoName),
-      eq(deliveries.headBranch, pr.head.ref)));
+      eq(deliveries.headBranch, pr.head.ref))).orderBy(deliveries.taskId);
     const notifications = [];
+    const legacyProjects = new Set<string>();
+    for (const id of [...new Set(matching.map(entry => entry.projectId))].sort()) {
+      const [project] = await tx.select({ id: projects.id }).from(projects).where(eq(projects.id, id)).for("key share");
+      if (project && await readDeliveryModeTx(tx, id) === "legacy") legacyProjects.add(id);
+    }
     for (const entry of matching) {
+      if (!legacyProjects.has(entry.projectId)) continue;
       if (entry.prNumber !== pr.number) continue;
+      const [task] = await tx.select({ id: tasks.id }).from(tasks)
+        .where(and(eq(tasks.id, entry.taskId), eq(tasks.projectId, entry.projectId))).for("update");
+      if (!task) continue;
       const [link] = await tx.select().from(links).where(and(eq(links.taskId, entry.taskId), eq(links.resourceType, "pull_request"), eq(links.url, url))).for("update");
       if (!link) continue;
       const metadata = parseLinkMetadata(link.metadata, { externalLinkId: link.id, source: "orbyt_delivery_webhook" });

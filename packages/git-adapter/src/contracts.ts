@@ -15,6 +15,8 @@ export interface PushBundleBranch extends GitTarget {
   readonly baseCommit: string;
   readonly headCommit: string;
   readonly bundle: Uint8Array;
+  /** Commit the caller's durable intent after validation and immediately before git push. */
+  readonly beforeRemotePush?: () => Promise<void>;
 }
 export interface PullRequestInput extends GitTarget {
   readonly headBranch: string;

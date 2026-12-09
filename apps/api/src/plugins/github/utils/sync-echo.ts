@@ -88,10 +88,8 @@ export function boundOutboundHistory(entries: OutboundEntry[]) {
         : entry,
     )
     .sort((left, right) => left.timestamp.localeCompare(right.timestamp));
-  const completed = recent.filter((entry) => !entry.pending).slice(-32);
-  return [...completed, ...recent.filter((entry) => entry.pending)].sort(
-    (left, right) => left.timestamp.localeCompare(right.timestamp),
-  );
+  const settled = new Set(recent.filter((entry) => !entry.pending && !entry.uncertain).slice(-32));
+  return recent.filter((entry) => entry.pending || entry.uncertain || settled.has(entry));
 }
 
 export function pendingOutboundIntent(

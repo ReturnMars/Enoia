@@ -4,8 +4,10 @@ const mockInsert = vi.fn();
 const mockSelect = vi.fn();
 const mockPublishEvent = vi.fn();
 
+vi.mock("../../../apps/api/src/orbyt/v2-project-writer", () => ({assertLegacyTaskWritersTx: vi.fn()}));
 vi.mock("../../../apps/api/src/database", () => ({
   default: {
+    transaction: (work: (tx: unknown) => unknown) => work({ insert: mockInsert }),
     insert: (...args: unknown[]) => mockInsert(...args),
     select: (...args: unknown[]) => mockSelect(...args),
   },

@@ -1,3 +1,4 @@
+import { assertLegacyWriterAllowedByProjectIdTx } from "../../orbyt/v2-project-writer";
 import {
   ProviderImportRateLimitError,
   readProviderPage,
@@ -230,6 +231,7 @@ export async function importIssues(projectId: string, runId?: string) {
         { type: ImportEvent; taskId: string }
       >();
       checkpoint = await lease.transaction(async (tx) => {
+        await assertLegacyWriterAllowedByProjectIdTx(tx, project.id);
         const [currentProject] = await tx
           .select()
           .from(projectTable)

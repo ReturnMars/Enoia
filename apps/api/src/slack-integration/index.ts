@@ -1,3 +1,4 @@
+import { deleteProjectIntegration } from "../integration-sync/delete-project-integration";
 import { and, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../database";
@@ -279,22 +280,13 @@ const slackIntegration = apiRouter<BaseVariables & { workspaceId: string }>()
   .openapi(deleteSlackIntegrationRoute, async (c) => {
     const { projectId } = c.req.valid("param");
 
-    const existing = await db.query.integrationTable.findFirst({
-      where: and(
-        eq(integrationTable.projectId, projectId),
-        eq(integrationTable.type, "slack"),
-      ),
-    });
-
+    const existing = await deleteProjectIntegration(projectId, "slack", c.get("workspaceId"));
     if (!existing) {
       throw new HTTPException(404, {
         message: "Slack integration not found",
       });
     }
 
-    await db
-      .delete(integrationTable)
-      .where(eq(integrationTable.id, existing.id));
     return c.json({ success: true }, 200);
   });
 

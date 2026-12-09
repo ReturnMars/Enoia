@@ -109,6 +109,7 @@ export async function pushBundle(input: PushBundleBranch, token: string, remoteU
     const current = await remoteHead();
     if (current === expected) return { alreadyPushed: true };
     if (current) throw new GitAdapterError("REMOTE_BRANCH_CONFLICT");
+    await input.beforeRemotePush?.();
     try {
       const result = await remoteGit(["push", "--porcelain", "--no-verify", "--", remote, `${headCommit}:${headRef}`], true);
       if (result.split("\n").some(line => line.startsWith("=\t"))) return { alreadyPushed: true };

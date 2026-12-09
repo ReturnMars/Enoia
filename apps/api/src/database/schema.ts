@@ -23,6 +23,7 @@ import { utcNow } from "./utc-now";
 
 export { utcNow } from "./utc-now";
 export * from "./orbyt-schema";
+export * from "./orbyt-v2-schema";
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({
   dataType() {
@@ -624,7 +625,10 @@ export const columnTable = pgTable(
       .$onUpdate(() => new Date())
       .notNull(),
   },
-  (table) => [index("column_projectId_idx").on(table.projectId)],
+  (table) => [
+    index("column_projectId_idx").on(table.projectId),
+    uniqueIndex("column_project_id_id_unique").on(table.projectId, table.id),
+  ],
 );
 
 export const workflowRuleTable = pgTable(
@@ -722,6 +726,7 @@ export const taskTable = pgTable(
       .notNull(),
   },
   (table) => [
+    uniqueIndex("task_project_id_id_unique").on(table.projectId, table.id),
     index("task_projectId_idx").on(table.projectId),
     index("task_project_scheduled_id_idx")
       .on(table.projectId, table.id)

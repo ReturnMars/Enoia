@@ -67,7 +67,7 @@ export interface RuntimeSocketHandle {
   close(code: number, reason: string): void;
 }
 
-export type SchedulerErrorCode = "UNAUTHORIZED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT_TASK_LOCKED"
+export type SchedulerErrorCode = "PROJECT_MANAGED_BY_V2" | "UNAUTHORIZED" | "FORBIDDEN" | "NOT_FOUND" | "CONFLICT_TASK_LOCKED"
   | "CONFLICT_BLOCKED_DEPENDENCY" | "CONFLICT_STALE_EPOCH" | "CONFLICT_PAYLOAD_MISMATCH" | "NODE_OFFLINE"
   | "NODE_DRAINING" | "NODE_REVOKED" | "OFFER_REJECTED" | "OFFER_TIMEOUT" | "INVALID_STATE";
 
@@ -79,6 +79,17 @@ export class SchedulerError extends Error {
     this.code = code;
     this.detail = detail;
     this.name = "SchedulerError";
+  }
+}
+
+/** A retired writer can acknowledge only the durable prefix of this run. */
+export class RetiredRunEventError extends SchedulerError {
+  readonly runId: string;
+  readonly ackedSeq: number;
+  constructor(runId: string, ackedSeq: number) {
+    super("PROJECT_MANAGED_BY_V2");
+    this.runId = runId;
+    this.ackedSeq = ackedSeq;
   }
 }
 

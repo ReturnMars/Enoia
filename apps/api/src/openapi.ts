@@ -17,7 +17,7 @@ export type BaseVariables = {
   userId: string;
   userEmail: string;
   user: User | null;
-  session: Session | null;
+  session: (Session & { impersonatedBy?: string | null | undefined }) | null;
   apiKey?: ApiKey;
 };
 

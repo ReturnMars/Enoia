@@ -514,6 +514,14 @@ it("bounds confirmation retries and durably defers continuous sync changes", asy
   }
 });
 
+it("keeps an uncertain intent across 35 later rejections", () => {
+  let stamp = outboundStamp(undefined, "unknown", undefined, { intentId: "first", uncertain: true });
+  const rejected = Array.from({ length: 35 }, (_, i) => `rejected-${i}`);
+  for (const intentId of rejected) stamp = outboundStamp(stamp, intentId, undefined, { intentId, cancelled: true });
+  expect(stamp.outbound?.map((entry) => entry.intentId)).toEqual(["first", ...rejected.slice(-32)]);
+  expect(stamp.outbound?.[0]?.uncertain).toBe(true);
+});
+
 // Policy enforcement is covered by the PostgreSQL sync-rules integration tests.
 vi.mock("../../../../apps/api/src/plugins/sync/eligibility", () => ({
   canSyncTask: async () => true,

@@ -23,7 +23,7 @@ export async function lockAccessChange(
         ]),
       ),
     )
-    .orderBy(schema.workspaceUserTable.id)
+    .orderBy(schema.workspaceUserTable.userId)
     .for("update");
   const roles = new Map(rows.map((row) => [row.userId, row.role]));
   const actorRole = roles.get(change.actorId);

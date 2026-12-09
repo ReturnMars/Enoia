@@ -1,3 +1,4 @@
+import { readLockedWriterModeTx } from "../../orbyt/v2-project-writer";
 import { and, eq, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import * as v from "valibot";
@@ -59,7 +60,10 @@ export async function loadTangledConnection(
 export async function withTangledConnection<T>(
   connection: TangledConnection,
   ref: string | null,
-  apply: (transaction: TangledTransaction) => Promise<T>,
+  apply: (
+    transaction: TangledTransaction,
+    mode: Awaited<ReturnType<typeof readLockedWriterModeTx>>,
+  ) => Promise<T>,
 ): Promise<T> {
   return withTangledAdmission(() =>
     db.transaction(async (tx) => {
@@ -75,6 +79,7 @@ export async function withTangledConnection<T>(
           sql`select pg_advisory_xact_lock(hashtextextended(${key}, 0))`,
         );
       }
+      const mode = await readLockedWriterModeTx(tx, connection.projectId);
       const [current] = await tx
         .select({ id: integrationTable.id })
         .from(integrationTable)
@@ -93,7 +98,7 @@ export async function withTangledConnection<T>(
           message:
             "Tangled connection changed; retry with its current settings",
         });
-      return apply(tx);
+      return apply(tx, mode);
     }),
   );
 }

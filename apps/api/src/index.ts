@@ -66,6 +66,10 @@ import { registerRuntimeWebSocket } from "./orbyt/ws-gateway";
 
 export function createApp(orbytOptions?: Parameters<typeof createOrbytService>[0]) {
   const app = new Hono<AppEnvironment>();
+  app.use("/api/orbyt/v2/*", async (c, next) => {
+    await next();
+    c.header("Cache-Control", "no-store");
+  });
   app.use("*", clientIpMiddleware());
 
   app.onError((err) => {

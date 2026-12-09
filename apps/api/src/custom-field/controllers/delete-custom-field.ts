@@ -1,3 +1,4 @@
+import { assertLegacyWriterAllowedByProjectIdTx } from "../../orbyt/v2-project-writer";
 import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
@@ -32,10 +33,13 @@ async function deleteCustomField(id: string) {
     });
   }
 
-  const [deleted] = await db
-    .delete(customFieldDefinitionTable)
-    .where(eq(customFieldDefinitionTable.id, id))
-    .returning();
+  const [deleted] = await db.transaction(async (tx) => {
+    await assertLegacyWriterAllowedByProjectIdTx(tx, field.projectId);
+    return tx
+      .delete(customFieldDefinitionTable)
+      .where(eq(customFieldDefinitionTable.id, id))
+      .returning();
+  });
 
   if (!deleted) {
     throw new HTTPException(404, {

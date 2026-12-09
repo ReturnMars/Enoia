@@ -1,3 +1,4 @@
+import { assertLegacyWriterMode, readLockedWriterModeTx } from "./v2-project-writer";
 import { createHash, randomUUID } from "node:crypto";
 import { link, lstat, mkdir, open, readdir, unlink } from "node:fs/promises";
 import { constants } from "node:fs";
@@ -8,9 +9,10 @@ import { DEFAULT_MAX_BUNDLE_BYTES, GitAdapterError, GitHubAdapter, assertDeliver
 import { limitTerminalDelivery, runSnapshotSchema, terminalDataSchema, type TerminalData } from "@orbyt/protocol";
 import { SchedulerError, type RuntimeNodeRecord } from "@orbyt/runtime-scheduler";
 import { roleToolConstraints } from "@orbyt/workflow-engine";
-import { and, eq, gt, inArray, notInArray } from "drizzle-orm";
+import { and, eq, gt, inArray, notInArray, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import db from "../database";
+import { utcNow } from "../database/utc-now";
 import { projectOrbytBindingsTable as bindings, runDeliveriesTable as deliveries, runtimeNodesTable as nodes, taskCandidatesTable as candidates,
   ticketRunsTable as runs, type ProjectOrbytBinding, type TicketRun } from "../database/orbyt-schema";
 import { columnTable as columns, externalLinkTable as links, taskTable as tasks } from "../database/schema";
@@ -268,22 +270,23 @@ export class DeliveryService {
     }
   }
 
-  async recordTerminal(tx: OrbytTransaction, run: TicketRun, terminal: TerminalData) {
+  async recordTerminal(tx: OrbytTransaction, run: TicketRun, terminal: TerminalData, lockedTask: { projectId: string }) {
     const { outcome, processTreeExitedAt, branchName, headCommit, hasCommits, bundleSha256, bundleBytes,
       diffSummary, testSummary, usage, errorCode, errorMessage, acpSessionId, finalOutput } = terminal;
     const summary = { outcome, processTreeExitedAt, ...limitTerminalDelivery({ branchName, headCommit, hasCommits,
       bundleSha256, bundleBytes, diffSummary, testSummary, usage, errorCode, errorMessage, acpSessionId, finalOutput }) };
     let delivery: Delivery | undefined;
+    const taskMoved = lockedTask.projectId !== run.projectId;
     let holdReview = false;
     const snapshot = snapshotSchema.safeParse(omitFence(run.snapshot));
     if (snapshot.success && snapshot.data.deliveryEnabled && roleToolConstraints(run.role).allowDelivery &&
       roleToolConstraints(snapshot.data.role).allowDelivery && outcome === "succeeded" && !errorCode && processTreeExitedAt) {
       holdReview = hasCommits !== false;
-      if (hasCommits && branchName && headCommit && snapshot.data.baseCommit.toLowerCase() !== headCommit.toLowerCase()) {
+      if (!taskMoved && hasCommits && branchName && headCommit && snapshot.data.baseCommit.toLowerCase() !== headCommit.toLowerCase()) {
         const [binding] = await tx.select().from(bindings).where(eq(bindings.projectId, run.projectId)).for("share");
         const repo = binding?.repoUrl && parseGitHubRepoUrl(binding.repoUrl);
         if (repo && snapshot.data.baseBranch) {
-          const staged = await this.#load(run.runId, run.fence).catch(() => null);
+          const staged = await this.#load(run.runId, run.fence);
           const valid = staged && staged.metadata.sha256 === bundleSha256 && staged.metadata.bytes === bundleBytes &&
             staged.metadata.branchName === branchName && staged.metadata.headCommit === headCommit && staged.metadata.repoUrl === repo.normalizedRepoUrl &&
             binding.baseBranch === snapshot.data.baseBranch && binding.repoId === snapshot.data.repoId;
@@ -296,7 +299,7 @@ export class DeliveryService {
       }
     }
     const failed = holdReview && !delivery;
-    await tx.update(runs).set({ resultSummary: { ...summary, ...(failed ? { errorCode: errorCode ?? "BUNDLE_NOT_STAGED" } : {}),
+    await tx.update(runs).set({ resultSummary: { ...summary, ...(failed ? { errorCode: errorCode ?? (taskMoved ? "TASK_MOVED" : "BUNDLE_NOT_STAGED") } : {}),
       delivery: publicDelivery(delivery) } }).where(eq(runs.runId, run.runId));
     return { deferMove: !!delivery, failed, automatic: delivery?.status === "pending" };
   }
@@ -332,58 +335,90 @@ export class DeliveryService {
   async #deliver(initial: TicketRun, userId?: string) {
     const { workspaceId, runId, fence } = initial;
     const withTask = <Result>(action: (tx: OrbytTransaction, run: TicketRun, row: Delivery) => Promise<Result>) => db.transaction(async tx => {
-      await tx.select({ id: tasks.id }).from(tasks).where(eq(tasks.id, initial.taskId)).for("update");
+      const mode = await readLockedWriterModeTx(tx, initial.projectId, workspaceId);
+      // Automatic completion of an already staged delivery is part of drain reconciliation.
+      if (mode === "v2") assertLegacyWriterMode(mode);
+      const [task] = await tx.select({ projectId: tasks.projectId }).from(tasks)
+        .where(eq(tasks.id, initial.taskId)).for("update");
+      if (!task || task.projectId !== initial.projectId) throw new ExecutionError(409, "TASK_MOVED");
       const [run] = await tx.select().from(runs).where(eq(runs.runId, runId)).for("update");
       if (!run) throw new SchedulerError("NOT_FOUND");
       if (run.status !== "succeeded" || run.fence !== fence) throw new SchedulerError("INVALID_STATE");
       const [row] = await tx.select().from(deliveries).where(and(eq(deliveries.runId, runId), eq(deliveries.fence, fence))).for("update");
       if (!row) throw new SchedulerError("INVALID_STATE", "Run has no staged delivery");
+      if (row.projectId !== task.projectId || row.taskId !== initial.taskId) throw new ExecutionError(409, "TASK_MOVED");
+      if (mode === "draining" && row.status === "failed" && ((!row.pushedAt && !row.pushAttemptedAt) || row.prUrl)) assertLegacyWriterMode(mode);
       return action(tx, run, row);
     });
-    const prepare = () => withTask(async (tx, run, row) => {
+    const loadDelivery = () => withTask(async (tx, run, row) => {
       await this.#assertRetryAccess(tx, run, userId);
       if (row.status === "pr_created") return { row, pending: null };
       const [binding] = await tx.select().from(bindings).where(eq(bindings.projectId, run.projectId)).for("share");
       if (!binding?.repoUrl || binding.repoId !== snapshotSchema.parse(omitFence(run.snapshot)).repoId ||
         parseGitHubRepoUrl(binding.repoUrl).normalizedRepoUrl !== `https://github.com/${row.repoOwner}/${row.repoName}` ||
         binding.baseBranch !== row.baseBranch) throw new ExecutionError(409, "DELIVERY_BINDING_CHANGED");
-      return { row, pending: { binding, input: gitTarget(binding) } };
+      const retrying = row.status === "failed";
+      const input = gitTarget(binding);
+      return { row, pending: { binding, input, retrying } };
     });
-    const set = async (tx: OrbytTransaction, run: TicketRun, row: Delivery, fields: Partial<Delivery>) => {
+    // Invoked by the adapter after it validates the bundle, commits and remote ref.
+    const prepare = () => withTask(async (tx, run, row) => {
+      await this.#assertRetryAccess(tx, run, userId);
+      if (row.status === "pr_created" || row.pushedAt) throw new ExecutionError(409, "DELIVERY_ALREADY_PUSHED");
+      await set(tx, run, row, { status: "pending", errorCode: null, errorMessage: null,
+        pushAttemptedAt: sql`coalesce(${deliveries.pushAttemptedAt}, ${utcNow})` });
+    });
+    const set = async (tx: OrbytTransaction, run: TicketRun, row: Delivery,
+      fields: Partial<Omit<Delivery, "pushAttemptedAt">> & { pushAttemptedAt?: Date | SQL | null }) => {
       const [updated] = await tx.update(deliveries).set(fields).where(eq(deliveries.deliveryId, row.deliveryId)).returning();
       const result = run.resultSummary && typeof run.resultSummary === "object" ? run.resultSummary : {};
       await tx.update(runs).set({ resultSummary: { ...result, delivery: publicDelivery(updated) } }).where(eq(runs.runId, runId));
       return updated!;
     };
-    const failed = async (error: unknown) => {
+    const failed = async (error: unknown, uncertainPush = false) => {
       const safe = error instanceof GitAdapterError || error instanceof ExecutionError ? error : new ExecutionError(503, "DELIVERY_FAILED");
       const result = await withTask(async (tx, run, row) => {
-        if (row.status === "pr_created") return row;
-        await moveAfterDelivery(tx, run, false);
-        return set(tx, run, row, { status: "failed", errorCode: safe.code, errorMessage: safe.message });
+        if (row.status === "pr_created" || (row.pushedAt && error instanceof ExecutionError && error.code === "DELIVERY_ALREADY_PUSHED")) return row;
+        if (!uncertainPush) await moveAfterDelivery(tx, run, false);
+        return set(tx, run, row, { status: uncertainPush ? "pending" : "failed", errorCode: safe.code, errorMessage: safe.message });
       });
       this.#notify(workspaceId, runId);
       await this.#publish(initial);
       return result;
     };
-    let prepared = await prepare();
+    let prepared = await loadDelivery();
     if (!prepared.pending) return prepared.row;
-    const recoveringDelivery = userId !== undefined || prepared.row.status === "failed" || prepared.row.status === "pushed";
+    const recoveringDelivery = userId !== undefined || prepared.pending.retrying || prepared.row.status === "pushed";
     if (prepared.row.pushedAt === null) {
       const { row, pending: { input } } = prepared;
+      let dispatched = false;
       try {
         const staged = await this.#load(runId, row.fence);
-        if (!staged || staged.metadata.branchName !== row.headBranch || staged.metadata.headCommit !== row.headCommit || staged.metadata.repoUrl !== input.repoUrl)
-          throw new ExecutionError(409, "BUNDLE_NOT_STAGED");
-        await this.adapter.pushBundleBranch({ ...input, baseCommit: row.baseCommit, headCommit: row.headCommit,
-          headBranch: row.headBranch, bundle: staged.bundle });
-      } catch (error) { return failed(error); }
+        if (staged && staged.metadata.branchName === row.headBranch && staged.metadata.headCommit === row.headCommit && staged.metadata.repoUrl === input.repoUrl) {
+          await this.adapter.pushBundleBranch({ ...input, baseCommit: row.baseCommit, headCommit: row.headCommit,
+            headBranch: row.headBranch, bundle: staged.bundle, beforeRemotePush: async () => {
+              await prepare();
+              dispatched = true;
+            } });
+        } else {
+          // A missing bundle says nothing about a previous push. Only an exact remote head can recover it.
+          if (!row.pushAttemptedAt) throw new ExecutionError(409, "BUNDLE_NOT_STAGED");
+          const remoteHead = await this.adapter.resolveBaseCommit({ ...input, baseBranch: row.headBranch })
+            .catch((error: unknown) => {
+              if (!(error instanceof GitAdapterError)) throw error;
+              throw new ExecutionError(409, "BUNDLE_NOT_STAGED", `Bundle unavailable and remote head unverified (${error.code})`);
+            });
+          if (remoteHead !== row.headCommit) throw new ExecutionError(409, "BUNDLE_NOT_STAGED");
+        }
+      } catch (error) {
+        return failed(error, dispatched && (!(error instanceof GitAdapterError) || error.code === "GIT_TRANSPORT_FAILED"));
+      }
       await withTask(async (tx, run, current) => {
         if (current.pushedAt !== null) return;
         await set(tx, run, current, { status: "pushed", pushedAt: new Date(), errorCode: null, errorMessage: null });
       });
       this.#notify(workspaceId, runId);
-      prepared = await prepare();
+      prepared = await loadDelivery();
     }
     if (!prepared.pending) return prepared.row;
     const { binding, input } = prepared.pending;
@@ -406,7 +441,7 @@ export class DeliveryService {
           metadata: JSON.stringify({ provider: "github", runId, fence: row.fence, branch: row.headBranch, state: "open", draft: binding.gitPrDraft }) };
         const [external] = existing ? await tx.update(links).set(values).where(eq(links.id, existing.id)).returning()
           : await tx.insert(links).values(values).returning();
-        const delivered = await set(tx, run, row, { status: "pr_created", prNumber: pr.prNumber, prUrl: pr.prUrl,
+        const delivered = await set(tx, run, row, { status: "pr_created", pushAttemptedAt: null, prNumber: pr.prNumber, prUrl: pr.prUrl,
           externalLinkId: external!.id, errorCode: null, errorMessage: null });
         const terminal = terminalDataSchema.safeParse(run.resultSummary);
         const candidate = cleanRouteEvidence(run) && terminal.success && !terminal.data.errorCode ? await recordCandidate(tx, run, terminal.data, {

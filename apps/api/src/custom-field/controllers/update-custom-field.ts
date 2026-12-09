@@ -1,3 +1,4 @@
+import { assertLegacyWriterAllowedByProjectIdTx } from "../../orbyt/v2-project-writer";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
@@ -15,6 +16,12 @@ import {
 
 async function updateCustomField(id: string, input: CustomFieldUpdateInput) {
   return db.transaction(async (tx) => {
+    const location = await tx.query.customFieldDefinitionTable.findFirst({
+      where: eq(customFieldDefinitionTable.id, id),
+      columns: { projectId: true },
+    });
+    if (!location) throw new HTTPException(404, { message: "Not found" });
+    await assertLegacyWriterAllowedByProjectIdTx(tx, location.projectId);
     const [field] = await tx
       .select()
       .from(customFieldDefinitionTable)
@@ -22,6 +29,8 @@ async function updateCustomField(id: string, input: CustomFieldUpdateInput) {
       .limit(1)
       .for("update");
 
+    if (field && field.projectId !== location.projectId)
+      throw new HTTPException(409, { message: "Project changed" });
     if (!field) {
       throw new HTTPException(404, { message: "Custom field not found" });
     }

@@ -1,3 +1,4 @@
+import { deliveryProjectsTable } from "../../apps/api/src/database/orbyt-v2-schema";
 import { createHmac } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -86,6 +87,17 @@ beforeEach(async () => {
 });
 
 describe("Tangled webhook delivery", () => {
+  it.each(["draining", "v2"] as const)("skips %s projects without updating scan state or outcomes", async writerMode => {
+    const context = await fixture();
+    await db.insert(deliveryProjectsTable).values({workspaceId: context.project.workspaceId, projectId: context.project.id, writerMode});
+    const { app } = createApp();
+    const body = JSON.stringify({ action: "merged", pull_request: { number: 7 }, repository: { full_name: config.repositoryFullName } });
+    const response = await deliver(app, context.integration.id, body, "pull_request:merged");
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ status: "skipped" });
+    expect(await db.query.tangledIntegrationStateTable.findMany()).toHaveLength(0);
+  });
+
   it("moves a matching task only when a Tangled branch rule exists", async () => {
     const context = await fixture();
     const target = await db.query.columnTable.findFirst({

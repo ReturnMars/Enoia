@@ -10,7 +10,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { GitHubAdapter } from "../packages/git-adapter/dist/index.js";
+import { GitAdapterError, GitHubAdapter } from "../packages/git-adapter/dist/index.js";
 import { EventBufferStore, ManagedCodegAdapter, RuntimeDaemonClient, resolveRepositoryRootRealpath } from "../packages/runtime-daemon/dist/index.js";
 import { parseRuntimeFrame, serializeRuntimeFrame } from "../packages/protocol/dist/index.js";
 import { present, runSafely, waitFor } from "./local-processes.mjs";
@@ -105,7 +105,15 @@ function mockGitHub(directory, baseCommit) {
           records.set(pr.head, record);
           return reply(201, record);
         }
-        default: return reply(404, {});
+        default: {
+          const prefix = "/repos/orbyt/step4-fixture/branches/";
+          if (url.pathname.startsWith(prefix)) {
+            const branch = decodeURIComponent(url.pathname.slice(prefix.length));
+            const sha = git(join(directory, "remote.git"), "for-each-ref", "--format=%(objectname)", `refs/heads/${branch}`);
+            if (sha) return reply(200, { name: branch, commit: { sha } });
+          }
+          return reply(404, {});
+        }
       }
     })().catch(() => response.destroy());
   });
@@ -135,7 +143,7 @@ async function verify(signal, connectionString, pool, timeoutSec, verifyPrevious
   }
   try {
     const query = async (sql, parameters = []) => (await pool.query(sql, parameters)).rows;
-    assert.equal((await query("select count(*)::int as count from drizzle.__drizzle_migrations"))[0].count, 85);
+    assert.equal((await query("select count(*)::int as count from drizzle.__drizzle_migrations"))[0].count, 89);
     assert.deepEqual(await query(`select data_type, is_nullable, column_default from information_schema.columns
       where table_schema='public' and table_name='run_deliveries' and column_name='pushed_at'`),
     [{ data_type: "timestamp without time zone", is_nullable: "YES", column_default: null }]);
@@ -198,6 +206,7 @@ async function verify(signal, connectionString, pool, timeoutSec, verifyPrevious
     const { initializeWebSocketAdapter, shutdownWebSocketAdapter } = await import("../apps/api/src/ws/index.ts");
     apiPool = getDatabasePool();
     const adapter = new GitHubAdapter({ apiBaseUrl: mockOrigin, gitRemoteUrl: `${mockOrigin}/remote.git` });
+    let beforePush, afterPush;
     const deliveryCalls = { pushBundleBranch: 0, findOrCreatePullRequest: 0 };
     for (const method of Object.keys(deliveryCalls)) {
       const invoke = adapter[method].bind(adapter);
@@ -209,8 +218,11 @@ async function verify(signal, connectionString, pool, timeoutSec, verifyPrevious
             where delivery.head_branch=$1 for update of delivery, run, task, binding nowait`, [input.headBranch]);
           assert.equal(locks.length, 1);
         }
+        if (method === "pushBundleBranch" && beforePush) await beforePush(input);
         deliveryCalls[method]++;
-        return invoke(input);
+        const result = await invoke(input);
+        if (method === "pushBundleBranch" && afterPush) await afterPush();
+        return result;
       };
     }
     api = createApp({ adapter, directory: staging });
@@ -326,11 +338,14 @@ async function verify(signal, connectionString, pool, timeoutSec, verifyPrevious
       return condition(result) ? result : null;
     }, wait);
     const dbTaskColumn = async id => (await query("select column_id from task where id=$1", [id]))[0].column_id;
-    const proof = (node, side) => waitFor(`ACP proof ${side}`, async () => {
+    const proof = (node, side, runId) => waitFor(`ACP proof ${side}`, async () => {
       const folders = await readdir(join(node.state, "worktrees")).catch(() => []);
       for (const folder of folders) {
         const data = await readFile(join(node.state, "worktrees", folder, "worktree", side, "proof.json"), "utf8").catch(() => "");
-        if (data) return JSON.parse(data);
+        if (data) {
+          const marker = JSON.parse(data);
+          if (!runId || git(marker.cwd, "branch", "--show-current").includes(sha256(runId).slice(0, 24))) return marker;
+        }
       }
       return null;
     });
@@ -501,6 +516,7 @@ async function verify(signal, connectionString, pool, timeoutSec, verifyPrevious
 
     stage = "retry without a bundle and concurrent ownership checks";
     await query("update task set column_id=$2, status='done' where id=$1", [third.id, retryBinding.doneColumnId]);
+    await query("insert into delivery_projects(workspace_id,project_id,writer_mode,writer_epoch) values($1,$2,'draining',1)",[workspace.id,retryProject.id]);
     const retried = await Promise.all([member, admin, owner].map(user => retryRun(user)));
     assert.equal(retried[0].delivery.status, "pr_created");
     assert.deepEqual(retried[0], retried[1]);
@@ -517,6 +533,7 @@ async function verify(signal, connectionString, pool, timeoutSec, verifyPrevious
     await waitFor("successful uploads are removed while active candidate bundles remain", async () =>
       (await readdir(staging)).every(entry => entry === "candidates") && (await readdir(join(staging, "candidates"))).length === 2);
 
+    await query("update delivery_projects set writer_mode='legacy',writer_epoch=2 where project_id=$1",[retryProject.id]);
     stage = "retry creates a missing PR with no bundle or second push";
     mock.failBeforePrCreation();
     const fourth = await task("beta", retryProject);
@@ -636,9 +653,62 @@ async function verify(signal, connectionString, pool, timeoutSec, verifyPrevious
       assert.equal(git(marker.cwd, "branch", "--show-current"), completed.run.resultSummary.branchName);
       assert.equal(git(remote, "for-each-ref", `refs/heads/${completed.run.resultSummary.branchName}`), "");
     }
+    stage = "in-flight terminal during drain and failed delivery retry versus switch_v2";
+    const cut = (name, status = 200) => http(`/api/orbyt/v2/commands/delivery.project.${name}`, { user: owner, status,
+      body: { workspaceId: workspace.id, projectId: project.id, idempotencyKey: randomUUID(),
+        payload: name === "switch_v2" ? { acknowledgePhaseALegacyTasks: true } : {} } });
+    const inFlight = await dispatch(await task("alpha", project, "Concurrent fixture"), managed);
+    const runId = inFlight.run.runId;
+    const running = await proof(managed, "alpha", runId);
+    await cut("begin_drain");
+    await writeFile(join(running.cwd, "alpha", "release.fixture"), "ok");
+    const staged = await complete(runId, ({ delivery }) => delivery?.status === "pending");
+    assert.equal(staged.run.resultSummary.errorCode, undefined);
+    await access(join(staging, `${sha256(runId)}-${inFlight.run.fence}.bundle`));
+    assert.equal((await cut("inspect")).blockers.pendingLegacyDeliveries, 1);
+    assert.equal((await cut("switch_v2", 409)).code, "RECONCILE_REQUIRED");
+    const retryStaged = () => http(`${root}/runs/${runId}/retry-delivery`, { user: owner, method: "POST" });
+    assert.equal((await retryStaged()).delivery.status, "pr_created");
+    await cut("abort_drain");
+    beforePush = async () => { throw new GitAdapterError("INVALID_BUNDLE"); };
+    const toRetry = await dispatch(await task("beta"), managed);
+    const failedPush = await complete(toRetry.run.runId, ({ delivery }) => delivery?.status === "failed");
+    assert.equal(failedPush.delivery.pushedAt, null);
+    assert.equal(failedPush.delivery.pushAttemptedAt, null);
+    beforePush = undefined;
+    const entered = Promise.withResolvers(), resume = Promise.withResolvers();
+    afterPush = async () => { entered.resolve(); await resume.promise; throw new GitAdapterError("GIT_TRANSPORT_FAILED"); };
+    const retryFailed = () => http(`${root}/runs/${toRetry.run.runId}/retry-delivery`, { user: owner, method: "POST" });
+    const pushing = retryFailed();
+    try {
+      await Promise.race([entered.promise, pushing.then(() => { throw new Error("Retry skipped push"); })]);
+      assert.deepEqual(await query("select status,error_code from run_deliveries where run_id=$1", [toRetry.run.runId]), [{ status: "pending", error_code: null }]);
+      await cut("begin_drain");
+      assert.equal((await cut("switch_v2", 409)).code, "RECONCILE_REQUIRED");
+    } finally { resume.resolve(); afterPush = undefined; }
+    const uncertain = (await pushing).delivery;
+    assert.equal(uncertain.status, "pending");
+    assert.equal(uncertain.errorCode, "GIT_TRANSPORT_FAILED");
+    assert.equal((await cut("switch_v2", 409)).code, "RECONCILE_REQUIRED");
+    assert.ok(Date.parse(uncertain.pushAttemptedAt));
+    assert.equal(git(remote, "rev-parse", uncertain.headBranch), uncertain.headCommit);
+    await rm(join(staging, `${sha256(toRetry.run.runId)}-${uncertain.fence}.bundle`));
+    const resolveBranch = adapter.resolveBaseCommit.bind(adapter);
+    adapter.resolveBaseCommit = async () => { throw new GitAdapterError("GIT_PROVIDER_FAILED"); };
+    const missingBundle = (await retryFailed()).delivery;
+    assert.equal(missingBundle.status, "failed");
+    assert.equal(missingBundle.errorCode, "BUNDLE_NOT_STAGED");
+    assert.equal(missingBundle.pushAttemptedAt, uncertain.pushAttemptedAt);
+    assert.equal((await cut("switch_v2", 409)).code, "RECONCILE_REQUIRED");
+    adapter.resolveBaseCommit = resolveBranch;
+    const recoveredPush = (await retryFailed()).delivery;
+    assert.equal(recoveredPush.status, "pr_created");
+    assert.equal(recoveredPush.pushAttemptedAt, null);
+    assert.equal((await cut("inspect")).blockers.pendingLegacyDeliveries, 0);
+    console.log("PASS drained terminal retains uploaded bundle and retry blocks cutover before remote I/O");
     assert.equal(mock.counters.unauthorized, 0);
     assert.equal(leaks.length, 0);
-    console.log(`PASS: Step 4 isolated PostgreSQL (85 migrations), two real Codeg runtimes, controlled Git/PR, SSE, timeout ${timeoutSec}s and security guards`);
+    console.log(`PASS: Step 4 isolated PostgreSQL (89 migrations), two real Codeg runtimes, controlled Git/PR, SSE, timeout ${timeoutSec}s and security guards`);
   } catch (error) {
     const safe = error instanceof Error && !error.message.includes(prefix) && !error.message.includes(new URL(connectionString).password) ? error.message.split("\n")[0] : "details suppressed";
     const location = error instanceof Error ? /verify-step4-execution\.mjs:(\d+):\d+/.exec(error.stack ?? "")?.[1] : undefined;

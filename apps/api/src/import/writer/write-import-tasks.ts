@@ -1,3 +1,4 @@
+import { assertLegacyWriterAllowedByProjectIdTx } from "../../orbyt/v2-project-writer";
 import type db from "../../database";
 import { activityTable, taskTable } from "../../database/schema";
 import { chunk } from "./chunk";
@@ -12,6 +13,7 @@ export async function writeImportTasks(
   importedBy: string,
   tasks: readonly PlannedImportTask[],
 ) {
+  await assertLegacyWriterAllowedByProjectIdTx(tx, projectId);
   for (const batch of chunk(tasks)) {
     for (const task of batch) await assertWorkflowTransition(tx, { projectId, fromColumnId: null, toColumnId: task.columnId,
       actor: { kind: "integration" } });

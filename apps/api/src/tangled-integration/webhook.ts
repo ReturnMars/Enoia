@@ -100,8 +100,9 @@ export const tangledWebhook = apiRouter().openapi(webhookRoute, async (c) => {
       });
     }
     if (payload.type === "pull_request" || payload.refType === "tag") {
-      await withTangledConnection(connection, null, (tx) =>
-        recordTangledOutcome(tx, connection.id, {
+      await withTangledConnection(connection, null, async (tx, mode) => {
+        if (mode !== "legacy") return;
+        await recordTangledOutcome(tx, connection.id, {
           eventType: payload.type,
           outcome: "skipped",
           code:
@@ -109,8 +110,8 @@ export const tangledWebhook = apiRouter().openapi(webhookRoute, async (c) => {
               ? "pull_request_unsupported"
               : "tag_ignored",
           ref: payload.type === "push" ? payload.ref : null,
-        }),
-      );
+        });
+      });
       return c.json({ status: "skipped" as const }, 200);
     }
     const outcome = await reconcileTangledBranch(connection, payload.ref);
@@ -119,7 +120,7 @@ export const tangledWebhook = apiRouter().openapi(webhookRoute, async (c) => {
         message:
           "Tangled branch reconciliation failed; retry delivery or check the connection outcome",
       });
-    if (outcome.code === "branch_missing")
+    if (outcome.code === "branch_missing" || outcome.code === "project_writer_changed")
       return c.json({ status: "skipped" as const }, 200);
     return c.json({ status: "processed" as const }, 200);
   } catch (error) {

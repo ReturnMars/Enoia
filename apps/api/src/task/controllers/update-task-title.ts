@@ -1,3 +1,4 @@
+import { assertLegacyTaskWritersTx } from "../../orbyt/v2-project-writer";
 import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
@@ -33,6 +34,7 @@ async function updateTaskTitle({
   // history row atomically; event subscribers remain notifications/integrations
   // only and cannot make the audit trail disappear.
   const { updatedTask, workspaceId } = await db.transaction(async (tx) => {
+    await assertLegacyTaskWritersTx(tx, [id]);
     const [locked] = await tx
       .select()
       .from(taskTable)

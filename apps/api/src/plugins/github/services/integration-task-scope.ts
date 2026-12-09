@@ -1,3 +1,4 @@
+import { assertLegacyWriterMode, readDeliveryModeTx } from "../../../orbyt/v2-project-writer";
 import { and, eq, sql } from "drizzle-orm";
 import db from "../../../database";
 import {
@@ -34,19 +35,6 @@ export async function withIntegrationTask<T>(
 ): Promise<T | undefined> {
   const effects: Array<() => Promise<void>> = [];
   const result = await db.transaction(async (tx) => {
-    if (taskId === null) {
-      const [binding] = await tx
-        .select({ id: integrationTable.id })
-        .from(integrationTable)
-        .where(
-          and(
-            eq(integrationTable.id, integration.id),
-            activeIntegrationCondition(),
-          ),
-        )
-        .for("no key update");
-      if (!binding) return undefined;
-    }
     const [project] = await tx
       .select({ id: projectTable.id })
       .from(projectTable)
@@ -65,6 +53,21 @@ export async function withIntegrationTask<T>(
       )
       .for("key share", { of: [projectTable, integrationTable] });
     if (!project) return undefined;
+
+    assertLegacyWriterMode(await readDeliveryModeTx(tx, project.id));
+    if (taskId === null) {
+      const [binding] = await tx
+        .select({ id: integrationTable.id })
+        .from(integrationTable)
+        .where(
+          and(
+            eq(integrationTable.id, integration.id),
+            activeIntegrationCondition(),
+          ),
+        )
+        .for("no key update");
+      if (!binding) return undefined;
+    }
     if (expectedBinding) {
       const [binding] = await tx
         .select({

@@ -22,8 +22,10 @@ export async function withVerificationDatabase(callback) {
     await migrate(drizzle(pool), { migrationsFolder });
     return await callback(url, pool);
   } finally {
-    await pool.end();
-    admin(`DROP DATABASE IF EXISTS ${name} WITH (FORCE);\nDROP ROLE IF EXISTS ${name};\n`);
+    try { await pool.end(); } finally {
+      try { admin(`DROP DATABASE IF EXISTS ${name} WITH (FORCE);`); }
+      finally { admin(`DROP ROLE IF EXISTS ${name};`); }
+    }
   }
 }
 

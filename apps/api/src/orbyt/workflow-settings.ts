@@ -1,3 +1,4 @@
+import { assertLegacyWriterAllowedTx } from "./v2-project-writer";
 import { and, desc, eq, inArray, isNull, or } from "drizzle-orm";
 import { SchedulerError } from "@orbyt/runtime-scheduler";
 import { preset, resolveRoleTemplate, roleSchema, sha256, workflowConfigSchema, workflowFingerprint,
@@ -55,6 +56,7 @@ export async function workflowContext(database: Reader, workspaceId: string, pro
 
 export async function saveProjectWorkflow(tx: OrbytTransaction, actor: Actor, projectId: string, input: WorkflowUpdate) {
   await authorizeWorkflowScope(actor, projectId, tx, tx);
+  if (projectId !== null) await assertLegacyWriterAllowedTx(tx, actor.workspaceId, projectId);
   await tx.select({ projectId: bindings.projectId }).from(bindings).where(eq(bindings.projectId, projectId)).for("update");
   const previous = await readProjectWorkflow(tx, actor.workspaceId, projectId);
   const currentVersion = previous?.version ?? 0;
@@ -104,6 +106,7 @@ export async function listRoleTemplates(database: Reader, scope: Scope) {
 export async function saveRoleTemplate(tx: OrbytTransaction, actor: Actor, projectId: string | null, role: WorkflowRole,
   command: TemplateUpdate | { revisionId: string; changeNote?: string | undefined }) {
   await authorizeWorkflowScope(actor, projectId, tx, tx);
+  if (projectId !== null) await assertLegacyWriterAllowedTx(tx, actor.workspaceId, projectId);
   const condition = and(scopeCondition({ workspaceId: actor.workspaceId, projectId }), eq(revisions.role, role));
   const [latest] = await tx.select({ version: revisions.version }).from(revisions).where(condition).orderBy(desc(revisions.version)).limit(1);
   const input = "revisionId" in command ? (await tx.select().from(revisions)

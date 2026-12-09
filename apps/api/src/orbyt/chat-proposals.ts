@@ -1,3 +1,5 @@
+import { verifiedWorkflowApproval, type ActorChain } from "./v2-actor-chain";
+import { assertLegacyWriterAllowedTx } from "./v2-project-writer";
 import {
   computeTargetFingerprint,
   parseChatToolCall,
@@ -390,6 +392,7 @@ export const chatProposalCreator: ProposalCreator = {
       const scope = scopeOf(session);
       await assertProposalPermission(context, scope, normalized, tx);
       const target = await buildTarget(tx, context, scope, normalized, false);
+      await assertLegacyWriterAllowedTx(tx, context.workspaceId, target.projectId);
       if (normalized.name === "propose_transition_task")
         await validateProposedTransition(tx, target.task!, normalized.args);
       if (normalized.name === "propose_dispatch_run")
@@ -541,12 +544,20 @@ async function prepareDispatchRevision(service: OrbytService, actor: ChatActor, 
   return { repoId, repoUrl, baseBranch, updatedAt, revision };
 }
 
+
 export async function confirmProposal(
   service: OrbytService,
   actor: ChatActor,
   id: string,
+  approval: ActorChain,
 ) {
+  verifiedWorkflowApproval(approval, actor.userId);
   const observed = await ownedProposal(actor, id, db, false);
+  if (observed.status === "pending" && observed.expiresAt.getTime() > Date.now()) {
+    const { projectId } = payloadOf(observed);
+    await assertChatProject(actor, projectId);
+    await db.transaction(tx => assertLegacyWriterAllowedTx(tx, actor.workspaceId, projectId));
+  }
   const preparation = await prepareDispatchRevision(service, actor, observed);
   const result = await db.transaction(async (tx) => {
     await lockWorkspace(tx, actor);
@@ -573,6 +584,8 @@ export async function confirmProposal(
         status,
       };
     if (action.name !== "propose_update_workflow") await assertProposalPermission(actor, scope, action, tx);
+    await assertChatProject(actor, projectId, tx);
+    await assertLegacyWriterAllowedTx(tx, actor.workspaceId, projectId);
     if (action.name === "propose_create_tasks")
       await lockTaskRelationGraph(tx, actor.workspaceId);
     const node =
@@ -635,10 +648,11 @@ export async function confirmProposal(
             tx,
             actor,
             action.args,
+            approval,
             scope.kind === "task" ? scope.taskId : undefined,
           )
         : action.name === "propose_transition_task"
-          ? await transitionProposedTask(tx, actor, target.task!, action.args)
+          ? await transitionProposedTask(tx, actor, target.task!, action.args, approval)
           : action.name === "propose_update_workflow"
             ? await applyWorkflowProposal(tx, actor, action.args)
             : await queueRunTx(

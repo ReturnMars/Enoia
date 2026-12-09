@@ -1,7 +1,8 @@
+import { guardRelationCascadeTx, assertLegacyTaskWritersTx } from "../../orbyt/v2-project-writer";
 import { resolveTaskStatusColumn } from "./resolve-task-status-column";
 import type { WorkflowActor } from "@orbyt/workflow-engine";
 import { queueStorageCleanup } from "../../storage/cleanup-queue";
-import { assertTasksHaveNoUnreleasedRuns, assertWorkflowTransition } from "../../orbyt/guards";
+import { assertTasksCanBeRemoved, assertWorkflowTransition } from "../../orbyt/guards";
 import { and, asc, eq, inArray } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
@@ -115,6 +116,7 @@ async function bulkUpdateTasks({
       const projectIds = [...new Set(tasks.map((t) => t.projectId))];
 
       const { updatedTasks, beforeById } = await db.transaction(async (tx) => {
+        await assertLegacyTaskWritersTx(tx, foundIds, workspaceId);
         const destinations = new Map<string, string | null>();
         for (const projectId of projectIds) {
           destinations.set(
@@ -206,6 +208,7 @@ async function bulkUpdateTasks({
       assertValidPriority(value);
 
       const before = await db.transaction(async (tx) => {
+        await assertLegacyTaskWritersTx(tx, foundIds, workspaceId);
         const locked = await tx
           .select({
             id: taskTable.id,
@@ -268,6 +271,7 @@ async function bulkUpdateTasks({
           })
         : undefined;
       const before = await db.transaction(async (tx) => {
+        await assertLegacyTaskWritersTx(tx, foundIds, workspaceId);
         const locked = await tx
           .select({
             id: taskTable.id,
@@ -319,6 +323,7 @@ async function bulkUpdateTasks({
       // Relations cascade away with the children, so capture parents first.
       const parentProjects = await getSubtaskParentProjects(foundIds);
       const result = await db.transaction(async (tx) => {
+        await guardRelationCascadeTx(tx, foundIds, workspaceId);
         const locked = await tx
           .select({ id: taskTable.id, projectId: taskTable.projectId })
           .from(taskTable)
@@ -337,7 +342,7 @@ async function bulkUpdateTasks({
           throw new HTTPException(409, {
             message: "Tasks changed projects; retry the operation",
           });
-        await assertTasksHaveNoUnreleasedRuns(tx, foundIds);
+        await assertTasksCanBeRemoved(tx, foundIds);
         const assets = await tx
           .select({ objectKey: assetTable.objectKey })
           .from(assetTable)
@@ -374,6 +379,7 @@ async function bulkUpdateTasks({
       const assigned = await retryLabelTransaction(
         () =>
           db.transaction(async (tx) => {
+        await assertLegacyTaskWritersTx(tx, foundIds, workspaceId);
             const label = await tx.query.labelTable.findFirst({
               where: eq(labelTable.id, value),
             });
@@ -438,7 +444,9 @@ async function bulkUpdateTasks({
         throw new HTTPException(404, { message: "Label not found" });
       }
 
-      const deletedLabels = await db
+      const deletedLabels = await db.transaction(async tx => {
+        await assertLegacyTaskWritersTx(tx, foundIds, workspaceId);
+        return tx
         .delete(labelTable)
         .where(
           and(
@@ -448,6 +456,7 @@ async function bulkUpdateTasks({
           ),
         )
         .returning();
+      });
 
       updatedCount = deletedLabels.length;
 
@@ -489,6 +498,7 @@ async function bulkUpdateTasks({
       const parsedDate = value ? validateAndParseDate(value, "dueDate") : null;
 
       const { updatedTasks, beforeById } = await db.transaction(async (tx) => {
+        await assertLegacyTaskWritersTx(tx, foundIds, workspaceId);
         const before = await tx
           .select({
             id: taskTable.id,

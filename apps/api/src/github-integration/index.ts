@@ -390,7 +390,7 @@ const githubIntegration = apiRouter<BaseVariables & { workspaceId: string }>()
   })
   .openapi(deleteIntegrationRoute, async (c) => {
     const { projectId } = c.req.valid("param");
-    const result = await deleteGithubIntegration(projectId);
+    const result = await deleteGithubIntegration(projectId, c.get("workspaceId"));
     return c.json(result, 200);
   })
   .openapi(importIssuesRoute, async (c) => {

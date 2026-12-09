@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import { GitHubAdapter } from "../packages/git-adapter/dist/index.js";
+import { GitAdapterError, GitHubAdapter } from "../packages/git-adapter/dist/index.js";
 import { parseRuntimeFrame, serializeRuntimeFrame } from "../packages/protocol/dist/index.js";
 import { EventBufferStore, ManagedCodegAdapter, RuntimeDaemonClient } from "../packages/runtime-daemon/dist/index.js";
 import { preset } from "../packages/workflow-engine/dist/index.js";
@@ -36,7 +36,7 @@ export async function verifyReviewRouting(signal, databaseUrl, pool, acceptanceS
   let api, apiPool, shutdownWs;
   const query = async (sql, values = []) => (await pool.query(sql, values)).rows;
   try {
-    assert.equal((await query("select count(*)::int as count from drizzle.__drizzle_migrations"))[0].count, 85);
+    assert.equal((await query("select count(*)::int as count from drizzle.__drizzle_migrations"))[0].count, 89);
     const repoA = join(scratch, "repo-a"), repoB = join(scratch, "repo-b"), bin = join(scratch, "bin");
     await mkdir(bin); await mkdir(repoA);
     await symlink(process.execPath, join(bin, "node"));
@@ -78,7 +78,8 @@ export async function verifyReviewRouting(signal, databaseUrl, pool, acceptanceS
         assert.equal(input.credential.token, pat);
         if (failNextPush) {
           failNextPush = false;
-          throw new Error("Fixture push temporarily unavailable");
+          // Determinate pre-push refusal. A lost remote response is covered in Step 4.
+          throw new GitAdapterError("GIT_ACCESS_DENIED");
         }
         const path = join(scratch, `${randomUUID()}.bundle`);
         try {
@@ -87,6 +88,7 @@ export async function verifyReviewRouting(signal, databaseUrl, pool, acceptanceS
           assert.equal(git(repoA, "bundle", "list-heads", path).split(" ")[0], input.headCommit);
           assert.equal(git(repoA, "rev-parse", "main"), baseCommit);
           if (pushed.size === 0) assert.throws(() => git(repoB, "cat-file", "-e", `${input.headCommit}^{commit}`));
+          await input.beforeRemotePush();
           pushed.set(input.headBranch, input.headCommit);
         } finally { await rm(path, { force: true }); }
       },
@@ -445,6 +447,7 @@ export async function verifyReviewRouting(signal, databaseUrl, pool, acceptanceS
       const { delivery } = await http(`${root}/runs/${pushRun.runId}`);
       return delivery?.status === "failed" ? delivery : null;
     });
+    assert.equal(failedPush.errorCode, "GIT_ACCESS_DENIED");
     assert.equal(failedPush.pushedAt, null);
     assert.equal(await column(pushRetry), manualProject.blockedColumnId);
     assert.equal((await workflow(pushRetry)).currentCandidate, null);

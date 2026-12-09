@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
+import { deliveryProjectsTable } from "../../apps/api/src/database/orbyt-v2-schema";
 import { and, eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import * as events from "../../apps/api/src/events";
@@ -671,6 +672,20 @@ describe("reviewed sync resume", () => {
     const link = await f.link(true);
     return { ...f, link };
   }
+  it("settles a registered resume write when draining starts during the provider request", async () => {
+    const f = await paused();
+    const review = await reviewSyncResume(f.project.id, "gitea", f.link.id, f.workspace.id);
+    const write = provider.write.getMockImplementation()!;
+    provider.write.mockImplementationOnce(async values => {
+      await db.insert(deliveryProjectsTable).values({ workspaceId: f.workspace.id, projectId: f.project.id, writerMode: "draining" });
+      return write(values);
+    });
+    await expect(resumeSync(f.project.id, "gitea", f.link.id, review.token, "kaneo", f.workspace.id)).resolves.toEqual({ success: true });
+    expect(provider.write).toHaveBeenCalledOnce();
+    const link = await db.query.externalLinkTable.findFirst({ where: eq(schema.externalLinkTable.id, f.link.id) });
+    expect(JSON.parse(link!.metadata!)).toMatchObject({ syncFilterPaused: false, syncPendingWrite: false });
+  });
+
   it("returns not found when disconnect commits between the binding lookups", async () => {
     const f = await paused();
     await expect(
@@ -960,6 +975,8 @@ describe("reviewed sync resume", () => {
       );
       try {
         await vi.waitFor(() => expect(provider.write).toHaveBeenCalledOnce());
+        const marked = await db.query.externalLinkTable.findFirst({ where: eq(schema.externalLinkTable.id, f.link.id) });
+        expect(JSON.parse(marked!.metadata!)).toMatchObject({ syncPendingWrite: true });
         const attempts = {
           task: (tx: typeof db) =>
             tx
@@ -1426,7 +1443,7 @@ describe("reviewed sync resume", () => {
     );
   });
 
-  it("records an uncertain provider write when the dispatch transaction fails", async () => {
+  it("does not dispatch a provider write when the durable marker rolls back", async () => {
     const f = await paused();
     const review = await reviewSyncResume(
       f.project.id,
@@ -1452,14 +1469,11 @@ describe("reviewed sync resume", () => {
         f.workspace.id,
       ),
     ).rejects.toThrow("Injected dispatch transaction failure");
-    expect(provider.write).toHaveBeenCalledOnce();
+    expect(provider.write).not.toHaveBeenCalled();
     const stored = await db.query.externalLinkTable.findFirst({
       where: eq(schema.externalLinkTable.id, f.link.id),
     });
-    expect(JSON.parse(stored!.metadata!)).toMatchObject({
-      syncFilterPaused: true,
-      syncResumeUncertain: true,
-    });
+    expect(stored!.metadata).toBe(f.link.metadata);
   });
 
   it.each(["planned", "archived"])(

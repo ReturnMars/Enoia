@@ -1,3 +1,4 @@
+import { assertLegacyWriterAllowedByProjectIdTx } from "../../orbyt/v2-project-writer";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
@@ -12,8 +13,11 @@ import {
 
 type Upload = { filename: string; contentType: string; size: number };
 async function uploadContext(projectId: string, userId: string) {
-  const project = await db.query.projectTable.findFirst({
-    where: eq(projectTable.id, projectId),
+  const project = await db.transaction(async (tx) => {
+    await assertLegacyWriterAllowedByProjectIdTx(tx, projectId);
+    return tx.query.projectTable.findFirst({
+      where: eq(projectTable.id, projectId),
+    });
   });
   if (!project) throw new HTTPException(404, { message: "Project not found" });
   return {
@@ -48,6 +52,11 @@ export async function stageTaskAssetUpload(
     });
   }
   await db.transaction(async (tx) => {
+    await assertLegacyWriterAllowedByProjectIdTx(
+      tx,
+      projectId,
+      context.workspaceId,
+    );
     const [currentProject] = await tx
       .select({ workspaceId: projectTable.workspaceId })
       .from(projectTable)
@@ -105,22 +114,26 @@ export async function finalizeStagedTaskAsset(
       },
     );
   }
-  const [asset] = await db
-    .update(assetTable)
-    .set({
-      mimeType: uploaded.contentType,
-      size: uploaded.size,
-      kind: isImageContentType(uploaded.contentType) ? "image" : "attachment",
-      surface: "draft",
-    })
-    .where(
-      and(
-        eq(assetTable.id, existing.id),
-        isNull(assetTable.taskId),
-        inArray(assetTable.surface, ["draft", "draft-pending"]),
-      ),
-    )
-    .returning({ id: assetTable.id });
+  const [asset] = await db.transaction(async (tx) => {
+    await assertLegacyWriterAllowedByProjectIdTx(tx, projectId);
+    return tx
+      .update(assetTable)
+      .set({
+        mimeType: uploaded.contentType,
+        size: uploaded.size,
+        kind: isImageContentType(uploaded.contentType) ? "image" : "attachment",
+        surface: "draft",
+      })
+      .where(
+        and(
+          eq(assetTable.id, existing.id),
+          eq(assetTable.projectId, projectId),
+          isNull(assetTable.taskId),
+          inArray(assetTable.surface, ["draft", "draft-pending"]),
+        ),
+      )
+      .returning({ id: assetTable.id });
+  });
   if (!asset)
     throw new HTTPException(409, { message: "Upload is already attached" });
   return asset;

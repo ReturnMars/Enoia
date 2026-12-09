@@ -339,7 +339,7 @@ const giteaIntegration = apiRouter<BaseVariables & { workspaceId: string }>()
   })
   .openapi(deleteIntegrationRoute, async (c) => {
     const { projectId } = c.req.valid("param");
-    const result = await deleteGiteaIntegration(projectId);
+    const result = await deleteGiteaIntegration(projectId, c.get("workspaceId"));
     return c.json(result, 200);
   })
   .openapi(importIssuesRoute, async (c) => {

@@ -1,3 +1,4 @@
+import { assertLegacyTaskWritersTx } from "../../orbyt/v2-project-writer";
 import { and, asc, eq, isNotNull, lte, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
@@ -51,6 +52,7 @@ async function deleteLabel(
       const pending = await lease.transaction(async (tx) => {
         // Project moves lock both workspaces before changing task label scope.
         await lockProjectOrdering(tx, workspaceId);
+        await assertLegacyTaskWritersTx(tx, [taskId], workspaceId);
         // Match the assignment trigger's lock before removing the row. The
         // outbox then reserves its task/name until all effects finish.
         const [task] = await tx
@@ -90,6 +92,23 @@ async function deleteLabel(
     // restart leaves this root available for the same DELETE request to resume.
     const [root] = await lease.transaction(async (tx) => {
       if (label.workspaceId) await lockProjectOrdering(tx, label.workspaceId);
+      if (label.workspaceId) {
+        const copies = await tx
+          .select({ taskId: labelTable.taskId })
+          .from(labelTable)
+          .where(
+            and(
+              eq(labelTable.workspaceId, label.workspaceId),
+              eq(labelTable.name, label.name),
+              isNotNull(labelTable.taskId),
+            ),
+          );
+        await assertLegacyTaskWritersTx(
+          tx,
+          copies.flatMap((r) => (r.taskId ? [r.taskId] : [])),
+          label.workspaceId,
+        );
+      }
       return tx
         .update(labelTable)
         .set({
@@ -135,6 +154,7 @@ async function deleteLabel(
       for (const row of rows.slice(0, remaining)) {
         // Recheck the snapshot/name if a concurrent edit changed this copy.
         const pending = await lease.transaction(async (tx) => {
+          await assertLegacyTaskWritersTx(tx, [row.taskId!]);
           await tx
             .select({ id: taskTable.id })
             .from(taskTable)

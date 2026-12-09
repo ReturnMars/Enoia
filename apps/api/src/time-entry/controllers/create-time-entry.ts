@@ -1,3 +1,4 @@
+import { assertLegacyTaskWritersTx } from "../../orbyt/v2-project-writer";
 import { createId } from "@paralleldrive/cuid2";
 import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
@@ -21,18 +22,21 @@ async function createTimeEntry({
 }) {
   const duration = resolveDuration(startTime, endTime);
 
-  const [createdTimeEntry] = await db
-    .insert(timeEntryTable)
-    .values({
-      id: createId(),
-      taskId,
-      userId,
-      description: description || "",
-      startTime,
-      endTime: endTime || null,
-      duration,
-    })
-    .returning();
+  const [createdTimeEntry] = await db.transaction(async (tx) => {
+    await assertLegacyTaskWritersTx(tx, [taskId]);
+    return tx
+      .insert(timeEntryTable)
+      .values({
+        id: createId(),
+        taskId,
+        userId,
+        description: description || "",
+        startTime,
+        endTime: endTime || null,
+        duration,
+      })
+      .returning();
+  });
 
   if (!createdTimeEntry) {
     throw new HTTPException(500, {

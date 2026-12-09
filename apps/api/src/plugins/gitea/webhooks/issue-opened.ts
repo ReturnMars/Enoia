@@ -1,3 +1,4 @@
+import { assertLegacyWriterAllowedByProjectIdTx } from "../../../orbyt/v2-project-writer";
 import { confirmedFieldLabels } from "../../sync/field-labels";
 import { acceptsIssue } from "../../sync/rules";
 import { importIssueLabels } from "../../sync/issue-labels";
@@ -94,6 +95,7 @@ export async function handleGiteaIssueOpened(
     const status = extractIssueStatus(issue.labels);
 
     const result = await db.transaction(async (tx) => {
+      await assertLegacyWriterAllowedByProjectIdTx(tx, projectId);
       const [current] = await tx
         .select()
         .from(integrationTable)

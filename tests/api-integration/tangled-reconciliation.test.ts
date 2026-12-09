@@ -1,4 +1,5 @@
-import { and, eq } from "drizzle-orm";
+import { deliveryProjectsTable } from "../../apps/api/src/database/orbyt-v2-schema";
+import { and, eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";
 import * as events from "../../apps/api/src/events";
@@ -13,7 +14,7 @@ const upstream = vi.hoisted(() => ({
   omittedBranch: "",
   refError: "",
   failedRefs: [] as string[],
-  onList: () => {},
+  onList: (): void | Promise<void> => {},
   onRef: (_ref: string, _deadline: number) => {},
   head: "b".repeat(40),
 }));
@@ -27,7 +28,7 @@ vi.mock("../../apps/api/src/plugins/tangled/request-json", () => {
       if (url.hostname === upstream.failedHost)
         throw new Error("private-upstream-error");
       if (url.pathname.endsWith("listBranches")) {
-        upstream.onList();
+        await upstream.onList();
         return {
           branches: upstream.branches
             .filter((name) => name !== upstream.omittedBranch)
@@ -79,6 +80,28 @@ beforeEach(async () => {
 });
 
 describe("Tangled periodic reconciliation", () => {
+  it("releases the project transaction before listing branches", async () => {
+    const { project } = await createTangledFixture();
+    const listed = vi.fn(async () => {
+      await db.transaction(async tx => {
+        await tx.execute(sql`select id from project where id = ${project.id} for update nowait`);
+      });
+    });
+    upstream.onList = listed;
+    await expect(reconcileTangledRepositories()).resolves.toEqual({ degraded: false });
+    expect(listed).toHaveBeenCalledOnce();
+  });
+
+  it.each(["draining", "v2"] as const)("skips %s projects without updating scan state or outcomes", async writerMode => {
+    const context = await createTangledFixture();
+    await db.insert(deliveryProjectsTable).values({workspaceId: context.project.workspaceId, projectId: context.project.id, writerMode});
+    const listed = vi.fn();
+    upstream.onList = listed;
+    await expect(reconcileTangledRepositories()).resolves.toEqual({ degraded: false });
+    expect(listed).not.toHaveBeenCalled();
+    expect(await db.query.tangledIntegrationStateTable.findMany()).toHaveLength(0);
+  });
+
   it("baselines an existing branch before applying automation to a later head", async () => {
     const context = await createTangledFixture();
     const target = await db.query.columnTable.findFirst({

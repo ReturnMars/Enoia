@@ -19,8 +19,12 @@ const mockSyncLabelToGitHub = vi.fn();
 const mockSyncLabelToGitea = vi.fn();
 const mockAssertProjectAccess = vi.fn();
 
+vi.mock("../../../apps/api/src/orbyt/v2-project-writer", () => ({
+  assertLegacyTaskWritersTx: async (_tx: unknown, ids: string[]) => ids.map(id => ({id, projectId:"proj-1"})),
+}));
 function createMockTxContext() {
   return {
+    select: () => ({from: () => ({where: () => ({for: async () => [await mockFindFirst()]})})}),
     insert: (...args: unknown[]) => mockInsert(...args),
     delete: (...args: unknown[]) => mockDelete(...args),
     query: {
@@ -241,7 +245,7 @@ describe("assignLabelToTask", () => {
   });
 
   it("is idempotent when the same label is already attached to the same task", async () => {
-    mockFindFirst.mockResolvedValueOnce({ ...TASK_LABEL, taskId: "task-1" });
+    mockFindFirst.mockResolvedValue({ ...TASK_LABEL, taskId: "task-1" });
     mockSelect.mockReturnValue(makeSelectMock([TASK]));
 
     const result = await assignLabelToTask("label-task-1", "task-1", "user-1");

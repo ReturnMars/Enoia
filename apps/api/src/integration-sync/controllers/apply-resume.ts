@@ -28,6 +28,7 @@ export async function applySyncResume(
   tx: Parameters<typeof recordTaskMutation>[0],
 ) {
   const { task, link } = review;
+  // The caller holds lockResumeScope and verified the post-dispatch review fingerprint.
   let adoption:
     | { before: TaskBefore; after: TaskBefore; integrationId: string }
     | undefined;
@@ -104,6 +105,7 @@ export async function applySyncResume(
         metadata: {
           syncFilterPaused: false,
           syncResumeUncertain: false,
+          ...(field === "state" ? { syncPendingWrite: false } : {}),
           syncResumeLabelBaseline: review.remoteIssueLabels,
           ...confirmedFieldLabels(review.remoteIssueLabels),
           ...(provider === "gitlab"
@@ -152,6 +154,7 @@ export async function applySyncResume(
         retireUncertainOutbound: field,
       },
       tx,
+      source === "kaneo",
     );
   }
   return adoption;

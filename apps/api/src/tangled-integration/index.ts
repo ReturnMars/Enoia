@@ -162,7 +162,7 @@ const tangledIntegration = apiRouter<BaseVariables & { workspaceId: string }>()
   })
   .openapi(deleteRoute, async (c) => {
     const { projectId } = c.req.valid("param");
-    return c.json(await deleteTangledIntegration(projectId), 200);
+    return c.json(await deleteTangledIntegration(projectId, c.get("workspaceId")), 200);
   });
 
 export default tangledIntegration;

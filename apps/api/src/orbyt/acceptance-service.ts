@@ -1,3 +1,4 @@
+import { assertLegacyWriterMode, readDeliveryModeTx } from "./v2-project-writer";
 import { randomUUID } from "node:crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { diffDataSchema, testResultDataSchema } from "@orbyt/protocol";
@@ -46,6 +47,7 @@ export async function acceptanceScope(tx: OrbytTransaction, actor: Actor, write:
   if (write) {
     await tx.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.id, workspaceId)).for("share");
     await tx.select({ id: projects.id }).from(projects).where(and(eq(projects.id, projectId), eq(projects.workspaceId, workspaceId))).for("share");
+    assertLegacyWriterMode(await readDeliveryModeTx(tx, projectId));
     const [member] = await tx.select({ role: members.role }).from(members)
       .where(and(eq(members.workspaceId, workspaceId), eq(members.userId, userId))).for("share");
     if (!member) throw new SchedulerError("FORBIDDEN");

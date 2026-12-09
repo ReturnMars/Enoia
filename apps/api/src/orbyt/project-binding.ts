@@ -1,3 +1,4 @@
+import { assertLegacyWriterAllowedTx } from "./v2-project-writer";
 import { GitAdapterError, assertBaseBranch, encryptGitCredential, parseGitHubRepoUrl } from "@orbyt/git-adapter";
 import { and, asc, eq, inArray, isNull } from "drizzle-orm";
 import { SchedulerError } from "@orbyt/runtime-scheduler";
@@ -48,6 +49,7 @@ export async function saveBinding(workspaceId: string, projectId: string, userId
   return db.transaction(async tx => {
     await tx.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.id, workspaceId)).for("share");
     await checkBindingProject(workspaceId, projectId, userId, await workspaceRole(workspaceId, userId, tx), true, tx);
+    await assertLegacyWriterAllowedTx(tx, workspaceId, projectId);
     const { gitAuthToken, clearGitCredential, ...fields } = input;
     const [previous] = await tx.select().from(bindings).where(eq(bindings.projectId, projectId)).for("update");
     const values = { ...fields,

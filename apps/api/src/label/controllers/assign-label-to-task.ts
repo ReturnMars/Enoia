@@ -1,3 +1,4 @@
+import { assertLegacyTaskWritersTx } from "../../orbyt/v2-project-writer";
 import { and, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
@@ -63,10 +64,6 @@ async function assignLabelToTask(id: string, taskId: string, userId: string) {
 
   await assertProjectAccess(userId, task.projectId);
 
-  if (label.taskId === taskId) {
-    return label;
-  }
-
   type InsertionResult = {
     taskLabel: LabelRow;
     inserted: boolean;
@@ -75,9 +72,24 @@ async function assignLabelToTask(id: string, taskId: string, userId: string) {
   };
   const { taskLabel, inserted, previousTaskId, previousName } =
     await db.transaction<InsertionResult>(async (tx) => {
-      const currentLabel = await tx.query.labelTable.findFirst({
-        where: (label, { eq }) => eq(label.id, id),
-      });
+      const locked = await assertLegacyTaskWritersTx(
+        tx,
+        label.taskId ? [taskId, label.taskId] : [taskId],
+        task.workspaceId,
+      );
+      if (locked.find((t) => t.id === taskId)?.projectId !== task.projectId)
+        throw new HTTPException(409, { message: "Task changed projects" });
+      if (label.taskId) {
+        const previous = locked.find((t) => t.id === label.taskId);
+        if (previous) await assertProjectAccess(userId, previous.projectId);
+      }
+      const [currentLabel] = await tx
+        .select()
+        .from(labelTable)
+        .where(eq(labelTable.id, id))
+        .for("update");
+      if (currentLabel && currentLabel.taskId !== label.taskId)
+        throw new HTTPException(409, { message: "Label assignment changed" });
 
       if (!currentLabel) {
         throw new HTTPException(404, {

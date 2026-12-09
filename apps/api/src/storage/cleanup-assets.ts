@@ -4,8 +4,12 @@ import {
   activityTable,
   assetTable,
   commentTable,
+  projectTable,
   taskTable,
 } from "../database/schema";
+import { readDeliveryModeTx } from "../orbyt/v2-project-writer";
+import type { OrbytTransaction } from "../orbyt/guards";
+import { queueStorageCleanup } from "./cleanup-queue";
 import { deleteS3Object } from "./s3";
 
 const ASSET_URL_PATTERN = /\/api\/asset\/([a-z0-9]+)/gi;
@@ -44,12 +48,13 @@ export interface AssetCleanupScope {
  * the same task (description, comments, or activity comments).
  */
 async function isAssetReferencedElsewhere(
+  tx: OrbytTransaction,
   assetId: string,
   taskId: string,
 ): Promise<boolean> {
   const pattern = `%/api/asset/${assetId}%`;
 
-  const [taskRef] = await db
+  const [taskRef] = await tx
     .select({ description: taskTable.description })
     .from(taskTable)
     .where(and(eq(taskTable.id, taskId), like(taskTable.description, pattern)))
@@ -57,7 +62,7 @@ async function isAssetReferencedElsewhere(
 
   if (contentReferencesAsset(taskRef?.description, assetId)) return true;
 
-  const commentRefs = await db
+  const commentRefs = await tx
     .select({ content: commentTable.content })
     .from(commentTable)
     .where(
@@ -68,7 +73,7 @@ async function isAssetReferencedElsewhere(
     return true;
   }
 
-  const activityRefs = await db
+  const activityRefs = await tx
     .select({ content: activityTable.content })
     .from(activityTable)
     .where(
@@ -98,40 +103,53 @@ export async function deleteOrphanedAssets(
   const removedIds = [...oldIds].filter((id) => !newIds.has(id));
   if (removedIds.length === 0) return;
 
-  const assets = await db
-    .select({ id: assetTable.id, objectKey: assetTable.objectKey })
-    .from(assetTable)
-    .where(
-      and(
-        inArray(assetTable.id, removedIds),
-        eq(assetTable.taskId, scope.taskId),
-      ),
-    );
-
-  const assetsToDelete: typeof assets = [];
-  for (const asset of assets) {
-    const stillReferenced = await isAssetReferencedElsewhere(
-      asset.id,
-      scope.taskId,
-    );
-    if (!stillReferenced) {
-      assetsToDelete.push(asset);
+  await db.transaction(async (tx) => {
+    const [location] = await tx
+      .select({ projectId: taskTable.projectId })
+      .from(taskTable)
+      .where(eq(taskTable.id, scope.taskId));
+    if (!location) return;
+    const [project] = await tx.select({ id: projectTable.id }).from(projectTable)
+      .where(eq(projectTable.id, location.projectId)).for("key share");
+    if (!project || await readDeliveryModeTx(tx, project.id) !== "legacy") return;
+    const [task] = await tx
+      .select({ id: taskTable.id })
+      .from(taskTable)
+      .where(
+        and(
+          eq(taskTable.id, scope.taskId),
+          eq(taskTable.projectId, location.projectId),
+        ),
+      )
+      .for("update");
+    if (!task) return;
+    const assets = await tx
+      .select({ id: assetTable.id })
+      .from(assetTable)
+      .where(
+        and(
+          inArray(assetTable.id, removedIds),
+          eq(assetTable.taskId, task.id),
+          eq(assetTable.projectId, location.projectId),
+        ),
+      )
+      .orderBy(assetTable.id)
+      .for("update");
+    const orphanIds: string[] = [];
+    for (const asset of assets) {
+      if (!(await isAssetReferencedElsewhere(tx, asset.id, task.id)))
+        orphanIds.push(asset.id);
     }
-  }
-
-  if (assetsToDelete.length === 0) return;
-
-  const deleteResults = await deleteS3Keys(
-    assetsToDelete.map((asset) => asset.objectKey),
-  );
-
-  const deletedAssetIds = assetsToDelete
-    .filter((_, index) => deleteResults[index]?.status === "fulfilled")
-    .map((asset) => asset.id);
-
-  if (deletedAssetIds.length === 0) return;
-
-  await db.delete(assetTable).where(inArray(assetTable.id, deletedAssetIds));
+    if (!orphanIds.length) return;
+    const detached = await tx
+      .delete(assetTable)
+      .where(inArray(assetTable.id, orphanIds))
+      .returning({ key: assetTable.objectKey });
+    await queueStorageCleanup(
+      tx,
+      detached.map((asset) => asset.key),
+    );
+  });
 }
 
 export async function getTaskAssetKeys(taskId: string): Promise<string[]> {

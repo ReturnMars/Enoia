@@ -162,7 +162,8 @@ test("verified thin bundle to real Git, no overwrites (including a racing branch
     assert.ok(address && typeof address !== "string");
     const apiBaseUrl = `http://127.0.0.1:${address.port}`;
     const adapter = new GitHubAdapter({ apiBaseUrl, gitRemoteUrl: () => `${apiBaseUrl}/remote.git` });
-    const input = { ...target, baseCommit, headCommit, headBranch, bundle };
+    let attempts = 0;
+    const input = { ...target, baseCommit, headCommit, headBranch, bundle, beforeRemotePush: async () => { attempts++; } };
     await adapter.verifyAccess(target);
     permission = false;
     await assert.rejects(adapter.verifyAccess(target), { code: "GIT_ACCESS_DENIED" });
@@ -176,13 +177,17 @@ test("verified thin bundle to real Git, no overwrites (including a racing branch
     const unrelatedPath = join(directory, "unrelated.bundle");
     git(work, "bundle", "create", unrelatedPath, headRef);
     await assert.rejects(adapter.pushBundleBranch({ ...input, headCommit: sibling, bundle: await readFile(unrelatedPath) }), { code: "INVALID_COMMIT_RANGE" });
+    assert.equal(attempts, 0);
     race = true;
     await assert.rejects(adapter.pushBundleBranch(input), { code: "REMOTE_BRANCH_CONFLICT" });
     assert.equal(git(remote, "rev-parse", headRef), baseCommit);
     await assert.rejects(adapter.pushBundleBranch(input), { code: "REMOTE_BRANCH_CONFLICT" });
     git(remote, "update-ref", "-d", headRef);
     assert.deepEqual(await adapter.pushBundleBranch(input), { alreadyPushed: false });
+    const attemptsAfterPush = attempts;
+    assert.ok(attemptsAfterPush > 0);
     assert.deepEqual(await adapter.pushBundleBranch(input), { alreadyPushed: true });
+    assert.equal(attempts, attemptsAfterPush);
     assert.equal(git(remote, "rev-parse", "main"), baseCommit);
     assert.equal(git(remote, "rev-parse", headRef), headCommit);
     const pull = { ...target, headBranch, title: "Safe delivery", body: "Summary", draft: true };

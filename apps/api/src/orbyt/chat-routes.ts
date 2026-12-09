@@ -1,3 +1,5 @@
+import { ApiError } from "../errors/api-error";
+import { verifiedActorChain } from "./v2-actor-chain";
 import {
   SchedulerError,
   type SchedulerErrorCode,
@@ -112,6 +114,7 @@ const schedulerStatus = {
   UNAUTHORIZED: 401,
   FORBIDDEN: 403,
   NOT_FOUND: 404,
+  PROJECT_MANAGED_BY_V2: 409,
   CONFLICT_TASK_LOCKED: 409,
   CONFLICT_BLOCKED_DEPENDENCY: 409,
   CONFLICT_STALE_EPOCH: 409,
@@ -164,6 +167,8 @@ async function chatFailure(error: unknown) {
       ...chatErrorPayload(error),
     };
   }
+  if (error instanceof ApiError && (error.code === "PROJECT_WRITER_DRAINING" || error.code === "PROJECT_MANAGED_BY_V2"))
+    return {status:409 as const,code:error.code,message:error.message};
   if (error instanceof HTTPException) {
     if (error.status === 400)
       return {
@@ -449,6 +454,7 @@ export function createChatRoutes(service: OrbytService) {
         service,
         context.get("chatActor"),
         context.req.param("proposalId"),
+        verifiedActorChain(context),
       );
       return context.json(result.body, result.status);
     })

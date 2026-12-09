@@ -1,3 +1,4 @@
+import { deleteProjectIntegration } from "../integration-sync/delete-project-integration";
 import { and, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../database";
@@ -252,22 +253,13 @@ const telegramIntegration = apiRouter<BaseVariables & { workspaceId: string }>()
   .openapi(deleteTelegramIntegrationRoute, async (c) => {
     const { projectId } = c.req.valid("param");
 
-    const existing = await db.query.integrationTable.findFirst({
-      where: and(
-        eq(integrationTable.projectId, projectId),
-        eq(integrationTable.type, "telegram"),
-      ),
-    });
-
+    const existing = await deleteProjectIntegration(projectId, "telegram", c.get("workspaceId"));
     if (!existing) {
       throw new HTTPException(404, {
         message: "Telegram integration not found",
       });
     }
 
-    await db
-      .delete(integrationTable)
-      .where(eq(integrationTable.id, existing.id));
 
     const apiKey = c.get("apiKey");
     safePublishIntegrationEvent("integration.deleted", {

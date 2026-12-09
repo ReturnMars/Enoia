@@ -1,3 +1,4 @@
+import { assertLegacyWriterAllowedByProjectIdTx } from "../../orbyt/v2-project-writer";
 import { publishEvent } from "../../events";
 import { and, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
@@ -9,6 +10,7 @@ async function reorderColumns(
   columns: Array<{ id: string; position: number }>,
 ) {
   const updated = await db.transaction(async (tx) => {
+    await assertLegacyWriterAllowedByProjectIdTx(tx, projectId);
     for (const col of [...columns].sort((left, right) =>
       left.id.localeCompare(right.id),
     )) {

@@ -1,3 +1,4 @@
+import { verifiedWorkflowApproval, type ActorChain } from "./v2-actor-chain";
 import type { ProposalAction } from "./chat-core";
 import { SchedulerError } from "@orbyt/runtime-scheduler";
 import { and, eq } from "drizzle-orm";
@@ -93,8 +94,10 @@ export async function createProposedTasks(
   tx: OrbytTransaction,
   actor: ChatActor,
   args: Extract<ProposalAction, { name: "propose_create_tasks" }>["args"],
+  approval: ActorChain,
   parentTaskId?: string,
 ) {
+  const approvedActor = verifiedWorkflowApproval(approval, actor.userId);
   const created = new Map<string, Awaited<ReturnType<typeof createTaskTx>>>();
   const edges: Awaited<ReturnType<typeof createTaskRelationTx>>[] = [];
   for (const task of args.tasks) {
@@ -124,7 +127,7 @@ export async function createProposedTasks(
       await createTaskTx(tx, {
         projectId: args.projectId,
         currentUserId: actor.userId,
-        actor: { kind: "human", userId: actor.userId },
+        actor: approvedActor,
         userId: assignee?.id,
         title: task.title.trim(),
         status,
@@ -168,7 +171,7 @@ export async function createProposedTasks(
   }
   for (const { createdTask } of created.values())
     await assertWorkflowTransition(tx, { taskId: createdTask.id, projectId: args.projectId, fromColumnId: null,
-      toColumnId: createdTask.columnId, actor: { kind: "human", userId: actor.userId } });
+      toColumnId: createdTask.columnId, actor: approvedActor });
   return {
     receipt: {
       type: "create_tasks" as const,
@@ -218,7 +221,9 @@ export async function transitionProposedTask(
   actor: ChatActor,
   before: Task,
   args: TransitionArgs,
+  approval: ActorChain,
 ) {
+  const approvedActor = verifiedWorkflowApproval(approval, actor.userId);
   const changes = await proposedTransitionChanges(tx, before, args);
   if (
     changes.status !== undefined &&
@@ -228,7 +233,7 @@ export async function transitionProposedTask(
   ) {
     await assertTasksHaveNoUnreleasedRuns(tx, [before.id]);
   }
-  const after = await transitionTaskTx(tx, before, changes, { kind: "human", userId: actor.userId });
+  const after = await transitionTaskTx(tx, before, changes, approvedActor);
   await recordTaskMutation(tx, before, changes, actor.userId);
   return {
     receipt: {

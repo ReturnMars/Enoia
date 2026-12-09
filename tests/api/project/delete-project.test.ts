@@ -8,6 +8,10 @@ const mocks = vi.hoisted(() => ({
   publishEvent: vi.fn(),
   getProjectSubtaskParentProjects: vi.fn(),
 }));
+vi.mock("../../../apps/api/src/orbyt/v2-project-writer", async (original) => ({
+  ...await original<typeof import("../../../apps/api/src/orbyt/v2-project-writer")>(),
+  lockProjectCascadeTx: async () => new Set(["project-1"]),
+}));
 vi.mock("../../../apps/api/src/database", () => ({
   default: {
     query: { projectTable: { findFirst: mocks.findFirst } },
@@ -39,6 +43,7 @@ function seed(backgroundObjectKey: string | null, assets: string[] = [], unrelea
     .mockReturnValueOnce({
       from: () => ({ where: () => ({ limit: async () => unreleasedRunIds.map(runId => ({ runId })) }) }),
     })
+    .mockReturnValueOnce({from: () => ({where: async () => []})})
     .mockReturnValueOnce({
       from: () => ({
         where: async () => assets.map((objectKey) => ({ objectKey })),

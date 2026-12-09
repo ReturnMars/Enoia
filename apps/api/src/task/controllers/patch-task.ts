@@ -1,3 +1,4 @@
+import { assertLegacyWriterAllowedByProjectIdTx } from "../../orbyt/v2-project-writer";
 import { and, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
@@ -56,6 +57,7 @@ export async function patchTask(
       });
     }
 
+    await assertLegacyWriterAllowedByProjectIdTx(tx, project.id);
     const [before] = await tx
       .select()
       .from(taskTable)

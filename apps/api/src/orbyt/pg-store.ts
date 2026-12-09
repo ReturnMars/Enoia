@@ -1,3 +1,4 @@
+import { assertLegacyWriterAllowedByProjectIdTx, readDeliveryModeTx, readLockedWriterModeTx } from "./v2-project-writer";
 import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lte, max, sql } from "drizzle-orm";
 import {
   processExitTimestampSchema,
@@ -11,7 +12,7 @@ import {
   type TerminalOutcome,
 } from "@orbyt/protocol";
 import {
-  SchedulerError,
+  RetiredRunEventError, SchedulerError,
   type DispatchRequest,
   type NodeCapabilities,
   type NodeSession,
@@ -347,6 +348,7 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
   }
 
   async queueRunTx(tx: OrbytTransaction, request: DispatchRequest) {
+    await assertLegacyWriterAllowedByProjectIdTx(tx, request.snapshot.projectId);
     try {
       const node = await this.lockNode(tx, request.nodeId);
       const binding = await this.assertDispatchable(tx, request, node, true);
@@ -420,8 +422,9 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
     leaseExpiresAt: Date,
   ) {
     return this.database.transaction(async (tx) => {
-      const node = await this.lockNode(tx, request.nodeId);
       const { taskId, projectId, runId } = request.snapshot;
+      await assertLegacyWriterAllowedByProjectIdTx(tx, projectId);
+      const node = await this.lockNode(tx, request.nodeId);
       const binding = await this.assertDispatchable(tx, request, node, false);
       this.assertSession(node, session);
       if (node.status !== "online") throw new SchedulerError("NODE_DRAINING");
@@ -568,6 +571,19 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
       throw new SchedulerError("INVALID_STATE", "Duplicate RESUME identity");
     const { active, resolvedRunIds, workspaceId } = await this.database.transaction(
       async (tx) => {
+        // A stopped report can arrive after a prior connection released the process.
+        // Lock its parent first so recording a new high-water mark serializes with cutover.
+        const stopped = reports.filter(report => report.state === "stopped" && !report.processAlive &&
+          processExitTimestampSchema.safeParse(report.processTreeExitedAt).success);
+        const sources = stopped.length ? await tx.select({runId: runs.runId, projectId: runs.projectId, taskId: runs.taskId}).from(runs)
+          .where(and(eq(runs.nodeId, session.nodeId), inArray(runs.runId, stopped.map(r => r.runId)))) : [];
+        const reportingProjects = new Set<string>();
+        const parents = sources.length ? await tx.select({ id: projects.id }).from(projects)
+          .where(inArray(projects.id, [...new Set(sources.map(r => r.projectId))]))
+          .orderBy(projects.id).for("key share") : [];
+        for (const { id } of parents) {
+          if (await readDeliveryModeTx(tx, id) !== "v2") reportingProjects.add(id);
+        }
         const node = await this.lockNode(tx, session.nodeId);
         this.assertSession(node, session);
         const candidates = await tx
@@ -586,9 +602,22 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
             ),
           )
           .orderBy(asc(runs.taskId));
+        const taskIds = [...new Set([
+          ...sources.filter(source => reportingProjects.has(source.projectId)).map(source => source.taskId),
+          ...candidates.map(candidate => candidate.taskId),
+        ])].sort();
+        if (taskIds.length) await tx.select({ id: tasks.id }).from(tasks).where(inArray(tasks.id, taskIds))
+          .orderBy(tasks.id).for("update");
+        for (const source of sources) {
+          if (!reportingProjects.has(source.projectId)) continue;
+          const report = reportById.get(source.runId)!;
+          await tx.update(runs).set({reportedLastSeq: sql`greatest(${runs.reportedLastSeq}, ${report.lastSeq})`})
+            .where(and(eq(runs.runId, source.runId), eq(runs.fence, report.fence), isNotNull(runs.releasedAt),
+              gt(sql<number>`${report.lastSeq}::integer`, runs.lastAckedSeq),
+              gt(sql`${report.lastSeq}::integer`, sql`coalesce(${runs.reportedLastSeq}, 0)`)));
+        }
         const active: RunFence[] = [];
         for (const candidate of candidates) {
-          await this.lockTask(tx, candidate.taskId);
           const run = await this.lockRun(tx, candidate.runId);
           const reported = reportById.get(run.runId);
           const report = reported?.fence === run.fence ? reported : undefined;
@@ -601,7 +630,7 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
           ) {
             await tx
               .update(runs)
-              .set({ localExecId: report.localExecId, releaseReason: "runtime_reconciled" })
+              .set({ localExecId: report.localExecId, reportedLastSeq: report.lastSeq, releaseReason: "runtime_reconciled" })
               .where(eq(runs.runId, run.runId));
             const waitingForTerminal = report.lastSeq > run.lastAckedSeq;
             const reviewRun = Boolean(run.candidateId && (run.role === "reviewer" || run.role === "qa"));
@@ -631,7 +660,7 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
         }
         await this.syncNodeSlots(tx, session.nodeId, now);
         const resolved = reports.length ? await tx.select({ runId: runs.runId }).from(runs)
-          .where(and(eq(runs.nodeId, session.nodeId), inArray(runs.runId, [...reportById.keys()]), isNotNull(runs.releasedAt))) : [];
+          .where(and(eq(runs.nodeId, session.nodeId), inArray(runs.runId, [...reportById.keys()]), isNotNull(runs.releasedAt), sql`coalesce(${runs.reportedLastSeq}, 0) <= ${runs.lastAckedSeq}`)) : [];
         return { active, resolvedRunIds: resolved.map(run => run.runId), workspaceId: node.workspaceId };
       },
     );
@@ -641,15 +670,16 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
 
   async ingestEventTransaction(session: NodeSession, event: RunEventRecord) {
     const result = await this.database.transaction(async (tx) => {
-      this.assertSession(await this.lockNode(tx, session.nodeId), session);
       const [identity] = await tx
-        .select({ taskId: runs.taskId })
+        .select({ taskId: runs.taskId, projectId: runs.projectId })
         .from(runs)
         .where(
           and(eq(runs.runId, event.runId), eq(runs.nodeId, session.nodeId)),
         );
       if (!identity) throw new SchedulerError("NOT_FOUND");
-      await this.lockTask(tx, identity.taskId);
+      const writerMode = await readLockedWriterModeTx(tx, identity.projectId);
+      this.assertSession(await this.lockNode(tx, session.nodeId), session);
+      const task = await this.lockTask(tx, identity.taskId);
       const run = await this.lockRun(tx, event.runId);
       if (event.fence < run.fence) return null;
       if (event.fence > run.fence || run.fence === 0)
@@ -671,6 +701,9 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
           changedWorkspaceId: null,
         };
       }
+      // A replay may acknowledge already recorded evidence after switch, but a late
+      // terminal cannot promote a resumed run or move a task owned by v2.
+      if (writerMode === "v2") throw new RetiredRunEventError(run.runId, run.lastAckedSeq);
       await tx
         .insert(events)
         .values({
@@ -713,8 +746,8 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
             terminal.headCommit.toLowerCase() === queuedSnapshot.parse(stripFence(run.snapshot)).baseCommit.toLowerCase();
           const cleanSuccess = clean && outcome === "succeeded" && !terminal.errorCode && !invalidHead;
           const canApply = !released || Boolean(proof && releaseSource === "daemon_resume");
-          const result = canApply ? await this.deliveryService?.recordTerminal(tx, run, terminal) : undefined;
-          automatic ||= cleanSuccess && Boolean(result?.automatic);
+          const result = canApply ? await this.deliveryService?.recordTerminal(tx, run, terminal, task) : undefined;
+          automatic ||= writerMode === "legacy" && cleanSuccess && Boolean(result?.automatic);
           discardBundle ||= canApply && !result?.deferMove;
           const moveOutcome = result?.failed || (outcome === "succeeded" && (terminal.errorCode || invalidHead)) ? "failed" : outcome;
           const reviewRun = Boolean(run.candidateId && (run.role === "reviewer" || run.role === "qa"));

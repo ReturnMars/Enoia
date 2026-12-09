@@ -7,6 +7,7 @@ const m = vi.hoisted(() => ({
   insert: vi.fn(),
   update: vi.fn(),
   delete: vi.fn(),
+  lock: vi.fn(),
   repository: vi.fn(),
   publishEvent: vi.fn(),
 }));
@@ -20,6 +21,10 @@ vi.mock("../../../apps/api/src/database", () => ({
     insert: m.insert,
     update: m.update,
     delete: m.delete,
+    transaction: (apply: (tx: unknown) => unknown) => apply({
+      select: () => ({ from: () => ({ where: () => ({ for: m.lock, orderBy: () => ({ for: m.lock }), limit: async () => [] }) }) }),
+      delete: m.delete,
+    }),
   },
 }));
 
@@ -216,22 +221,24 @@ describe("Tangled project connection", () => {
   });
 
   it("refreshes project links only when an integration was deleted", async () => {
+    m.lock.mockImplementation(async (mode: string) => mode === "update" ? [{ id: "project" }] : []);
     const returning = vi
       .fn()
       .mockResolvedValueOnce([])
       .mockResolvedValueOnce([{ id: "integration" }]);
     m.delete.mockReturnValue({ where: () => ({ returning }) });
-    await expect(deleteTangledIntegration("project")).rejects.toMatchObject({
+    await expect(deleteTangledIntegration("project", "workspace")).rejects.toMatchObject({
       status: 404,
     });
     expect(m.publishEvent).not.toHaveBeenCalled();
-    await expect(deleteTangledIntegration("project")).resolves.toEqual({
+    await expect(deleteTangledIntegration("project", "workspace")).resolves.toEqual({
       success: true,
     });
     expect(m.publishEvent).toHaveBeenCalledWith("project.updated", {
       projectId: "project",
       linksChanged: true,
     });
+    expect(m.lock.mock.calls.flat()).toEqual(["update", "share", "update", "update", "share", "update"]);
   });
 
   it("returns the server-configured public webhook URL", async () => {

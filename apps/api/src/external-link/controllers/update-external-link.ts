@@ -1,3 +1,4 @@
+import { assertLegacyTaskWritersTx } from "../../orbyt/v2-project-writer";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
@@ -42,14 +43,17 @@ export default async function updateExternalLink({
     });
   }
 
-  const [updated] = await db
-    .update(externalLinkTable)
-    .set({
-      ...(title !== undefined ? { title } : {}),
-      ...(metadata ? { metadata: JSON.stringify(metadata) } : {}),
-    })
-    .where(manualLink)
-    .returning();
+  const [updated] = await db.transaction(async (tx) => {
+    await assertLegacyTaskWritersTx(tx, [taskId]);
+    return tx
+      .update(externalLinkTable)
+      .set({
+        ...(title !== undefined ? { title } : {}),
+        ...(metadata ? { metadata: JSON.stringify(metadata) } : {}),
+      })
+      .where(manualLink)
+      .returning();
+  });
   if (!updated)
     throw new HTTPException(404, { message: "Manual resource link not found" });
 

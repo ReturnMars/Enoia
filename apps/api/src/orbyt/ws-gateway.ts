@@ -133,6 +133,7 @@ export function registerRuntimeWebSocket(
                 return scheduler.handleInboundFrame(nodeId, epoch, frame);
             })
             .catch((error) => {
+              // Retired-run events have already received a run-scoped EVENT_ACK.
               if (error instanceof ProtocolFrameError) {
                 close(
                   socket,

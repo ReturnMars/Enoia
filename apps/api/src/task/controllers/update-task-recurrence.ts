@@ -1,3 +1,4 @@
+import { assertLegacyTaskWritersTx } from "../../orbyt/v2-project-writer";
 import { and, eq, isNotNull, not, or } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
@@ -18,18 +19,19 @@ async function updateTaskRecurrence({
   // A completed task can only edit the rule it has yet to hand over. Setting
   // one after its next task took the rule would start a second series, so the
   // check runs in the update and rechecks the row once a claim releases it.
-  const [task] = await db
-    .update(taskTable)
-    .set({ recurrence })
-    .where(
-      and(
-        eq(taskTable.id, id),
-        recurrence
-          ? or(not(taskIsCompleted), isNotNull(taskTable.recurrence))
-          : undefined,
-      ),
-    )
-    .returning();
+  const [task] = await db.transaction(async (tx) => {
+    await assertLegacyTaskWritersTx(tx, [id]);
+    return tx
+      .update(taskTable)
+      .set({ recurrence })
+      .where(
+        and(
+          eq(taskTable.id, id),
+          recurrence ? or(not(taskIsCompleted), isNotNull(taskTable.recurrence)) : undefined,
+        ),
+      )
+      .returning();
+  });
 
   if (!task) {
     const exists = await db.query.taskTable.findFirst({

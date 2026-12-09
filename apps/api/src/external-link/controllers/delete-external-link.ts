@@ -1,3 +1,5 @@
+import { assertNoActiveSyncWrites } from "../../orbyt/guards";
+import { assertLegacyTaskWritersTx } from "../../orbyt/v2-project-writer";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
@@ -21,17 +23,21 @@ export default async function deleteExternalLink({
   if (!task) throw new HTTPException(404, { message: "Task not found" });
 
   // Bind deletion to the authorized task and leave provider-managed links intact.
-  const [deleted] = await db
-    .delete(externalLinkTable)
-    .where(
-      and(
-        eq(externalLinkTable.id, id),
-        eq(externalLinkTable.taskId, taskId),
-        isNull(externalLinkTable.integrationId),
-        inArray(externalLinkTable.resourceType, MANUAL_RESOURCE_TYPES),
-      ),
-    )
-    .returning({ id: externalLinkTable.id });
+  const [deleted] = await db.transaction(async (tx) => {
+    await assertLegacyTaskWritersTx(tx, [taskId]);
+    await assertNoActiveSyncWrites(tx, and(eq(externalLinkTable.id, id), eq(externalLinkTable.taskId, taskId))!);
+    return tx
+      .delete(externalLinkTable)
+      .where(
+        and(
+          eq(externalLinkTable.id, id),
+          eq(externalLinkTable.taskId, taskId),
+          isNull(externalLinkTable.integrationId),
+          inArray(externalLinkTable.resourceType, MANUAL_RESOURCE_TYPES),
+        ),
+      )
+      .returning({ id: externalLinkTable.id });
+  });
   if (!deleted)
     throw new HTTPException(404, { message: "Manual resource link not found" });
 

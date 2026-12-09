@@ -1,3 +1,4 @@
+import { assertLegacyTaskWritersTx } from "../../orbyt/v2-project-writer";
 import { and, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
@@ -28,16 +29,19 @@ async function deleteComment(userId: string, id: string) {
     });
   }
 
-  const [deletedComment] = await db
-    .delete(activityTable)
-    .where(
-      and(
-        eq(activityTable.id, id),
-        eq(activityTable.userId, userId),
-        eq(activityTable.type, "comment"),
-      ),
-    )
-    .returning();
+  const [deletedComment] = await db.transaction(async (tx) => {
+    await assertLegacyTaskWritersTx(tx, [existing.taskId]);
+    return tx
+      .delete(activityTable)
+      .where(
+        and(
+          eq(activityTable.id, id),
+          eq(activityTable.userId, userId),
+          eq(activityTable.type, "comment"),
+        ),
+      )
+      .returning();
+  });
 
   if (!deletedComment) {
     throw new HTTPException(404, {
@@ -59,9 +63,9 @@ async function deleteComment(userId: string, id: string) {
     });
   }
 
-  deleteOrphanedAssets(existing.content, null, {
+  await deleteOrphanedAssets(existing.content, null, {
     taskId: existing.taskId,
-  }).catch(() => {});
+  });
 
   return deletedComment;
 }

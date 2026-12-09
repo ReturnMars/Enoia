@@ -22,7 +22,7 @@ let apiPool, app, shutdownRealtime, runtimeSocket;
 try {
   assert.throws(() => requireLocalDatabaseUrl("postgresql://orbyt@127.0.0.1:15432/orbyt", { verificationOnly: true }));
   const query = async (sql, params = []) => (await pool.query(sql, params)).rows;
-  assert.equal((await query("select count(*)::int as count from drizzle.__drizzle_migrations"))[0].count, 85);
+  assert.equal((await query("select count(*)::int as count from drizzle.__drizzle_migrations"))[0].count, 89);
   server.listen(0, "127.0.0.1");
   await once(server, "listening");
   const origin = `http://127.0.0.1:${server.address().port}`;
@@ -437,7 +437,7 @@ try {
     const [run] = await db.select().from(ticketRunsTable).where(eq(ticketRunsTable.runId, qaSnapshot.runId));
     const result = await db.transaction(tx => new DeliveryService(() => {}).recordTerminal(tx, run, {
       outcome: "succeeded", processTreeExitedAt: new Date().toISOString(), hasCommits: true, branchName, headCommit, bundleSha256, bundleBytes: bundle.length,
-    }));
+    }, qa));
     assert.deepEqual(result, { deferMove: false, failed: false, automatic: false });
     assert.deepEqual(await query("select 1 from run_deliveries where run_id=$1", [qaSnapshot.runId]), []);
   } finally {

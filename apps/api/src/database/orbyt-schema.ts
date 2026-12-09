@@ -154,6 +154,7 @@ export const ticketRunsTable = pgTable(
     resolvedAgent: text("resolved_agent"),
     candidateId: text("candidate_id").references((): AnyPgColumn => taskCandidatesTable.candidateId, { onDelete: "set null" }),
     heterogeneousFallback: boolean("heterogeneous_fallback").notNull().default(false),
+    reportedLastSeq: integer("reported_last_seq"),
     lastAckedSeq: integer("last_acked_seq").notNull().default(0),
     resultSummary: jsonb("result_summary"),
     createdAt: timestamp("created_at", { mode: "date" })
@@ -194,6 +195,7 @@ export const ticketRunsTable = pgTable(
       sql`${table.status} in ('queued', 'offered', 'running', 'interrupted', 'reconcile_required', 'succeeded', 'failed', 'cancelled', 'timed_out')`,
     ),
     check("ticket_runs_fence_check", sql`${table.fence} >= 0`),
+    check("ticket_runs_reported_last_seq_check", sql`${table.reportedLastSeq} >= 0`),
     check("ticket_runs_last_acked_seq_check", sql`${table.lastAckedSeq} >= 0`),
   ],
 );
@@ -219,6 +221,7 @@ export const runDeliveriesTable = pgTable(
     headCommit: text("head_commit").notNull(),
     status: text("status", { enum: ["pending", "pushed", "pr_created", "failed"] })
       .notNull().default("pending"),
+    pushAttemptedAt: timestamp("push_attempted_at", { mode: "date" }),
     pushedAt: timestamp("pushed_at", { mode: "date" }),
     prNumber: integer("pr_number"),
     prUrl: text("pr_url"),

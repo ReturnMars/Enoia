@@ -128,3 +128,6 @@ function canonical(value: CanonicalValue): string {
 export function workflowFingerprint(workflow: CanonicalValue, binding: CanonicalValue, templates: CanonicalValue) {
   return sha256(canonical({ workflow, binding, templates }));
 }
+
+export * from "./v2-graph.ts";
+export * from "./v2-reducers.ts";

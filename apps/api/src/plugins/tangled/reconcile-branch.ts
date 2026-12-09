@@ -21,12 +21,16 @@ import { recordTangledOutcome } from "./record-outcome";
 import { TangledRefNotFoundError } from "./request-json";
 import { storedBranchHead } from "./stored-branch-head";
 
+// An ignored writer-mode event has no persisted connection outcome.
+type BranchResult =
+  TangledOutcome | { outcome: "skipped"; code: "project_writer_changed" };
+
 export async function reconcileTangledBranch(
   connection: TangledConnection,
   ref: string,
   eventType: "push" | "reconciliation" = "push",
   deadline?: number,
-): Promise<TangledOutcome> {
+): Promise<BranchResult> {
   if (
     ref.length > 1024 ||
     !tangledRefSchema.shape.name.safeParse(ref).success
@@ -41,7 +45,9 @@ export async function reconcileTangledBranch(
   const result = await withTangledConnection(
     connection,
     ref,
-    async (tx): Promise<TangledOutcome> => {
+    async (tx, mode): Promise<BranchResult> => {
+      if (mode !== "legacy")
+        return { outcome: "skipped", code: "project_writer_changed" };
       const finish = async (
         outcome: TangledOutcome["outcome"],
         code: TangledOutcome["code"],

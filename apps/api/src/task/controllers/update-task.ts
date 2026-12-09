@@ -1,3 +1,4 @@
+import { assertLegacyWriterAllowedByProjectIdTx } from "../../orbyt/v2-project-writer";
 import { and, eq, getTableColumns, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
@@ -80,6 +81,7 @@ async function updateTask(
       .from(projectTable)
       .where(eq(projectTable.id, projectId))
       .for("update");
+    await assertLegacyWriterAllowedByProjectIdTx(tx, projectId);
     if (!project)
       throw new HTTPException(404, { message: "Project not found" });
     const columnId = await resolveTaskStatusColumn(tx, projectId, status);

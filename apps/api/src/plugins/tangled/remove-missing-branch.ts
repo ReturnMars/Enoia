@@ -13,7 +13,8 @@ export async function removeMissingTangledBranch(
 ): Promise<boolean> {
   const ref = `refs/heads/${branch}`;
   let removedTaskId: string | undefined;
-  await withTangledConnection(connection, ref, async (tx) => {
+  await withTangledConnection(connection, ref, async (tx, mode) => {
+    if (mode !== "legacy") return;
     const client = createTangledReadClient({
       origin: connection.parsed.origin,
       repositoryDid: connection.parsed.repositoryDid,

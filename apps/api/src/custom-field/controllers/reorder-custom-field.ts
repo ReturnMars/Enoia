@@ -1,3 +1,4 @@
+import { assertLegacyWriterAllowedByProjectIdTx } from "../../orbyt/v2-project-writer";
 import { and, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
@@ -8,6 +9,7 @@ async function reorderCustomFields(
   customFields: Array<{ id: string; position: number }>,
 ) {
   await db.transaction(async (tx) => {
+    await assertLegacyWriterAllowedByProjectIdTx(tx, projectId);
     for (const field of customFields) {
       const [updated] = await tx
         .update(customFieldDefinitionTable)

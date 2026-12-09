@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { DEFAULT_HEARTBEAT_INTERVAL_MS, DEFAULT_OFFLINE_TIMEOUT_MS, MAX_PROTOCOL_INTEGER, PROTOCOL_VERSION, hashEventPayload,
   parseRuntimeFrame, serializeRuntimeFrame, type CancelReason, type RuntimeMessage } from "@orbyt/protocol";
 import { parseBearerNodeToken, verifyRuntimeNodeToken } from "./tokens.ts";
-import { SchedulerError, type DispatchRequest, type DispatchResult, type RunFence, type RuntimeNodeEvent,
+import { RetiredRunEventError, SchedulerError, type DispatchRequest, type DispatchResult, type RunFence, type RuntimeNodeEvent,
   type RuntimeNodeRecord, type RuntimeSchedulerStore, type RuntimeSocketHandle } from "./types.ts";
 
 export interface RuntimeGatewayOptions {
@@ -176,7 +176,11 @@ export class RuntimeGatewayScheduler {
       case "RUN_EVENT": {
         const { kind, data, truncated } = frame.payload;
         const result = await this.#store.ingestEventTransaction(identity, { ...frame.payload, createdAt: now,
-          payloadHash: hashEventPayload({ kind, data, truncated }) });
+          payloadHash: hashEventPayload({ kind, data, truncated }) }).catch(error => {
+            if (error instanceof RetiredRunEventError && error.runId === frame.payload.runId)
+              return { retired: true, ackedSeq: error.ackedSeq };
+            throw error;
+          });
         if (result && this.#sessions.get(nodeId) === session) {
           if (result.retired) session.active.delete(frame.payload.runId);
           await this.#send(session, { type: "EVENT_ACK", payload: { runId: frame.payload.runId, ackedSeq: result.ackedSeq } }, frame.traceId);

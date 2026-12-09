@@ -161,9 +161,9 @@ export async function publishTaskMutation(
       newDescription: after.description,
       type: "description_changed",
     });
-    deleteOrphanedAssets(before.description, after.description, {
+    await deleteOrphanedAssets(before.description, after.description, {
       taskId: after.id,
-    }).catch(() => {});
+    });
     const oldMentions = new Set(parseMentionIds(before.description));
     const newlyMentioned = parseMentionIds(after.description).filter(
       (id) => id !== userId && !oldMentions.has(id),

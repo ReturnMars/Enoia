@@ -1,5 +1,5 @@
 ---
-verified: 2026-12-08
+verified: 2026-12-09
 ---
 
 # 开发与运行环境说明
@@ -42,6 +42,17 @@ verified: 2026-12-08
 ---
 
 ## 三、常用运维与校验命令（从仓库根目录执行）
+
+### Phase A 单写主与切换演练
+
+`pnpm run verify:phase-a-db` 在隔离库校验历史迁移、最终快照、作用域约束及真实父级删除。`pnpm run verify:phase-a` 演练原生 REST、MCP、Webhook、人工确认、图校验和项目写入模式的切换。
+
+- `delivery.project.inspect` 返回阻塞计数及 `unmappedLegacyTaskCount`。进入 `draining` 后，已有运行可补交尾部事件。成功的在途运行保留已上传的 Bundle 并登记 `pending` 交付，重试在发起 Git 推送前即进入 `pending`，远端结果不明时继续阻止切换。尾部事件未确认时，删除运行所属项目或任务当前项目、单删或批删任务、跨项目移动均返回 `409`。终态登记交付前会核对已锁任务的当前项目。切换要求运行均已释放、报告序号均已确认、交付已对账且有效提案和待确认操作均已结清。
+- Git 在推送前校验 Bundle、提交和分支，通过后才提交 `run_deliveries.push_attempted_at`。若推送响应丢失且本地 Bundle 已删除，重试会核对远端分支的提交。匹配时继续创建或复用 PR，无法核实时返回 `BUNDLE_NOT_STAGED` 并保留切换阻塞。`0088` 升级时，旧 `failed` 或 `pending` 交付若缺少推送时间和 PR 地址，则用原 `updated_at` 回填尝试时间。待对账交付也会阻止删除项目、单删或批删任务，以及跨项目移动任务（`409 ACTIVE_DELIVERY_EXISTS`）。对已移动的历史任务，重试返回 `409 TASK_MOVED`，GitHub 回调跳过外链更新。
+- GitHub、Gitea 和 GitLab 建单在短事务内核对作用域并发起请求，提交后等待响应，再用独立事务锁定集成并核对发起请求时的配置。配置已变更时跳过外链登记。外部同步恢复在调用提供方前提交 `external_link.metadata.syncPendingWrite`，本地应用成功时清除。`lastSync.<字段>.outbound[]` 保留所有待确认和结果未明记录，以及最近 32 条已结算记录。非空 `outbound.pending` 对象同样阻止切换。删除外链、集成、任务或项目，以及跨项目移动任务，遇到待对账外链均返回 `409 ACTIVE_SYNC_WRITE_EXISTS`。排空期间仅允许结算已有登记。`inspect` 的 `blockers.pendingSyncWrites` 非零时，`switch_v2` 返回 `409 RECONCILE_REQUIRED`。Phase A–C 要求在 `legacy` 下完成对账并删除旧集成，再排空和切换。`blockers.activeIntegrations` 统计项目全部集成记录，停用的记录也计入。保留集成的在线切换归 Phase D（`R-16`）。Tangled 在 `draining` 和 `v2` 下跳过分支扫描、游标推进和 Webhook 结果写入。
+- 有历史任务时，操作人须在 `switch_v2` 的 `payload` 中显式传入 `acknowledgePhaseALegacyTasks: true`。此参数仅确认当前数量，历史任务映射在 Phase D 完成。首次 v2 业务写入前允许 `abort_drain` 回到 `legacy`，项目级 ASK 与依赖契约在同一事务写入不可变的 `first_v2_write_at`。此标记或任一项目级 v2 业务记录都会阻止回退。
+- `workflow.graph.validate` 默认从图节点解析本工作空间角色版本。显式指定 `mode: "structural_preview"` 时，结果带有 `validationMode: "structural_only"` 和 `publishable: false`。
+- 人工确认要求交互会话，管理员代登、MCP、设备会话及 API Key 均不能代签。确认事务使用记录的凭据 ID 复核发起人和代登管理员的停用状态以及凭据当前授权。确认和访问撤销均先锁成员再锁项目。节点重连先锁项目与节点，再按任务 ID 排序锁任务，最后更新运行。项目访问撤销立即生效，仅 `legacy` 项目清理原生任务指派。
 
 ### 文档校验（纯文档变更必跑）
 ```bash
@@ -96,7 +107,7 @@ pnpm run probe:real-agent --skip-llm-check
 
 ### Step 4 执行与交付实库回归
 
-需启动 `orbyt-dev-postgres`（`pnpm dev:deps`，回环端口 `15432`），准备 Git 2.37+、Docker CLI，以及用 `pnpm run runtime:build` 编译的 `apps/runtime-core/target/debug/codeg-server`。脚本使用容器内管理连接建立独立数据库和角色，迁移 `0000`–`0082`，结束后删除，不读取根 `.env`、不连接主开发库、不访问真实 GitHub 或模型。
+需启动 `orbyt-dev-postgres`（`pnpm dev:deps`，回环端口 `15432`），准备 Git 2.37+、Docker CLI，以及用 `pnpm run runtime:build` 编译的 `apps/runtime-core/target/debug/codeg-server`。脚本使用容器内管理连接建立独立数据库和角色，迁移 `0000`–`0088`，结束后删除，不读取根 `.env`、不连接主开发库、不访问真实 GitHub 或模型。
 
 ```bash
 pnpm run verify:step4-execution
@@ -117,7 +128,7 @@ pnpm run verify:step4-execution --verify-previous
 
 ### Phase 2（Step 5–7）工作流、审阅路由与人工验收实库回归
 
-以下三条 Phase 2 回归命令均通过 `scripts/isolated-verification-db.mjs` 在运行中的 `orbyt-dev-postgres`（`127.0.0.1:15432`）内动态创建隔离临时数据库（`orbyt_v{5,6,7}_<随机后缀>`）与同名最小权限角色，应用全量 **85 个迁移（`0000`–`0084`）**，并在退出时自动清理临时库、临时角色与工作目录——**不读根 `.env`、不触碰主开发库、不访问真实外部模型或真实 GitHub，也不占用 `13000`/`14000`/`15000` 端口**：
+以下三条 Phase 2 回归命令均通过 `scripts/isolated-verification-db.mjs` 在运行中的 `orbyt-dev-postgres`（`127.0.0.1:15432`）内创建隔离临时数据库（`orbyt_v6_<随机后缀>`）与同名最小权限角色，应用全部 **89 个迁移（`0000`–`0088`）**，并在退出时自动清理临时库、临时角色与工作目录。回归使用回环服务和独立端口，不读根 `.env`、不连接主开发库或真实外部模型、GitHub。
 
 ```bash
 pnpm run verify:step5-workflow
@@ -133,11 +144,9 @@ pnpm run verify:step7-acceptance
 
 ### Step 2 数据库与多机 WSS 故障注入验证
 
-以下命令使用已启动的 `orbyt-dev-postgres`，只允许连接 `127.0.0.1:15432/orbyt`，不输出连接串。迁移使用仓库根目录的本地环境文件；数据库与运行时回归均在进程内安全读取连接配置并自动清理测试数据与临时目录。此检查与纯 TS 校验分开运行。
+以下两项回归使用已启动的 `orbyt-dev-postgres`（`127.0.0.1:15432`）。单独执行时，入口负责创建临时库与同名角色、应用全量迁移并在退出时删除两者。通过 Step 4 的 `--verify-previous` 调用时，两项回归复用 Step 4 已迁移的临时库。
 
 ```bash
-pnpm db:migrate
-pnpm db:migrate
 pnpm run verify:step2-db
 pnpm run verify:step2-runtime
 ```

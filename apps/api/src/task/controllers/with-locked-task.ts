@@ -1,3 +1,4 @@
+import { assertLegacyTaskWritersTx } from "../../orbyt/v2-project-writer";
 import { eq, getTableColumns } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
@@ -12,6 +13,7 @@ export async function withLockedTask<T>(
   ) => Promise<T>,
 ) {
   return db.transaction(async (tx) => {
+    await assertLegacyTaskWritersTx(tx, [id]);
     const [row] = await tx
       .select({
         before: getTableColumns(taskTable),

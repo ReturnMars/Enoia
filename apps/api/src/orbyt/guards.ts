@@ -1,10 +1,12 @@
-import { and, asc, eq, inArray, isNull, notInArray, type SQL } from "drizzle-orm";
+import { ApiError } from "../errors/api-error";
+import { assertLegacyWriterMode, legacyWriterModeSql, unresolvedDelivery, unresolvedExternalSyncSql } from "./v2-project-writer";
+import { and, asc, eq, gt, inArray, isNull, notInArray, or, sql, type SQL } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { SchedulerError } from "@orbyt/runtime-scheduler";
 import type db from "../database";
 import { projectOrbytBindingsTable as bindings, projectWorkflowsTable as workflows, taskCandidatesTable as candidates,
-  ticketRunsTable as runs } from "../database/orbyt-schema";
-import { columnTable, projectTable, taskRelationTable, taskTable, workspaceTable, workspaceUserTable } from "../database/schema";
+  runDeliveriesTable as deliveries, ticketRunsTable as runs } from "../database/orbyt-schema";
+import { columnTable, externalLinkTable as links, integrationTable, projectTable, taskRelationTable, taskTable, workspaceTable, workspaceUserTable } from "../database/schema";
 import { evaluateTaskTransition, requiresCompletedDependencies, workflowConfigSchema, type WorkflowActor, type WorkflowStage } from "@orbyt/workflow-engine";
 import { splitRoles } from "../utils/split-roles";
 
@@ -66,15 +68,61 @@ export async function assertTasksHaveNoUnreleasedRuns(
   await assertNoUnreleasedRuns(tx, inArray(runs.taskId, taskIds));
 }
 
-export function assertProjectHasNoUnreleasedRuns(tx: OrbytTransaction, projectId: string) {
-  return assertNoUnreleasedRuns(tx, eq(runs.projectId, projectId));
+function activeDeliveryConflict() {
+  return new ApiError(409, { code: "ACTIVE_DELIVERY_EXISTS", message: "Reconcile the delivery before deleting or moving its task or project" });
 }
 
-async function assertNoUnreleasedRuns(tx: OrbytTransaction, scope: SQL) {
+function activeSyncConflict() {
+  return new ApiError(409, { code: "ACTIVE_SYNC_WRITE_EXISTS", message: "Reconcile the external sync write before removing its link" });
+}
+
+export async function assertNoActiveSyncWrites(tx: OrbytTransaction, scope: SQL) {
+  const [link] = await tx.select({ id: links.id }).from(links).where(and(scope, unresolvedExternalSyncSql)).limit(1);
+  if (link) throw activeSyncConflict();
+}
+
+const pendingRunEvents = gt(runs.reportedLastSeq, runs.lastAckedSeq);
+
+export async function assertTasksCanBeRemoved(tx: OrbytTransaction, taskIds: string[]) {
+  if (!taskIds.length) return;
+  await assertNoUnreleasedRuns(tx, inArray(runs.taskId, taskIds), true);
+  await assertNoActiveSyncWrites(tx, inArray(links.taskId, taskIds));
+  const [delivery] = await tx.select({ id: deliveries.deliveryId }).from(deliveries)
+    .where(and(inArray(deliveries.taskId, taskIds), unresolvedDelivery)).limit(1);
+  if (delivery) throw activeDeliveryConflict();
+}
+
+export async function assertProjectCanBeRemoved(tx: OrbytTransaction, projectId: string) {
+  // The parent FOR UPDATE excludes new runs and delivery retries.
+  const mode = legacyWriterModeSql(projectTable.id);
+  const deliveryExists = sql<boolean>`exists (select 1 from ${deliveries} where ${unresolvedDelivery} and
+    (${deliveries.projectId} = ${projectId} or ${deliveries.taskId} in
+      (select ${taskTable.id} from ${taskTable} where ${taskTable.projectId} = ${projectId})))`;
+  const syncExists = sql<boolean>`exists (select 1 from ${links} where ${unresolvedExternalSyncSql} and
+    (${links.taskId} in (select ${taskTable.id} from ${taskTable} where ${taskTable.projectId} = ${projectId})
+    or ${links.integrationId} in (select ${integrationTable.id} from ${integrationTable} where ${integrationTable.projectId} = ${projectId})))`;
+  const runExists = sql<boolean>`exists (select 1 from ${runs} where (${runs.releasedAt} is null or ${pendingRunEvents}) and
+    (${runs.projectId} = ${projectTable.id} or ${runs.taskId} in
+      (select ${taskTable.id} from ${taskTable} where ${taskTable.projectId} = ${projectId})))`;
+  const [blocker] = await tx.select({ mode, deliveryExists, syncExists }).from(projectTable).where(and(eq(projectTable.id, projectId),
+    sql`(${mode} in ('draining', 'v2') or ${deliveryExists} or ${syncExists} or ${runExists})`)).limit(1);
+  if (blocker) {
+    assertLegacyWriterMode(blocker.mode);
+    if (blocker.syncExists) throw activeSyncConflict();
+    if (blocker.deliveryExists) throw activeDeliveryConflict();
+    throw unreleasedRunConflict();
+  }
+}
+
+async function assertNoUnreleasedRuns(tx: OrbytTransaction, scope: SQL, includePendingEvents = false) {
   const [run] = await tx.select({ runId: runs.runId }).from(runs)
-    .where(and(scope, isNull(runs.releasedAt)))
+    .where(and(scope, or(isNull(runs.releasedAt), includePendingEvents ? pendingRunEvents : undefined)))
     .limit(1);
-  if (run) throw new HTTPException(409, {
+  if (run) throw unreleasedRunConflict();
+}
+
+function unreleasedRunConflict() {
+  return new HTTPException(409, {
     message: "Cannot delete or move tasks with active or unreleased runtime executions",
   });
 }

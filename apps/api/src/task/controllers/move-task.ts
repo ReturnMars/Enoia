@@ -1,6 +1,7 @@
+import { assertLegacyWriterAllowedByProjectIdTx } from "../../orbyt/v2-project-writer";
 import { and, asc, eq, isNotNull, notInArray } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import { assertTasksHaveNoUnreleasedRuns, assertWorkflowTransition } from "../../orbyt/guards";
+import { assertTasksCanBeRemoved, assertWorkflowTransition } from "../../orbyt/guards";
 import type { WorkflowActor } from "@orbyt/workflow-engine";
 import createActivities from "../../activity/controllers/create-activities";
 import db from "../../database";
@@ -127,6 +128,7 @@ async function moveTask({
 
   const movedTask = await db.transaction(async (tx) => {
     for (const projectId of [sourceProject.id, destinationProjectId].sort()) {
+      await assertLegacyWriterAllowedByProjectIdTx(tx, projectId);
       const [project] = await tx
         .select({ id: projectTable.id })
         .from(projectTable)
@@ -153,7 +155,7 @@ async function moveTask({
     const [locked] = await tx.select({ columnId: taskTable.columnId }).from(taskTable)
       .where(and(eq(taskTable.id, taskId), eq(taskTable.projectId, sourceProject.id))).for("update");
     if (!locked) throw new HTTPException(409, { message: "Task was moved concurrently, please try again" });
-    await assertTasksHaveNoUnreleasedRuns(tx, [taskId]);
+    await assertTasksCanBeRemoved(tx, [taskId]);
     await assertWorkflowTransition(tx, { taskId, projectId: sourceProject.id, fromColumnId: locked.columnId, toColumnId: null, actor });
     if (await resolveTaskStatusColumn(tx, destinationProjectId, resolvedColumn.slug) !== resolvedColumn.id)
       throw new HTTPException(409, { message: "Destination column changed; retry the move" });

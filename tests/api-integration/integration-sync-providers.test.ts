@@ -937,6 +937,11 @@ describe.each(["github", "gitea", "gitlab"] as const)(
         const exportTask = reconcileTaskSync(f.project.id, f.task.id);
         try {
           await vi.waitFor(() => expect(create).toHaveBeenCalledOnce());
+          const activity = await db.execute<{ n: number }>(sql`
+            select count(*)::int as n from pg_stat_activity
+            where datname = current_database() and state = 'idle in transaction'
+          `);
+          expect(activity.rows[0]!.n).toBe(0);
           await db
             .update(schema.taskTable)
             .set({
@@ -993,8 +998,8 @@ describe.each(["github", "gitea", "gitlab"] as const)(
       },
     );
 
-    it.each(["labels", "rules", "deactivation"])(
-      "pauses a dispatched creation after %s change without follow-up writes",
+    it.each(["labels", "rules", "repository", "deactivation"])(
+      "skips follow-up writes after %s changes during issue creation",
       async (change) => {
         const f = await setup(type);
         await f.assign();
@@ -1030,6 +1035,10 @@ describe.each(["github", "gitea", "gitlab"] as const)(
               .update(schema.integrationTable)
               .set({ isActive: false })
               .where(eq(schema.integrationTable.id, f.integration.id));
+          else if (change === "repository")
+            await db.update(schema.integrationTable)
+              .set({ config: JSON.stringify({ ...f.config, repositoryName: "other", projectPath: "team/other" }) })
+              .where(eq(schema.integrationTable.id, f.integration.id));
           else
             await db
               .update(schema.integrationTable)
@@ -1054,9 +1063,8 @@ describe.each(["github", "gitea", "gitlab"] as const)(
         const link = await db.query.externalLinkTable.findFirst({
           where: eq(schema.externalLinkTable.taskId, f.task.id),
         });
-        expect(JSON.parse(link!.metadata!)).toMatchObject({
-          syncFilterPaused: true,
-        });
+        if (change === "repository" || change === "rules") expect(link).toBeUndefined();
+        else expect(JSON.parse(link!.metadata!)).toMatchObject({ syncFilterPaused: true });
         expect(mocks.update).not.toHaveBeenCalled();
         expect(mocks.labels).not.toHaveBeenCalled();
         expect(mocks.comment).not.toHaveBeenCalled();

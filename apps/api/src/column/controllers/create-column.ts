@@ -1,3 +1,4 @@
+import { assertLegacyWriterAllowedByProjectIdTx } from "../../orbyt/v2-project-writer";
 import { availableSlug } from "../available-slug";
 import { toSlug } from "../to-slug";
 import { publishEvent } from "../../events";
@@ -35,6 +36,7 @@ async function createColumn({
   }
 
   const created = await db.transaction(async (tx) => {
+    await assertLegacyWriterAllowedByProjectIdTx(tx, projectId);
     // Serialize creates per project so concurrent requests cannot pick the
     // same slug or position.
     await tx.execute(

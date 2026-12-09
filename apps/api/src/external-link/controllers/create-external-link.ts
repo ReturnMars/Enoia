@@ -1,3 +1,4 @@
+import { assertLegacyTaskWritersTx } from "../../orbyt/v2-project-writer";
 import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
@@ -36,19 +37,24 @@ async function createExternalLink({
     });
   }
 
-  const [link] = await db
-    .insert(externalLinkTable)
-    .values({
-      taskId,
-      integrationId: null,
-      resourceType,
-      externalId:
-        resourceType === "pull_request" ? (pullRequestNumber(url) ?? url) : url,
-      url,
-      title: title ?? null,
-      ...(metadata ? { metadata: JSON.stringify(metadata) } : {}),
-    })
-    .returning();
+  const [link] = await db.transaction(async (tx) => {
+    await assertLegacyTaskWritersTx(tx, [taskId]);
+    return tx
+      .insert(externalLinkTable)
+      .values({
+        taskId,
+        integrationId: null,
+        resourceType,
+        externalId:
+          resourceType === "pull_request"
+            ? (pullRequestNumber(url) ?? url)
+            : url,
+        url,
+        title: title ?? null,
+        ...(metadata ? { metadata: JSON.stringify(metadata) } : {}),
+      })
+      .returning();
+  });
 
   if (!link) {
     throw new HTTPException(500, {

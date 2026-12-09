@@ -1,3 +1,4 @@
+import { assertLegacyWriterAllowedByProjectIdTx } from "../../../orbyt/v2-project-writer";
 import { acceptsIssue } from "../../sync/rules";
 import { importIssueLabels } from "../../sync/issue-labels";
 import { canSyncTask } from "../../sync/eligibility";
@@ -82,6 +83,7 @@ export async function handleIssueOpened(
     const status = extractIssueStatus(issue.labels);
 
     const result = await db.transaction(async (tx) => {
+      await assertLegacyWriterAllowedByProjectIdTx(tx, projectId);
       // Use the same integration lock as resumable imports before checking the
       // link. The task and link must either both commit or both roll back.
       const [current] = await tx

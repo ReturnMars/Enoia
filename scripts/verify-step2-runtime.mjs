@@ -1,14 +1,13 @@
 import { execFileSync } from "node:child_process";
 import { generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
 import { once } from "node:events";
-import { mkdir, mkdtemp, readFile, rm, symlink } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, symlink } from "node:fs/promises";
 import { createServer as createHttpServer } from "node:http";
 import { createServer as createHttpsServer } from "node:https";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { parseEnv } from "node:util";
 import {
   MAX_FRAME_BYTES,
   parseRuntimeFrame,
@@ -194,17 +193,9 @@ await runSafely(async (signal) => {
   };
 
   try {
-    const databaseUrl = requireLocalDatabaseUrl(
-      process.env.DATABASE_URL ??
-        parseEnv(
-          await readFile(new URL("../.env", import.meta.url), "utf8").catch(
-            () => {
-              throw new ProbeError("Local verification environment is missing");
-            },
-          ),
-        ).DATABASE_URL,
-      { allowVerificationDatabase: true },
-    );
+    const databaseUrl = requireLocalDatabaseUrl(process.env.DATABASE_URL, {
+      verificationOnly: true,
+    });
     pool = new Pool({
       connectionString: databaseUrl,
       connectionTimeoutMillis: 3000,

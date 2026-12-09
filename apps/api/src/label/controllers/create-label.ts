@@ -1,3 +1,4 @@
+import { assertLegacyTaskWritersTx } from "../../orbyt/v2-project-writer";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
@@ -51,13 +52,22 @@ async function createLabel(
 
     await assertProjectAccess(userId, task.projectId);
 
-    const [inserted] = await db
-      .insert(labelTable)
-      .values({ name, color, taskId, workspaceId: task.workspaceId })
-      .onConflictDoNothing({
-        target: [labelTable.taskId, labelTable.name],
-      })
-      .returning();
+    const [inserted] = await db.transaction(async (tx) => {
+      const [locked] = await assertLegacyTaskWritersTx(
+        tx,
+        [taskId],
+        workspaceId,
+      );
+      if (locked?.projectId !== task.projectId)
+        throw new HTTPException(409, { message: "Task changed projects" });
+      return tx
+        .insert(labelTable)
+        .values({ name, color, taskId, workspaceId: task.workspaceId })
+        .onConflictDoNothing({
+          target: [labelTable.taskId, labelTable.name],
+        })
+        .returning();
+    });
 
     const label =
       inserted ??

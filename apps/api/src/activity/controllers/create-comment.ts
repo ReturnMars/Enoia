@@ -1,3 +1,4 @@
+import { assertLegacyTaskWritersTx } from "../../orbyt/v2-project-writer";
 import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
@@ -23,6 +24,8 @@ async function createComment(
 ) {
   const { external, workspaceId } = options ?? {};
   const { task, activity } = await db.transaction(async (tx) => {
+    const [locked] = await assertLegacyTaskWritersTx(tx, [taskId], workspaceId);
+    if (!locked) throw new HTTPException(404, { message: "Task not found" });
     // Lock the project first, as project and task moves do. The comment and
     // its event must use the same scope even when a move is waiting.
     const [task] = await tx
@@ -34,8 +37,7 @@ async function createComment(
       })
       .from(projectTable)
       .innerJoin(taskTable, eq(taskTable.projectId, projectTable.id))
-      .where(eq(taskTable.id, taskId))
-      .for("share", { of: [projectTable, taskTable] });
+      .where(eq(taskTable.id, taskId));
     if (!task || (workspaceId && task.workspaceId !== workspaceId)) {
       throw new HTTPException(404, { message: "Task not found" });
     }

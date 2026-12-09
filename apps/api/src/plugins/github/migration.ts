@@ -1,3 +1,4 @@
+import { readLockedWriterModeTx } from "../../orbyt/v2-project-writer";
 import { and, eq, sql } from "drizzle-orm";
 import db from "../../database";
 import {
@@ -124,42 +125,58 @@ async function migrateTaskLinks() {
       continue;
     }
 
-    const existingLink = await db.query.externalLinkTable.findFirst({
-      where: and(
-        eq(externalLinkTable.taskId, task.id),
-        eq(externalLinkTable.integrationId, integration.id),
-        eq(externalLinkTable.resourceType, "issue"),
-      ),
-    });
-
-    if (!existingLink) {
-      await db.insert(externalLinkTable).values({
-        taskId: task.id,
-        integrationId: integration.id,
-        resourceType: "issue",
-        externalId: issueNumber,
-        url: url,
-        title: null,
-        metadata: JSON.stringify({
-          migrated: true,
-          createdFrom: linkType === "Created from" ? "github" : "kaneo",
-        }),
+    const description = task.description;
+    await db.transaction(async (tx) => {
+      if ((await readLockedWriterModeTx(tx, task.projectId)) !== "legacy")
+        return;
+      const [locked] = await tx
+        .select({ description: taskTable.description })
+        .from(taskTable)
+        .where(
+          and(
+            eq(taskTable.id, task.id),
+            eq(taskTable.projectId, task.projectId),
+          ),
+        )
+        .for("update");
+      if (locked?.description !== description) return;
+      const existingLink = await tx.query.externalLinkTable.findFirst({
+        where: and(
+          eq(externalLinkTable.taskId, task.id),
+          eq(externalLinkTable.integrationId, integration.id),
+          eq(externalLinkTable.resourceType, "issue"),
+        ),
       });
-      linksCreated++;
-    }
 
-    const cleanedDescription = task.description
-      .replace(/\n\n---\n\n\*.*GitHub issue:.*\*/g, "")
-      .replace(/\n---\n<sub>Task:.*<\/sub>/g, "")
-      .trim();
+      if (!existingLink) {
+        await tx.insert(externalLinkTable).values({
+          taskId: task.id,
+          integrationId: integration.id,
+          resourceType: "issue",
+          externalId: issueNumber,
+          url: url,
+          title: null,
+          metadata: JSON.stringify({
+            migrated: true,
+            createdFrom: linkType === "Created from" ? "github" : "kaneo",
+          }),
+        });
+        linksCreated++;
+      }
 
-    if (cleanedDescription !== task.description) {
-      await db
-        .update(taskTable)
-        .set({ description: cleanedDescription || null })
-        .where(eq(taskTable.id, task.id));
-      descriptionsUpdated++;
-    }
+      const cleanedDescription = description
+        .replace(/\n\n---\n\n\*.*GitHub issue:.*\*/g, "")
+        .replace(/\n---\n<sub>Task:.*<\/sub>/g, "")
+        .trim();
+
+      if (cleanedDescription !== description) {
+        await tx
+          .update(taskTable)
+          .set({ description: cleanedDescription || null })
+          .where(eq(taskTable.id, task.id));
+        descriptionsUpdated++;
+      }
+    });
   }
 
   console.log(`✓ Created ${linksCreated} external links`);

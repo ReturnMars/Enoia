@@ -1,3 +1,4 @@
+import { assertLegacyTaskWritersTx } from "../../orbyt/v2-project-writer";
 import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
@@ -41,10 +42,10 @@ async function unassignLabelFromTask(id: string, userId: string) {
     });
   }
 
-  const [deletedLabel] = await db
-    .delete(labelTable)
-    .where(eq(labelTable.id, id))
-    .returning();
+  const [deletedLabel] = await db.transaction(async (tx) => {
+    await assertLegacyTaskWritersTx(tx, [task.id], task.workspaceId);
+    return tx.delete(labelTable).where(eq(labelTable.id, id)).returning();
+  });
 
   if (!deletedLabel) {
     throw new HTTPException(500, {

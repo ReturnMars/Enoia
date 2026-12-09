@@ -1,11 +1,9 @@
-import { and, eq, inArray, or, sql } from "drizzle-orm";
+import { ApiError } from "../../errors/api-error";
+import { assertLegacyTaskWritersTx } from "../../orbyt/v2-project-writer";
+import { and, eq, or, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
-import {
-  projectTable,
-  taskRelationTable,
-  taskTable,
-} from "../../database/schema";
+import { projectTable, taskRelationTable, taskTable } from "../../database/schema";
 import { publishEvent } from "../../events";
 import { findInaccessibleProjectIds } from "../../project-access/find-inaccessible-project-ids";
 import type { OrbytTransaction } from "../../orbyt/guards";
@@ -18,24 +16,13 @@ type RelationInput = {
   workspaceId: string;
 };
 
-export async function lockTaskRelationGraph(
-  tx: OrbytTransaction,
-  workspaceId: string,
-) {
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`task-relations:${workspaceId}`}, 0))`,
-  );
+export async function lockTaskRelationGraph(tx: OrbytTransaction, workspaceId: string) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`task-relations:${workspaceId}`}, 0))`);
 }
 
 export async function createTaskRelationTx(
   tx: OrbytTransaction,
-  {
-    sourceTaskId,
-    targetTaskId,
-    relationType,
-    userId,
-    workspaceId,
-  }: RelationInput,
+  { sourceTaskId, targetTaskId, relationType, userId, workspaceId }: RelationInput,
 ) {
   if (sourceTaskId === targetTaskId) {
     throw new HTTPException(400, {
@@ -44,22 +31,6 @@ export async function createTaskRelationTx(
   }
 
   await lockTaskRelationGraph(tx, workspaceId);
-  // Serialize relation creation with project moves before validating either
-  // workspace. A move must see this relation or this request must see the move.
-  await tx
-    .select({ id: projectTable.id })
-    .from(projectTable)
-    .where(
-      inArray(
-        projectTable.id,
-        tx
-          .select({ projectId: taskTable.projectId })
-          .from(taskTable)
-          .where(inArray(taskTable.id, [sourceTaskId, targetTaskId])),
-      ),
-    )
-    .orderBy(projectTable.id)
-    .for("share");
   const [sourceTask] = await tx
     .select({
       id: taskTable.id,
@@ -68,12 +39,7 @@ export async function createTaskRelationTx(
     })
     .from(taskTable)
     .innerJoin(projectTable, eq(taskTable.projectId, projectTable.id))
-    .where(
-      and(
-        eq(taskTable.id, sourceTaskId),
-        eq(projectTable.workspaceId, workspaceId),
-      ),
-    )
+    .where(and(eq(taskTable.id, sourceTaskId), eq(projectTable.workspaceId, workspaceId)))
     .limit(1);
 
   if (!sourceTask) {
@@ -88,37 +54,21 @@ export async function createTaskRelationTx(
     })
     .from(taskTable)
     .innerJoin(projectTable, eq(taskTable.projectId, projectTable.id))
-    .where(
-      and(
-        eq(taskTable.id, targetTaskId),
-        eq(projectTable.workspaceId, workspaceId),
-      ),
-    )
+    .where(and(eq(taskTable.id, targetTaskId), eq(projectTable.workspaceId, workspaceId)))
     .limit(1);
 
   if (!targetTask) {
     throw new HTTPException(404, { message: "Target task not found" });
   }
 
-  if (
-    (
-      await findInaccessibleProjectIds(
-        userId,
-        [sourceTask.projectId, targetTask.projectId],
-        tx,
-      )
-    ).length
-  )
+  if ((await findInaccessibleProjectIds(userId, [sourceTask.projectId, targetTask.projectId], tx)).length)
     throw new HTTPException(403, {
       message: "You don't have access to this project",
     });
 
-  await tx
-    .select({ id: taskTable.id })
-    .from(taskTable)
-    .where(inArray(taskTable.id, [sourceTaskId, targetTaskId]))
-    .orderBy(taskTable.id)
-    .for("no key update");
+  const locked = await assertLegacyTaskWritersTx(tx, [sourceTaskId, targetTaskId], workspaceId);
+  if ([sourceTask, targetTask].some((t) => locked.find((row) => row.id === t.id)?.projectId !== t.projectId))
+    throw new ApiError(409, { code: "TASK_MOVED", message: "Task changed projects" });
 
   const existing = await tx
     .select({ id: taskRelationTable.id })

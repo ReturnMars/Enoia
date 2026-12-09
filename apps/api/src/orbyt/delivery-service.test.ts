@@ -11,7 +11,7 @@ it("blocks QA delivery even when the run snapshot claims developer delivery priv
   const now = new Date();
   const run: TicketRun = {
     runId: "run", workspaceId: "workspace", projectId: "project", taskId: "task", nodeId: "node",
-    initiatedBy: "user", role: "qa", status: "running", fence: 1, lastAckedSeq: 0,
+    initiatedBy: "user", role: "qa", status: "running", fence: 1, reportedLastSeq: null, lastAckedSeq: 0,
     leaseExpiresAt: null, releasedAt: null, releaseReason: null, releaseEvidence: null, localExecId: null,
     acpSessionId: null, resolvedAgent: null, candidateId: null, heterogeneousFallback: false,
     resultSummary: null, createdAt: now, updatedAt: now,
@@ -36,8 +36,14 @@ it("blocks QA delivery even when the run snapshot claims developer delivery priv
   const tx = { update, select: vi.fn(), insert: vi.fn() };
   await expect(service.recordTerminal(tx as unknown as Parameters<DeliveryService["recordTerminal"]>[0], run, {
     outcome: "succeeded", processTreeExitedAt: now.toISOString(), hasCommits: true, branchName, headCommit, bundleSha256, bundleBytes: 7,
-  })).resolves.toEqual({ deferMove: false, failed: false, automatic: false });
+  }, { projectId: run.projectId })).resolves.toEqual({ deferMove: false, failed: false, automatic: false });
   expect(tx.select).not.toHaveBeenCalled();
   expect(tx.insert).not.toHaveBeenCalled();
   expect(writeSummary).toHaveBeenCalledWith({ resultSummary: expect.objectContaining({ delivery: null }) });
+
+  await expect(service.recordTerminal(tx as unknown as Parameters<DeliveryService["recordTerminal"]>[0], { ...run, role: "developer" }, {
+    outcome: "succeeded", processTreeExitedAt: now.toISOString(), hasCommits: true, branchName, headCommit, bundleSha256, bundleBytes: 7,
+  }, { projectId: "destination" })).resolves.toEqual({ deferMove: false, failed: true, automatic: false });
+  expect(tx.insert).not.toHaveBeenCalled();
+  expect(writeSummary).toHaveBeenCalledWith({ resultSummary: expect.objectContaining({ errorCode: "TASK_MOVED", delivery: null }) });
 });

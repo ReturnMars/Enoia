@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { once, EventEmitter } from "node:events";
 import { test } from "node:test";
 import { parseRuntimeFrame, serializeRuntimeFrame, type RuntimeMessage, type RunEvent } from "@orbyt/protocol";
-import { InMemoryRuntimeStore, RuntimeGatewayScheduler, issueRuntimeNodeToken, parseBearerNodeToken, verifyRuntimeNodeToken,
+import { RetiredRunEventError, InMemoryRuntimeStore, RuntimeGatewayScheduler, issueRuntimeNodeToken, parseBearerNodeToken, verifyRuntimeNodeToken,
   type DispatchRequest, type RuntimeNodeRecord, type RuntimeSocketHandle } from "../src/index.ts";
 
 const token = issueRuntimeNodeToken();
@@ -210,6 +210,23 @@ test("contiguous ingest deduplicates replay, ignores stale fences and prevents c
   await assert.rejects(link.send("RUN_EVENT", { ...event, data: {} }), { code: "CONFLICT_PAYLOAD_MISMATCH" });
   assert.deepEqual(acks(), [0, 2, 2]);
   assert.equal(store.getEvents(run.runId).length, 2);
+});
+
+test("late v2 events acknowledge the durable prefix and leave other runs connected", async () => {
+  const { store, attach, dispatch } = harness();
+  const link = await attach();
+  const {run} = await dispatch(link);
+  const ingest = store.ingestEventTransaction.bind(store);
+  store.ingestEventTransaction = async (session, event) => {
+    if (event.runId === "retired") throw new RetiredRunEventError("retired", 2);
+    return ingest(session,event);
+  };
+  const event = {runId:run.runId,fence:run.fence,seq:1,kind:"log",data:{text:"evidence"}};
+  await link.send("RUN_EVENT", {...event,runId:"retired",seq:3});
+  await link.send("RUN_EVENT",event);
+  assert.deepEqual(link.messages.flatMap(m => m.type === "EVENT_ACK" ? [m.payload] : []),
+    [{runId:"retired",ackedSeq:2},{runId:run.runId,ackedSeq:1}]);
+  assert.deepEqual(link.closes,[]);
 });
 
 test("fatal conflict aborts queued terminal and heartbeat without changing the run or releasing its slot", async () => {

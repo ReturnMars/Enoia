@@ -1,3 +1,4 @@
+import { assertLegacyWriterMode, readDeliveryModeTx } from "../../orbyt/v2-project-writer";
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import {
@@ -6,7 +7,7 @@ import {
   labelTable,
   taskTable,
 } from "../../database/schema";
-import type { IntegrationDatabase } from "../../plugins/github/services/integration-task-scope";
+import type { OrbytTransaction } from "../../orbyt/guards";
 import { readSyncRules } from "../../plugins/sync/rules";
 import { getSyncIntegration } from "./get-integration";
 import { getAuthorizedSyncProject } from "./authorized-project";
@@ -16,9 +17,12 @@ export async function lockResumeScope(
   provider: string,
   linkId: string,
   authorizedWorkspaceId: string,
-  tx: IntegrationDatabase,
+  tx: OrbytTransaction,
+  settlingProviderWrite = false,
 ) {
   await getAuthorizedSyncProject(projectId, authorizedWorkspaceId, tx, true);
+  const mode = await readDeliveryModeTx(tx, projectId);
+  if (mode !== "draining" || !settlingProviderWrite) assertLegacyWriterMode(mode);
   const integration = await getSyncIntegration(projectId, provider, tx);
   const [binding] = await tx
     .select()

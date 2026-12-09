@@ -16,8 +16,8 @@ export function isMcpDispatch() {
   return mcpDispatch.getStore() === true;
 }
 
-export function isNonInteractiveSession(session: { id: string; token: string }) {
-  return session.id.startsWith(mcpSessionPrefix) || session.id.startsWith(deviceSessionPrefix) ||
+export function isNonInteractiveSession(session: { id: string; token: string; impersonatedBy?: string | null | undefined }) {
+  return !!session.impersonatedBy || session.id.startsWith(mcpSessionPrefix) || session.id.startsWith(deviceSessionPrefix) ||
     legacyMcpToken.test(session.id) || legacyMcpToken.test(session.token);
 }
 

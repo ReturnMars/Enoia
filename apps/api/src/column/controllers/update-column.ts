@@ -1,4 +1,5 @@
-import { eq } from "drizzle-orm";
+import { assertLegacyWriterAllowedByProjectIdTx } from "../../orbyt/v2-project-writer";
+import { and, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { columnTable } from "../../database/schema";
@@ -22,19 +23,26 @@ async function updateColumn(
     throw new HTTPException(404, { message: "Column not found" });
   }
 
-  const [updated] = await db
-    .update(columnTable)
-    .set({
-      ...(data.name !== undefined && { name: data.name }),
-      ...(data.icon !== undefined && { icon: data.icon }),
-      ...(data.color !== undefined && { color: data.color }),
-      ...(data.isFinal !== undefined && { isFinal: data.isFinal }),
-    })
-    .where(eq(columnTable.id, id))
-    .returning();
-
+  const [updated] = await db.transaction(async (tx) => {
+    await assertLegacyWriterAllowedByProjectIdTx(tx, existing.projectId);
+    return tx
+      .update(columnTable)
+      .set({
+        ...(data.name !== undefined && { name: data.name }),
+        ...(data.icon !== undefined && { icon: data.icon }),
+        ...(data.color !== undefined && { color: data.color }),
+        ...(data.isFinal !== undefined && { isFinal: data.isFinal }),
+      })
+      .where(
+        and(
+          eq(columnTable.id, id),
+          eq(columnTable.projectId, existing.projectId),
+        ),
+      )
+      .returning();
+  });
   if (!updated) {
-    throw new HTTPException(500, { message: "Failed to update column" });
+    throw new HTTPException(409, { message: "Column changed projects" });
   }
 
   if (existing.isFinal !== updated.isFinal) {

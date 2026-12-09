@@ -1,3 +1,4 @@
+import { assertLegacyWriterAllowedByProjectIdTx } from "../../orbyt/v2-project-writer";
 import { and, eq } from "drizzle-orm";
 import {
   columnTable,
@@ -29,6 +30,7 @@ export async function applyTangledWorkflow(
   statusChange: StatusChange | null;
   columnChanged: boolean;
 } | null> {
+  await assertLegacyWriterAllowedByProjectIdTx(tx, connection.projectId);
   const [task] = await tx
     .select()
     .from(taskTable)

@@ -1,3 +1,4 @@
+import { assertLegacyWriterAllowedByProjectIdTx } from "../../orbyt/v2-project-writer";
 import { and, eq, not, or } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
@@ -26,6 +27,7 @@ export async function saveSyncRules(
       tx,
       true,
     );
+    await assertLegacyWriterAllowedByProjectIdTx(tx, projectId, authorizedWorkspaceId);
     const [current] = await tx
       .select()
       .from(integrationTable)

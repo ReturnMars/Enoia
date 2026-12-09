@@ -6,7 +6,7 @@ verified: 2026-12-09
 
 > **范围与状态说明**：本文档覆盖 Orbyt 融合架构（Kaneo 控制面 + Codeg 无头执行面）的 Phase 1–3 与 `R-12` 范围。当前 **Phase 1（`R-01`–`R-06`，Step 1–4）与 Phase 2（`R-07`–`R-09`，Step 5–7）均已完成全栈实现、自动化隔离实库 + 真实无头 Codeg 安全回归及双端独立只读异构复审（全部 P0 清零）并关闭**（剩余手测与复盘见 [backlog `V-04`–`V-06`](../backlog.md#待验证已落地但缺完整验证证据)）；Phase 3（`R-10`–`R-11`）与独立产品化专题（`R-12`）尚未实现。
 >
-> **AI-Native 演进范围（已确认目标 · 尚未实现）**：2026-12-09 已通过 [ADR 0008](../decisions/0008-升维为通用可验证交付平台并以待我决定为首页.md)–[ADR 0014](../decisions/0014-以0085起增量迁移收敛单账本单写主并退役旧写分支.md) 确立下一阶段 AI-Native 演进目标（对应 [backlog.md](../backlog.md) 中的 `R-13`–`R-16`，并与 `R-10`–`R-12` 协同分阶段交付），详细规格与验收门禁见 [2026-12-09 AI-Native 演进架构与分阶段实施方案](../proposals/2026-12-09-Orbyt-AI-Native演进架构与分阶段实施方案.md)。
+> **AI-Native 演进范围（`ADR 0008`–`0014`）**：2026-12-09 已通过 [ADR 0008](../decisions/0008-升维为通用可验证交付平台并以待我决定为首页.md)–[ADR 0014](../decisions/0014-以0085起增量迁移收敛单账本单写主并退役旧写分支.md) 确立下一阶段 AI-Native 演进目标，其中 **Phase A（`R-13`：`0085`–`0088` 增量模型、`WorkflowGraphV2` 校验、统一命令与四级策略网关及单写主守卫）已完成实现、16 项自动化隔离实库/集成回归与双端独立空白只读异构复审（P0=0）并关闭**；Phase B–D（`R-14`–`R-16`，并与 `R-10`–`R-12` 协同）尚未编码实现，详细规格与验收门禁见 [2026-12-09 AI-Native 演进架构与分阶段实施方案](../proposals/2026-12-09-Orbyt-AI-Native演进架构与分阶段实施方案.md)。
 
 ---
 
@@ -254,7 +254,7 @@ verified: 2026-12-09
 | R-10 | Phase 3 | P2 | 已确认目标 | 未实现 | `apps/api`、`apps/web` | [架构概览](../architecture/README.md) |
 | R-11 | Phase 3 | P2 | 已确认目标 | 未实现 | `apps/runtime-core`、`packages/runtime-daemon` | [Runtime 协议](../architecture/runtime-and-protocol.md) |
 | R-12 | 独立专题（Phase 2 后） | P1 | 已确认目标 | 未实现 | `packages/runtime-daemon`、`apps/runtime-core`、`apps/api`、`apps/web`、部署镜像与编排 | [Runtime 协议](../architecture/runtime-and-protocol.md) |
-| R-13 | AI-Native Phase A | P0 | 已确认目标 | 未实现 | `apps/api/drizzle`（`0085+`）、`apps/api/src/orbyt`、`packages/workflow-engine` | [ADR 0008–0014](../decisions/README.md)、[2026-12-09 实施方案](../proposals/2026-12-09-Orbyt-AI-Native演进架构与分阶段实施方案.md) |
+| R-13 | AI-Native Phase A | P0 | 已确认目标 | 已完成验收（2026-12-09，16 项回归全绿、双端异构复审 P0=0） | `apps/api/drizzle`（`0085`–`0088`）、`apps/api/src/orbyt`、`packages/workflow-engine` | [ADR 0008–0014](../decisions/README.md)、[2026-12-09 实施方案](../proposals/2026-12-09-Orbyt-AI-Native演进架构与分阶段实施方案.md) |
 | R-14 | AI-Native Phase B（Slice 1） | P0 | 已确认目标 | 未实现 | `apps/api`、`apps/web`、`packages/{workflow-engine,chat-orchestrator,protocol,runtime-daemon}` | [2026-12-09 实施方案](../proposals/2026-12-09-Orbyt-AI-Native演进架构与分阶段实施方案.md#五分阶段路线图包边界与验收门禁) |
-| R-15 | AI-Native Phase C | P1 | 已确认目标 | 未实现 | `packages/{protocol,runtime-scheduler,runtime-daemon}`、`apps/api`、`apps/web`、`orbyt` CLI | [ADR 0010](../decisions/0010-统一平台命令策略网关委托链与不可委托人工决定.md)、[ADR 0013](../decisions/0013-通过Runtime-v2协议协商支持无仓工作区与交互会话.md) |
-| R-16 | AI-Native Phase D | P1 | 已确认目标 | 未实现 | `apps/api/drizzle`（`0089`）、`packages/git-adapter`、`apps/api/src/orbyt` | [ADR 0011](../decisions/0011-采用固定版本工作流单任务串行与双语义依赖解锁.md)、[ADR 0014](../decisions/0014-以0085起增量迁移收敛单账本单写主并退役旧写分支.md) |
+| R-15 | AI-Native Phase C | P1 | 已确认目标 | 未实现 | `apps/api/drizzle`（`0089`）、`packages/{protocol,runtime-scheduler,runtime-daemon}`、`apps/api`、`apps/web`、`orbyt` CLI | [ADR 0010](../decisions/0010-统一平台命令策略网关委托链与不可委托人工决定.md)、[ADR 0013](../decisions/0013-通过Runtime-v2协议协商支持无仓工作区与交互会话.md) |
+| R-16 | AI-Native Phase D | P1 | 已确认目标 | 未实现 | `apps/api/drizzle`（`0090`）、`packages/git-adapter`、`apps/api/src/orbyt` | [ADR 0011](../decisions/0011-采用固定版本工作流单任务串行与双语义依赖解锁.md)、[ADR 0014](../decisions/0014-以0085起增量迁移收敛单账本单写主并退役旧写分支.md) |

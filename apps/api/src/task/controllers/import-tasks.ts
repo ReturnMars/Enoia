@@ -1,3 +1,4 @@
+import { assertLegacyWriterAllowedByProjectIdTx } from "../../orbyt/v2-project-writer";
 import { and, asc, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import type { WorkflowActor } from "@orbyt/workflow-engine";
@@ -92,6 +93,7 @@ async function importTasks(
       const warnings = [statusWarning, priorityWarning].filter(Boolean);
 
       const createdTask = await db.transaction(async (tx) => {
+        await assertLegacyWriterAllowedByProjectIdTx(tx, projectId);
         const taskNumber = await claimTaskNumber(projectId, tx);
         // Recheck the snapshot's column and retain it until the insert commits.
         const [column] = await tx

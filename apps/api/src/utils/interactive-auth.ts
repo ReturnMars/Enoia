@@ -29,7 +29,7 @@ function authPath(path: string) {
 export async function deniesInteractiveAuth(
   path: string,
   requestHeaders: HeadersInit | undefined,
-  readSession: (headers: Headers) => Promise<{ session: { id: string; token: string } } | null>,
+  readSession: (headers: Headers) => Promise<{ session: { id: string; token: string; impersonatedBy?: string | null | undefined } } | null>,
 ) {
   const endpoint = authPath(path);
   const headers = new Headers(requestHeaders);
@@ -46,5 +46,7 @@ export async function deniesInteractiveAuth(
   headers.delete("x-api-key");
   if (!headers.has("cookie") && !bearer) return false;
   const authenticated = await readSession(headers);
+  if (endpoint === "/admin/stop-impersonating" && authenticated?.session.impersonatedBy && !apiKey)
+    return isNonInteractiveSession({ ...authenticated.session, impersonatedBy: null });
   return authenticated ? isNonInteractiveSession(authenticated.session) : bearer !== null;
 }

@@ -57,6 +57,8 @@ import { authorizeWorkflowScope, listRoleTemplates, readWorkflowView, saveProjec
 import { isWriteRequest, workflowRequestActor } from "./workflow-actor";
 import { readTaskWorkflow } from "./workflow-router";
 import { approveAcceptance, approveAcceptanceSchema, rejectAcceptance, rejectAcceptanceSchema } from "./acceptance-service";
+import { v2Routes } from "./v2-routes";
+import { assertLegacyWriterAllowedTx } from "./v2-project-writer";
 import { readAcceptance } from "./acceptance-view";
 
 const id = workflowIdSchema;
@@ -114,6 +116,7 @@ const schedulerStatus = {
   UNAUTHORIZED: 401,
   FORBIDDEN: 403,
   NOT_FOUND: 404,
+  PROJECT_MANAGED_BY_V2: 409,
   CONFLICT_TASK_LOCKED: 409,
   CONFLICT_BLOCKED_DEPENDENCY: 409,
   CONFLICT_STALE_EPOCH: 409,
@@ -337,6 +340,7 @@ export function createOrbytRoutes(service: OrbytService) {
   });
   return new Hono<OrbytEnvironment>()
     .onError(executionError)
+    .route("/v2", v2Routes)
     .get("/workspaces/:workspaceId/tasks/:taskId/acceptance", async context => {
       if (context.get("apiKey")) throw new SchedulerError("FORBIDDEN");
       return context.json(await readAcceptance({ ...acceptanceActor(context), interactive: workflowRequestActor(context).kind === "human" }));
@@ -566,6 +570,7 @@ export function createOrbytRoutes(service: OrbytService) {
         await assertProjectVisible(actorUserId, task.projectId);
         assertProjectActive(task.projectArchivedAt);
         if (node.visibility === "personal" && node.ownerUserId !== actorUserId) throw new SchedulerError("FORBIDDEN");
+        await db.transaction(tx => assertLegacyWriterAllowedTx(tx, workspaceId, task.projectId));
         const runId = randomUUID();
         const expectedCandidateId = "expectedCandidateId" in input ? input.expectedCandidateId : undefined;
         const [binding] = "promptBundle" in input ? [] : await db.select().from(bindings).where(eq(bindings.projectId, task.projectId));

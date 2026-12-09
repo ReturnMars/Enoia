@@ -1,4 +1,5 @@
 import { and, eq, gt, notInArray, sql } from "drizzle-orm";
+import { legacyWriterModeSql, readLockedWriterModeTx } from "../orbyt/v2-project-writer";
 import db from "../database";
 import {
   integrationTable,
@@ -36,14 +37,15 @@ export async function reconcileTangledRepositories(): Promise<{
         degraded = true;
         logTangledFailure("reconciliation", error);
         if (connection) {
-          await withTangledConnection(connection, null, (tx) =>
-            recordTangledOutcome(tx, connection.id, {
+          await withTangledConnection(connection, null, async (tx, mode) => {
+            if (mode !== "legacy") return;
+            await recordTangledOutcome(tx, connection.id, {
               eventType: "reconciliation",
               outcome: "failed",
               code: "upstream_failed",
               ref,
-            }),
-          ).catch((error: unknown) =>
+            });
+          }).catch((error: unknown) =>
             logTangledFailure("reconciliation", error),
           );
         }
@@ -51,6 +53,7 @@ export async function reconcileTangledRepositories(): Promise<{
       const candidates = await db
         .select({
           id: integrationTable.id,
+          projectId: integrationTable.projectId,
           offset: tangledIntegrationStateTable.scanOffset,
           staleLinkCursor: tangledIntegrationStateTable.staleLinkCursor,
         })
@@ -62,6 +65,7 @@ export async function reconcileTangledRepositories(): Promise<{
         .where(
           and(
             eq(integrationTable.type, "tangled"),
+            sql`coalesce(${legacyWriterModeSql(integrationTable.projectId)}, 'legacy') = 'legacy'`,
             activeIntegrationCondition(),
           ),
         )
@@ -75,19 +79,19 @@ export async function reconcileTangledRepositories(): Promise<{
         let connection: TangledConnection | undefined;
         try {
           // Failed connections also rotate to the back instead of starving healthy ones.
-          await db
-            .insert(tangledIntegrationStateTable)
-            .values({ integrationId: candidate.id, lastScanAt: new Date() })
-            .onConflictDoUpdate({
-              target: tangledIntegrationStateTable.integrationId,
-              set: { lastScanAt: new Date() },
-            });
+          const legacy = await db.transaction(async tx => {
+            if (await readLockedWriterModeTx(tx, candidate.projectId) !== "legacy") return false;
+            await tx.insert(tangledIntegrationStateTable)
+              .values({ integrationId: candidate.id, lastScanAt: new Date() })
+              .onConflictDoUpdate({ target: tangledIntegrationStateTable.integrationId, set: { lastScanAt: new Date() } });
+            return true;
+          });
+          if (!legacy) continue;
           connection = await loadTangledConnection(candidate.id);
-          const branches = await createTangledReadClient({
-            origin: connection.parsed.origin,
-            repositoryDid: connection.parsed.repositoryDid,
-            deadline,
-          }).listBranches();
+          const client = createTangledReadClient({ origin: connection.parsed.origin, repositoryDid: connection.parsed.repositoryDid, deadline });
+          const canList = await withTangledConnection(connection, null, async (_tx, mode) => mode === "legacy");
+          if (!canList) continue;
+          const branches = await client.listBranches();
           const remaining = deadline - Date.now();
           if (remaining <= 0) continue;
           // Leave up to 20 seconds for listed branches, splitting the time
@@ -166,8 +170,9 @@ export async function reconcileTangledRepositories(): Promise<{
               await recordFailure(error, connection, ref);
             }
           }
-          await db
-            .update(tangledIntegrationStateTable)
+          await withTangledConnection(connection, null, async (tx, mode) => {
+            if (mode !== "legacy") return;
+            await tx.update(tangledIntegrationStateTable)
             .set({
               staleLinkCursor,
               scanOffset: branches.length
@@ -177,6 +182,7 @@ export async function reconcileTangledRepositories(): Promise<{
             .where(
               eq(tangledIntegrationStateTable.integrationId, candidate.id),
             );
+          });
         } catch (error) {
           await recordFailure(error, connection, null);
         }

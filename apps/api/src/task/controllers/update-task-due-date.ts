@@ -1,3 +1,4 @@
+import { assertLegacyTaskWritersTx } from "../../orbyt/v2-project-writer";
 import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import { validateDateRange } from "../../utils/validate-dates";
@@ -29,6 +30,7 @@ async function updateTaskDueDate({
   }
 
   const { updatedTask, workspaceId } = await db.transaction(async (tx) => {
+    await assertLegacyTaskWritersTx(tx, [id]);
     const [locked] = await tx
       .select()
       .from(taskTable)

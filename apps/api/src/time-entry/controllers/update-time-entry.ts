@@ -1,3 +1,4 @@
+import { assertLegacyTaskWritersTx } from "../../orbyt/v2-project-writer";
 import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
@@ -29,16 +30,19 @@ async function updateTimeEntry(params: UpdateTimeEntryParams) {
 
   const duration = resolveDuration(startTime, effectiveEndTime ?? undefined);
 
-  const [updatedTimeEntry] = await db
-    .update(timeEntryTable)
-    .set({
-      startTime,
-      endTime: effectiveEndTime,
-      duration,
-      ...(description !== undefined && { description }),
-    })
-    .where(eq(timeEntryTable.id, timeEntryId))
-    .returning();
+  const [updatedTimeEntry] = await db.transaction(async (tx) => {
+    await assertLegacyTaskWritersTx(tx, [existingTimeEntry.taskId]);
+    return tx
+      .update(timeEntryTable)
+      .set({
+        startTime,
+        endTime: effectiveEndTime,
+        duration,
+        ...(description !== undefined && { description }),
+      })
+      .where(eq(timeEntryTable.id, timeEntryId))
+      .returning();
+  });
 
   return updatedTimeEntry;
 }

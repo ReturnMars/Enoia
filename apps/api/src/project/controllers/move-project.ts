@@ -1,3 +1,5 @@
+import { assertLegacyWriterMode } from "../../orbyt/v2-project-writer";
+import { deliveryProjectsTable } from "../../database/orbyt-v2-schema";
 import { and, eq, inArray, isNotNull, max, notInArray, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import createActivities from "../../activity/controllers/create-activities";
@@ -61,6 +63,11 @@ async function moveProject(
       });
     }
 
+    const managed = await tx.select({mode: deliveryProjectsTable.writerMode}).from(deliveryProjectsTable).where(eq(deliveryProjectsTable.projectId, id));
+    if (managed[0]) {
+      assertLegacyWriterMode(managed[0].mode);
+      throw new HTTPException(409, { message: "Delivery project is bound to its workspace" });
+    }
     // The key doubles as the ticket-id prefix (KAN-12), and short-id lookup
     // resolves it per workspace with a limit of 1. Two projects sharing a key
     // in one workspace would make those ids ambiguous, so the move is refused

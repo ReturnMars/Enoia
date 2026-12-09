@@ -1,3 +1,4 @@
+import { assertLegacyWriterAllowedByProjectIdTx } from "../../orbyt/v2-project-writer";
 import { eq, max } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
@@ -40,6 +41,7 @@ async function createCustomField(
     .where(eq(customFieldDefinitionTable.projectId, projectId));
 
   const field = await db.transaction(async (tx) => {
+    await assertLegacyWriterAllowedByProjectIdTx(tx, projectId);
     const [created] = await tx
       .insert(customFieldDefinitionTable)
       .values({

@@ -1,3 +1,4 @@
+import { assertLegacyWriterAllowedByProjectIdTx, assertLegacyTaskWritersTx } from "../../orbyt/v2-project-writer";
 import { createId } from "@paralleldrive/cuid2";
 import { and, eq, isNotNull } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
@@ -317,9 +318,17 @@ async function duplicateTask({
 
   try {
     duplicated = await db.transaction(async (tx) => {
+      const parentProjects = new Set([sourceTask.projectId, ...parentRelations.map(r => r.parentProjectId)]);
+      for (const id of [...parentProjects].sort()) await assertLegacyWriterAllowedByProjectIdTx(tx, id, project.workspaceId);
       // Locks the project row before the task row, the same order task updates
       // use.
       const taskNumber = await claimTaskNumber(sourceTask.projectId, tx);
+      const locked = await assertLegacyTaskWritersTx(tx,[sourceTask.id,...parentRelations.map(r => r.parentTaskId)],project.workspaceId,parentProjects);
+      const locations = new Map(locked.map(t=>[t.id,t.projectId]));
+      if (locations.get(sourceTask.id) !== sourceTask.projectId || parentRelations.some(r => locations.get(r.parentTaskId) !== r.parentProjectId)) {
+        if (occurrence) throw new OccurrenceProjectChangedError();
+        throw new HTTPException(409,{message:"Task changed projects"});
+      }
 
       // Moving the rule off the completed task is the claim. The row lock makes
       // a concurrent claim wait and then see no rule, so each completion

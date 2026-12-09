@@ -1,3 +1,4 @@
+import { deleteProjectIntegration } from "../integration-sync/delete-project-integration";
 import { and, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../database";
@@ -273,22 +274,13 @@ const discordIntegration = apiRouter<BaseVariables & { workspaceId: string }>()
   .openapi(deleteDiscordIntegrationRoute, async (c) => {
     const { projectId } = c.req.valid("param");
 
-    const existing = await db.query.integrationTable.findFirst({
-      where: and(
-        eq(integrationTable.projectId, projectId),
-        eq(integrationTable.type, "discord"),
-      ),
-    });
-
+    const existing = await deleteProjectIntegration(projectId, "discord", c.get("workspaceId"));
     if (!existing) {
       throw new HTTPException(404, {
         message: "Discord integration not found",
       });
     }
 
-    await db
-      .delete(integrationTable)
-      .where(eq(integrationTable.id, existing.id));
     return c.json({ success: true }, 200);
   });
 

@@ -1,3 +1,5 @@
+import { ApiError } from "../errors/api-error";
+import { assertLegacyWriterAllowedByProjectIdTx, legacyWriterModeSql } from "./v2-project-writer";
 import { randomUUID } from "node:crypto";
 import { and, desc, eq, gt, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { processExitTimestampSchema, runSnapshotSchema, type TerminalData } from "@orbyt/protocol";
@@ -334,6 +336,13 @@ export async function readTaskWorkflow(workspaceId: string, taskId: string, user
   }, { isolationLevel: "repeatable read", accessMode: "read only" });
 }
 
+function updateLegacyRouting<T>(projectId: string, update: (tx: OrbytTransaction) => Promise<T>) {
+  return db.transaction(async tx => {
+    await assertLegacyWriterAllowedByProjectIdTx(tx, projectId);
+    return update(tx);
+  });
+}
+
 export class WorkflowRouter {
   readonly #active = new Map<string, Promise<void>>();
 
@@ -364,10 +373,15 @@ export class WorkflowRouter {
         }
       }
     }
-    await db.update(states).set({ waitingReason }).where(and(stateScope(scope), eq(states.currentCandidateId, candidate.candidateId),
+    try {
+      await updateLegacyRouting(scope.projectId, tx => tx.update(states).set({ waitingReason }).where(and(stateScope(scope), eq(states.currentCandidateId, candidate.candidateId),
       sql`${states.pendingReworkContext}->>'decisionId' = ${decisionId}`, or(eq(states.waitingReason, humanReworkPending),
         and(eq(states.lastAutoDispatchKey, humanReworkKey(decisionId)), isNull(states.waitingReason))),
-      sql`not exists (select 1 from ${runs} where ${runs.taskId} = ${scope.taskId} and ${runs.releasedAt} is null)`));
+      sql`not exists (select 1 from ${runs} where ${runs.taskId} = ${scope.taskId} and ${runs.releasedAt} is null)`)));
+    } catch (error) {
+      if (!(error instanceof ApiError && ["PROJECT_MANAGED_BY_V2", "PROJECT_WRITER_DRAINING"].includes(error.code))) throw error;
+      waitingReason = error.code;
+    }
     this.notify(scope.workspaceId);
     return { status: "waiting_for_node" as const, runId: null, waitingReason };
   }
@@ -385,7 +399,7 @@ export class WorkflowRouter {
       .innerJoin(projects, and(eq(projects.id, states.projectId), eq(projects.workspaceId, states.workspaceId)))
       .innerJoin(workspaces, eq(workspaces.id, states.workspaceId))
       .where(and(eq(states.circuitBreakerTripped, false), isNull(projects.archivedAt), isNull(workspaces.archivedAt),
-        ne(tasks.status, "archived"), inArray(states.waitingReason, waiting))).orderBy(states.updatedAt).limit(100);
+        ne(tasks.status, "archived"), inArray(states.waitingReason, waiting), sql`coalesce(${legacyWriterModeSql(states.projectId)}, 'legacy') = 'legacy'`)).orderBy(states.updatedAt).limit(100);
     for (const { taskId } of work) if (!this.#active.has(taskId)) this.trigger(taskId);
     await this.delivery.cleanupCandidateBundles();
   }
@@ -398,7 +412,7 @@ export class WorkflowRouter {
       .innerJoin(tasks, and(eq(tasks.id, states.taskId), eq(tasks.projectId, states.projectId)))
       .innerJoin(bindings, eq(bindings.projectId, states.projectId)).innerJoin(projects, eq(projects.id, states.projectId))
       .innerJoin(workspaces, eq(workspaces.id, states.workspaceId)).where(and(eq(states.taskId, taskId),
-        ne(tasks.status, "archived"), isNull(projects.archivedAt), isNull(workspaces.archivedAt)));
+        ne(tasks.status, "archived"), isNull(projects.archivedAt), isNull(workspaces.archivedAt), sql`coalesce(${legacyWriterModeSql(states.projectId)}, 'legacy') = 'legacy'`));
     if (!row) return;
     const { state, candidate, task, binding } = row;
     const role = pendingRole(state, candidate);
@@ -417,8 +431,8 @@ export class WorkflowRouter {
         requireHeterogeneousReview: config.requireHeterogeneousReview });
     const wait = async (reason: string) => {
       if (state.waitingReason === reason) return;
-      const changed = await db.update(states).set({ waitingReason: reason }).where(and(eq(states.taskId, taskId),
-        eq(states.currentCandidateId, candidate.candidateId), eq(states.waitingReason, state.waitingReason!))).returning({ id: states.taskId });
+      const changed = await updateLegacyRouting(state.projectId, tx => tx.update(states).set({ waitingReason: reason }).where(and(eq(states.taskId, taskId),
+        eq(states.currentCandidateId, candidate.candidateId), eq(states.waitingReason, state.waitingReason!))).returning({ id: states.taskId }));
       if (changed.length) this.notify(state.workspaceId);
     };
     if (!target || "waitingReason" in target) return wait(target?.waitingReason ?? "NO_ELIGIBLE_DEVELOPER_NODE");
@@ -430,8 +444,8 @@ export class WorkflowRouter {
     } catch (error) {
       const code = error instanceof SchedulerError || error instanceof ExecutionError ? error.code : "AUTO_DISPATCH_FAILED";
       await wait(code === "HETEROGENEOUS_NODE_REQUIRED" ? code : "AUTO_DISPATCH_FAILED");
-      await db.update(states).set({ waitingReason: code }).where(and(eq(states.taskId, taskId), eq(states.currentCandidateId, candidate.candidateId),
-        eq(states.lastAutoDispatchKey, key), isNull(states.waitingReason)));
+      await updateLegacyRouting(state.projectId, tx => tx.update(states).set({ waitingReason: code }).where(and(eq(states.taskId, taskId), eq(states.currentCandidateId, candidate.candidateId),
+        eq(states.lastAutoDispatchKey, key), isNull(states.waitingReason))));
     }
     this.notify(state.workspaceId);
   }

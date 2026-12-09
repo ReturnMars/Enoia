@@ -1,3 +1,4 @@
+import { assertLegacyTaskWritersTx } from "../../../orbyt/v2-project-writer";
 import type { InferSelectModel } from "drizzle-orm";
 import { and, eq } from "drizzle-orm";
 import db from "../../../database";
@@ -66,6 +67,7 @@ export async function updateTaskStatus(
   database: IntegrationDatabase = db,
 ): Promise<UpdateTaskStatusResult> {
   if (!("rollback" in database)) return database.transaction(tx => updateTaskStatus(taskId, newStatus, tx));
+  await assertLegacyTaskWritersTx(database, [taskId]);
   const [task] = await database.select().from(taskTable).where(eq(taskTable.id, taskId)).for("no key update");
 
   if (!task) {

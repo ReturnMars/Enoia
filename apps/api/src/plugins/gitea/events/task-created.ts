@@ -3,10 +3,9 @@ import {
   isIssueInitializationPending,
 } from "../../sync/initialize-task-issue";
 import { canSyncTask } from "../../sync/eligibility";
-import { withTaskSyncCreation } from "../../sync/create-task-issue";
+import { dispatchIssueCreation, withTaskSyncCreation } from "../../sync/create-task-issue";
 import { syncTaskFieldLabels } from "../../sync/sync-task-field-labels";
 import {
-  createExternalLink,
   updateExternalLink,
   findExternalLinkByTaskAndType,
 } from "../../github/services/link-manager";
@@ -37,32 +36,19 @@ async function createTaskIssue(
 
   try {
     const client = createGiteaClient(config);
-    if (
-      !(await canSyncTask(
-        event.taskId,
-        context.integrationId,
-        undefined,
-        JSON.stringify(context.config),
-      ))
-    )
-      return;
-
-    let createdLink: { id: string; metadata?: string | null } | undefined =
+    let createdLink: { id: string; metadata?: string | null } | null | undefined =
       existingLink;
     let issueNumber = existingLink ? Number(existingLink.externalId) : 0;
     if (!existingLink) {
-      const createdIssue = await client.createIssue(
-        repositoryOwner,
-        repositoryName,
-        {
+      const dispatch = await dispatchIssueCreation(event.taskId, context, "gitea", () =>
+        client.createIssue(repositoryOwner, repositoryName, {
           title: formatIssueTitle(event.title),
           body: formatIssueBody(event.description, event.taskId),
-        },
+        }),
       );
-
-      createdLink = await createExternalLink({
-        taskId: event.taskId,
-        integrationId: context.integrationId,
+      if (!dispatch) return;
+      const createdIssue = dispatch.issue;
+      createdLink = await dispatch.createLink({
         resourceType: "issue",
         externalId: createdIssue.number.toString(),
         url: createdIssue.html_url,

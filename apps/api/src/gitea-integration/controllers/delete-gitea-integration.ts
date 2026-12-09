@@ -1,28 +1,11 @@
-import { and, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import db from "../../database";
-import { integrationTable } from "../../database/schema";
+import { deleteProjectIntegration } from "../../integration-sync/delete-project-integration";
 
-async function deleteGiteaIntegration(projectId: string) {
-  const integration = await db.query.integrationTable.findFirst({
-    where: and(
-      eq(integrationTable.projectId, projectId),
-      eq(integrationTable.type, "gitea"),
-    ),
-  });
-
-  if (!integration) {
+async function deleteGiteaIntegration(projectId: string, authorizedWorkspaceId: string) {
+  const deleted = await deleteProjectIntegration(projectId, "gitea", authorizedWorkspaceId);
+  if (!deleted) {
     throw new HTTPException(404, { message: "Gitea integration not found" });
   }
-
-  await db
-    .delete(integrationTable)
-    .where(
-      and(
-        eq(integrationTable.projectId, projectId),
-        eq(integrationTable.type, "gitea"),
-      ),
-    );
 
   return { success: true, message: "Gitea integration deleted" };
 }
