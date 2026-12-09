@@ -1,6 +1,6 @@
 # Orbyt AI 协作与仓库指引（AGENTS.md）
 
-本仓库用于构建 **Orbyt**——融合 **Kaneo 控制面（MIT）** 与 **Codeg 无头 AI Runtime（Apache-2.0）** 的 AI 团队协作与研发交付平台。当前已完成 **Phase 1 Step 1–4（`R-01`–`R-06`）与 Phase 2 Step 5–7（`R-07`–`R-09`）全量全栈实现、自动化隔离实库 + 真实无头 Codeg 安全回归与双端独立只读异构复审（全部 P0 清零并关闭）**：涵盖 15 张 Drizzle 增量表（`0079`–`0084`，含 `project_workflows`、`role_template_revisions`、`task_candidates`、`candidate_reviews`、`task_workflow_states`、`candidate_acceptance_decisions`）、`@orbyt/protocol`、`@orbyt/workflow-engine`、`@orbyt/runtime-scheduler`、`@orbyt/runtime-daemon`（独立 `git worktree`、跨节点 SHA-256 只读候选检出、ACP `session_id` 隔离采集、30 秒硬超时进程组清理与受控 Bundle 上传）、`@orbyt/git-adapter`（AES-256-GCM + AAD 凭据隔离、受控 GitHub 推送/PR 查重与防强推/禁直推/禁合入护栏）、`@orbyt/chat-orchestrator`（含 `propose_update_workflow`）、全量 `apps/api/src/orbyt/` REST/SSE/WSS 与不可变人工验收闭环，以及 `apps/web`「Runtimes」视图、右侧可折叠对话面板、双层 AI 模型设置页、工作空间/项目「角色模板」与「Orbyt 工作流」设置页、项目「Runtime 执行」5–7 列绑定页与共用「任务执行与结构化交付验收台」（全量 21 份 i18n）；待完成 [docs/backlog.md](docs/backlog.md) 中 `V-04`（1 个真实内部小项目复盘）与 `V-05`（Phase 2 公网真实模型/真仓浏览器手测及升级前清理历史未标记设备会话），后续待办为 Phase 3（`R-10`–`R-11`）与独立产品化专题 `R-12`（`kaneo/` 与 `nocobase/` 仍为独立本地评估与参考容器配置）。
+本仓库用于构建 **Orbyt**——融合 **Kaneo 控制面（MIT）** 与 **Codeg 无头 AI Runtime（Apache-2.0）** 的 AI 团队协作与研发交付平台。当前已完成 **Phase 1 Step 1–4（`R-01`–`R-06`）与 Phase 2 Step 5–7（`R-07`–`R-09`）全量全栈实现、自动化隔离实库 + 真实无头 Codeg 安全回归与双端独立只读异构复审（全部 P0 清零并关闭）**：涵盖 15 张 Drizzle 增量表（`0079`–`0084`，含 `project_workflows`、`role_template_revisions`、`task_candidates`、`candidate_reviews`、`task_workflow_states`、`candidate_acceptance_decisions`）、`@orbyt/protocol`、`@orbyt/workflow-engine`、`@orbyt/runtime-scheduler`、`@orbyt/runtime-daemon`（独立 `git worktree`、跨节点 SHA-256 只读候选检出、ACP `session_id` 隔离采集、30 秒硬超时进程组清理与受控 Bundle 上传）、`@orbyt/git-adapter`（AES-256-GCM + AAD 凭据隔离、受控 GitHub 推送/PR 查重与防强推/禁直推/禁合入护栏）、`@orbyt/chat-orchestrator`（含 `propose_update_workflow`）、全量 `apps/api/src/orbyt/` REST/SSE/WSS 与不可变人工验收闭环，以及 `apps/web`「Runtimes」视图、右侧可折叠对话面板、双层 AI 模型设置页、工作空间/项目「角色模板」与「Orbyt 工作流」设置页、项目「Runtime 执行」5–7 列绑定页与共用「任务执行与结构化交付验收台」（全量 21 份 i18n）；待完成 [docs/backlog.md](docs/backlog.md) 中 `V-04`（1 个真实内部小项目复盘）与 `V-05`/`V-06`（公网真实模型/真仓浏览器手测及升级前清理历史未标记设备会话），后续待办包括 Phase 3（`R-10`–`R-11`）、独立产品化专题 `R-12`，以及 2026-12-09 已拍板但**尚未编码实现**的 AI-Native 演进方案（`ADR 0008`–`0014`，对应 `R-13`–`R-16`，见 [2026-12-09 实施方案](docs/proposals/2026-12-09-Orbyt-AI-Native演进架构与分阶段实施方案.md)）（`kaneo/` 与 `nocobase/` 仍为独立本地评估与参考容器配置）。
 
 ---
 
@@ -31,10 +31,10 @@
 1. **主代理（Gemini 4 Neon）｜统筹与沟通**
    - 负责：需求澄清、方案把控、任务拆解与派发、契约核对、结果 Review 与最终验收。
    - **禁止**：亲自进行大规模代码库通读，或直接编写业务代码、支撑代码及 UI/样式代码（经用户明确授权的纯文档治理任务除外）。
-2. **终端 Codex CLI（`gpt-6.2-sol`，推理强度 `xhigh`）｜架构、逻辑与工程主力**
+2. **终端 Codex CLI（`sub2api/gpt-6.2-astra`，推理强度 `xhigh`，启用 `fast`）｜架构、逻辑与工程主力**
    - 负责：代码库整体阅读、底层与整体逻辑梳理、业务流程逻辑、业务代码与支撑代码（接口、数据模型、状态管理、工具、测试）。
    - 边界：不负责视觉样式与 UX 细节打磨。
-   - 本地调用约定：`~/.local/bin/codex exec -m gpt-6.2-sol -c model_reasoning_effort="xhigh" ...`
+   - 本地调用约定：`~/.local/bin/codex exec -m sub2api/gpt-6.2-astra -c model_reasoning_effort="xhigh" -c service_tier="fast" ...`（2026-12-09 实测通过；`fast` 对应 Fast/`priority` 档位）
 3. **子代理（Gemini 4 Neon High / 默认继承）｜UI / 样式 / UX**
    - 负责：页面布局、视觉样式、交互细节、动效与 UX 优化实现（以及独立的文档/体验审阅优化）。
    - 边界：严格基于已有或 Codex CLI 确定的数据/状态契约开发，不改动底层业务逻辑。

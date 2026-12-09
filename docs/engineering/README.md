@@ -14,7 +14,7 @@ verified: 2026-12-06
 
 | 文档 | 范围 |
 | --- | --- |
-| [collaboration-and-workflow.md](collaboration-and-workflow.md) | **Antigravity Desktop 多代理协作分工规范**（主代理 Gemini 4 Neon / 终端 Codex CLI `gpt-6.2-sol` `xhigh` / UI 子代理）、串行派发顺序、契约交接、写审分离与验收清单 |
+| [collaboration-and-workflow.md](collaboration-and-workflow.md) | **Antigravity Desktop 多代理协作分工规范**（主代理 Gemini 4 Neon / 终端 Codex CLI `sub2api/gpt-6.2-astra` `xhigh` `fast` / UI 子代理）、串行派发顺序、契约交接、写审分离与验收清单 |
 | [../maintenance.md](../maintenance.md) | 五类文档分层、证据性质标注、变更同步矩阵与 `check_docs.py` 自动校验 |
 | [../development.md](../development.md) | 当前本机验证环境（Kaneo / NocoBase Studio / FRP / Certbot）与 Monorepo 本地工具链要求 |
 

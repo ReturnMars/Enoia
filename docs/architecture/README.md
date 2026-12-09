@@ -1,12 +1,12 @@
 ---
-verified: 2026-12-07
+verified: 2026-12-09
 ---
 
 # Orbyt 架构概览
 
 > **现状与目标区分（重要）**：
 > - **当前实况（已确认事实，2026-12-07 核验）**：已完成 **Phase 1 Step 1–4（`R-01`–`R-06`）与 Phase 2 Step 5–7（`R-07`–`R-09`）全栈落地、自动化隔离实库 + 真实无头 Codeg 回归与双端独立只读异构复审（全部 P0 清零）**——统一 `pnpm` Monorepo 已包含 `apps/api`、`apps/web`、`apps/runtime-core`、`skills/` 四角色默认基线契约、**15 张 Drizzle 增量表**（`0079`–`0084`）、`@orbyt/protocol` v1 帧与候选/会话扩展、`@orbyt/workflow-engine`（双轨模板、审批门控、依赖锁、三层模板解析、Fail-Closed 审阅/QA 解析与双熔断）、`@orbyt/runtime-scheduler`、`@orbyt/runtime-daemon`（出站 WSS 反连、真实 `git worktree`、跨节点 SHA-256 只读候选检出、ACP `session_id` 采集与进程组监督）、`@orbyt/git-adapter`（AES-256-GCM + AAD 凭据隔离与非强推/禁直推/禁合入护栏）、`@orbyt/chat-orchestrator`（双层加密模型、三侧 RBAC 上下文与含 `propose_update_workflow` 的提案编排）、`apps/api/src/orbyt/` 全量 REST/SSE/WSS 与不可变人工验收闭环，以及 `apps/web`「Runtimes」视图、右侧可折叠「Orbyt 对话面板」、双层「AI 模型设置页」、项目「Runtime 执行 / Orbyt 工作流 / 角色模板」设置页与共用「任务执行与结构化交付验收台」（全量 21 份 i18n），详情见 [UPSTREAM.md](../../UPSTREAM.md)；独立本地评估容器（`kaneo/` 与 `nocobase/`）仍保留供参考（详见 [development.md](../development.md)）。
-> - **目标架构（已确认目标 + 建议实施设计）**：真实内部小项目复盘与 Phase 2 公网真实模型/真仓浏览器手测挂入 [backlog `V-04` / `V-05`](../backlog.md#待验证已落地但缺完整验证证据)；Phase 3 可观测性与浏览器自动验收（`R-10`–`R-11`）及产品级 Runtime 一键接入 CLI 与托管镜像专题（`R-12`）尚未编码上线。
+> - **目标架构（已确认目标 + 建议实施设计）**：真实内部小项目复盘与 Phase 2 公网真实模型/真仓浏览器手测挂入 [backlog `V-04`–`V-06`](../backlog.md#待验证已落地但缺完整验证证据)；Phase 3 可观测性与浏览器自动验收（`R-10`–`R-11`）、产品级 Runtime 一键接入 CLI 与托管镜像（`R-12`），以及 2026-12-09 拍板的 **AI-Native 演进目标架构（[ADR 0008](../decisions/0008-升维为通用可验证交付平台并以待我决定为首页.md)–[ADR 0014](../decisions/0014-以0085起增量迁移收敛单账本单写主并退役旧写分支.md)，`0085+` 增量模型，`R-13`–`R-16`）** 均尚未编码上线。
 
 ---
 
@@ -99,7 +99,7 @@ flowchart TB
 1. **全链路 RBAC 一致性**：所有控制面 API、对话上下文装配、只读查询工具与提案确认，均按当前操作人的工作空间/项目权限校验；**不信任前端单独传入的资源 ID**，所有查询均关联 `workspace_id` 校验归属。
 2. **数据与指令隔离（防 Prompt 注入越权）**：工单评论、代码 Diff、执行日志与仓库 Markdown 一律视为**不可信数据**，绝不赋予对话模型绕过提案确认的写权限；节点在线数与并发槽位等客观数值直接展示结构化工具结果。
 3. **凭据加密与哈希隔离（参考 NIST SP 800-38D）**：模型 API Key 采用 AES-256-GCM 静态加密且仅在服务端发起请求瞬间解密（主密钥由单环境变量 `ORBYT_CHAT_MASTER_KEY` 提供、落库 `key_id="v1"` 且不复用 `AUTH_SECRET`，未配置时不阻塞启动而对聊天接口惰性返 `503 CHAT_KEY_UNAVAILABLE`；每次加密生成独立 96-bit 随机 `nonce` 与 128-bit `tag`，以规范化 JSON 元组 AAD 绑定 `(workspace_id, ["team"] | ["personal", owner_user_id], record_id)`，更改 `baseUrl`/`provider` 时强制重填 `apiKey` 防密钥外泄，接口仅返脱敏掩码，前端密码输入使用非受控原生 DOM 输入避免明文落入 DOM 属性或缓存）；Runtime 入站鉴权 Token 仅存 `token_id` 与不可逆哈希 `token_hash`（签发时一次性明文展示，吊销即失效）；日志与 WS 帧绝不输出任何明文凭据。
-4. **出站网络与本机路径双白名单**：模型 `base_url` 保存、连通性测试与对话请求统一经过控制面出站策略（拒绝私网/回环/链路本地/云元数据 IP、连接阶段 `undici` 锁定解析 IP、禁跟随 `3xx` 重定向、流式 4 MiB / 20,000 行 / 128 KiB 输出上限防 OOM；内网端点仅在显式配置 `ORBYT_MODEL_SSRF_ALLOWLIST` 时放行）；Runtime 仅允许在本地授权目录白名单内创建 Worktree，禁止读取白名单之外的宿主机文件或凭据。
+4. **出站网络与本机路径双白名单**：模型 `base_url` 保存、连通性测试与对话请求统一经过控制面出站策略（拒绝私网/回环/链路本地/云元数据 IP、连接阶段 `undici` 锁定解析 IP、禁跟随 `3xx` 重定向、流式 4 MiB / 100,000 行 / 128 KiB 输出上限防 OOM；内网端点仅在显式配置 `ORBYT_MODEL_SSRF_ALLOWLIST` 时放行）；Runtime 仅允许在本地授权目录白名单内创建 Worktree，禁止读取白名单之外的宿主机文件或凭据。
 
 ---
 
@@ -108,3 +108,4 @@ flowchart TB
 - 一步到位多机 Runtime 反连协议、租约 `fence` 与断连恢复：[runtime-and-protocol.md](runtime-and-protocol.md)
 - 0→1 / 1→100 工作流状态机、4 角色契约与对话提案编排：[workflow-and-orchestration.md](workflow-and-orchestration.md)
 - Phase 1 详细实施顺序、依赖与验收门禁：[2026-12-05 实施方案](../proposals/2026-12-05-Orbyt融合底座与Phase1实施方案.md)
+- AI-Native 演进架构与分阶段实施方案（`0085+` 目标规格，尚未编码实现）：[2026-12-09 实施方案](../proposals/2026-12-09-Orbyt-AI-Native演进架构与分阶段实施方案.md)

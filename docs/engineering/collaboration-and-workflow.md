@@ -1,5 +1,5 @@
 ---
-verified: 2026-12-05
+verified: 2026-12-09
 ---
 
 # 多代理协作分工与执行规范（Antigravity Desktop）
@@ -13,18 +13,18 @@ verified: 2026-12-05
 | 角色 | 执行主体 | 负责范围 | 严禁越权边界 |
 | --- | --- | --- | --- |
 | **1. 主代理（统筹与沟通）** | **Gemini 4 Neon** | 与用户沟通、需求澄清、方案把控、任务拆解与派发、结果 Review 与最终验收 | **禁止亲自进行大规模代码库通读，或直接编写业务代码、支撑代码及 UI/样式代码**（经用户明确授权的纯文档治理任务除外） |
-| **2. 架构、逻辑与工程主力** | **终端调用 Codex CLI**（`gpt-6.2-sol`，推理强度 `xhigh`） | 代码库整体阅读、底层与整体逻辑梳理、业务流程逻辑、业务代码、支撑代码（接口、数据模型、状态管理、工具脚本、自动化测试等） | 不负责视觉样式与 UX 交互细节打磨 |
+| **2. 架构、逻辑与工程主力** | **终端调用 Codex CLI**（`sub2api/gpt-6.2-astra`，推理强度 `xhigh`，启用 `fast`） | 代码库整体阅读、底层与整体逻辑梳理、业务流程逻辑、业务代码、支撑代码（接口、数据模型、状态管理、工具脚本、自动化测试等） | 不负责视觉样式与 UX 交互细节打磨 |
 | **3. UI / 样式 / UX 专家** | **子代理**（Gemini 4 Neon High；若工具无法细选档位则继承默认） | 页面布局、视觉样式、交互细节、动效与 UX 优化实现；亦可用于独立文档/交互体验审阅 | 严格基于已有或 Codex CLI 确定的数据/状态契约开发，**不改动底层业务逻辑与接口契约** |
 
 ### 本机 Codex CLI 调用约定（已核验实况）
-- 本机可执行路径：`~/.local/bin/codex`（2026-12-05 实测版本 `codex-cli 0.173.0`）。
+- 本机可执行路径：`~/.local/bin/codex`（2026-12-09 核验版本 `codex-cli 0.173.0`，默认模型标识 `sub2api/gpt-6.2-astra`、`model_reasoning_effort="xhigh"`、`service_tier="fast"`，其中 `fast` 对应本地目录的 Fast/`priority` 档位；文档不记录任何端点 URL 或凭据）。
 - 标准非交互调用形态（从仓库根目录执行）：
   ```bash
   # 只读架构/代码库调研与方案审阅
-  ~/.local/bin/codex exec -m gpt-6.2-sol -c model_reasoning_effort="xhigh" -s read-only -C . "<任务指令>"
+  ~/.local/bin/codex exec -m sub2api/gpt-6.2-astra -c model_reasoning_effort="xhigh" -c service_tier="fast" -s read-only -C . "<任务指令>"
 
   # 授权后的代码实现与测试（在独立分支/worktree 或明确改动范围内）
-  ~/.local/bin/codex exec -m gpt-6.2-sol -c model_reasoning_effort="xhigh" -s workspace-write -C . "<任务指令>"
+  ~/.local/bin/codex exec -m sub2api/gpt-6.2-astra -c model_reasoning_effort="xhigh" -c service_tier="fast" -s workspace-write -C . "<任务指令>"
   ```
 
 ---

@@ -1,5 +1,5 @@
 ---
-verified: 2026-12-05
+verified: 2026-12-09
 ---
 
 # 记录
@@ -18,3 +18,4 @@ verified: 2026-12-05
 | [2026-12-04 高新创合中心 A 座流程与中枢讨论纪要](2026-12-04-高新创合中心A座流程与中枢讨论纪要.md) | 2026-12-04（整理日） | 0→1 缺失的业务/技术/数据架构串行层、状态机中枢 + Webhook 替代 Agent 互聊、Jira/ONES/Plane/NocoBase 现场调研 |
 | [2026-12-04 底座选型评估：NocoBase 对比 Kaneo](2026-12-04-底座选型评估-NocoBase对比Kaneo.md) | 2026-12-04 | 实测 NocoBase 3 Studio 闭源/收费墙/协议红线与 Kaneo 纯 MIT 源码匹配度评估（Codeg 调研前版本） |
 | [2026-12-04 Orbyt 融合架构初稿](2026-12-04-Orbyt融合架构初稿.md) | 2026-12-04 | 首次提出 Kaneo 控制面 + Codeg 无头执行面 pnpm Monorepo 融合思路及 4 项待决策点（4 项已于 2026-12-05 拍板，见[决定索引](../decisions/README.md)） |
+| [2026-12-09 NocoBase Studio CE 实测与 AI-Native 转向讨论纪要](2026-12-09-NocoBase-Studio-CE实测与AI-Native转向讨论纪要.md) | 2026-12-09 | `NocoBase Studio CE v1.0.0-beta.97` 四轮只读实测要点、Gemini 4 Neon × Codex `gpt-6.2-astra` 联合调研与 10 项 `/grill-me` 拍板记录（沉淀至 `ADR 0008`–`0014`） |

@@ -1,5 +1,5 @@
 ---
-verified: 2026-12-08
+verified: 2026-12-09
 ---
 
 # 未关闭事项（Backlog）
@@ -28,7 +28,7 @@ verified: 2026-12-08
 | V-02 | `https://nocobase.sneezio.com/main/`（NocoBase Studio CE 参考环境）接入本机 Runtime 体验观察 | 2026-12-07 已迁至本机 `127.0.0.1:15000` 并完成公网 `https://nocobase.sneezio.com/main/api/healthz` 与 `/main/` `HTTP/2 200` 实测（已开 `STUDIO_MY_AGENT_ENABLED=true`）；尚未完成强口令加固及挂载本机 Claude Code / Codex 体验 | [development.md](development.md#二当前验证环境已部署并实测) |
 | V-04 | Phase 1 出口门禁：1 个真实内部小项目端到端交付复盘（及 `claude-agent-acp` 可选探针） | **2026-12-07 已完成公网真实全闭环手测**：经 `https://orbyt.sneezio.com` 接入本机专用隔离 `agentHome` 的真实 `@agentclientprotocol/codex-acp` 与真实 GitHub 测试仓（`ReturnMars/orbyt-step4-sandbox`，单仓 Fine-grained PAT），依次通过单任务自动按 `skills/developer/SKILL.md` 改代码/自测 `exit 0`/自动创建真实 PR `#1` 并推进至 `In Review`、同仓库 2 任务并发生成独立 `git worktree` 与独立分支互不干扰，以及 30 秒硬超时彻底清理进程组 + 保留本地现场分支 + 自动转 `Blocked`；尚余 1 个真实内部小项目端到端交付复盘及可选的 `claude-agent-acp` 本机探针（此前继续禁止进程崩溃后的无人值守自动改派；另非 Orbyt 入站 Webhook 依赖守卫留待后续完善）。 | [PRD](product/prd.md#r-06-多机-runtime-任务下发与-worktree-隔离执行) · [development.md](development.md#step-4-执行与交付实库回归) |
 | V-05 | Phase 2（`R-07`–`R-09`）公网真实浏览器、真实外部编码模型与真实 GitHub 仓库端到端手测（及上线前撤销历史未标记设备会话） | **2026-12-07 已完成 Step 5–7 全栈实现、自动化隔离实库 + 真实无头 Codeg 回归（`verify:step5-workflow`、`verify:step6-review-routing`、`verify:step7-acceptance`）及双端独立只读异构复审（全部 P0 清零）**；尚待在公网环境以真实浏览器、真实编码模型与真实 GitHub 仓库完成一次全流程手测（含工作流门控、自动审阅/打回/熔断、交付验收台打回重派与二次通过后人工在 GitHub 合入 PR），且**正式部署升级前须撤销升级前签发的未标记历史设备流会话**。 | [PRD](product/prd.md#phase-2p1--自定义工作流与-4-角色治理闭环) · [工作流与编排](architecture/workflow-and-orchestration.md) |
-| V-06 | 对话输出截断与模型诊断的浏览器验收 | 后端已提供正文截断标记、提案截断错误及脱敏分类；待前端串行接入后，用真实个人模型复测长回复与续写、仅提案回复后的追问、分批提案和故障提示，确认个人失败不扣团队额度。 | [工作流与编排](architecture/workflow-and-orchestration.md#四双层模型解析与安全隔离chat_model_configs) |
+| V-06 | 对话输出截断与模型诊断的浏览器验收 | 前后端（`4b2304e`）已落地正文截断标记、`outputTruncated` 续写、提案截断错误、脱敏错误分类及失败轮次历史净化；待用真实个人模型在浏览器复测长回复与续写、仅提案回复后的追问、分批提案与故障提示，确认个人失败不扣团队额度（可并入 AI-Native Phase B `R-14` 出口门禁一并闭环）。 | [工作流与编排](architecture/workflow-and-orchestration.md#四双层模型解析与安全隔离chat_model_configs) |
 
 `V-05` 的浏览器回归另需检查：未绑定 `backlogColumnId` 的项目在 `Ready` 批量建单并保留阻塞关系；已绑定 `backlogColumnId` 的项目，新生成的建单提案确认卡片正确显示默认 `Backlog`，不重复显示同一列；前置任务完成前不能派发。
 
@@ -40,7 +40,11 @@ verified: 2026-12-08
 | --- | --- | --- | --- |
 | R-10 | 成本/Token 统计面板、多机并发配额与 IM 通知（仅验收/阻塞推送） | Phase 3；降噪与预算防爆 | [PRD](product/prd.md#r-10-可观测性token-统计与低噪通知) |
 | R-11 | 浏览器自动验收与测试环境预览集成（复用 Codeg 端口桥接与 `browser-agent`） | Phase 3；补齐反向挑刺验收最后一公里 | [PRD](product/prd.md#r-11-测试环境预览与浏览器自动验收) |
-| R-12 | 产品级 Runtime 一键接入 CLI、预编译二进制分发与团队托管 Docker 镜像 | 独立产品化专题（排期位于 Phase 2 之后）；涵盖 `orbyt-runtime` CLI 全生命周期管理、分平台预编译 `codeg-server`/`codeg-mcp` 校验分发、安全存储与 Web 一键引导命令、以及非 root 团队托管 Docker 镜像与优雅排空编排（Phase 2 仅保持契约与注册 UI 预留扩展槽位，不做临时脚本） | [PRD](product/prd.md#r-12-产品级-runtime-一键接入-cli预编译二进制分发与团队托管-docker-镜像) |
+| R-12 | 产品级 Runtime 一键接入 CLI、预编译二进制分发与团队托管 Docker 镜像 | 独立产品化专题（与 AI-Native Phase C `R-15` 协同推进）；涵盖 `orbyt-runtime` CLI 全生命周期管理（与平台命令 CLI `orbyt` 严格分离身份）、分平台预编译 `codeg-server`/`codeg-mcp` 校验分发、安全存储与 Web 一键引导命令、以及非 root 团队托管 Docker 镜像与优雅排空编排 | [PRD](product/prd.md#r-12-产品级-runtime-一键接入-cli预编译二进制分发与团队托管-docker-镜像) · [ADR 0013](decisions/0013-通过Runtime-v2协议协商支持无仓工作区与交互会话.md) |
+| R-13 | AI-Native Phase A：统一命令策略网关、工作流图校验与 `0085`–`0088` 增量模型底座 | 保护 `0000`–`0084` 不动；落 `delivery_projects` 单写主、`roles`/`backend_profiles`、`artifacts`/`library_*`、`workflow_*`/`acceptance_decisions`、`pending_actions`/`command_receipts`/`dependency_contracts` 与跨入口策略负例测试，保持 7 组既有回归对 `legacy` 项目原样通过 | [2026-12-09 实施方案](proposals/2026-12-09-Orbyt-AI-Native演进架构与分阶段实施方案.md#五分阶段路线图包边界与验收门禁) · [ADR 0008–0014](decisions/README.md) |
+| R-14 | AI-Native Phase B（Slice 1）：大管家起草 + 无仓 PRD 交付闭环与「待我决定」首页 | 同一 PRD 契约跑通 Direct LLM API 与 ACP 无仓 `.task` 双供给、三库最小可用与上下文清单编译、独立只读审阅（打回换版旧结论自动失效）、不可变人工验收、服务端强填「交付报告」与「待我决定 / 我的交付」首页，同步闭环 `V-06` | [2026-12-09 实施方案](proposals/2026-12-09-Orbyt-AI-Native演进架构与分阶段实施方案.md#五分阶段路线图包边界与验收门禁) · [ADR 0008](decisions/0008-升维为通用可验证交付平台并以待我决定为首页.md) |
+| R-15 | AI-Native Phase C：Runtime v2 遥测上报、Runner 大管家会话与 `orbyt` 平台命令 CLI | 与 `R-12`、`R-10` 协同交付：v2 握手协商模型目录/订阅额度暂停阈值/磁盘余量、Runner 托管可恢复大管家会话（`steward_session_leases`）、短期委托票据 + nonce 防重放及 `orbyt` CLI `pending_approval` 提案流 | [ADR 0010](decisions/0010-统一平台命令策略网关委托链与不可委托人工决定.md) · [ADR 0013](decisions/0013-通过Runtime-v2协议协商支持无仓工作区与交互会话.md) |
+| R-16 | AI-Native Phase D：有仓代码流单写主切换、`pr_merged` 真实合并取证与旧写分支退役 | 先补齐或复验 `V-05`；落 `0089`（`project_repo_connections`/`code_deliveries`/`merge_evidence`/`legacy_provenance`）与 merge/squash/rebase 真实合并祖先校验，按六步受控切换退役 v1 业务写主（严禁伪造历史归因） | [ADR 0011](decisions/0011-采用固定版本工作流单任务串行与双语义依赖解锁.md) · [ADR 0014](decisions/0014-以0085起增量迁移收敛单账本单写主并退役旧写分支.md) |
 
 ---
 

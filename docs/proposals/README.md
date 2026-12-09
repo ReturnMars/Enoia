@@ -1,5 +1,5 @@
 ---
-verified: 2026-12-05
+verified: 2026-12-09
 ---
 
 # 方案
@@ -13,4 +13,5 @@ verified: 2026-12-05
 
 | 方案 | 状态 | 发起日期 | 概要 |
 | --- | --- | --- | --- |
-| [Orbyt 融合底座与 Phase 1 实施方案](2026-12-05-Orbyt融合底座与Phase1实施方案.md) | `accepted` | 2026-12-05 | 统一 pnpm Monorepo 建库、Kaneo/Codeg 源码纳入边界、增量 Schema、多机反连协议与 Phase 1 实施路线（Step 1 已完成双平台验收，准备进入 Step 2） |
+| [Orbyt 融合底座与 Phase 1 实施方案](2026-12-05-Orbyt融合底座与Phase1实施方案.md) | `accepted` | 2026-12-05 | 统一 pnpm Monorepo 建库、Kaneo/Codeg 源码纳入边界、增量 Schema、多机反连协议与 Phase 1 实施路线（Phase 1–2 已全栈落地，余留 `V-04`/`V-05`/`V-06` 手测与复盘） |
+| [Orbyt AI-Native 演进架构与分阶段实施方案](2026-12-09-Orbyt-AI-Native演进架构与分阶段实施方案.md) | `accepted` | 2026-12-09 | 基于 `ADR 0008`–`0014` 的业务/技术/数据（`0085+`）联合蓝图：通用可验证交付、大管家统一命令策略网关、双供给后端、Workflow Engine v2、三库上下文编译与 Slice 1 无仓 PRD 首切路线（尚未编码实现） |
