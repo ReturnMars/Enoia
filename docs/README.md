@@ -1,5 +1,5 @@
 ---
-verified: 2026-12-09
+verified: 2026-12-10
 ---
 
 # 文档地图
@@ -44,7 +44,7 @@ verified: 2026-12-09
 | 方案 | 状态 | 说明 |
 | --- | --- | --- |
 | [Orbyt 融合底座与 Phase 1 实施方案](proposals/2026-12-05-Orbyt融合底座与Phase1实施方案.md) | `accepted` | 基于 `ADR 0001`–`0007` 的 Phase 1–2 实施路线；Phase 1 Step 1–4（`R-01`–`R-06`）与 Phase 2 Step 5–7（`R-07`–`R-09`）均已完成全栈实现、自动化实库/Codeg 验收与双端独立异构复审（全部 P0 清零），余留真实内部小项目复盘（`V-04`）与公网真仓/真模型手测（`V-05`、`V-06`） |
-| [Orbyt AI-Native 演进架构与分阶段实施方案](proposals/2026-12-09-Orbyt-AI-Native演进架构与分阶段实施方案.md) | `accepted` | 基于 `ADR 0008`–`0014` 的下一阶段 AI-Native 联合架构蓝图；**Phase A（`R-13`：`0085`–`0088` 增量模型、`WorkflowGraphV2`、统一命令策略网关与单写主守卫）已完成实现、16 项回归验证与双端独立异构复审（P0=0）并关闭**；Phase B–D（`R-14`–`R-16`）尚未编码实现 |
+| [Orbyt AI-Native 演进架构与分阶段实施方案](proposals/2026-12-09-Orbyt-AI-Native演进架构与分阶段实施方案.md) | `accepted` | 基于 `ADR 0008`–`0014` 的 AI-Native 联合架构蓝图：**Phase A（`R-13`）**已完成实现、16 项回归验证与双端独立异构复审（P0=0）并关闭；**Phase B（`R-14`，Slice 1 无仓 PRD 交付闭环）**已完成 B1–B4 全栈实现（0 新迁移）、两轮独立复审修复及全量自动化回归，第 3 轮只读复审已达 Gemini `P0=0` 与 GPT 前端界面本身 `P0=0`，余 6 项后端 `P0` 边界项与真实浏览器手测（含 `V-06`）见 [backlog.md](backlog.md)；Phase C–D（`R-15`–`R-16`）尚未编码实现 |
 
 ---
 

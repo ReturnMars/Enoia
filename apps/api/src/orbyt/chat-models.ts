@@ -315,11 +315,11 @@ function decrypt(row: ChatModelConfig, masterKey: Uint8Array) {
   });
 }
 
-export function modelAdapters() {
+export function modelAdapters(dispatch?: Parameters<typeof createGuardedModelFetch>[1]) {
   let forbidden = false;
   const fetch = createGuardedModelFetch(() => {
     forbidden = true;
-  });
+  }, dispatch);
   return {
     destinationForbidden: () => forbidden,
     adapters: {
@@ -402,4 +402,14 @@ export async function turnModels(
       return decrypt(selected, masterKey);
     },
   };
+}
+
+/** Exact profile selection for a workflow. No scene lookup or billing fallback. */
+export async function exactDeliveryModel(actor: ChatActor, profile: {chatModelConfigId:string|null;ownerUserId:string|null;model:string}, tx:OrbytTransaction) {
+  await assertChatWorkspace(actor,tx);
+  if (!profile.chatModelConfigId) throw notFound();
+  const row = await getConfig(actor,profile.chatModelConfigId,tx);
+  if (!row.enabled || row.ownerUserId!==profile.ownerUserId || row.model!==profile.model) throw forbidden();
+  const {loadChatMasterKey} = await import('./chat-access');
+  return { provider:row.provider, model:{model:row.model,baseUrl:row.baseUrl,apiKey:decrypt(row,loadChatMasterKey())} };
 }

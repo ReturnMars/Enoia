@@ -45,3 +45,6 @@ export * from "./repo-whitelist.ts";
 export * from "./event-buffer.ts";
 export * from "./daemon-client.ts";
 export type { RunLedgerRecord } from "./run-ledger.ts";
+
+export * from "./v2-client.ts";
+export * from "./task-workspace.ts";

@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { link, mkdir, open, readdir, readFile, rename, unlink } from "node:fs/promises";
 import { join } from "node:path";
-import { terminalOutcomeSchema, type TerminalOutcome } from "@orbyt/protocol";
+import { terminalDeliveryFields, terminalOutcomeSchema, type TerminalOutcome } from "@orbyt/protocol";
 import type { LocalRunIdentity } from "./index.ts";
 
 const states = ["claimed", "reserved", "starting", "running", "stopping", "stopped", "reconcile_required"] as const;
@@ -14,6 +14,7 @@ export interface RunLedgerRecord {
   readonly serverPid: number | null;
   readonly state: typeof states[number];
   readonly processTreeExitedAt: string | null;
+  readonly acpSessionId?:string;
   readonly outcome?: Exclude<TerminalOutcome, "reconcile_required">;
 }
 
@@ -35,7 +36,7 @@ function validState(value: unknown): value is RunLedgerRecord["state"] {
 }
 
 function decode(value: unknown, runId: string): RunLedgerRecord {
-  const { orbytRunId, fence, codegRunId, sessionPgid, serverPid, state, processTreeExitedAt, outcome } = object(value);
+  const { orbytRunId, fence, codegRunId, sessionPgid, serverPid, state, processTreeExitedAt, outcome, acpSessionId } = object(value);
   if (orbytRunId !== runId || typeof fence !== "number" || !Number.isSafeInteger(fence) || fence < 1
     || !(codegRunId === null || (typeof codegRunId === "string" && codegRunId.length > 0))
     || !(sessionPgid === null || isPid(sessionPgid)) || !(serverPid === null || isPid(serverPid)) || !validState(state)
@@ -47,7 +48,8 @@ function decode(value: unknown, runId: string): RunLedgerRecord {
   }
   const result = outcome === undefined ? undefined : terminalOutcomeSchema.parse(outcome);
   if (result === "reconcile_required" || (result !== undefined && state !== "stopped")) throw new Error("Invalid local run outcome");
-  return { orbytRunId, fence, codegRunId, sessionPgid, serverPid, state, processTreeExitedAt,
+  const session=terminalDeliveryFields.acpSessionId.parse(acpSessionId);
+  return { ...(session ? {acpSessionId:session} : {}), orbytRunId, fence, codegRunId, sessionPgid, serverPid, state, processTreeExitedAt,
     ...(result !== undefined ? { outcome: result } : {}) };
 }
 

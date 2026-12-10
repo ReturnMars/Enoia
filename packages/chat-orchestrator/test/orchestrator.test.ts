@@ -540,3 +540,22 @@ test("an aborted turn never calls a dependency and only emits a sanitized error"
     },
   ]);
 });
+
+test('a project-specific tool runtime replaces the legacy tool catalog for that turn only',async()=>{
+  const tools=[{...chatTools[0]!,name:'v2_draft_delivery_plan'}];let round=0;
+  const deps=dependenciesFor(async function*(req){assert.deepEqual(req.tools,tools);if(!round++)yield toolEvent('draft','v2_draft_delivery_plan',{});else yield {type:'delta',text:'draft saved'};});
+  const output=await Array.fromAsync(runChatTurn(turn,{...deps,toolConfig:{tools,parseToolCall:(name,json)=>({name,args:JSON.parse(json)}),executeToolCall:async(call,ctx)=>({name:call.name,data:ctx.callId})}}));
+  assert.ok(output.some(e=>e.type==='tool_result'&&e.result.data==='draft'));assert.equal(output.at(-1)?.type,'done');
+  const legacy=dependenciesFor(async function*(req){assert.deepEqual(req.tools,chatTools);yield {type:'output_truncated'};});
+  assert.deepEqual((await Array.fromAsync(runChatTurn(turn,legacy))).at(-1),{type:'done',source:'team',outputTruncated:true});
+});
+
+test('mixed catalog validates every call before executing either tool in model order',async()=>{
+  for(const invalid of [true,false]) {
+    const names:string[]=[]; let round=0;
+    const deps=dependenciesFor(async function*(){if(round++)return; yield toolEvent('a','list_projects',{});yield toolEvent('b','v2_test',{}); if(invalid)yield toolEvent('c','unknown_tool',{});});
+    deps.readOnlyTools.list_projects=async()=>{names.push('legacy');return []};
+    const events=await Array.fromAsync(runChatTurn(turn,{...deps,toolConfig:{includeLegacyTools:true,tools:[{...chatTools[0]!,name:'v2_test'}],parseToolCall:(name,json)=>({name,args:JSON.parse(json)}),executeToolCall:async({name})=>{names.push('v2');return {name,data:{}}}}}));
+    assert.deepEqual(names, invalid ? [] : ['legacy','v2']);assert.equal(events.at(-1)?.type,invalid?'error':'done');
+  }
+});

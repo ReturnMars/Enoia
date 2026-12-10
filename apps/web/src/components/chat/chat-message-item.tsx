@@ -3,6 +3,7 @@ import {
   AlertTriangleIcon,
   BotIcon,
   CornerDownRightIcon,
+  LockIcon,
   RefreshCwIcon,
   StopCircleIcon,
   UserIcon,
@@ -27,7 +28,9 @@ import type {
   ModelDetailCode,
   Proposal,
   ToolResultEvent,
+  V2PendingActionCardData,
 } from "@/types/chat";
+import { V2StewardActionCard } from "@/components/v2/v2-steward-action-card";
 import { ContextTruncationBanner } from "./context-truncation-banner";
 import { PersonalModelErrorCallout } from "./personal-model-error-callout";
 import { ProposalCard } from "./proposal-card";
@@ -37,12 +40,14 @@ export type RenderableChatMessage = {
   id: string;
   role: "user" | "assistant";
   content: string;
+  contentRedacted?: boolean;
   status: "streaming" | "completed" | "failed" | "disconnected" | "aborted";
   /** True only when an active SSE stream in this component is currently driving this message. */
   isLiveStreaming?: boolean;
   contextTruncation: ContextTruncation | null;
   toolResults: ToolResultEvent[];
   proposals: Proposal[];
+  v2Actions?: V2PendingActionCardData[];
   errorCode: string | null;
   reasonCode: string | null;
   httpStatus?: number | null;
@@ -123,8 +128,21 @@ export function ChatMessageItem({
     message.status === "streaming" && !message.isLiveStreaming;
   const hasGenericError =
     message.status === "failed" && !isPersonalModelError && !isAborted;
+  const hasRedactedToolResult = message.toolResults.some((toolEvent) => {
+    const data = (toolEvent?.result as { data?: unknown } | undefined)?.data;
+    return Boolean(
+      data &&
+        typeof data === "object" &&
+        !Array.isArray(data) &&
+        (data as Record<string, unknown>).redacted === true,
+    );
+  });
+  const isContentRedacted =
+    message.contentRedacted === true || hasRedactedToolResult;
   const isOutputTruncated =
-    message.status === "completed" && message.outputTruncated === true;
+    !isContentRedacted &&
+    message.status === "completed" &&
+    message.outputTruncated === true;
   const validHttpStatus = sanitizeHttpStatus(message.httpStatus);
   const httpStatusLabel = formatHttpStatusBadge(message.httpStatus);
 
@@ -157,7 +175,20 @@ export function ChatMessageItem({
           </div>
         ) : null}
 
-        {message.content ? (
+        {isContentRedacted ? (
+          <div
+            data-testid="chat-message-content-redacted"
+            className="flex items-start gap-2 rounded-2xl rounded-tl-md border border-border bg-muted/40 px-3.5 py-2.5 text-xs leading-relaxed text-muted-foreground"
+          >
+            <LockIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+            <span>
+              {t("workspace:chat.redacted.assistantContentHidden", {
+                defaultValue:
+                  "This response references project data you no longer have access to; its content is hidden.",
+              })}
+            </span>
+          </div>
+        ) : message.content ? (
           <div
             className={cn(
               "rounded-2xl rounded-tl-md border border-border/80 bg-background px-3.5 py-2.5 text-sm leading-relaxed text-foreground",
@@ -179,7 +210,7 @@ export function ChatMessageItem({
           </div>
         ) : null}
 
-        {isActiveLiveStream && message.content ? (
+        {!isContentRedacted && isActiveLiveStream && message.content ? (
           <div className="inline-flex items-center gap-1.5 px-1 text-[11px] text-muted-foreground">
             <Spinner className="size-3" />
             <span>
@@ -235,6 +266,18 @@ export function ChatMessageItem({
                 workspaceId={workspaceId}
                 proposal={proposal}
                 sessionScope={sessionScope}
+              />
+            ))}
+          </div>
+        ) : null}
+
+        {message.v2Actions && message.v2Actions.length > 0 ? (
+          <div className="space-y-2">
+            {message.v2Actions.map((card) => (
+              <V2StewardActionCard
+                key={card.actionId}
+                workspaceId={workspaceId}
+                card={card}
               />
             ))}
           </div>

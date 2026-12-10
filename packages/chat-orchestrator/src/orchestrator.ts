@@ -113,6 +113,7 @@ export interface ChatTurnRequest extends ToolExecutionContext {
 }
 
 export interface ChatTurnDependencies {
+  readonly toolConfig?: ChatToolRuntime;
   readonly modelStore: ModelConfigStore;
   readonly getApiKey: (model: ResolvedModel) => Promise<string> | string;
   readonly contextProvider: ChatContextProvider;
@@ -125,6 +126,14 @@ export interface ChatTurnDependencies {
   readonly proposalCreator: ProposalCreator;
 }
 
+export interface ChatToolRuntime {
+  tools: readonly import("./tools.ts").ToolDefinition[];
+  contextSummary?: object;
+  includeLegacyTools?: boolean;
+  systemInstruction?: string;
+  parseToolCall(name: string, argsJson: string): { name: string; args: unknown };
+  executeToolCall(call: { name: string; args: unknown }, context: ToolExecutionContext & {callId: string}): Promise<{name: string; data: unknown}>;
+}
 export type ChatTurnEvent =
   | {
       readonly type: "context_truncated";
@@ -134,7 +143,7 @@ export type ChatTurnEvent =
   | {
       readonly type: "tool_result";
       readonly callId: string;
-      readonly result: ReadOnlyToolResult;
+      readonly result: ReadOnlyToolResult | {name: `v2_${string}` | string; data: unknown; scope?: {workspaceId: string; projectId: string; requiresTaskRead: boolean}};
     }
   | {
       readonly type: "proposal";
@@ -211,7 +220,10 @@ export async function* runChatTurn(
 ): AsyncGenerator<ChatTurnEvent> {
   const { workspaceId, userId, scope, scene, sessionId, messageId, signal } =
     request;
-  const contextRequest = { workspaceId, userId, scope };
+  const contextRequest = {
+    workspaceId, userId, scope,
+    ...(request.keyPermissions ? { keyPermissions: request.keyPermissions } : {}),
+  };
   const toolContext = {
     ...contextRequest,
     sessionId,
@@ -255,7 +267,7 @@ export async function* runChatTurn(
       ...(request.history ?? []),
       {
         role: "user",
-        content: `${context.contextMessage}\n\n${request.userMessage}`,
+        content: [context.contextMessage, ...(dependencies.toolConfig?.contextSummary ? [frameUntrustedWorkspaceData(dependencies.toolConfig.contextSummary)] : []), request.userMessage].join("\n\n"),
       },
     ];
 
@@ -272,9 +284,9 @@ export async function* runChatTurn(
           if (!adapter) throw new ModelProviderError();
           return adapter.stream({
             model: { baseUrl, model, apiKey },
-            systemPrompt: context.systemPrompt,
+            systemPrompt: dependencies.toolConfig?.systemInstruction ? `${context.systemPrompt}\n${dependencies.toolConfig.systemInstruction}` : context.systemPrompt,
             messages: [...messages],
-            tools: chatTools,
+            tools: dependencies.toolConfig ? [...(dependencies.toolConfig.includeLegacyTools ? chatTools : []), ...dependencies.toolConfig.tools] : chatTools,
             ...(signal ? { signal } : {}),
             ...(request.modelTimeoutMs === undefined
               ? {}
@@ -292,7 +304,7 @@ export async function* runChatTurn(
         checkChatAbort(signal);
         if (event.type === "tool_call") calls.push(event.call);
         else if (event.type === "output_truncated") outputTruncated = true;
-        else {
+        else if (event.type === "delta") {
           try {
             outputBytes = countAssistantOutputBytes(outputBytes, event.text);
           } catch (error) {
@@ -319,13 +331,23 @@ export async function* runChatTurn(
         throw new ChatError("TOOL_LOOP_LIMIT");
       if (new Set(calls.map(({ id }) => id)).size !== calls.length)
         throw new ChatError("TOOL_INPUT_INVALID");
-      const parsed = calls.map((call) => ({
-        id: call.id,
-        action: parseChatToolCall(call.name, call.argumentsJson),
-      }));
+      const runtime = dependencies.toolConfig;
+      const parsed = calls.map((c) =>
+        runtime && (!runtime.includeLegacyTools || runtime.tools.some((tool) => tool.name === c.name))
+          ? { id: c.id, runtime, call: runtime.parseToolCall(c.name, c.argumentsJson) }
+          : { id: c.id, action: parseChatToolCall(c.name, c.argumentsJson) },
+      );
       messages.push({ role: "assistant", content, toolCalls: calls });
-      for (const { id, action } of parsed) {
+      for (const item of parsed) {
         checkChatAbort(signal);
+        const { id } = item;
+        if (item.runtime) {
+          const result = await item.runtime.executeToolCall(item.call, { ...toolContext, callId: id });
+          messages.push({ role: "tool", toolCallId: id, content: frameUntrustedWorkspaceData(result) });
+          yield { type: "tool_result", callId: id, result };
+          continue;
+        }
+        const { action } = item;
         if (isProposalAction(action)) {
           const { resolvedAction, ...proposal } = await dependencies.proposalCreator.createPending(
             action,
@@ -353,7 +375,8 @@ export async function* runChatTurn(
             toolCallId: id,
             content: frameUntrustedWorkspaceData(result),
           });
-          yield { type: "tool_result", callId: id, result };
+          const projectId = "projectId" in action.args ? action.args.projectId : undefined;
+          yield { type: "tool_result", callId: id, result: projectId ? {...result, scope: {workspaceId, projectId, requiresTaskRead: action.name === "query_tasks"}} : result };
         }
       }
     }

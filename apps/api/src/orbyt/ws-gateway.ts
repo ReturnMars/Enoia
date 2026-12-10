@@ -3,7 +3,7 @@ import { createNodeWebSocket } from "@hono/node-ws";
 import { MAX_FRAME_BYTES, ProtocolFrameError } from "@orbyt/protocol";
 import {
   SchedulerError,
-  type RuntimeGatewayScheduler,
+  type RuntimeGatewayScheduler, type RuntimeV2Scheduler,
 } from "@orbyt/runtime-scheduler";
 import { Hono } from "hono";
 import { createMiddleware } from "hono/factory";
@@ -20,6 +20,7 @@ export function registerRuntimeWebSocket(
   scheduler: RuntimeGatewayScheduler,
   nativeWebSocket: ReturnType<typeof createNodeWebSocket>,
   nativeLimit: number,
+  schedulerV2?: RuntimeV2Scheduler,
 ) {
   const runtimeApp = new Hono<{
     Bindings: { incoming?: IncomingMessage };
@@ -45,8 +46,9 @@ export function registerRuntimeWebSocket(
     }
   }
 
-  runtimeApp.get(
-    runtimePath,
+  const paths = [runtimePath, ...(schedulerV2 ? ["/api/runtime/v2/ws"] : [])];
+  for(const path of paths) runtimeApp.get(
+    path,
     createMiddleware(async (context, next) => {
       const incoming = context.env?.incoming;
       const nodeId =
@@ -62,6 +64,7 @@ export function registerRuntimeWebSocket(
       await next();
     }),
     runtime.upgradeWebSocket((context) => {
+      const gateway = path === runtimePath ? scheduler : schedulerV2!;
       const nodeId = context.get("nodeId");
       let attached: Promise<number> | undefined;
       let epoch: number | undefined;
@@ -69,7 +72,7 @@ export function registerRuntimeWebSocket(
       let terminationTimer: NodeJS.Timeout | undefined;
       function detach() {
         closed = true;
-        if (epoch !== undefined) scheduler.detachConnection(nodeId, epoch);
+        if (epoch !== undefined) gateway.detachConnection(nodeId, epoch);
       }
       function close(socket: { close(code: number, reason: string): void; raw?: { terminate(): void } | undefined }, code: number, reason: string) {
         if (closed) return;
@@ -79,12 +82,12 @@ export function registerRuntimeWebSocket(
       }
       return {
         onOpen(_event, socket) {
-          attached = scheduler.attachConnection(nodeId, {
+          attached = gateway.attachConnection(nodeId, {
             send: (frame) =>
               new Promise<void>((resolve, reject) => {
                 const websocket = socket.raw;
                 if (!websocket || websocket.readyState !== websocket.OPEN) {
-                  reject(new Error("Runtime socket is not open"));
+                  reject(path === runtimePath ? new Error("Runtime socket is not open") : new SchedulerError("NODE_OFFLINE"));
                   return;
                 }
                 websocket.send(frame, { compress: false }, (error) =>
@@ -130,7 +133,7 @@ export function registerRuntimeWebSocket(
           void attached
             ?.then((epoch) => {
               if (!closed)
-                return scheduler.handleInboundFrame(nodeId, epoch, frame);
+                return gateway.handleInboundFrame(nodeId, epoch, frame);
             })
             .catch((error) => {
               // Retired-run events have already received a run-scoped EVENT_ACK.
@@ -143,7 +146,7 @@ export function registerRuntimeWebSocket(
               } else if (error instanceof SchedulerError) {
                 close(
                   socket,
-                  error.code === "CONFLICT_STALE_EPOCH" ? 4001 : 1008,
+                  error.code === "CONFLICT_STALE_EPOCH" ? 4001 : path !== runtimePath && error.code === "NODE_REVOKED" ? 4003 : 1008,
                   error.code,
                 );
               } else {
@@ -174,8 +177,7 @@ export function registerRuntimeWebSocket(
       server.on("upgrade", (request, socket, head) => {
         socket.on("error", () => socket.destroy());
         if (
-          URL.parse(request.url ?? "/", "http://localhost")?.pathname !==
-          runtimePath
+          !paths.includes(URL.parse(request.url ?? "/", "http://localhost")?.pathname ?? "")
         ) {
           nativeUpgrades.emit("upgrade", request, socket, head);
           return;

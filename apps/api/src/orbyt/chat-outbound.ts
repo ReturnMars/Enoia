@@ -35,7 +35,7 @@ export async function validateModelBaseUrl(baseUrl: string) {
   }
 }
 
-export function createGuardedModelFetch(onForbidden?: () => void): HttpFetch {
+export function createGuardedModelFetch(onForbidden?: () => void, dispatch?: {beforeFetch():void; receivedHeaders():void}): HttpFetch {
   return async (baseUrl, init) => {
     let dispatcher: Agent | undefined;
     const { signal } = init;
@@ -64,6 +64,8 @@ export function createGuardedModelFetch(onForbidden?: () => void): HttpFetch {
         },
       });
       signal.addEventListener("abort", close, { once: true });
+      signal.throwIfAborted();
+      dispatch?.beforeFetch();
       const response = await withoutOutboundTelemetry(() =>
         fetch(url, {
           ...(init as UndiciInit),
@@ -72,6 +74,7 @@ export function createGuardedModelFetch(onForbidden?: () => void): HttpFetch {
           signal,
         }),
       );
+      dispatch?.receivedHeaders();
       if (response.status >= 300 && response.status < 400)
         throw new ModelDestinationError();
       const reader = response.body?.getReader();

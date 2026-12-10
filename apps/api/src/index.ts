@@ -61,7 +61,7 @@ import { registerPublicRoutes } from "./public-routes";
 import { authenticatedApiMiddleware } from "./utils/authenticated-api-middleware";
 import { registerWebSocketRoutes } from "./ws/routes";
 import { createOrbytService } from "./orbyt/service";
-import { createRuntimeBundleRoutes } from "./orbyt/routes";
+import { createRuntimeBundleRoutes, createRuntimeArtifactRoutes } from "./orbyt/routes";
 import { registerRuntimeWebSocket } from "./orbyt/ws-gateway";
 
 export function createApp(orbytOptions?: Parameters<typeof createOrbytService>[0]) {
@@ -106,7 +106,8 @@ export function createApp(orbytOptions?: Parameters<typeof createOrbytService>[0
   const nodeWs = createNodeWebSocket({ app });
   const { upgradeWebSocket } = nodeWs;
   const orbyt = createOrbytService(orbytOptions);
-  const { injectWebSocket, close } = registerRuntimeWebSocket(app, orbyt.scheduler, nodeWs, MAX_WEBSOCKET_MESSAGE_BYTES);
+  const { injectWebSocket, close } = registerRuntimeWebSocket(app, orbyt.scheduler, nodeWs, MAX_WEBSOCKET_MESSAGE_BYTES, orbyt.schedulerV2);
+  app.route("/api/runtime/v2",createRuntimeArtifactRoutes(orbyt));
   const runtimeBundleApi = app.route("/api/runtime/v1", createRuntimeBundleRoutes(orbyt));
   const stopOrbyt = async () => { close(); await orbyt.stop(); };
   const corsOriginSource = [

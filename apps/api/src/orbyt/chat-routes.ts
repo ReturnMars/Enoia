@@ -1,4 +1,5 @@
 import { ApiError } from "../errors/api-error";
+import { principal as deliveryPrincipal } from "./v2-routes";
 import { verifiedActorChain } from "./v2-actor-chain";
 import {
   SchedulerError,
@@ -244,6 +245,7 @@ export function createChatRoutes(service: OrbytService) {
       const actor = {
         workspaceId: checked(chatId)(context.req.param("workspaceId")),
         userId,
+        keyPermissions: context.get("apiKey")?.permissions,
       };
       await assertChatWorkspace(actor);
       context.set("chatActor", actor);
@@ -419,7 +421,7 @@ export function createChatRoutes(service: OrbytService) {
               await replayTurn(actor, sessionId, reservation.seq, signal, send);
             else {
               const failure = await executeTurn(
-                actor, reservation, input, signal, send,
+                actor, reservation, input, signal, send, deliveryPrincipal(context),
               );
               if (failure) console.warn("Chat model request failed", failure);
             }

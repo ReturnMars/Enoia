@@ -39,6 +39,7 @@ import { Route as LayoutAuthenticatedDashboardSettingsProjectsRouteImport } from
 import { Route as LayoutAuthenticatedDashboardSettingsWorkspaceRouteImport } from './routes/_layout/_authenticated/dashboard/settings/workspace'
 import { Route as LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRouteImport } from './routes/_layout/_authenticated/dashboard/workspace/$workspaceId'
 import { Route as LayoutAuthenticatedDashboardWorkspaceCreateRouteImport } from './routes/_layout/_authenticated/dashboard/workspace/create'
+import { Route as LayoutAuthenticatedInboxActionsActionIdRouteImport } from './routes/_layout/_authenticated/inbox.actions.$actionId'
 import { Route as LayoutAuthenticatedWorkspaceSlugTaskTicketIdChar123TitleChar125RouteImport } from './routes/_layout/_authenticated/$workspaceSlug/task.$ticketId.{-$title}'
 import { Route as LayoutAuthenticatedDashboardSettingsAccountAiModelsRouteImport } from './routes/_layout/_authenticated/dashboard/settings/account/ai-models'
 import { Route as LayoutAuthenticatedDashboardSettingsAccountDeveloperRouteImport } from './routes/_layout/_authenticated/dashboard/settings/account/developer'
@@ -64,6 +65,7 @@ import { Route as LayoutAuthenticatedDashboardSettingsWorkspacePluginsRouteImpor
 import { Route as LayoutAuthenticatedDashboardSettingsWorkspaceRoleTemplatesRouteImport } from './routes/_layout/_authenticated/dashboard/settings/workspace/role-templates'
 import { Route as LayoutAuthenticatedDashboardSettingsWorkspaceRolesRouteImport } from './routes/_layout/_authenticated/dashboard/settings/workspace/roles'
 import { Route as LayoutAuthenticatedDashboardWorkspaceWorkspaceIdIndexRouteImport } from './routes/_layout/_authenticated/dashboard/workspace/$workspaceId/index'
+import { Route as LayoutAuthenticatedDashboardWorkspaceWorkspaceIdDeliveriesRouteImport } from './routes/_layout/_authenticated/dashboard/workspace/$workspaceId/deliveries'
 import { Route as LayoutAuthenticatedDashboardWorkspaceWorkspaceIdInboxRouteImport } from './routes/_layout/_authenticated/dashboard/workspace/$workspaceId/inbox'
 import { Route as LayoutAuthenticatedDashboardWorkspaceWorkspaceIdMembersRouteImport } from './routes/_layout/_authenticated/dashboard/workspace/$workspaceId/members'
 import { Route as LayoutAuthenticatedDashboardWorkspaceWorkspaceIdMyTasksRouteImport } from './routes/_layout/_authenticated/dashboard/workspace/$workspaceId/my-tasks'
@@ -78,12 +80,21 @@ import { Route as LayoutAuthenticatedDashboardSettingsProjectsProjectIdOrbytWork
 import { Route as LayoutAuthenticatedDashboardSettingsProjectsProjectIdRuntimeRouteImport } from './routes/_layout/_authenticated/dashboard/settings/projects/$projectId/runtime'
 import { Route as LayoutAuthenticatedDashboardSettingsProjectsProjectIdVisibilityRouteImport } from './routes/_layout/_authenticated/dashboard/settings/projects/$projectId/visibility'
 import { Route as LayoutAuthenticatedDashboardSettingsProjectsProjectIdWorkflowRouteImport } from './routes/_layout/_authenticated/dashboard/settings/projects/$projectId/workflow'
+import { Route as LayoutAuthenticatedDashboardWorkspaceWorkspaceIdActionsActionIdRouteImport } from './routes/_layout/_authenticated/dashboard/workspace/$workspaceId/actions/$actionId'
+import { Route as LayoutAuthenticatedDashboardWorkspaceWorkspaceIdGovernanceBackendsRouteImport } from './routes/_layout/_authenticated/dashboard/workspace/$workspaceId/governance/backends'
+import { Route as LayoutAuthenticatedDashboardWorkspaceWorkspaceIdGovernanceRolesRouteImport } from './routes/_layout/_authenticated/dashboard/workspace/$workspaceId/governance/roles'
+import { Route as LayoutAuthenticatedDashboardWorkspaceWorkspaceIdLibrariesKnowledgeRouteImport } from './routes/_layout/_authenticated/dashboard/workspace/$workspaceId/libraries/knowledge'
+import { Route as LayoutAuthenticatedDashboardWorkspaceWorkspaceIdLibrariesProcessRouteImport } from './routes/_layout/_authenticated/dashboard/workspace/$workspaceId/libraries/process'
+import { Route as LayoutAuthenticatedDashboardWorkspaceWorkspaceIdLibrariesStandardRouteImport } from './routes/_layout/_authenticated/dashboard/workspace/$workspaceId/libraries/standard'
 import { Route as LayoutAuthenticatedDashboardWorkspaceWorkspaceIdPluginPluginIdPageIdRouteImport } from './routes/_layout/_authenticated/dashboard/workspace/$workspaceId/plugin.$pluginId.$pageId'
 import { Route as LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdIndexRouteImport } from './routes/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/index'
 import { Route as LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdBacklogRouteImport } from './routes/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/backlog'
+import { Route as LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdBindingsRouteImport } from './routes/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/bindings'
 import { Route as LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdBoardRouteImport } from './routes/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/board'
 import { Route as LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdCalendarRouteImport } from './routes/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/calendar'
+import { Route as LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdDeliveriesRouteImport } from './routes/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/deliveries'
 import { Route as LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdGanttRouteImport } from './routes/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/gantt'
+import { Route as LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdWorkflowRouteImport } from './routes/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/workflow'
 import { Route as LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdTaskTaskIdRouteImport } from './routes/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId_'
 import { Route as LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdPluginPluginIdViewIdRouteImport } from './routes/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/plugin.$pluginId.$viewId'
 
@@ -249,6 +260,12 @@ const LayoutAuthenticatedDashboardWorkspaceCreateRoute =
     path: '/workspace/create',
     getParentRoute: () => LayoutAuthenticatedDashboardRoute,
   } as any)
+const LayoutAuthenticatedInboxActionsActionIdRoute =
+  LayoutAuthenticatedInboxActionsActionIdRouteImport.update({
+    id: '/inbox/actions/$actionId',
+    path: '/inbox/actions/$actionId',
+    getParentRoute: () => LayoutAuthenticatedRoute,
+  } as any)
 const LayoutAuthenticatedWorkspaceSlugTaskTicketIdChar123TitleChar125Route =
   LayoutAuthenticatedWorkspaceSlugTaskTicketIdChar123TitleChar125RouteImport.update(
     {
@@ -401,6 +418,12 @@ const LayoutAuthenticatedDashboardWorkspaceWorkspaceIdIndexRoute =
     path: '/',
     getParentRoute: () => LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute,
   } as any)
+const LayoutAuthenticatedDashboardWorkspaceWorkspaceIdDeliveriesRoute =
+  LayoutAuthenticatedDashboardWorkspaceWorkspaceIdDeliveriesRouteImport.update({
+    id: '/deliveries',
+    path: '/deliveries',
+    getParentRoute: () => LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute,
+  } as any)
 const LayoutAuthenticatedDashboardWorkspaceWorkspaceIdInboxRoute =
   LayoutAuthenticatedDashboardWorkspaceWorkspaceIdInboxRouteImport.update({
     id: '/inbox',
@@ -501,6 +524,60 @@ const LayoutAuthenticatedDashboardSettingsProjectsProjectIdWorkflowRoute =
       getParentRoute: () => LayoutAuthenticatedDashboardSettingsProjectsRoute,
     } as any,
   )
+const LayoutAuthenticatedDashboardWorkspaceWorkspaceIdActionsActionIdRoute =
+  LayoutAuthenticatedDashboardWorkspaceWorkspaceIdActionsActionIdRouteImport.update(
+    {
+      id: '/actions/$actionId',
+      path: '/actions/$actionId',
+      getParentRoute: () =>
+        LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute,
+    } as any,
+  )
+const LayoutAuthenticatedDashboardWorkspaceWorkspaceIdGovernanceBackendsRoute =
+  LayoutAuthenticatedDashboardWorkspaceWorkspaceIdGovernanceBackendsRouteImport.update(
+    {
+      id: '/governance/backends',
+      path: '/governance/backends',
+      getParentRoute: () =>
+        LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute,
+    } as any,
+  )
+const LayoutAuthenticatedDashboardWorkspaceWorkspaceIdGovernanceRolesRoute =
+  LayoutAuthenticatedDashboardWorkspaceWorkspaceIdGovernanceRolesRouteImport.update(
+    {
+      id: '/governance/roles',
+      path: '/governance/roles',
+      getParentRoute: () =>
+        LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute,
+    } as any,
+  )
+const LayoutAuthenticatedDashboardWorkspaceWorkspaceIdLibrariesKnowledgeRoute =
+  LayoutAuthenticatedDashboardWorkspaceWorkspaceIdLibrariesKnowledgeRouteImport.update(
+    {
+      id: '/libraries/knowledge',
+      path: '/libraries/knowledge',
+      getParentRoute: () =>
+        LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute,
+    } as any,
+  )
+const LayoutAuthenticatedDashboardWorkspaceWorkspaceIdLibrariesProcessRoute =
+  LayoutAuthenticatedDashboardWorkspaceWorkspaceIdLibrariesProcessRouteImport.update(
+    {
+      id: '/libraries/process',
+      path: '/libraries/process',
+      getParentRoute: () =>
+        LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute,
+    } as any,
+  )
+const LayoutAuthenticatedDashboardWorkspaceWorkspaceIdLibrariesStandardRoute =
+  LayoutAuthenticatedDashboardWorkspaceWorkspaceIdLibrariesStandardRouteImport.update(
+    {
+      id: '/libraries/standard',
+      path: '/libraries/standard',
+      getParentRoute: () =>
+        LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute,
+    } as any,
+  )
 const LayoutAuthenticatedDashboardWorkspaceWorkspaceIdPluginPluginIdPageIdRoute =
   LayoutAuthenticatedDashboardWorkspaceWorkspaceIdPluginPluginIdPageIdRouteImport.update(
     {
@@ -528,6 +605,15 @@ const LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdBacklogRou
         LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute,
     } as any,
   )
+const LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdBindingsRoute =
+  LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdBindingsRouteImport.update(
+    {
+      id: '/project/$projectId/bindings',
+      path: '/project/$projectId/bindings',
+      getParentRoute: () =>
+        LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute,
+    } as any,
+  )
 const LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdBoardRoute =
   LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdBoardRouteImport.update(
     {
@@ -546,11 +632,29 @@ const LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdCalendarRo
         LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute,
     } as any,
   )
+const LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdDeliveriesRoute =
+  LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdDeliveriesRouteImport.update(
+    {
+      id: '/project/$projectId/deliveries',
+      path: '/project/$projectId/deliveries',
+      getParentRoute: () =>
+        LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute,
+    } as any,
+  )
 const LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdGanttRoute =
   LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdGanttRouteImport.update(
     {
       id: '/project/$projectId/gantt',
       path: '/project/$projectId/gantt',
+      getParentRoute: () =>
+        LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute,
+    } as any,
+  )
+const LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdWorkflowRoute =
+  LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdWorkflowRouteImport.update(
+    {
+      id: '/project/$projectId/workflow',
+      path: '/project/$projectId/workflow',
       getParentRoute: () =>
         LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute,
     } as any,
@@ -603,6 +707,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/settings/workspace': typeof LayoutAuthenticatedDashboardSettingsWorkspaceRouteWithChildren
   '/dashboard/workspace/$workspaceId': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRouteWithChildren
   '/dashboard/workspace/create': typeof LayoutAuthenticatedDashboardWorkspaceCreateRoute
+  '/inbox/actions/$actionId': typeof LayoutAuthenticatedInboxActionsActionIdRoute
   '/$workspaceSlug/task/$ticketId/{-$title}': typeof LayoutAuthenticatedWorkspaceSlugTaskTicketIdChar123TitleChar125Route
   '/dashboard/settings/account/ai-models': typeof LayoutAuthenticatedDashboardSettingsAccountAiModelsRoute
   '/dashboard/settings/account/developer': typeof LayoutAuthenticatedDashboardSettingsAccountDeveloperRoute
@@ -626,6 +731,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/settings/workspace/plugins': typeof LayoutAuthenticatedDashboardSettingsWorkspacePluginsRoute
   '/dashboard/settings/workspace/role-templates': typeof LayoutAuthenticatedDashboardSettingsWorkspaceRoleTemplatesRoute
   '/dashboard/settings/workspace/roles': typeof LayoutAuthenticatedDashboardSettingsWorkspaceRolesRoute
+  '/dashboard/workspace/$workspaceId/deliveries': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdDeliveriesRoute
   '/dashboard/workspace/$workspaceId/inbox': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdInboxRoute
   '/dashboard/workspace/$workspaceId/members': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdMembersRoute
   '/dashboard/workspace/$workspaceId/my-tasks': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdMyTasksRoute
@@ -642,11 +748,20 @@ export interface FileRoutesByFullPath {
   '/dashboard/settings/projects/$projectId/runtime': typeof LayoutAuthenticatedDashboardSettingsProjectsProjectIdRuntimeRoute
   '/dashboard/settings/projects/$projectId/visibility': typeof LayoutAuthenticatedDashboardSettingsProjectsProjectIdVisibilityRoute
   '/dashboard/settings/projects/$projectId/workflow': typeof LayoutAuthenticatedDashboardSettingsProjectsProjectIdWorkflowRoute
+  '/dashboard/workspace/$workspaceId/actions/$actionId': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdActionsActionIdRoute
+  '/dashboard/workspace/$workspaceId/governance/backends': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdGovernanceBackendsRoute
+  '/dashboard/workspace/$workspaceId/governance/roles': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdGovernanceRolesRoute
+  '/dashboard/workspace/$workspaceId/libraries/knowledge': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdLibrariesKnowledgeRoute
+  '/dashboard/workspace/$workspaceId/libraries/process': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdLibrariesProcessRoute
+  '/dashboard/workspace/$workspaceId/libraries/standard': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdLibrariesStandardRoute
   '/dashboard/workspace/$workspaceId/plugin/$pluginId/$pageId': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdPluginPluginIdPageIdRoute
   '/dashboard/workspace/$workspaceId/project/$projectId/backlog': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdBacklogRoute
+  '/dashboard/workspace/$workspaceId/project/$projectId/bindings': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdBindingsRoute
   '/dashboard/workspace/$workspaceId/project/$projectId/board': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdBoardRoute
   '/dashboard/workspace/$workspaceId/project/$projectId/calendar': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdCalendarRoute
+  '/dashboard/workspace/$workspaceId/project/$projectId/deliveries': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdDeliveriesRoute
   '/dashboard/workspace/$workspaceId/project/$projectId/gantt': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdGanttRoute
+  '/dashboard/workspace/$workspaceId/project/$projectId/workflow': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdWorkflowRoute
   '/dashboard/workspace/$workspaceId/project/$projectId/': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdIndexRoute
   '/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdTaskTaskIdRoute
   '/dashboard/workspace/$workspaceId/project/$projectId/plugin/$pluginId/$viewId': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdPluginPluginIdViewIdRoute
@@ -676,6 +791,7 @@ export interface FileRoutesByTo {
   '/dashboard/settings/projects': typeof LayoutAuthenticatedDashboardSettingsProjectsRouteWithChildren
   '/dashboard/settings/workspace': typeof LayoutAuthenticatedDashboardSettingsWorkspaceRouteWithChildren
   '/dashboard/workspace/create': typeof LayoutAuthenticatedDashboardWorkspaceCreateRoute
+  '/inbox/actions/$actionId': typeof LayoutAuthenticatedInboxActionsActionIdRoute
   '/$workspaceSlug/task/$ticketId/{-$title}': typeof LayoutAuthenticatedWorkspaceSlugTaskTicketIdChar123TitleChar125Route
   '/dashboard/settings/account/ai-models': typeof LayoutAuthenticatedDashboardSettingsAccountAiModelsRoute
   '/dashboard/settings/account/developer': typeof LayoutAuthenticatedDashboardSettingsAccountDeveloperRoute
@@ -699,6 +815,7 @@ export interface FileRoutesByTo {
   '/dashboard/settings/workspace/plugins': typeof LayoutAuthenticatedDashboardSettingsWorkspacePluginsRoute
   '/dashboard/settings/workspace/role-templates': typeof LayoutAuthenticatedDashboardSettingsWorkspaceRoleTemplatesRoute
   '/dashboard/settings/workspace/roles': typeof LayoutAuthenticatedDashboardSettingsWorkspaceRolesRoute
+  '/dashboard/workspace/$workspaceId/deliveries': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdDeliveriesRoute
   '/dashboard/workspace/$workspaceId/inbox': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdInboxRoute
   '/dashboard/workspace/$workspaceId/members': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdMembersRoute
   '/dashboard/workspace/$workspaceId/my-tasks': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdMyTasksRoute
@@ -715,11 +832,20 @@ export interface FileRoutesByTo {
   '/dashboard/settings/projects/$projectId/runtime': typeof LayoutAuthenticatedDashboardSettingsProjectsProjectIdRuntimeRoute
   '/dashboard/settings/projects/$projectId/visibility': typeof LayoutAuthenticatedDashboardSettingsProjectsProjectIdVisibilityRoute
   '/dashboard/settings/projects/$projectId/workflow': typeof LayoutAuthenticatedDashboardSettingsProjectsProjectIdWorkflowRoute
+  '/dashboard/workspace/$workspaceId/actions/$actionId': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdActionsActionIdRoute
+  '/dashboard/workspace/$workspaceId/governance/backends': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdGovernanceBackendsRoute
+  '/dashboard/workspace/$workspaceId/governance/roles': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdGovernanceRolesRoute
+  '/dashboard/workspace/$workspaceId/libraries/knowledge': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdLibrariesKnowledgeRoute
+  '/dashboard/workspace/$workspaceId/libraries/process': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdLibrariesProcessRoute
+  '/dashboard/workspace/$workspaceId/libraries/standard': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdLibrariesStandardRoute
   '/dashboard/workspace/$workspaceId/plugin/$pluginId/$pageId': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdPluginPluginIdPageIdRoute
   '/dashboard/workspace/$workspaceId/project/$projectId/backlog': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdBacklogRoute
+  '/dashboard/workspace/$workspaceId/project/$projectId/bindings': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdBindingsRoute
   '/dashboard/workspace/$workspaceId/project/$projectId/board': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdBoardRoute
   '/dashboard/workspace/$workspaceId/project/$projectId/calendar': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdCalendarRoute
+  '/dashboard/workspace/$workspaceId/project/$projectId/deliveries': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdDeliveriesRoute
   '/dashboard/workspace/$workspaceId/project/$projectId/gantt': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdGanttRoute
+  '/dashboard/workspace/$workspaceId/project/$projectId/workflow': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdWorkflowRoute
   '/dashboard/workspace/$workspaceId/project/$projectId': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdIndexRoute
   '/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdTaskTaskIdRoute
   '/dashboard/workspace/$workspaceId/project/$projectId/plugin/$pluginId/$viewId': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdPluginPluginIdViewIdRoute
@@ -756,6 +882,7 @@ export interface FileRoutesById {
   '/_layout/_authenticated/dashboard/settings/workspace': typeof LayoutAuthenticatedDashboardSettingsWorkspaceRouteWithChildren
   '/_layout/_authenticated/dashboard/workspace/$workspaceId': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRouteWithChildren
   '/_layout/_authenticated/dashboard/workspace/create': typeof LayoutAuthenticatedDashboardWorkspaceCreateRoute
+  '/_layout/_authenticated/inbox/actions/$actionId': typeof LayoutAuthenticatedInboxActionsActionIdRoute
   '/_layout/_authenticated/$workspaceSlug/task/$ticketId/{-$title}': typeof LayoutAuthenticatedWorkspaceSlugTaskTicketIdChar123TitleChar125Route
   '/_layout/_authenticated/dashboard/settings/account/ai-models': typeof LayoutAuthenticatedDashboardSettingsAccountAiModelsRoute
   '/_layout/_authenticated/dashboard/settings/account/developer': typeof LayoutAuthenticatedDashboardSettingsAccountDeveloperRoute
@@ -779,6 +906,7 @@ export interface FileRoutesById {
   '/_layout/_authenticated/dashboard/settings/workspace/plugins': typeof LayoutAuthenticatedDashboardSettingsWorkspacePluginsRoute
   '/_layout/_authenticated/dashboard/settings/workspace/role-templates': typeof LayoutAuthenticatedDashboardSettingsWorkspaceRoleTemplatesRoute
   '/_layout/_authenticated/dashboard/settings/workspace/roles': typeof LayoutAuthenticatedDashboardSettingsWorkspaceRolesRoute
+  '/_layout/_authenticated/dashboard/workspace/$workspaceId/deliveries': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdDeliveriesRoute
   '/_layout/_authenticated/dashboard/workspace/$workspaceId/inbox': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdInboxRoute
   '/_layout/_authenticated/dashboard/workspace/$workspaceId/members': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdMembersRoute
   '/_layout/_authenticated/dashboard/workspace/$workspaceId/my-tasks': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdMyTasksRoute
@@ -795,11 +923,20 @@ export interface FileRoutesById {
   '/_layout/_authenticated/dashboard/settings/projects/$projectId/runtime': typeof LayoutAuthenticatedDashboardSettingsProjectsProjectIdRuntimeRoute
   '/_layout/_authenticated/dashboard/settings/projects/$projectId/visibility': typeof LayoutAuthenticatedDashboardSettingsProjectsProjectIdVisibilityRoute
   '/_layout/_authenticated/dashboard/settings/projects/$projectId/workflow': typeof LayoutAuthenticatedDashboardSettingsProjectsProjectIdWorkflowRoute
+  '/_layout/_authenticated/dashboard/workspace/$workspaceId/actions/$actionId': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdActionsActionIdRoute
+  '/_layout/_authenticated/dashboard/workspace/$workspaceId/governance/backends': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdGovernanceBackendsRoute
+  '/_layout/_authenticated/dashboard/workspace/$workspaceId/governance/roles': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdGovernanceRolesRoute
+  '/_layout/_authenticated/dashboard/workspace/$workspaceId/libraries/knowledge': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdLibrariesKnowledgeRoute
+  '/_layout/_authenticated/dashboard/workspace/$workspaceId/libraries/process': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdLibrariesProcessRoute
+  '/_layout/_authenticated/dashboard/workspace/$workspaceId/libraries/standard': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdLibrariesStandardRoute
   '/_layout/_authenticated/dashboard/workspace/$workspaceId/plugin/$pluginId/$pageId': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdPluginPluginIdPageIdRoute
   '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/backlog': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdBacklogRoute
+  '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/bindings': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdBindingsRoute
   '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/board': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdBoardRoute
   '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/calendar': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdCalendarRoute
+  '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/deliveries': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdDeliveriesRoute
   '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/gantt': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdGanttRoute
+  '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/workflow': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdWorkflowRoute
   '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdIndexRoute
   '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId_': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdTaskTaskIdRoute
   '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/plugin/$pluginId/$viewId': typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdPluginPluginIdViewIdRoute
@@ -835,6 +972,7 @@ export interface FileRouteTypes {
     | '/dashboard/settings/workspace'
     | '/dashboard/workspace/$workspaceId'
     | '/dashboard/workspace/create'
+    | '/inbox/actions/$actionId'
     | '/$workspaceSlug/task/$ticketId/{-$title}'
     | '/dashboard/settings/account/ai-models'
     | '/dashboard/settings/account/developer'
@@ -858,6 +996,7 @@ export interface FileRouteTypes {
     | '/dashboard/settings/workspace/plugins'
     | '/dashboard/settings/workspace/role-templates'
     | '/dashboard/settings/workspace/roles'
+    | '/dashboard/workspace/$workspaceId/deliveries'
     | '/dashboard/workspace/$workspaceId/inbox'
     | '/dashboard/workspace/$workspaceId/members'
     | '/dashboard/workspace/$workspaceId/my-tasks'
@@ -874,11 +1013,20 @@ export interface FileRouteTypes {
     | '/dashboard/settings/projects/$projectId/runtime'
     | '/dashboard/settings/projects/$projectId/visibility'
     | '/dashboard/settings/projects/$projectId/workflow'
+    | '/dashboard/workspace/$workspaceId/actions/$actionId'
+    | '/dashboard/workspace/$workspaceId/governance/backends'
+    | '/dashboard/workspace/$workspaceId/governance/roles'
+    | '/dashboard/workspace/$workspaceId/libraries/knowledge'
+    | '/dashboard/workspace/$workspaceId/libraries/process'
+    | '/dashboard/workspace/$workspaceId/libraries/standard'
     | '/dashboard/workspace/$workspaceId/plugin/$pluginId/$pageId'
     | '/dashboard/workspace/$workspaceId/project/$projectId/backlog'
+    | '/dashboard/workspace/$workspaceId/project/$projectId/bindings'
     | '/dashboard/workspace/$workspaceId/project/$projectId/board'
     | '/dashboard/workspace/$workspaceId/project/$projectId/calendar'
+    | '/dashboard/workspace/$workspaceId/project/$projectId/deliveries'
     | '/dashboard/workspace/$workspaceId/project/$projectId/gantt'
+    | '/dashboard/workspace/$workspaceId/project/$projectId/workflow'
     | '/dashboard/workspace/$workspaceId/project/$projectId/'
     | '/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId'
     | '/dashboard/workspace/$workspaceId/project/$projectId/plugin/$pluginId/$viewId'
@@ -908,6 +1056,7 @@ export interface FileRouteTypes {
     | '/dashboard/settings/projects'
     | '/dashboard/settings/workspace'
     | '/dashboard/workspace/create'
+    | '/inbox/actions/$actionId'
     | '/$workspaceSlug/task/$ticketId/{-$title}'
     | '/dashboard/settings/account/ai-models'
     | '/dashboard/settings/account/developer'
@@ -931,6 +1080,7 @@ export interface FileRouteTypes {
     | '/dashboard/settings/workspace/plugins'
     | '/dashboard/settings/workspace/role-templates'
     | '/dashboard/settings/workspace/roles'
+    | '/dashboard/workspace/$workspaceId/deliveries'
     | '/dashboard/workspace/$workspaceId/inbox'
     | '/dashboard/workspace/$workspaceId/members'
     | '/dashboard/workspace/$workspaceId/my-tasks'
@@ -947,11 +1097,20 @@ export interface FileRouteTypes {
     | '/dashboard/settings/projects/$projectId/runtime'
     | '/dashboard/settings/projects/$projectId/visibility'
     | '/dashboard/settings/projects/$projectId/workflow'
+    | '/dashboard/workspace/$workspaceId/actions/$actionId'
+    | '/dashboard/workspace/$workspaceId/governance/backends'
+    | '/dashboard/workspace/$workspaceId/governance/roles'
+    | '/dashboard/workspace/$workspaceId/libraries/knowledge'
+    | '/dashboard/workspace/$workspaceId/libraries/process'
+    | '/dashboard/workspace/$workspaceId/libraries/standard'
     | '/dashboard/workspace/$workspaceId/plugin/$pluginId/$pageId'
     | '/dashboard/workspace/$workspaceId/project/$projectId/backlog'
+    | '/dashboard/workspace/$workspaceId/project/$projectId/bindings'
     | '/dashboard/workspace/$workspaceId/project/$projectId/board'
     | '/dashboard/workspace/$workspaceId/project/$projectId/calendar'
+    | '/dashboard/workspace/$workspaceId/project/$projectId/deliveries'
     | '/dashboard/workspace/$workspaceId/project/$projectId/gantt'
+    | '/dashboard/workspace/$workspaceId/project/$projectId/workflow'
     | '/dashboard/workspace/$workspaceId/project/$projectId'
     | '/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId'
     | '/dashboard/workspace/$workspaceId/project/$projectId/plugin/$pluginId/$viewId'
@@ -987,6 +1146,7 @@ export interface FileRouteTypes {
     | '/_layout/_authenticated/dashboard/settings/workspace'
     | '/_layout/_authenticated/dashboard/workspace/$workspaceId'
     | '/_layout/_authenticated/dashboard/workspace/create'
+    | '/_layout/_authenticated/inbox/actions/$actionId'
     | '/_layout/_authenticated/$workspaceSlug/task/$ticketId/{-$title}'
     | '/_layout/_authenticated/dashboard/settings/account/ai-models'
     | '/_layout/_authenticated/dashboard/settings/account/developer'
@@ -1010,6 +1170,7 @@ export interface FileRouteTypes {
     | '/_layout/_authenticated/dashboard/settings/workspace/plugins'
     | '/_layout/_authenticated/dashboard/settings/workspace/role-templates'
     | '/_layout/_authenticated/dashboard/settings/workspace/roles'
+    | '/_layout/_authenticated/dashboard/workspace/$workspaceId/deliveries'
     | '/_layout/_authenticated/dashboard/workspace/$workspaceId/inbox'
     | '/_layout/_authenticated/dashboard/workspace/$workspaceId/members'
     | '/_layout/_authenticated/dashboard/workspace/$workspaceId/my-tasks'
@@ -1026,11 +1187,20 @@ export interface FileRouteTypes {
     | '/_layout/_authenticated/dashboard/settings/projects/$projectId/runtime'
     | '/_layout/_authenticated/dashboard/settings/projects/$projectId/visibility'
     | '/_layout/_authenticated/dashboard/settings/projects/$projectId/workflow'
+    | '/_layout/_authenticated/dashboard/workspace/$workspaceId/actions/$actionId'
+    | '/_layout/_authenticated/dashboard/workspace/$workspaceId/governance/backends'
+    | '/_layout/_authenticated/dashboard/workspace/$workspaceId/governance/roles'
+    | '/_layout/_authenticated/dashboard/workspace/$workspaceId/libraries/knowledge'
+    | '/_layout/_authenticated/dashboard/workspace/$workspaceId/libraries/process'
+    | '/_layout/_authenticated/dashboard/workspace/$workspaceId/libraries/standard'
     | '/_layout/_authenticated/dashboard/workspace/$workspaceId/plugin/$pluginId/$pageId'
     | '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/backlog'
+    | '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/bindings'
     | '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/board'
     | '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/calendar'
+    | '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/deliveries'
     | '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/gantt'
+    | '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/workflow'
     | '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/'
     | '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId_'
     | '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/plugin/$pluginId/$viewId'
@@ -1259,6 +1429,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutAuthenticatedDashboardWorkspaceCreateRouteImport
       parentRoute: typeof LayoutAuthenticatedDashboardRoute
     }
+    '/_layout/_authenticated/inbox/actions/$actionId': {
+      id: '/_layout/_authenticated/inbox/actions/$actionId'
+      path: '/inbox/actions/$actionId'
+      fullPath: '/inbox/actions/$actionId'
+      preLoaderRoute: typeof LayoutAuthenticatedInboxActionsActionIdRouteImport
+      parentRoute: typeof LayoutAuthenticatedRoute
+    }
     '/_layout/_authenticated/$workspaceSlug/task/$ticketId/{-$title}': {
       id: '/_layout/_authenticated/$workspaceSlug/task/$ticketId/{-$title}'
       path: '/$workspaceSlug/task/$ticketId/{-$title}'
@@ -1434,6 +1611,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdIndexRouteImport
       parentRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute
     }
+    '/_layout/_authenticated/dashboard/workspace/$workspaceId/deliveries': {
+      id: '/_layout/_authenticated/dashboard/workspace/$workspaceId/deliveries'
+      path: '/deliveries'
+      fullPath: '/dashboard/workspace/$workspaceId/deliveries'
+      preLoaderRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdDeliveriesRouteImport
+      parentRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute
+    }
     '/_layout/_authenticated/dashboard/workspace/$workspaceId/inbox': {
       id: '/_layout/_authenticated/dashboard/workspace/$workspaceId/inbox'
       path: '/inbox'
@@ -1532,6 +1716,48 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutAuthenticatedDashboardSettingsProjectsProjectIdWorkflowRouteImport
       parentRoute: typeof LayoutAuthenticatedDashboardSettingsProjectsRoute
     }
+    '/_layout/_authenticated/dashboard/workspace/$workspaceId/actions/$actionId': {
+      id: '/_layout/_authenticated/dashboard/workspace/$workspaceId/actions/$actionId'
+      path: '/actions/$actionId'
+      fullPath: '/dashboard/workspace/$workspaceId/actions/$actionId'
+      preLoaderRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdActionsActionIdRouteImport
+      parentRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute
+    }
+    '/_layout/_authenticated/dashboard/workspace/$workspaceId/governance/backends': {
+      id: '/_layout/_authenticated/dashboard/workspace/$workspaceId/governance/backends'
+      path: '/governance/backends'
+      fullPath: '/dashboard/workspace/$workspaceId/governance/backends'
+      preLoaderRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdGovernanceBackendsRouteImport
+      parentRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute
+    }
+    '/_layout/_authenticated/dashboard/workspace/$workspaceId/governance/roles': {
+      id: '/_layout/_authenticated/dashboard/workspace/$workspaceId/governance/roles'
+      path: '/governance/roles'
+      fullPath: '/dashboard/workspace/$workspaceId/governance/roles'
+      preLoaderRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdGovernanceRolesRouteImport
+      parentRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute
+    }
+    '/_layout/_authenticated/dashboard/workspace/$workspaceId/libraries/knowledge': {
+      id: '/_layout/_authenticated/dashboard/workspace/$workspaceId/libraries/knowledge'
+      path: '/libraries/knowledge'
+      fullPath: '/dashboard/workspace/$workspaceId/libraries/knowledge'
+      preLoaderRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdLibrariesKnowledgeRouteImport
+      parentRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute
+    }
+    '/_layout/_authenticated/dashboard/workspace/$workspaceId/libraries/process': {
+      id: '/_layout/_authenticated/dashboard/workspace/$workspaceId/libraries/process'
+      path: '/libraries/process'
+      fullPath: '/dashboard/workspace/$workspaceId/libraries/process'
+      preLoaderRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdLibrariesProcessRouteImport
+      parentRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute
+    }
+    '/_layout/_authenticated/dashboard/workspace/$workspaceId/libraries/standard': {
+      id: '/_layout/_authenticated/dashboard/workspace/$workspaceId/libraries/standard'
+      path: '/libraries/standard'
+      fullPath: '/dashboard/workspace/$workspaceId/libraries/standard'
+      preLoaderRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdLibrariesStandardRouteImport
+      parentRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute
+    }
     '/_layout/_authenticated/dashboard/workspace/$workspaceId/plugin/$pluginId/$pageId': {
       id: '/_layout/_authenticated/dashboard/workspace/$workspaceId/plugin/$pluginId/$pageId'
       path: '/plugin/$pluginId/$pageId'
@@ -1553,6 +1779,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdBacklogRouteImport
       parentRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute
     }
+    '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/bindings': {
+      id: '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/bindings'
+      path: '/project/$projectId/bindings'
+      fullPath: '/dashboard/workspace/$workspaceId/project/$projectId/bindings'
+      preLoaderRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdBindingsRouteImport
+      parentRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute
+    }
     '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/board': {
       id: '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/board'
       path: '/project/$projectId/board'
@@ -1567,11 +1800,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdCalendarRouteImport
       parentRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute
     }
+    '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/deliveries': {
+      id: '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/deliveries'
+      path: '/project/$projectId/deliveries'
+      fullPath: '/dashboard/workspace/$workspaceId/project/$projectId/deliveries'
+      preLoaderRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdDeliveriesRouteImport
+      parentRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute
+    }
     '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/gantt': {
       id: '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/gantt'
       path: '/project/$projectId/gantt'
       fullPath: '/dashboard/workspace/$workspaceId/project/$projectId/gantt'
       preLoaderRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdGanttRouteImport
+      parentRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute
+    }
+    '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/workflow': {
+      id: '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/workflow'
+      path: '/project/$projectId/workflow'
+      fullPath: '/dashboard/workspace/$workspaceId/project/$projectId/workflow'
+      preLoaderRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdWorkflowRouteImport
       parentRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRoute
     }
     '/_layout/_authenticated/dashboard/workspace/$workspaceId/project/$projectId/task/$taskId_': {
@@ -1757,6 +2004,7 @@ const LayoutAuthenticatedDashboardSettingsRouteWithChildren =
   )
 
 interface LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRouteChildren {
+  LayoutAuthenticatedDashboardWorkspaceWorkspaceIdDeliveriesRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdDeliveriesRoute
   LayoutAuthenticatedDashboardWorkspaceWorkspaceIdInboxRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdInboxRoute
   LayoutAuthenticatedDashboardWorkspaceWorkspaceIdMembersRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdMembersRoute
   LayoutAuthenticatedDashboardWorkspaceWorkspaceIdMyTasksRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdMyTasksRoute
@@ -1764,11 +2012,20 @@ interface LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRouteChildren {
   LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRuntimesRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRuntimesRoute
   LayoutAuthenticatedDashboardWorkspaceWorkspaceIdSearchRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdSearchRoute
   LayoutAuthenticatedDashboardWorkspaceWorkspaceIdIndexRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdIndexRoute
+  LayoutAuthenticatedDashboardWorkspaceWorkspaceIdActionsActionIdRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdActionsActionIdRoute
+  LayoutAuthenticatedDashboardWorkspaceWorkspaceIdGovernanceBackendsRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdGovernanceBackendsRoute
+  LayoutAuthenticatedDashboardWorkspaceWorkspaceIdGovernanceRolesRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdGovernanceRolesRoute
+  LayoutAuthenticatedDashboardWorkspaceWorkspaceIdLibrariesKnowledgeRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdLibrariesKnowledgeRoute
+  LayoutAuthenticatedDashboardWorkspaceWorkspaceIdLibrariesProcessRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdLibrariesProcessRoute
+  LayoutAuthenticatedDashboardWorkspaceWorkspaceIdLibrariesStandardRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdLibrariesStandardRoute
   LayoutAuthenticatedDashboardWorkspaceWorkspaceIdPluginPluginIdPageIdRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdPluginPluginIdPageIdRoute
   LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdBacklogRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdBacklogRoute
+  LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdBindingsRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdBindingsRoute
   LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdBoardRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdBoardRoute
   LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdCalendarRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdCalendarRoute
+  LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdDeliveriesRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdDeliveriesRoute
   LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdGanttRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdGanttRoute
+  LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdWorkflowRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdWorkflowRoute
   LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdIndexRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdIndexRoute
   LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdTaskTaskIdRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdTaskTaskIdRoute
   LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdPluginPluginIdViewIdRoute: typeof LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdPluginPluginIdViewIdRoute
@@ -1776,6 +2033,8 @@ interface LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRouteChildren {
 
 const LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRouteChildren: LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRouteChildren =
   {
+    LayoutAuthenticatedDashboardWorkspaceWorkspaceIdDeliveriesRoute:
+      LayoutAuthenticatedDashboardWorkspaceWorkspaceIdDeliveriesRoute,
     LayoutAuthenticatedDashboardWorkspaceWorkspaceIdInboxRoute:
       LayoutAuthenticatedDashboardWorkspaceWorkspaceIdInboxRoute,
     LayoutAuthenticatedDashboardWorkspaceWorkspaceIdMembersRoute:
@@ -1790,16 +2049,34 @@ const LayoutAuthenticatedDashboardWorkspaceWorkspaceIdRouteChildren: LayoutAuthe
       LayoutAuthenticatedDashboardWorkspaceWorkspaceIdSearchRoute,
     LayoutAuthenticatedDashboardWorkspaceWorkspaceIdIndexRoute:
       LayoutAuthenticatedDashboardWorkspaceWorkspaceIdIndexRoute,
+    LayoutAuthenticatedDashboardWorkspaceWorkspaceIdActionsActionIdRoute:
+      LayoutAuthenticatedDashboardWorkspaceWorkspaceIdActionsActionIdRoute,
+    LayoutAuthenticatedDashboardWorkspaceWorkspaceIdGovernanceBackendsRoute:
+      LayoutAuthenticatedDashboardWorkspaceWorkspaceIdGovernanceBackendsRoute,
+    LayoutAuthenticatedDashboardWorkspaceWorkspaceIdGovernanceRolesRoute:
+      LayoutAuthenticatedDashboardWorkspaceWorkspaceIdGovernanceRolesRoute,
+    LayoutAuthenticatedDashboardWorkspaceWorkspaceIdLibrariesKnowledgeRoute:
+      LayoutAuthenticatedDashboardWorkspaceWorkspaceIdLibrariesKnowledgeRoute,
+    LayoutAuthenticatedDashboardWorkspaceWorkspaceIdLibrariesProcessRoute:
+      LayoutAuthenticatedDashboardWorkspaceWorkspaceIdLibrariesProcessRoute,
+    LayoutAuthenticatedDashboardWorkspaceWorkspaceIdLibrariesStandardRoute:
+      LayoutAuthenticatedDashboardWorkspaceWorkspaceIdLibrariesStandardRoute,
     LayoutAuthenticatedDashboardWorkspaceWorkspaceIdPluginPluginIdPageIdRoute:
       LayoutAuthenticatedDashboardWorkspaceWorkspaceIdPluginPluginIdPageIdRoute,
     LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdBacklogRoute:
       LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdBacklogRoute,
+    LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdBindingsRoute:
+      LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdBindingsRoute,
     LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdBoardRoute:
       LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdBoardRoute,
     LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdCalendarRoute:
       LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdCalendarRoute,
+    LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdDeliveriesRoute:
+      LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdDeliveriesRoute,
     LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdGanttRoute:
       LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdGanttRoute,
+    LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdWorkflowRoute:
+      LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdWorkflowRoute,
     LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdIndexRoute:
       LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdIndexRoute,
     LayoutAuthenticatedDashboardWorkspaceWorkspaceIdProjectProjectIdTaskTaskIdRoute:
@@ -1845,6 +2122,7 @@ interface LayoutAuthenticatedRouteChildren {
   LayoutAuthenticatedInvitationsRoute: typeof LayoutAuthenticatedInvitationsRoute
   LayoutAuthenticatedOnboardingRoute: typeof LayoutAuthenticatedOnboardingRoute
   LayoutAuthenticatedProfileSetupRoute: typeof LayoutAuthenticatedProfileSetupRoute
+  LayoutAuthenticatedInboxActionsActionIdRoute: typeof LayoutAuthenticatedInboxActionsActionIdRoute
   LayoutAuthenticatedWorkspaceSlugTaskTicketIdChar123TitleChar125Route: typeof LayoutAuthenticatedWorkspaceSlugTaskTicketIdChar123TitleChar125Route
 }
 
@@ -1854,6 +2132,8 @@ const LayoutAuthenticatedRouteChildren: LayoutAuthenticatedRouteChildren = {
   LayoutAuthenticatedInvitationsRoute: LayoutAuthenticatedInvitationsRoute,
   LayoutAuthenticatedOnboardingRoute: LayoutAuthenticatedOnboardingRoute,
   LayoutAuthenticatedProfileSetupRoute: LayoutAuthenticatedProfileSetupRoute,
+  LayoutAuthenticatedInboxActionsActionIdRoute:
+    LayoutAuthenticatedInboxActionsActionIdRoute,
   LayoutAuthenticatedWorkspaceSlugTaskTicketIdChar123TitleChar125Route:
     LayoutAuthenticatedWorkspaceSlugTaskTicketIdChar123TitleChar125Route,
 }

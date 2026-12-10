@@ -1,3 +1,6 @@
+import { ApiError } from "../errors/api-error";
+import { SchedulerError } from "@orbyt/runtime-scheduler";
+import { ExecutionError } from "./access";
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
@@ -5,10 +8,8 @@ import {
   canonicalizeJson,
   hasDependencyCycle,
   sha256Hex,
-  validateWorkflowGraphV2,
-  parseWorkflowGraphV2,
-  validateParsedWorkflowGraphV2,
   workflowIdSchema as id,
+  workflowGraphV2Schema,
   V2_CAPABILITIES,
   V2_STAGES,
   V2_UNLOCK_ON,
@@ -18,33 +19,43 @@ import {
   userTable as users,
   apikeyTable as keys,
   sessionTable as sessions,
-  projectTable as projects,
   taskTable as tasks,
   workspaceTable as workspaces,
   workspaceUserTable as members,
 } from "../database/schema";
 import {
+  backendProfilesTable as profiles,
   artifactsTable as artifacts,
   artifactRevisionsTable as revisions,
   commandOutboxTable as outbox,
   commandReceiptsTable as receipts,
   dependencyContractsTable as contracts,
   pendingActionsTable as actions,
-  rolesTable as roles,
-  roleRevisionsTable as roleVersions,
+  workflowInstancesTable as instances,
+  workflowRevisionsTable as workflows,
 } from "../database/orbyt-v2-schema";
-import { ApiError } from "../errors/api-error";
+import {
+  authorized,
+  authorizeProject,
+  bad,
+  checkRolePermission,
+  decode,
+  defineCommand,
+} from "./v2-command-common";
+export { decode } from "./v2-command-common";
+import { validateGraph } from "./v2-workflow-validation";
+import {
+  phaseBCommands,
+  executePhaseB,
+  resolvePhaseBScope,
+  authorizePhaseB,
+} from "./v2-commands";
 import { projectAccessCondition } from "../project-access/project-access-condition";
-import { roleHasWorkspacePermission } from "../utils/require-workspace-permission";
 import { isBanActive } from "../utils/user-ban";
 import { parsePermissions } from "../utils/verify-api-key";
+import { roleHasWorkspacePermission } from "../utils/require-workspace-permission";
 import { satisfies, type PermissionMap } from "../utils/role-permissions";
-import {
-  assertProjectActive,
-  assertProjectVisible,
-  assertWorkspaceActive,
-  isWorkspaceManager,
-} from "./access";
+import { assertProjectVisible, isWorkspaceManager } from "./access";
 import type { OrbytTransaction as Tx } from "./guards";
 import { assertHumanInteractiveChain, type ActorChain } from "./v2-actor-chain";
 import {
@@ -58,10 +69,24 @@ import {
   switchProjectToV2Tx,
 } from "./v2-project-writer";
 
+import {
+  b2Commands,
+  confirmStart,
+  confirmSwitch,
+  executeDelivery,
+  type AfterCommit,
+} from "./v2-actions";
+import { approvalRole } from "./v2-acceptance";
+import { planStart, planSwitch } from "./v2-delivery-plan";
+import { startInput, switchInput, type Scope } from "./v2-delivery-state";
+import type { WriteScope } from "./v2-command-common";
+
 const empty = z.strictObject({});
 const epoch = z.int().nonnegative().optional();
 const cutover = z.strictObject({ expectedEpoch: epoch });
-const projection = cutover.extend({ columns: z.partialRecord(z.enum(V2_STAGES), id).optional() });
+const projection = cutover.extend({
+  columns: z.partialRecord(z.enum(V2_STAGES), id).optional(),
+});
 const dependency = z
   .strictObject({
     upstreamTaskId: id,
@@ -90,25 +115,19 @@ const validate = z.strictObject({
   graph: z.unknown().nonoptional(),
   mode: z.literal("structural_preview").optional(),
 });
-function defineCommand<const K extends string, T>(
-  command: K,
-  tier: "allow" | "ask" | "draft" | "human_only",
-  scope: "project" | "workspace",
-  schema: z.ZodType<T>,
-) {
-  return {
-    tier,
-    scope,
-    parse(raw: unknown) {
-      const parsed = schema.safeParse(raw);
-      if (!parsed.success) throw bad(400, "INVALID_PAYLOAD");
-      return { command, payload: parsed.data };
-    },
-  };
-}
 export const phaseACommands = {
-  "workflow.graph.validate": defineCommand("workflow.graph.validate", "allow", "workspace", validate),
-  "delivery.project.inspect": defineCommand("delivery.project.inspect", "allow", "project", empty),
+  "workflow.graph.validate": defineCommand(
+    "workflow.graph.validate",
+    "allow",
+    "workspace",
+    validate,
+  ),
+  "delivery.project.inspect": defineCommand(
+    "delivery.project.inspect",
+    "allow",
+    "project",
+    empty,
+  ),
   "delivery.project.enable_v2": defineCommand(
     "delivery.project.enable_v2",
     "human_only",
@@ -131,13 +150,32 @@ export const phaseACommands = {
     "delivery.project.switch_v2",
     "human_only",
     "project",
-    projection.extend({ acknowledgePhaseALegacyTasks: z.literal(true).optional() }),
+    projection.extend({
+      acknowledgePhaseALegacyTasks: z.literal(true).optional(),
+    }),
   ),
-  "dependency.contract.create": defineCommand("dependency.contract.create", "ask", "project", dependency),
-  "role.definition.draft": defineCommand("role.definition.draft", "draft", "workspace", draft),
+  "dependency.contract.create": defineCommand(
+    "dependency.contract.create",
+    "ask",
+    "project",
+    dependency,
+  ),
+  "role.definition.draft": defineCommand(
+    "role.definition.draft",
+    "draft",
+    "workspace",
+    draft,
+  ),
 };
-function registered(commandId: string): commandId is keyof typeof phaseACommands {
-  return Object.hasOwn(phaseACommands, commandId);
+export const deliveryCommands = {
+  ...phaseACommands,
+  ...phaseBCommands,
+  ...b2Commands,
+};
+function registered(
+  commandId: string,
+): commandId is keyof typeof deliveryCommands {
+  return Object.hasOwn(deliveryCommands, commandId);
 }
 export const commandEnvelope = z.strictObject({
   workspaceId: id,
@@ -151,19 +189,131 @@ export type Principal = {
   credentialId: string | null;
   keyPermissions?: PermissionMap | null | undefined;
 };
-const bad = (status: 400 | 403 | 404 | 409 | 410, code: string) =>
-  new ApiError(status, { code, message: code });
-export function decode<T>(schema: z.ZodType<T>, raw: unknown): T {
-  const value = schema.safeParse(raw);
-  if (!value.success) throw bad(400, "INVALID_REQUEST");
-  return value.data;
-}
 const hash = (value: unknown) => sha256Hex(canonicalizeJson(value));
 const actionScope = (w: string, p: string, k: string) =>
-  and(eq(actions.workspaceId, w), eq(actions.requestPrincipalKey, p), eq(actions.idempotencyKey, k));
+  and(
+    eq(actions.workspaceId, w),
+    eq(actions.requestPrincipalKey, p),
+    eq(actions.idempotencyKey, k),
+  );
 type Action = typeof actions.$inferSelect;
-function pending(a: Action) {
+export async function foreignPersonalProfiles(
+  tx: Tx,
+  workspaceId: string,
+  viewer: string,
+) {
+  const rows = await tx
+    .select({ id: profiles.id })
+    .from(profiles)
+    .where(
+      and(
+        eq(profiles.workspaceId, workspaceId),
+        eq(profiles.billingKind, "personal"),
+        sql`${profiles.ownerUserId} is distinct from ${viewer}`,
+      ),
+    );
+  return new Set(rows.map((p) => p.id));
+}
+export function publicAction(
+  { initiatorCredentialId, requestPrincipalKey, ...action }: Action,
+  viewerUserId: string,
+  foreignPersonalProfileIds: ReadonlySet<string>,
+) {
+  const privateIds = new Set(foreignPersonalProfileIds);
+  const foreign = (id: unknown) => typeof id === "string" && privateIds.has(id);
+  const summary = z
+    .record(z.string(), z.unknown())
+    .parse(action.previewSummary);
+  function projectBackend(raw: unknown) {
+    const b = z.record(z.string(), z.unknown()).parse(raw);
+    if (
+      foreign(b.profileId) ||
+      foreign(b.backendProfileId) ||
+      foreign(b.targetBackendProfileId) ||
+      (b.billingKind === "personal" &&
+        (b.ownerUserId ?? b.billingOwner ?? action.initiatorUserId) !==
+          viewerUserId)
+    ) {
+      for (const id of [
+        b.profileId,
+        b.backendProfileId,
+        b.targetBackendProfileId,
+      ])
+        if (typeof id === "string") privateIds.add(id);
+      return {
+        kind: b.kind,
+        dataBoundary: b.dataBoundary,
+        billingKind: "personal",
+      };
+    }
+    return b;
+  }
+  if (Array.isArray(summary.nodes))
+    summary.nodes = summary.nodes.map(projectBackend);
+  if (summary.targetBackend)
+    summary.targetBackend = projectBackend(summary.targetBackend);
+  if (
+    foreign(summary.profileId) ||
+    foreign(summary.backendProfileId) ||
+    foreign(summary.targetBackendProfileId) ||
+    (summary.billingKind === "personal" &&
+      (summary.ownerUserId ??
+        summary.billingOwner ??
+        action.initiatorUserId) !== viewerUserId)
+  ) {
+    if (typeof summary.targetBackendProfileId === "string")
+      privateIds.add(summary.targetBackendProfileId);
+    for (const k of [
+      "profileId",
+      "backendProfileId",
+      "targetBackendProfileId",
+      "displayName",
+      "model",
+      "billingOwner",
+      "ownerUserId",
+    ])
+      delete summary[k];
+  }
+  const payload = z
+    .record(z.string(), z.unknown())
+    .parse(action.canonicalPayload);
+  if (foreign(payload.targetBackendProfileId))
+    delete payload.targetBackendProfileId;
+  if (payload.roleBackendOverrides)
+    payload.roleBackendOverrides = Object.fromEntries(
+      Object.entries(
+        z.record(z.string(), z.string()).parse(payload.roleBackendOverrides),
+      ).map(([k, v]) => [k, foreign(v) ? "[REDACTED_PERSONAL_BACKEND]" : v]),
+    );
+  return { ...action, previewSummary: summary, canonicalPayload: payload };
+}
+export function publicReceipt({
+  id,
+  command,
+  pendingActionId,
+  resultRef,
+  actorChain,
+  committedAt,
+}: typeof receipts.$inferSelect) {
+  return { id, command, pendingActionId, resultRef, actorChain, committedAt };
+}
+export const needsTaskRead = (command: string) => isAskCommand(command);
+export async function mayReadTasks(
+  tx: Tx,
+  workspaceId: string,
+  role: string,
+  permissions: Principal["keyPermissions"],
+) {
+  const required = { project: ["read"], task: ["read"] };
+  return (
+    (!permissions || satisfies(permissions, required)) &&
+    (isWorkspaceManager(role) ||
+      (await roleHasWorkspacePermission(workspaceId, role, required, tx)))
+  );
+}
+function pending(a: ReturnType<typeof publicAction>) {
   return {
+    ...(a.command === "dependency.contract.create" ? {} : { action: a }),
     status: "pending_approval",
     actionId: a.id,
     reviewUrl: `/inbox/actions/${a.id}`,
@@ -171,45 +321,6 @@ function pending(a: Action) {
     targetFingerprint: a.targetFingerprint,
     previewSummary: a.previewSummary,
   };
-}
-async function authorized(
-  tx: Tx,
-  userId: string,
-  workspaceId: string,
-  projectId: string | undefined,
-  keyPermissions: PermissionMap | null | undefined,
-  permission: PermissionMap,
-  readOnly = false,
-) {
-  const [workspace] = await tx
-    .select({ archived: workspaces.archivedAt })
-    .from(workspaces)
-    .where(eq(workspaces.id, workspaceId))
-    .for("share");
-  if (!workspace) throw bad(404, "NOT_FOUND");
-  const [member] = await tx
-    .select({ role: members.role })
-    .from(members)
-    .where(and(eq(members.workspaceId, workspaceId), eq(members.userId, userId)))
-    .for("share");
-  if (!member || (keyPermissions && !satisfies(keyPermissions, permission))) throw bad(403, "FORBIDDEN");
-  if (projectId) {
-    const [project] = await tx
-      .select({ archived: projects.archivedAt })
-      .from(projects)
-      .where(and(eq(projects.id, projectId), eq(projects.workspaceId, workspaceId)))
-      .for(readOnly ? "key share" : "update");
-    if (!project) throw bad(404, "NOT_FOUND");
-    await assertProjectVisible(userId, projectId, tx);
-    assertProjectActive(project.archived);
-  }
-  assertWorkspaceActive(workspace.archived);
-  await checkRolePermission(tx, workspaceId, member.role, permission);
-  return member.role;
-}
-async function checkRolePermission(tx: Tx, workspaceId: string, role: string, permission: PermissionMap) {
-  if (!isWorkspaceManager(role) && !(await roleHasWorkspacePermission(workspaceId, role, permission, tx)))
-    throw bad(403, "FORBIDDEN");
 }
 const committed = <T>(work: (tx: Tx) => Promise<T>) =>
   db.transaction(async (tx) => {
@@ -234,8 +345,9 @@ async function dependencyTarget(
   projectId: string,
   p: z.infer<typeof dependency>,
   writer: { writerMode: string; writerEpoch: number },
+  preview = false,
 ) {
-  const taskRows = await tx
+  const taskQuery = tx
     .select({
       id: tasks.id,
       title: tasks.title,
@@ -243,9 +355,14 @@ async function dependencyTarget(
       version: sql<string>`xmin::text`,
     })
     .from(tasks)
-    .where(and(eq(tasks.projectId, projectId), inArray(tasks.id, [p.upstreamTaskId, p.downstreamTaskId])))
-    .orderBy(tasks.id)
-    .for("share");
+    .where(
+      and(
+        eq(tasks.projectId, projectId),
+        inArray(tasks.id, [p.upstreamTaskId, p.downstreamTaskId]),
+      ),
+    )
+    .orderBy(tasks.id);
+  const taskRows = await (preview ? taskQuery : taskQuery.for("share"));
   return {
     found: taskRows.length === 2,
     fingerprint: hash({
@@ -257,12 +374,153 @@ async function dependencyTarget(
     }),
   };
 }
-async function saveRoleDraft(tx: Tx, workspaceId: string, userId: string, p: z.infer<typeof draft>) {
+type Prepared = {
+  found: boolean;
+  fingerprint: string;
+  preview: object;
+  execute: (
+    approver: WriteScope & Scope,
+    after: AfterCommit[],
+  ) => Promise<object>;
+};
+type Prepare = (
+  tx: Tx,
+  s: WriteScope & Scope,
+  raw: unknown,
+  checkSession?: boolean,
+  preview?: boolean,
+) => Promise<Prepared>;
+const askRegistry = {
+  "dependency.contract.create": async (
+    tx,
+    s,
+    raw,
+    _checkSession = true,
+    preview = false,
+  ) => {
+    const p = decode(dependency, raw),
+      { workspaceId, projectId } = s;
+    const writer = await assertV2WriterAllowedTx(
+      tx,
+      workspaceId,
+      projectId,
+      p.expectedEpoch,
+      preview,
+    );
+    if (p.upstreamTaskId === p.downstreamTaskId)
+      throw bad(409, "DEPENDENCY_CYCLE");
+    const target = await dependencyTarget(tx, projectId, p, writer, preview);
+    return {
+      ...target,
+      preview: { command: "dependency.contract.create", ...p },
+      execute: async ({ userId }) => {
+        const edges = await tx
+          .select()
+          .from(contracts)
+          .where(
+            and(
+              eq(contracts.projectId, projectId!),
+              inArray(contracts.status, ["active", "satisfied"]),
+            ),
+          );
+        if (hasDependencyCycle(edges, p)) throw bad(409, "DEPENDENCY_CYCLE");
+        const duplicate = await tx
+          .select({ id: contracts.id })
+          .from(contracts)
+          .where(
+            and(
+              eq(contracts.projectId, projectId!),
+              eq(contracts.upstreamTaskId, p.upstreamTaskId),
+              eq(contracts.downstreamTaskId, p.downstreamTaskId),
+              inArray(contracts.status, ["active", "satisfied"]),
+              eq(contracts.outputPort, p.outputPort),
+              eq(contracts.unlockOn, p.unlockOn),
+            ),
+          )
+          .limit(1);
+        if (duplicate.length) throw bad(409, "DEPENDENCY_EXISTS");
+
+        const [contract] = await tx
+          .insert(contracts)
+          .values({
+            workspaceId,
+            projectId: projectId!,
+            upstreamTaskId: p.upstreamTaskId,
+            downstreamTaskId: p.downstreamTaskId,
+            outputPort: p.outputPort,
+            unlockOn: p.unlockOn,
+            repoId: p.repoId,
+            targetRef: p.targetRef,
+            status: "active",
+            createdBy: userId,
+          })
+          .returning({ id: contracts.id });
+        return { contractId: contract!.id };
+      },
+    };
+  },
+  "task.delivery.start": async (
+    tx,
+    s,
+    raw,
+    checkSession = true,
+    preview = false,
+  ) => {
+    const p = decode(startInput, raw),
+      plan = await planStart(
+        tx,
+        s,
+        checkSession ? p : { ...p, sessionId: undefined },
+        preview,
+      );
+    return {
+      found: true,
+      fingerprint: hash(plan),
+      preview: plan,
+      execute: (approver, after) => confirmStart(tx, approver, p, plan, after),
+    };
+  },
+  "task.delivery.switch_backend": async (
+    tx,
+    s,
+    raw,
+    checkSession = true,
+    preview = false,
+  ) => {
+    const p = decode(switchInput, raw),
+      plan = await planSwitch(
+        tx,
+        s,
+        checkSession ? p : { ...p, sessionId: undefined },
+        preview,
+      );
+    return {
+      found: true,
+      fingerprint: hash(plan),
+      preview: plan,
+      execute: (approver, after) => confirmSwitch(tx, approver, p, plan, after),
+    };
+  },
+} satisfies Record<string, Prepare>;
+function isAskCommand(id: string): id is keyof typeof askRegistry {
+  return Object.hasOwn(askRegistry, id);
+}
+async function saveRoleDraft(
+  tx: Tx,
+  workspaceId: string,
+  userId: string,
+  p: z.infer<typeof draft>,
+) {
   const contentText = canonicalizeJson(p),
     kind = "role_definition_draft";
   const [artifact] = await tx
     .insert(artifacts)
-    .values({ workspaceId, key: `draft/${p.key}/${randomUUID()}`, kind, createdBy: userId })
+    .values({
+      workspaceId,
+      key: `draft/${p.key}/${randomUUID()}`,
+      kind,
+      createdBy: userId,
+    })
     .returning({ id: artifacts.id });
   const [revision] = await tx
     .insert(revisions)
@@ -279,68 +537,88 @@ async function saveRoleDraft(tx: Tx, workspaceId: string, userId: string, p: z.i
       extractionStatus: "not_applicable",
     })
     .returning({ id: revisions.id });
-  await tx.update(artifacts).set({ currentRevisionId: revision!.id }).where(eq(artifacts.id, artifact!.id));
+  await tx
+    .update(artifacts)
+    .set({ currentRevisionId: revision!.id })
+    .where(eq(artifacts.id, artifact!.id));
   return { artifactId: artifact!.id, revisionId: revision!.id };
 }
-async function validateGraph(tx: Tx, workspaceId: string, p: z.infer<typeof validate>) {
-  if (p.mode === "structural_preview")
-    return { ...validateWorkflowGraphV2(p.graph), validationMode: "structural_only", publishable: false };
-  const parsed = parseWorkflowGraphV2(p.graph);
-  if (!parsed.ok) return parsed;
-  const referenced = [
-    ...new Set(
-      parsed.graph.nodes.flatMap((n) => ("roleRevisionId" in n.owner ? [n.owner.roleRevisionId] : [])),
-    ),
-  ];
-  const rows = !referenced.length ? [] : await tx
-    .select({ id: roleVersions.id, key: roles.key, capabilities: roles.hardCapabilityCeiling })
-    .from(roleVersions)
-    .innerJoin(roles, and(eq(roles.id, roleVersions.roleId), eq(roles.workspaceId, roleVersions.workspaceId)))
-    .where(
-      and(
-        eq(roleVersions.workspaceId, workspaceId),
-        isNull(roles.revokedAt),
-        inArray(roleVersions.id, referenced),
-      ),
-    );
-  return validateParsedWorkflowGraphV2(parsed.graph, {
-    roleCeilings: Object.fromEntries(rows.map((r) => [r.id, r.capabilities])),
-    roleKeysByRevision: Object.fromEntries(rows.map((r) => [r.id, r.key])),
-  });
-}
-export async function invokePhaseACommand(command: string, raw: unknown, principal: Principal) {
+export async function invokePhaseACommand(
+  command: string,
+  raw: unknown,
+  principal: Principal,
+) {
   if (!registered(command)) throw bad(404, "COMMAND_NOT_FOUND");
-  const spec = phaseACommands[command];
+  const spec = deliveryCommands[command];
   if (spec.tier === "human_only") assertHumanInteractiveChain(principal.chain);
-  const { workspaceId, projectId, idempotencyKey, payload } = decode(commandEnvelope, raw);
-  if ((spec.scope === "project") !== Boolean(projectId)) throw bad(400, "INVALID_SCOPE");
-  if (spec.tier !== "allow" && !idempotencyKey) throw bad(400, "IDEMPOTENCY_KEY_REQUIRED");
+  const { workspaceId, projectId, idempotencyKey, payload } = decode(
+    commandEnvelope,
+    raw,
+  );
+  if (
+    spec.scope !== "document" &&
+    (spec.scope === "project") !== Boolean(projectId)
+  )
+    throw bad(400, "INVALID_SCOPE");
+  if (spec.tier !== "allow" && !idempotencyKey)
+    throw bad(400, "IDEMPOTENCY_KEY_REQUIRED");
   const request = spec.parse(payload);
   const userId = principal.chain.initiatorUserId!;
-  const permission: PermissionMap =
-    spec.tier === "allow"
-      ? { project: ["read"] }
-      : spec.tier === "ask"
-        ? { task: ["update"] }
-        : { project: ["update"] };
+  const isB = Object.hasOwn(phaseBCommands, command);
+  const permission: PermissionMap = Object.hasOwn(b2Commands, command)
+    ? command.startsWith("task.acceptance.")
+      ? {}
+      : command === "attempt.reconcile_release"
+        ? { project: ["update"] }
+        : { task: ["update"] }
+    : isB
+      ? {}
+      : spec.tier === "allow"
+        ? { project: ["read"] }
+        : spec.tier === "ask"
+          ? { task: ["update"] }
+          : { project: ["update"] };
+  const after: AfterCommit[] = [];
   const response = await committed(async (tx) => {
-    await authorized(
+    const memberRole = await authorized(
       tx,
       userId,
       workspaceId,
-      projectId,
+      spec.scope === "document" ? undefined : projectId,
       principal.keyPermissions,
       permission,
       spec.tier === "allow",
     );
+    const effectiveProject =
+      spec.scope === "document"
+        ? await resolvePhaseBScope(tx, workspaceId, projectId, request)
+        : projectId;
+    if (spec.scope === "document" && effectiveProject)
+      await authorizeProject(tx, userId, workspaceId, effectiveProject);
+    const scope = {
+      workspaceId,
+      userId,
+      projectId: effectiveProject,
+      memberRole,
+      chain: principal.chain,
+    };
+    if (isB)
+      await authorizePhaseB(tx, scope, request, principal.keyPermissions);
     if (request.command === "workflow.graph.validate")
-      return { http: 200 as const, body: await validateGraph(tx, workspaceId, request.payload) };
+      return {
+        http: 200 as const,
+        body: await validateGraph(tx, workspaceId, request.payload),
+      };
     if (request.command === "delivery.project.inspect")
       return {
         http: 200 as const,
         body: {
           ...(await lockProjectWriterTx(tx, workspaceId, projectId!, true)),
-          ...(await inspectProjectReconcileReadinessTx(tx, workspaceId, projectId!)),
+          ...(await inspectProjectReconcileReadinessTx(
+            tx,
+            workspaceId,
+            projectId!,
+          )),
         },
       };
     const requestHash = hash({
@@ -372,18 +650,53 @@ export async function invokePhaseACommand(command: string, raw: unknown, princip
       (oldReceipt && oldReceipt.requestHash !== requestHash)
     )
       throw bad(409, "IDEMPOTENCY_CONFLICT");
-    if (oldReceipt)
+    if (
+      oldReceipt &&
+      request.command.startsWith("task.acceptance.") &&
+      projectId &&
+      "taskId" in request.payload
+    ) {
+      const [row] = await tx
+        .select({ graph: workflows.graph })
+        .from(instances)
+        .innerJoin(workflows, eq(instances.workflowRevisionId, workflows.id))
+        .where(
+          and(
+            eq(instances.projectId, projectId),
+            eq(instances.taskId, request.payload.taskId),
+          ),
+        );
+      const gate =
+        row &&
+        workflowGraphV2Schema
+          .parse(row.graph)
+          .nodes.find((n) => n.kind === "human_gate");
+      if (!gate || !approvalRole(memberRole, gate))
+        throw bad(403, "APPROVAL_REQUIRED");
+    }
+    if (oldReceipt) {
+      if (request.command === "delivery.project.create_v2") {
+        const { project } = decode(
+          z.object({ project: z.object({ id }) }),
+          oldReceipt.resultRef,
+        );
+        await authorizeProject(tx, userId, workspaceId, project.id, true);
+      }
       return {
         http: 200 as const,
         body: {
           status: oldAction ? "confirmed" : "executed",
-          receipt: oldReceipt,
+          receipt: publicReceipt(oldReceipt),
           result: oldReceipt.resultRef,
         },
       };
+    }
     if (oldAction) {
       if (oldAction.status !== "pending")
-        throw bad(oldAction.status === "expired" ? 410 : 409, `ACTION_${oldAction.status.toUpperCase()}`);
+        throw bad(
+          oldAction.status === "expired" ? 410 : 409,
+          `ACTION_${oldAction.status.toUpperCase()}`,
+        );
       if (oldAction.expiresAt.getTime() <= Date.now()) {
         await tx
           .update(actions)
@@ -391,13 +704,28 @@ export async function invokePhaseACommand(command: string, raw: unknown, princip
           .where(eq(actions.id, oldAction.id));
         return { error: bad(410, "ACTION_EXPIRED") };
       }
-      return { http: 202 as const, body: pending(oldAction) };
+      return {
+        http: 202 as const,
+        body: pending(
+          publicAction(
+            oldAction,
+            userId,
+            await foreignPersonalProfiles(tx, workspaceId, userId),
+          ),
+        ),
+      };
     }
-    if (request.command === "dependency.contract.create") {
+    if (
+      request.command === "dependency.contract.create" ||
+      request.command === "task.delivery.start" ||
+      request.command === "task.delivery.switch_backend"
+    ) {
       const p = request.payload;
-      const writer = await assertV2WriterAllowedTx(tx, workspaceId, projectId!, p.expectedEpoch);
-      if (p.upstreamTaskId === p.downstreamTaskId) throw bad(409, "DEPENDENCY_CYCLE");
-      const target = await dependencyTarget(tx, projectId!, p, writer);
+      const target = await askRegistry[request.command](
+        tx,
+        { ...scope, projectId: projectId! },
+        p,
+      );
       if (!target.found) throw bad(404, "NOT_FOUND");
       await markFirstV2WriteTx(tx, workspaceId, projectId!);
       const [a] = await tx
@@ -412,7 +740,13 @@ export async function invokePhaseACommand(command: string, raw: unknown, princip
           policyTier: "ask",
           policyVersion: 1,
           canonicalPayload: p,
-          previewSummary: { command, ...p },
+          sessionId: "sessionId" in p ? p.sessionId : undefined,
+          previewSummary: {
+            ...target.preview,
+            ...(request.command === "dependency.contract.create"
+              ? {}
+              : { actorChain: scope.chain }),
+          },
           targetFingerprint: target.fingerprint,
           payloadHash: requestHash,
           status: "pending",
@@ -421,7 +755,16 @@ export async function invokePhaseACommand(command: string, raw: unknown, princip
           expiresAt: new Date(Date.now() + 900000),
         })
         .returning();
-      return { http: 202 as const, body: pending(a!) };
+      return {
+        http: 202 as const,
+        body: pending(
+          publicAction(
+            a!,
+            userId,
+            await foreignPersonalProfiles(tx, workspaceId, userId),
+          ),
+        ),
+      };
     }
     const args = { workspaceId, projectId: projectId!, userId };
     let result;
@@ -441,6 +784,21 @@ export async function invokePhaseACommand(command: string, raw: unknown, princip
       case "role.definition.draft":
         result = await saveRoleDraft(tx, workspaceId, userId, request.payload);
         break;
+      case "task.delivery.draft":
+      case "task.delivery.resume":
+      case "attempt.cancel":
+      case "attempt.reconcile_release":
+      case "task.acceptance.approve":
+      case "task.acceptance.reject":
+        result = await executeDelivery(
+          tx,
+          { ...scope, projectId: projectId! },
+          request,
+          after,
+        );
+        break;
+      default:
+        result = await executePhaseB(tx, scope, request);
     }
     const receipt = await saveReceipt(tx, {
       workspaceId,
@@ -451,9 +809,16 @@ export async function invokePhaseACommand(command: string, raw: unknown, princip
       actorChain: principal.chain,
       resultRef: result,
     });
-    return { http: 200 as const, body: { status: "executed", receipt, result } };
+    return {
+      http: 200 as const,
+      body: { status: "executed", receipt: publicReceipt(receipt), result },
+    };
   });
   if (response.error) throw response.error;
+  for (const effect of after)
+    await effect().catch(() =>
+      console.warn("Orbyt post-commit delivery callback failed"),
+    );
   return response;
 }
 
@@ -462,164 +827,357 @@ export async function decidePhaseAAction(
   principal: Principal,
   decision: "confirm" | "cancel",
 ) {
-  assertHumanInteractiveChain(principal.chain);
-  const userId = principal.chain.initiatorUserId;
-  const result = await committed(async (tx) => {
-    const [scope] = await tx
-      .select({ workspaceId: actions.workspaceId, projectId: actions.projectId, initiatorUserId: actions.initiatorUserId,
-        credentialId: actions.initiatorCredentialId, authKind: actions.initiatorAuthKind })
-      .from(actions)
-      .innerJoin(members, and(eq(members.workspaceId, actions.workspaceId), eq(members.userId, userId)))
-      .where(eq(actions.id, actionId));
-    if (!scope?.projectId) throw bad(404, "NOT_FOUND");
-    const { workspaceId, projectId } = scope;
-    // Discover the impersonator without a credential lock. Recheck it under that lock below.
-    const [observed] = scope.authKind !== "api_key" && scope.credentialId && scope.initiatorUserId
-      ? await tx.select({ admin: sessions.impersonatedBy }).from(sessions)
-          .where(and(eq(sessions.id, scope.credentialId), eq(sessions.userId, scope.initiatorUserId))) : [];
-    await tx.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.id, workspaceId)).for("share");
-    const participants = [...new Set([userId, ...(scope.initiatorUserId ? [scope.initiatorUserId] : [])])];
-    const userIds = [...new Set([...participants, ...(observed?.admin ? [observed.admin] : [])])];
-    const lockedUsers = await tx.select({ id: users.id, banned: users.banned, banExpires: users.banExpires })
-      .from(users).where(inArray(users.id, userIds)).orderBy(users.id).for("share");
-    const membership = await tx.select({ userId: members.userId, role: members.role }).from(members)
-      .where(and(eq(members.workspaceId, workspaceId), inArray(members.userId, participants)))
-      .orderBy(members.userId).for("share");
-    if (!membership.some(m => m.userId === userId)) throw bad(403, "FORBIDDEN");
-    const role = await authorized(tx, userId, workspaceId, projectId, principal.keyPermissions,
-      decision === "confirm" ? { project: ["update"] } : { project: ["read"] });
-    const writer = await lockProjectWriterTx(tx, workspaceId, projectId);
-    const [a] = await tx.select().from(actions).where(eq(actions.id, actionId)).for("update");
-    if (!a || a.command !== "dependency.contract.create" || a.policyVersion !== 1)
-      throw bad(409, "UNSUPPORTED_ACTION");
-    if (a.workspaceId !== workspaceId || a.projectId !== projectId || a.initiatorUserId !== scope.initiatorUserId)
-      throw bad(409, "ACTION_STALE");
-    if (decision === "cancel" && a.initiatorUserId !== userId && !isWorkspaceManager(role))
-      throw bad(403, "FORBIDDEN");
-    if (decision === "confirm" && a.status === "confirmed") {
-      const [receipt] = await tx.select().from(receipts).where(eq(receipts.pendingActionId, a.id));
-      if (!receipt) throw new Error("Confirmed action has no receipt");
-      return { body: { status: "confirmed", action: a, receipt } };
-    }
-    if (a.status !== "pending")
-      throw bad(a.status === "expired" ? 410 : 409, `ACTION_${a.status.toUpperCase()}`);
-    const finish = async (status: Action["status"]) =>
-      (
-        await tx
-          .update(actions)
-          .set({ status, decidedBy: userId, decidedAt: new Date() })
-          .where(eq(actions.id, a.id))
-          .returning()
-      )[0]!;
-    if (a.expiresAt.getTime() <= Date.now()) {
-      await finish("expired");
-      return { error: bad(410, "ACTION_EXPIRED") };
-    }
-    if (decision === "cancel") return { body: { status: "cancelled", action: await finish("cancelled") } };
-    const p = decode(dependency, a.canonicalPayload);
-    const target = await dependencyTarget(tx, projectId!, p, writer);
-    if (!target.found || target.fingerprint !== a.targetFingerprint || writer.writerMode !== "v2") {
-      await finish("conflict");
-      return { error: bad(409, "ACTION_STALE") };
-    }
-    const credentialId = a.initiatorCredentialId;
-    const revoked = () => bad(403, "INITIATOR_CREDENTIAL_REVOKED");
-    if (!credentialId || !a.initiatorUserId) throw revoked();
-    const sessionScope = and(eq(sessions.id, credentialId), eq(sessions.userId, a.initiatorUserId));
-    if (lockedUsers.length !== userIds.length || lockedUsers.some(isBanActive)) throw revoked();
-    const initiator = membership.find(m => m.userId === a.initiatorUserId);
-    if (!initiator) throw bad(403, "FORBIDDEN");
-    let permissions: PermissionMap | null = null;
-    if (a.initiatorAuthKind === "api_key") {
-      const [key] = await tx
-        .select({ enabled: keys.enabled, expiresAt: keys.expiresAt, permissions: keys.permissions })
-        .from(keys)
-        .where(
-          and(
-            eq(keys.id, credentialId),
-            sql`coalesce(${keys.referenceId}, ${keys.userId}) = ${a.initiatorUserId}`,
-          ),
-        )
-        .for("share");
-      if (!key?.enabled || (key.expiresAt && key.expiresAt <= new Date())) throw revoked();
-      permissions = parsePermissions(key.permissions);
-    } else {
-      const [session] = await tx
-        .select({ expiresAt: sessions.expiresAt, admin: sessions.impersonatedBy })
-        .from(sessions)
-        .where(sessionScope)
-        .for("share");
-      if (!session || session.admin !== observed?.admin || (a.initiatorAuthKind === "impersonated") !== Boolean(session.admin) || session.expiresAt <= new Date()) throw revoked();
-    }
-    const permission = { task: ["update"] };
-    if (permissions && !satisfies(permissions, permission)) throw bad(403, "FORBIDDEN");
-    await assertProjectVisible(a.initiatorUserId, projectId, tx);
-    await checkRolePermission(tx, workspaceId, initiator.role, permission);
-    const edges = await tx
-      .select()
-      .from(contracts)
-      .where(and(eq(contracts.projectId, projectId!), inArray(contracts.status, ["active", "satisfied"])));
-    if (hasDependencyCycle(edges, p)) throw bad(409, "DEPENDENCY_CYCLE");
-    const duplicate = await tx
-      .select({ id: contracts.id })
-      .from(contracts)
-      .where(
-        and(
-          eq(contracts.projectId, projectId!),
-          eq(contracts.upstreamTaskId, p.upstreamTaskId),
-          eq(contracts.downstreamTaskId, p.downstreamTaskId),
-          inArray(contracts.status, ["active", "satisfied"]),
-          eq(contracts.outputPort, p.outputPort),
-          eq(contracts.unlockOn, p.unlockOn),
-        ),
-      )
-      .limit(1);
-    if (duplicate.length) throw bad(409, "DEPENDENCY_EXISTS");
-    await markFirstV2WriteTx(tx, workspaceId, projectId);
-    const [contract] = await tx
-      .insert(contracts)
-      .values({
-        workspaceId,
-        projectId: projectId!,
-        upstreamTaskId: p.upstreamTaskId,
-        downstreamTaskId: p.downstreamTaskId,
-        outputPort: p.outputPort,
-        unlockOn: p.unlockOn,
-        repoId: p.repoId,
-        targetRef: p.targetRef,
-        status: "active",
-        createdBy: userId,
-      })
-      .returning({ id: contracts.id });
-    const action = await finish("confirmed");
-    const sessionAuthKind = decode(
-      z.enum(["human_interactive", "api_key", "device_session", "mcp_oauth", "impersonated"]),
-      a.initiatorAuthKind,
-    );
-    const receipt = await saveReceipt(tx, {
-      workspaceId,
-      command: a.command,
-      pendingActionId: a.id,
-      principalKey: a.requestPrincipalKey,
-      idempotencyKey: a.idempotencyKey,
-      requestHash: a.payloadHash,
-      actorChain: {
-        ...principal.chain,
-        sessionAuthKind,
-        initiatorUserId: a.initiatorUserId,
-        approverUserId: userId,
-      },
-      resultRef: { contractId: contract!.id },
-    });
-    return { body: { status: "confirmed", action, receipt } };
-  });
+  const after: AfterCommit[] = [];
+  const result = await committed((tx) =>
+    prepareDecisionTx(tx, actionId, principal, decision, after),
+  );
   if (result.error) throw result.error;
+  for (const effect of after)
+    await effect().catch(() =>
+      console.warn("Orbyt post-commit delivery callback failed"),
+    );
   return result.body;
 }
-export async function listPhaseAActions(workspaceId: string, principal: Principal) {
+async function prepareDecisionTx(
+  tx: Tx,
+  actionId: string,
+  principal: Principal,
+  decision: "confirm" | "cancel",
+  after: AfterCommit[],
+  preview = false,
+) {
+  assertHumanInteractiveChain(principal.chain);
+  const userId = principal.chain.initiatorUserId;
+  const [scope] = await tx
+    .select({
+      workspaceId: actions.workspaceId,
+      projectId: actions.projectId,
+      initiatorUserId: actions.initiatorUserId,
+      credentialId: actions.initiatorCredentialId,
+      authKind: actions.initiatorAuthKind,
+    })
+    .from(actions)
+    .innerJoin(
+      members,
+      and(
+        eq(members.workspaceId, actions.workspaceId),
+        eq(members.userId, userId),
+      ),
+    )
+    .where(eq(actions.id, actionId));
+  if (!scope?.projectId) throw bad(404, "NOT_FOUND");
+  const { workspaceId, projectId } = scope;
+  // Discover the impersonator without a credential lock. Recheck it under that lock below.
+  const [observed] =
+    scope.authKind !== "api_key" && scope.credentialId && scope.initiatorUserId
+      ? await tx
+          .select({ admin: sessions.impersonatedBy })
+          .from(sessions)
+          .where(
+            and(
+              eq(sessions.id, scope.credentialId),
+              eq(sessions.userId, scope.initiatorUserId),
+            ),
+          )
+      : [];
+  const workspaceQuery = tx
+    .select({ id: workspaces.id })
+    .from(workspaces)
+    .where(eq(workspaces.id, workspaceId));
+  await (preview ? workspaceQuery : workspaceQuery.for("share"));
+  const participants = [
+    ...new Set([
+      userId,
+      ...(scope.initiatorUserId ? [scope.initiatorUserId] : []),
+    ]),
+  ];
+  const userIds = [
+    ...new Set([...participants, ...(observed?.admin ? [observed.admin] : [])]),
+  ];
+  const userQuery = tx
+    .select({
+      id: users.id,
+      banned: users.banned,
+      banExpires: users.banExpires,
+    })
+    .from(users)
+    .where(inArray(users.id, userIds))
+    .orderBy(users.id);
+  const lockedUsers = await (preview ? userQuery : userQuery.for("share"));
+  const memberQuery = tx
+    .select({ userId: members.userId, role: members.role })
+    .from(members)
+    .where(
+      and(
+        eq(members.workspaceId, workspaceId),
+        inArray(members.userId, participants),
+      ),
+    )
+    .orderBy(members.userId);
+  const membership = await (preview ? memberQuery : memberQuery.for("share"));
+  if (!membership.some((m) => m.userId === userId)) throw bad(403, "FORBIDDEN");
+  const role = await authorized(
+    tx,
+    userId,
+    workspaceId,
+    projectId,
+    principal.keyPermissions,
+    decision === "confirm" ? { project: ["update"] } : { project: ["read"] },
+    preview ? "preview" : false,
+  );
+  const writer = await lockProjectWriterTx(
+    tx,
+    workspaceId,
+    projectId,
+    false,
+    preview,
+  );
+  const query = tx.select().from(actions).where(eq(actions.id, actionId));
+  const [a] = await (preview ? query : query.for("update"));
+  if (!a || !isAskCommand(a.command) || a.policyVersion !== 1)
+    throw bad(409, "UNSUPPORTED_ACTION");
+  if (
+    decision === "confirm" &&
+    a.command !== "dependency.contract.create" &&
+    !isWorkspaceManager(role)
+  )
+    throw bad(403, "APPROVAL_REQUIRED");
+  if (
+    a.workspaceId !== workspaceId ||
+    a.projectId !== projectId ||
+    a.initiatorUserId !== scope.initiatorUserId
+  )
+    throw bad(409, "ACTION_STALE");
+  if (
+    decision === "cancel" &&
+    a.initiatorUserId !== userId &&
+    !isWorkspaceManager(role)
+  )
+    throw bad(403, "FORBIDDEN");
+  if (
+    needsTaskRead(a.command) &&
+    !(await mayReadTasks(tx, workspaceId, role, principal.keyPermissions))
+  )
+    throw bad(403, "FORBIDDEN");
+  const foreign = await foreignPersonalProfiles(tx, workspaceId, userId);
+  if (decision === "confirm" && a.status === "confirmed") {
+    const [receipt] = await tx
+      .select()
+      .from(receipts)
+      .where(eq(receipts.pendingActionId, a.id));
+    if (!receipt) throw new Error("Confirmed action has no receipt");
+    return {
+      body: {
+        status: "confirmed",
+        action: publicAction(a, userId, foreign),
+        receipt: publicReceipt(receipt),
+      },
+    };
+  }
+  if (a.status !== "pending")
+    throw bad(
+      a.status === "expired" ? 410 : 409,
+      `ACTION_${a.status.toUpperCase()}`,
+    );
+  const finish = async (status: Action["status"]) =>
+    (
+      await tx
+        .update(actions)
+        .set({ status, decidedBy: userId, decidedAt: new Date() })
+        .where(eq(actions.id, a.id))
+        .returning()
+    )[0]!;
+  if (a.expiresAt.getTime() <= Date.now()) {
+    if (!preview) await finish("expired");
+    return { error: bad(410, "ACTION_EXPIRED") };
+  }
+  if (decision === "cancel") {
+    const cancelled = await finish("cancelled");
+    return {
+      body: {
+        status: "cancelled",
+        action: publicAction(cancelled, userId, foreign),
+      },
+    };
+  }
+  const credentialId = a.initiatorCredentialId;
+  const revoked = () => bad(403, "INITIATOR_CREDENTIAL_REVOKED");
+  if (!credentialId || !a.initiatorUserId) throw revoked();
+  const sessionScope = and(
+    eq(sessions.id, credentialId),
+    eq(sessions.userId, a.initiatorUserId),
+  );
+  if (lockedUsers.length !== userIds.length || lockedUsers.some(isBanActive))
+    throw revoked();
+  const initiator = membership.find((m) => m.userId === a.initiatorUserId);
+  if (!initiator) throw bad(403, "FORBIDDEN");
+  let permissions: PermissionMap | null = null;
+  if (a.initiatorAuthKind === "api_key") {
+    const keyQuery = tx
+      .select({
+        enabled: keys.enabled,
+        expiresAt: keys.expiresAt,
+        permissions: keys.permissions,
+      })
+      .from(keys)
+      .where(
+        and(
+          eq(keys.id, credentialId),
+          sql`coalesce(${keys.referenceId}, ${keys.userId}) = ${a.initiatorUserId}`,
+        ),
+      );
+    const [key] = await (preview ? keyQuery : keyQuery.for("share"));
+    if (!key?.enabled || (key.expiresAt && key.expiresAt <= new Date()))
+      throw revoked();
+    permissions = parsePermissions(key.permissions);
+  } else {
+    const sessionQuery = tx
+      .select({ expiresAt: sessions.expiresAt, admin: sessions.impersonatedBy })
+      .from(sessions)
+      .where(sessionScope);
+    const [session] = await (preview
+      ? sessionQuery
+      : sessionQuery.for("share"));
+    if (
+      !session ||
+      session.admin !== observed?.admin ||
+      (a.initiatorAuthKind === "impersonated") !== Boolean(session.admin) ||
+      session.expiresAt <= new Date()
+    )
+      throw revoked();
+  }
+  const permission = { task: ["update"] };
+  if (permissions && !satisfies(permissions, permission))
+    throw bad(403, "FORBIDDEN");
+  await assertProjectVisible(a.initiatorUserId, projectId, tx);
+  await checkRolePermission(tx, workspaceId, initiator.role, permission);
+  const sessionAuthKind = decode(
+    z.enum([
+      "human_interactive",
+      "api_key",
+      "device_session",
+      "mcp_oauth",
+      "impersonated",
+    ]),
+    a.initiatorAuthKind,
+  );
+  const delegated = z
+    .object({
+      actorChain: z.object({
+        delegateType: z.literal("steward"),
+        delegateId: id,
+      }),
+    })
+    .safeParse(a.previewSummary);
+  const chain: ActorChain = {
+    ...principal.chain,
+    sessionAuthKind,
+    initiatorUserId: a.initiatorUserId,
+    approverUserId: userId,
+    ...(delegated.success ? delegated.data.actorChain : {}),
+  };
+  const requester = {
+    workspaceId,
+    projectId,
+    userId: a.initiatorUserId,
+    memberRole: initiator.role,
+    chain,
+  };
+  if (writer.writerMode !== "v2") {
+    if (!preview) await finish("conflict");
+    return { error: bad(409, "ACTION_STALE") };
+  }
+  const target = await askRegistry[a.command](
+    tx,
+    requester,
+    a.canonicalPayload,
+    true,
+    preview,
+  );
+  if (!target.found || target.fingerprint !== a.targetFingerprint) {
+    if (!preview) await finish("conflict");
+    return { error: bad(409, "ACTION_STALE") };
+  }
+  if (a.command !== "dependency.contract.create" && userId !== requester.userId)
+    await askRegistry[a.command](
+      tx,
+      { ...requester, userId },
+      a.canonicalPayload,
+      false,
+      preview,
+    );
+  if (preview) return { body: { status: "confirmable" } };
+  await markFirstV2WriteTx(tx, workspaceId, projectId);
+  const resultRef = await target.execute(
+    { ...requester, userId, memberRole: role },
+    after,
+  );
+  const action = await finish("confirmed");
+  const receipt = await saveReceipt(tx, {
+    workspaceId,
+    command: a.command,
+    pendingActionId: a.id,
+    principalKey: a.requestPrincipalKey,
+    idempotencyKey: a.idempotencyKey,
+    requestHash: a.payloadHash,
+    actorChain: chain,
+    resultRef,
+  });
+  return {
+    body: {
+      status: "confirmed",
+      action: publicAction(action, userId, foreign),
+      receipt: publicReceipt(receipt),
+    },
+  };
+}
+/** Uses the confirmation checks on one transaction snapshot, without consuming an action. */
+export async function confirmationBlockedReason(
+  tx: Tx,
+  actionId: string,
+  principal: Principal,
+) {
+  try {
+    const result = await prepareDecisionTx(
+      tx,
+      actionId,
+      principal,
+      "confirm",
+      [],
+      true,
+    );
+    return result.error?.code ?? null;
+  } catch (e) {
+    if (
+      e instanceof ApiError ||
+      e instanceof SchedulerError ||
+      e instanceof ExecutionError
+    )
+      return e.code;
+    throw e;
+  }
+}
+export async function listPhaseAActions(
+  workspaceId: string,
+  principal: Principal,
+) {
   const userId = principal.chain.initiatorUserId!;
   return db.transaction(async (tx) => {
-    await authorized(tx, userId, workspaceId, undefined, principal.keyPermissions, { project: ["read"] });
+    const role = await authorized(
+      tx,
+      userId,
+      workspaceId,
+      undefined,
+      principal.keyPermissions,
+      { project: ["read"] },
+    );
+    const taskRead = await mayReadTasks(
+      tx,
+      workspaceId,
+      role,
+      principal.keyPermissions,
+    );
+    const foreign = await foreignPersonalProfiles(tx, workspaceId, userId);
     return tx
       .select()
       .from(actions)
@@ -627,9 +1185,17 @@ export async function listPhaseAActions(workspaceId: string, principal: Principa
         and(
           eq(actions.workspaceId, workspaceId),
           eq(actions.status, "pending"),
-          or(isNull(actions.projectId), projectAccessCondition(userId, actions.projectId)),
+          or(
+            isNull(actions.projectId),
+            projectAccessCondition(userId, actions.projectId),
+          ),
         ),
       )
-      .orderBy(actions.createdAt, actions.id);
+      .orderBy(actions.createdAt, actions.id)
+      .then((rows) =>
+        rows
+          .filter((a) => taskRead || !needsTaskRead(a.command))
+          .map((a) => publicAction(a, userId, foreign)),
+      );
   });
 }

@@ -73,6 +73,7 @@ export class OpenAICompatibleAdapter extends HttpModelAdapter {
         ? {}
         : { max_tokens: request.maxOutputTokens }),
       stream: true,
+      ...(request.requestUsage ? { stream_options: { include_usage: true } } : {}),
       messages: [
         { role: "system", content: request.systemPrompt },
         ...request.messages.map(encodeMessage),
@@ -91,6 +92,7 @@ export class OpenAICompatibleAdapter extends HttpModelAdapter {
   protected async *parse(
     body: ReadableStream<Uint8Array>,
     waitForInput: WaitForModelInput,
+    request: ProviderStreamRequest,
   ): AsyncGenerator<ProviderStreamEvent> {
     const calls = new ToolCalls();
     let sawChoice = false;
@@ -104,6 +106,12 @@ export class OpenAICompatibleAdapter extends HttpModelAdapter {
       }
       const chunk = parseRecord(frame.data);
       if (chunk.error) throw new ModelProviderError();
+      if (isRecord(chunk.usage)) {
+        const { prompt_tokens, completion_tokens } = chunk.usage;
+        if (prompt_tokens != null || completion_tokens != null) yield { type: "usage",
+          ...(prompt_tokens == null ? {} : { inputTokens: streamIndex(prompt_tokens) }),
+          ...(completion_tokens == null ? {} : { outputTokens: streamIndex(completion_tokens) }) };
+      }
       if (chunk.choices == null && isRecord(chunk.usage))
         continue;
       if (!Array.isArray(chunk.choices) || chunk.choices.length > 1)
@@ -153,6 +161,7 @@ export class OpenAICompatibleAdapter extends HttpModelAdapter {
     }
     if (!sawChoice || (!done && finishReason === undefined))
       throw malformedSse();
+    request.onFinishReason?.(finishReason);
     if (finishReason === "length") {
       if (calls.size) throw truncatedToolCall();
       yield { type: "output_truncated" };

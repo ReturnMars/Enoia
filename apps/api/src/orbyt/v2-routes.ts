@@ -9,10 +9,13 @@ import {
   decode,
   invokePhaseACommand,
   listPhaseAActions,
-  phaseACommands,
+  deliveryCommands,
 } from "./v2-command-gateway";
 
-function principal(c: Context<ApiEnvironment>) {
+import { directoryRoutes } from "./v2-queries";
+import {deliveryReadRoutes} from "./v2-delivery-report";
+
+export function principal<E extends {Variables:ApiEnvironment["Variables"]}>(c: Context<E>) {
   const chain = verifiedActorChain(c),
     apiKey = c.get("apiKey");
   return {
@@ -55,6 +58,7 @@ async function jsonBody(c: Context<ApiEnvironment>) {
 }
 export const v2Routes = new Hono<ApiEnvironment>()
   .use("*", async (c, next) => {
+    c.header("Cache-Control", "no-store");
     if (c.req.method === "POST") {
       const origin = c.req.header("origin");
       const allowed = [
@@ -80,10 +84,12 @@ export const v2Routes = new Hono<ApiEnvironment>()
     }
     await next();
   })
+  .route("/workspaces/:workspaceId", directoryRoutes(principal))
+  .route("/workspaces/:workspaceId", deliveryReadRoutes(principal))
   .post("/commands/:commandId", async (c) => {
     const p = principal(c),
       command = c.req.param("commandId");
-    if (Object.entries(phaseACommands).some(([k, v]) => k === command && v.tier === "human_only"))
+    if (Object.entries(deliveryCommands).some(([k, v]) => k === command && v.tier === "human_only"))
       assertHumanInteractiveChain(p.chain);
     const result = await invokePhaseACommand(command, await jsonBody(c), p);
     return c.json(result.body, result.http);

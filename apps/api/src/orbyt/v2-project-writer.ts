@@ -66,19 +66,20 @@ function conflict(code: (typeof writerErrors)[number]): never {
 }
 const scope = (workspaceId: string, projectId: string) =>
   and(eq(delivery.workspaceId, workspaceId), eq(delivery.projectId, projectId));
-export async function lockProjectWriterTx(tx: Tx, workspaceId: string, projectId: string, readOnly = false) {
-  await tx.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.id, workspaceId)).for("share");
-  const [parent] = await tx
+export async function lockProjectWriterTx(tx: Tx, workspaceId: string, projectId: string, readOnly = false, preview = false) {
+  const workspaceQuery = tx.select({ id: workspaces.id }).from(workspaces).where(eq(workspaces.id, workspaceId));
+  await (preview ? workspaceQuery : workspaceQuery.for("share"));
+  const parentQuery = tx
     .select({ id: projects.id })
     .from(projects)
-    .where(and(eq(projects.id, projectId), eq(projects.workspaceId, workspaceId)))
-    .for(readOnly ? "key share" : "update");
+    .where(and(eq(projects.id, projectId), eq(projects.workspaceId, workspaceId)));
+  const [parent] = await (preview ? parentQuery : parentQuery.for(readOnly ? "key share" : "update"));
   if (!parent) throw new ApiError(404, { code: "NOT_FOUND", message: "Project not found" });
-  const [row] = await tx
+  const deliveryQuery = tx
     .select()
     .from(delivery)
-    .where(scope(workspaceId, projectId))
-    .for(readOnly ? "share" : "update");
+    .where(scope(workspaceId, projectId));
+  const [row] = await (preview ? deliveryQuery : deliveryQuery.for(readOnly ? "share" : "update"));
   return {
     exists: !!row,
     projectId,
@@ -217,9 +218,9 @@ export async function assertV2WriterAllowedTx(
   tx: Tx,
   workspaceId: string,
   projectId: string,
-  expectedEpoch?: number,
+  expectedEpoch?: number, preview = false,
 ) {
-  const state = await lockProjectWriterTx(tx, workspaceId, projectId);
+  const state = await lockProjectWriterTx(tx, workspaceId, projectId, false, preview);
   epoch(state.writerEpoch, expectedEpoch);
   if (state.writerMode === "draining") conflict("PROJECT_WRITER_DRAINING");
   if (state.writerMode !== "v2") conflict("PROJECT_NOT_V2");

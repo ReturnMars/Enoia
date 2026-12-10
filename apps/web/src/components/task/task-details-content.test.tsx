@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import {
   afterEach,
@@ -66,20 +67,35 @@ beforeEach(() => {
   mocks.getProject.mockImplementation(({ id }: { id: string }) => ({
     data: id ? { id, slug: id === "life" ? "LIF" : "HOM" } : undefined,
   }));
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ code: "DELIVERY_NOT_FOUND" }), {
+        status: 404,
+        headers: { "Content-Type": "application/json" },
+      }),
+    ),
+  );
 });
 
 afterEach(() => {
   cleanup();
+  vi.unstubAllGlobals();
   vi.resetAllMocks();
 });
 
 function renderChild(projectId = "home") {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
   return render(
-    <TaskDetailsContent
-      taskId="child"
-      projectId={projectId}
-      workspaceId="workspace"
-    />,
+    <QueryClientProvider client={queryClient}>
+      <TaskDetailsContent
+        taskId="child"
+        projectId={projectId}
+        workspaceId="workspace"
+      />
+    </QueryClientProvider>,
   );
 }
 

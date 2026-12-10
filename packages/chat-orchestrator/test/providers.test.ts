@@ -756,3 +756,19 @@ test("caller abort prevents subsequent deltas even when their SSE frames are alr
     message: "The chat request was cancelled.",
   });
 });
+
+test('direct completion retains measured usage and requires an explicit complete finish', async()=>{
+  const {executeDirectModelCompletion}=await import('../src/index.ts');
+  for(const [reason,truncated] of [['stop',false],['length',true],['content_filter',true],[null,true]] as const){
+    const adapter=new OpenAICompatibleAdapter(async(_url,init)=>{
+      assert.deepEqual(JSON.parse(String(init.body)).stream_options,{include_usage:true});
+      return sse([completion({content:'document'},reason),{choices:[],usage:{prompt_tokens:0,completion_tokens:5}},'data: [DONE]\n\n']);
+    });
+    const result=await executeDirectModelCompletion(adapter,request);
+    assert.equal(result.outputTruncated,truncated);assert.deepEqual(result.usage,{inputTokens:0,outputTokens:5});
+  }
+  const anthropic=new AnthropicAdapter(async()=>sse([{type:'message_start',message:{usage:{input_tokens:4}}},{type:'message_delta',delta:{stop_reason:'end_turn'},usage:{output_tokens:2}},{type:'message_stop'}]));
+  assert.deepEqual((await executeDirectModelCompletion(anthropic,request)).usage,{inputTokens:4,outputTokens:2});
+  const noUsage=new OpenAICompatibleAdapter(async()=>sse([completion({content:'complete'},'stop')]));
+  assert.deepEqual((await executeDirectModelCompletion(noUsage,request)).usage,{});
+});

@@ -1,6 +1,6 @@
 # Orbyt AI 协作与仓库指引（AGENTS.md）
 
-本仓库用于构建 **Orbyt**——融合 **Kaneo 控制面（MIT）** 与 **Codeg 无头 AI Runtime（Apache-2.0）** 的 AI 团队协作与研发交付平台。当前已完成 **Phase 1 Step 1–4（`R-01`–`R-06`）、Phase 2 Step 5–7（`R-07`–`R-09`）与 AI-Native Phase A（`R-13`：`0085`–`0088` 22 张增量表、`WorkflowGraphV2` 纯图校验与归约、统一命令与四级策略网关 `/api/orbyt/v2`、`actorChain`、项目单写主切主原语与全写入口守卫）全量实现、自动化隔离实库 + 真实无头 Codeg 安全回归与双端独立只读异构复审（全部 P0 清零并关闭）**：涵盖 37 张 Drizzle 增量表（`0079`–`0084` 共 15 张 v1 表 + `0085`–`0088` 共 22 张 v2 底座表）、`@orbyt/protocol`、`@orbyt/workflow-engine`、`@orbyt/runtime-scheduler`、`@orbyt/runtime-daemon`（独立 `git worktree`、跨节点 SHA-256 只读候选检出、ACP `session_id` 隔离采集、30 秒硬超时进程组清理与受控 Bundle 上传）、`@orbyt/git-adapter`（AES-256-GCM + AAD 凭据隔离、受控 GitHub 推送/PR 查重与防强推/禁直推/禁合入护栏）、`@orbyt/chat-orchestrator`（含 `propose_update_workflow`）、全量 `apps/api/src/orbyt/` v1/v2 REST/SSE/WSS 与不可变人工验收闭环，以及 `apps/web`「Runtimes」视图、右侧可折叠对话面板、双层 AI 模型设置页、工作空间/项目「角色模板」与「Orbyt 工作流」设置页、项目「Runtime 执行」5–7 列绑定页与共用「任务执行与结构化交付验收台」（全量 21 份 i18n）；待完成 [docs/backlog.md](docs/backlog.md) 中 `V-04`（1 个真实内部小项目复盘）与 `V-05`/`V-06`（公网真实模型/真仓浏览器手测及升级前清理历史未标记设备会话），后续待办包括 Phase 3（`R-10`–`R-11`）、独立产品化专题 `R-12`，以及 2026-12-09 已拍板但**尚未编码实现**的 AI-Native Phase B–D（`ADR 0008`–`0014`，对应 `R-14`–`R-16`，见 [2026-12-09 实施方案](docs/proposals/2026-12-09-Orbyt-AI-Native演进架构与分阶段实施方案.md)）（`kaneo/` 与 `nocobase/` 仍为独立本地评估与参考容器配置）。
+本仓库用于构建 **Orbyt**——融合 **Kaneo 控制面（MIT）** 与 **Codeg 无头 AI Runtime（Apache-2.0）** 的 AI 团队协作与研发交付平台。当前已完成 **Phase 1 Step 1–4（`R-01`–`R-06`）、Phase 2 Step 5–7（`R-07`–`R-09`）与 AI-Native Phase A（`R-13`：`0085`–`0088` 22 张增量表、`WorkflowGraphV2` 纯图校验与归约、统一命令与四级策略网关 `/api/orbyt/v2`、`actorChain`、项目单写主切主原语与全写入口守卫）全量实现、自动化隔离实库 + 真实无头 Codeg 安全回归与双端独立只读异构复审（全部 P0 清零并关闭）**；**AI-Native Phase B（`R-14`，Slice 1：无仓 PRD 交付闭环）**已完成 B1–B4 全栈实现（0 新迁移，复用 `0085`–`0088` 与 `apps/runtime-core` 零改动）、两轮独立复审修复及全量自动化回归（`verify:phase-b` 覆盖 Direct LLM API 与真实无头 Codeg ACP 无仓 `.task` 双闭环、`verify:phase-a*` 及 Step 2–7 均退出 `0`，Web 全量 `2,335` 项单测与 21 份 `i18n` 新增 624 键全通），第 3 轮独立只读复审已达 **Gemini `P0=0`** 与 **GPT 前端界面本身 `P0=0`**，待关闭的 6 项剩余后端 `P0` 边界项与真实浏览器手测（含 `V-06`）已登记在 [docs/backlog.md](docs/backlog.md) 的 `R-14`（同时保留 `V-04` 与 `V-05` 待验证项）。涵盖 37 张 Drizzle 增量表（`0079`–`0084` 共 15 张 v1 表 + `0085`–`0088` 共 22 张 v2 底座表）、`@orbyt/protocol`（冻结 v1 + 独立 v2 协商帧）、`@orbyt/workflow-engine`、`@orbyt/runtime-scheduler`、`@orbyt/runtime-daemon`（`git worktree`、跨节点 SHA-256 只读候选检出、无仓私有 `.task` 与 `reads` 模式 `orbyt-artifact-json` 交付、ACP `session_id` 隔离采集、30 秒硬超时进程组清理与受控 Bundle / 端口产物上传）、`@orbyt/git-adapter`、`@orbyt/chat-orchestrator`（含 `propose_update_workflow`、Direct completion 与按项目写主注入工具）、全量 `apps/api/src/orbyt/` v1/v2 REST/SSE/WSS 与不可变人工验收闭环，以及 `apps/web`「待我决定 / 我的交付」工作台、三库与角色/后端治理页、服务端强填「交付报告 / 验收台」、手动换后端弹窗、右侧可折叠对话面板（支持 legacy 提案与 v2 `pending_actions` 卡片）及既有 legacy 项目视图（全量 21 份 i18n）；后续待办包括 Phase 3（`R-10`–`R-11`）、独立产品化专题 `R-12`，以及尚未编码实现的 AI-Native Phase C–D（`ADR 0008`–`0014`，对应 `R-15`–`R-16`，见 [2026-12-09 实施方案](docs/proposals/2026-12-09-Orbyt-AI-Native演进架构与分阶段实施方案.md)）（`kaneo/` 与 `nocobase/` 仍为独立本地评估与参考容器配置）。
 
 ---
 
@@ -31,10 +31,10 @@
 1. **主代理（Gemini 4 Neon）｜统筹与沟通**
    - 负责：需求澄清、方案把控、任务拆解与派发、契约核对、结果 Review 与最终验收。
    - **禁止**：亲自进行大规模代码库通读，或直接编写业务代码、支撑代码及 UI/样式代码（经用户明确授权的纯文档治理任务除外）。
-2. **终端 Codex CLI（`sub2api/gpt-6.2-astra`，推理强度 `xhigh`，启用 `fast`）｜架构、逻辑与工程主力**
+2. **终端 Codex CLI（`auto/gpt-6.2-sol`，推理强度 `xhigh`，启用 `fast`）｜架构、逻辑与工程主力**
    - 负责：代码库整体阅读、底层与整体逻辑梳理、业务流程逻辑、业务代码与支撑代码（接口、数据模型、状态管理、工具、测试）。
    - 边界：不负责视觉样式与 UX 细节打磨。
-   - 本地调用约定：`~/.local/bin/codex exec -m sub2api/gpt-6.2-astra -c model_reasoning_effort="xhigh" -c service_tier="fast" ...`（2026-12-09 实测通过；`fast` 对应 Fast/`priority` 档位）
+   - 本地调用约定：`~/.local/bin/codex exec -m auto/gpt-6.2-sol -c model_reasoning_effort="xhigh" -c service_tier="fast" ...`（2026-12-10 实测通过；`auto/gpt-6.2-sol` 为自动路由组，`fast` 对应 Fast/`priority` 档位）
 3. **子代理（Gemini 4 Neon High / 默认继承）｜UI / 样式 / UX**
    - 负责：页面布局、视觉样式、交互细节、动效与 UX 优化实现（以及独立的文档/体验审阅优化）。
    - 边界：严格基于已有或 Codex CLI 确定的数据/状态契约开发，不改动底层业务逻辑。
@@ -78,6 +78,7 @@ pnpm run verify:step6-review-routing
 pnpm run verify:step7-acceptance
 pnpm run verify:phase-a-db
 pnpm run verify:phase-a
+pnpm run verify:phase-b
 pnpm run probe:runtime-core
 pnpm run probe:real-agent --skip-llm-check --timeout-sec 30
 ```

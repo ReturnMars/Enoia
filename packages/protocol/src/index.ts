@@ -185,3 +185,5 @@ export function canonicalJson(value: unknown): string {
 export function hashEventPayload(payload: unknown): string {
   return createHash("sha256").update(canonicalJson(payload)).digest("hex");
 }
+
+export * from "./v2.ts";

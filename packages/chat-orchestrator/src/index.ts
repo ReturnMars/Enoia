@@ -7,3 +7,4 @@ export * from "./proposals.ts";
 export * from "./providers/index.ts";
 export * from "./tools.ts";
 export { isDisallowedAddress, OutboundDestinationError, resolveOutboundDestination } from "./outbound-destination.ts";
+export * from "./direct-completion.ts";

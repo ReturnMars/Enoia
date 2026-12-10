@@ -1,8 +1,10 @@
+import { sweepDirectAttempts } from "./v2-backend-registry";
 import {
   DEFAULT_HEARTBEAT_INTERVAL_MS,
   DEFAULT_OFFLINE_TIMEOUT_MS,
 } from "@orbyt/protocol";
-import { RuntimeGatewayScheduler } from "@orbyt/runtime-scheduler";
+import { attemptStore, installAcpRuntime } from "./v2-backend-acp";
+import { RuntimeGatewayScheduler, RuntimeV2Scheduler } from "@orbyt/runtime-scheduler";
 import { PgRuntimeSchedulerStore } from "./pg-store";
 import { RealtimeBus } from "./realtime-bus";
 import { DeliveryService } from "./delivery-service";
@@ -46,22 +48,30 @@ export function createOrbytService(options: { adapter?: ControlledGitAdapter; di
     ),
     onNodeEvent: ({ node }) => bus.publish(node.workspaceId, node.nodeId),
   });
+  const schedulerV2 = new RuntimeV2Scheduler(store,attemptStore);
+  installAcpRuntime(schedulerV2);
   const workflow = new WorkflowRouter(request => scheduler.dispatchRun(request), delivery, workspaceId => bus.publishRuns(workspaceId));
   const sweepIntervalMs = interval("ORBYT_OFFLINE_SWEEP_INTERVAL_MS", 5_000);
   let timer: ReturnType<typeof setInterval> | undefined;
   let sweeping: Promise<void> | undefined;
   return {
     store,
-    scheduler,
+    scheduler, schedulerV2,
     bus,
     delivery,
     workflow,
     start() {
       if (timer) return;
       timer = setInterval(() => {
+        schedulerV2.sweep();
         sweeping ??= scheduler
           .sweepOfflineNodes()
-          .then(() => workflow.sweep())
+          .then(async (offline) => {
+            // Recover ACP locks even after a gateway restart lost the in-memory sockets.
+            for(const node of offline) await attemptStore.interrupted({nodeId:node.nodeId,sessionEpoch:node.sessionEpoch}).catch(()=>console.warn("Runtime offline reconciliation failed",node.nodeId));
+            await sweepDirectAttempts();
+            await workflow.sweep();
+          })
           .catch(() => {
             console.error("Orbyt runtime offline sweep failed");
           })
@@ -75,6 +85,7 @@ export function createOrbytService(options: { adapter?: ControlledGitAdapter; di
       timer = undefined;
       bus.close();
       await sweeping;
+      await schedulerV2.close();
       await delivery.stop();
       await workflow.stop();
     },

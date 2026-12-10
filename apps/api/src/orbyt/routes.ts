@@ -1,3 +1,5 @@
+import { bodyLimit } from "hono/body-limit";
+import { uploadRuntimeArtifact } from "./v2-runtime-artifacts";
 import { randomUUID } from "node:crypto";
 import type { HttpBindings, Http2Bindings } from "@hono/node-server";
 import { GitAdapterError, parseGitHubRepoUrl } from "@orbyt/git-adapter";
@@ -131,7 +133,7 @@ const schedulerStatus = {
 
 type OrbytEnvironment = {
   Bindings: HttpBindings | Http2Bindings;
-  Variables: ApiEnvironment["Variables"] & { orbytManager: boolean; orbytRole: string };
+  Variables: ApiEnvironment["Variables"] & { orbytManager: boolean; orbytRole: string; runtimeNodeId: string };
 };
 
 function executionError(error: Error, context: Context) {
@@ -148,6 +150,24 @@ function executionError(error: Error, context: Context) {
   if (error instanceof HTTPException) return httpExceptionResponse(error);
   console.error("Orbyt API request failed");
   return context.json({ code: "INTERNAL_ERROR", message: "Internal Server Error" }, 500);
+}
+
+export function createRuntimeArtifactRoutes(service: OrbytService) {
+  const trusted = createTrustedProxyMatcher();
+  return new Hono<OrbytEnvironment>()
+    .onError(executionError)
+    .post("/attempts/:attemptId/artifacts", async (c,next)=>{
+      const auth=await service.scheduler.authenticateHandshake(c.req.header("authorization"));
+      if(!canIssueRuntimeToken(c,trusted)) throw new ExecutionError(403,"HTTPS_REQUIRED");
+      if(c.req.header("content-type")?.split(";")[0]?.trim().toLowerCase()!=="application/json") return c.json({code:"INVALID_CONTENT_TYPE"},415);
+      c.set("runtimeNodeId",auth.nodeId);
+      await next();
+    },bodyLimit({maxSize:8*1024*1024,onError:c=>c.json({code:"PAYLOAD_TOO_LARGE"},413)}),async c=>{
+      let raw:unknown;
+      try { raw=await c.req.json(); } catch { throw new ExecutionError(400,"INVALID_JSON"); }
+      return c.json(await uploadRuntimeArtifact(c.get("runtimeNodeId"),c.req.param("attemptId"),raw,
+        (id,epoch)=>service.schedulerV2.isSessionActive(id,epoch)));
+    });
 }
 
 export function createRuntimeBundleRoutes(service: OrbytService) {

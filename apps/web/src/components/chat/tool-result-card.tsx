@@ -1,12 +1,14 @@
 import { Link } from "@tanstack/react-router";
 import {
   AlertOctagonIcon,
+  CheckCircle2Icon,
   ChevronDownIcon,
   ChevronRightIcon,
   ClockIcon,
   FileDiffIcon,
   FolderKanbanIcon,
   ListTodoIcon,
+  LockIcon,
   ServerIcon,
   WorkflowIcon,
 } from "lucide-react";
@@ -18,8 +20,19 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import {
+  dispositionBadgeTone,
+  dispositionLabel,
+  formatBytes,
+  resolveV2CodeLabel,
+  reviewVerdictBadgeTone,
+  shortSha256,
+  stageBadgeTone,
+  stageLabel,
+} from "@/components/v2/v2-formatters";
 import { formatApprovalGateLabel } from "@/lib/task-workflow-error";
 import type { RuntimeSlot, ToolResultEvent } from "@/types/chat";
+import type { V2Disposition, V2Stage } from "@/types/v2";
 
 type ToolResultCardProps = {
   workspaceId: string;
@@ -54,6 +67,47 @@ export function ToolResultCard({ workspaceId, event }: ToolResultCardProps) {
   const { t } = useTranslation();
   const { result } = event;
   const [open, setOpen] = useState(result.name === "get_runtime_status");
+
+  const rawData =
+    result.data && typeof result.data === "object" && !Array.isArray(result.data)
+      ? (result.data as Record<string, unknown>)
+      : null;
+
+  if (rawData?.redacted === true) {
+    const reason =
+      typeof rawData.reason === "string"
+        ? rawData.reason
+        : "PROJECT_ACCESS_REVOKED";
+    const redactedProjectId =
+      typeof rawData.projectId === "string" ? rawData.projectId : null;
+    return (
+      <div
+        data-testid={`tool-result-redacted-${event.callId}`}
+        className="flex items-start gap-2 rounded-xl border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground"
+      >
+        <LockIcon aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+        <div className="min-w-0 space-y-0.5">
+          <div className="font-medium text-foreground">
+            {t("workspace:v2.stewardCard.redactedTitle", {
+              defaultValue: "Tool result hidden",
+            })}
+          </div>
+          <p className="text-[11px]">
+            {resolveV2CodeLabel(reason, t) ||
+              t("workspace:v2.stewardCard.redactedBody", {
+                defaultValue:
+                  "You no longer have access to the project referenced by this tool output.",
+              })}
+            {redactedProjectId ? (
+              <span className="ms-1 font-mono opacity-80">
+                ({shortSha256(redactedProjectId, 12)})
+              </span>
+            ) : null}
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   if (result.name === "get_runtime_status") {
     const { nodes, nodeCount, onlineNodeCount, freeSlots } = result.data;
@@ -166,7 +220,7 @@ export function ToolResultCard({ workspaceId, event }: ToolResultCardProps) {
                         {t("workspace:chat.tools.lastSeenLabel", {
                           time: formatLastSeen(
                             node.lastSeenAt,
-                            t("workspace:runtimes.card.neverConnected", {
+                            t("workspace:runtimes.node.neverConnected", {
                               defaultValue: "Never seen",
                             }),
                           ),
@@ -452,6 +506,328 @@ export function ToolResultCard({ workspaceId, event }: ToolResultCardProps) {
         </CollapsibleContent>
       </Collapsible>
     );
+  }
+
+  if (result.name === "v2_get_delivery_report" && rawData) {
+    const title =
+      typeof rawData.title === "string"
+        ? rawData.title
+        : typeof rawData.taskId === "string"
+          ? rawData.taskId
+          : t("workspace:v2.stewardCard.tools.deliveryReport", {
+              defaultValue: "Delivery report summary",
+            });
+    const projectName =
+      typeof rawData.projectName === "string" ? rawData.projectName : null;
+    const taskId = typeof rawData.taskId === "string" ? rawData.taskId : null;
+    const stage = typeof rawData.stage === "string" ? (rawData.stage as V2Stage) : null;
+    const disposition =
+      typeof rawData.disposition === "string"
+        ? (rawData.disposition as V2Disposition)
+        : null;
+    const workflowKey =
+      typeof rawData.workflowKey === "string" ? rawData.workflowKey : null;
+    const workflowVersion =
+      typeof rawData.workflowVersion === "number"
+        ? rawData.workflowVersion
+        : null;
+    const currentNodeKey =
+      typeof rawData.currentNodeKey === "string"
+        ? rawData.currentNodeKey
+        : null;
+    const revisionCount =
+      typeof rawData.revisionCount === "number" ? rawData.revisionCount : null;
+    const candidate =
+      rawData.currentCandidate &&
+      typeof rawData.currentCandidate === "object" &&
+      !Array.isArray(rawData.currentCandidate)
+        ? (rawData.currentCandidate as Record<string, unknown>)
+        : null;
+    const reviewSummary =
+      rawData.reviewSummary &&
+      typeof rawData.reviewSummary === "object" &&
+      !Array.isArray(rawData.reviewSummary)
+        ? (rawData.reviewSummary as Record<string, unknown>)
+        : null;
+    const currentVerdicts = Array.isArray(reviewSummary?.currentVerdicts)
+      ? reviewSummary.currentVerdicts.filter(
+          (v): v is Record<string, unknown> => Boolean(v && typeof v === "object"),
+        )
+      : [];
+    const acceptance =
+      rawData.acceptance &&
+      typeof rawData.acceptance === "object" &&
+      !Array.isArray(rawData.acceptance)
+        ? (rawData.acceptance as Record<string, unknown>)
+        : null;
+
+    return (
+      <Collapsible
+        open={open}
+        onOpenChange={setOpen}
+        data-testid={`tool-result-v2-report-${event.callId}`}
+        className="overflow-hidden rounded-xl border border-border bg-background/80 text-xs"
+      >
+        <CollapsibleTrigger className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-accent/40">
+          <span className="flex min-w-0 items-center gap-2 font-medium text-foreground">
+            <WorkflowIcon
+              aria-hidden="true"
+              className="size-3.5 shrink-0 text-muted-foreground"
+            />
+            <span className="truncate">{title}</span>
+          </span>
+          <span className="flex shrink-0 items-center gap-1.5">
+            {stage ? (
+              <Badge variant={stageBadgeTone(stage)} size="sm">
+                {stageLabel(stage, t)}
+              </Badge>
+            ) : null}
+            {disposition && disposition !== "normal" ? (
+              <Badge variant={dispositionBadgeTone(disposition)} size="sm">
+                {dispositionLabel(disposition, t)}
+              </Badge>
+            ) : null}
+            {open ? (
+              <ChevronDownIcon aria-hidden="true" className="size-3.5 shrink-0" />
+            ) : (
+              <ChevronRightIcon
+                aria-hidden="true"
+                className="size-3.5 shrink-0"
+              />
+            )}
+          </span>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <div className="space-y-2 border-t border-border p-3 text-[11px]">
+            <div className="flex flex-wrap items-center gap-1.5 text-muted-foreground">
+              {projectName ? <Badge variant="outline" size="sm">{projectName}</Badge> : null}
+              {workflowKey ? (
+                <Badge variant="outline" size="sm" className="font-mono">
+                  {workflowVersion !== null
+                    ? `${workflowKey} v${workflowVersion}`
+                    : workflowKey}
+                </Badge>
+              ) : null}
+              {currentNodeKey ? (
+                <span className="font-mono">node:{currentNodeKey}</span>
+              ) : null}
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-md bg-muted/40 px-2.5 py-1.5 font-mono">
+              {candidate ? (
+                <span>
+                  v{typeof candidate.revisionNo === "number" ? candidate.revisionNo : "?"}
+                  {typeof candidate.sha256 === "string"
+                    ? ` · ${shortSha256(candidate.sha256, 12)}`
+                    : ""}
+                  {typeof candidate.bytes === "number" ||
+                  typeof candidate.bytes === "string"
+                    ? ` · ${formatBytes(candidate.bytes)}`
+                    : ""}
+                </span>
+              ) : (
+                <span className="text-muted-foreground">
+                  {t("workspace:v2.stewardCard.reportNoCandidate", {
+                    defaultValue: "No candidate revision yet",
+                  })}
+                </span>
+              )}
+              {revisionCount !== null ? (
+                <span className="text-muted-foreground tabular-nums">
+                  {t("workspace:v2.stewardCard.reportRevisionCount", {
+                    count: revisionCount,
+                    defaultValue: `${revisionCount} rev(s)`,
+                  })}
+                </span>
+              ) : null}
+            </div>
+
+            {reviewSummary ? (
+              <div className="flex flex-wrap items-center gap-1.5">
+                <Badge
+                  variant={
+                    reviewSummary.qualifiedForAcceptance === true
+                      ? "success"
+                      : "warning"
+                  }
+                  size="sm"
+                >
+                  {reviewSummary.qualifiedForAcceptance === true
+                    ? t("workspace:v2.review.qualified", {
+                        defaultValue: "Qualified for acceptance",
+                      })
+                    : resolveV2CodeLabel(
+                        typeof reviewSummary.qualificationReason === "string"
+                          ? reviewSummary.qualificationReason
+                          : "REVIEW_EVIDENCE_REQUIRED",
+                        t,
+                      )}
+                </Badge>
+                {currentVerdicts.map((verdict, idx) => (
+                  <Badge
+                    key={`${idx}-${String(verdict.verdict ?? "")}`}
+                    variant={reviewVerdictBadgeTone(
+                      String(verdict.verdict ?? ""),
+                    )}
+                    size="sm"
+                    className="font-mono"
+                  >
+                    {String(verdict.verdict ?? "")} (P0:
+                    {Number(verdict.p0Count ?? 0)} / P1:
+                    {Number(verdict.p1Count ?? 0)} / P2:
+                    {Number(verdict.p2Count ?? 0)})
+                  </Badge>
+                ))}
+              </div>
+            ) : null}
+
+            {acceptance ? (
+              <div className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground">
+                <span>
+                  {acceptance.canApprove === true
+                    ? t("workspace:v2.stewardCard.reportReadyToApprove", {
+                        defaultValue: "Ready for human acceptance",
+                      })
+                    : typeof acceptance.blockedReason === "string"
+                      ? resolveV2CodeLabel(acceptance.blockedReason, t)
+                      : t("workspace:v2.stewardCard.reportPendingAcceptance", {
+                          defaultValue: "Acceptance pending",
+                        })}
+                  {typeof acceptance.decisionCount === "number"
+                    ? ` · ${acceptance.decisionCount}`
+                    : ""}
+                </span>
+                {taskId ? (
+                  <Link
+                    to="/dashboard/workspace/$workspaceId/deliveries"
+                    params={{ workspaceId }}
+                    search={{ taskId }}
+                    className="font-medium text-foreground hover:underline"
+                  >
+                    {t("workspace:v2.actions.openDeliveryReport", {
+                      defaultValue: "Open delivery report",
+                    })}
+                  </Link>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
+    );
+  }
+
+  if (
+    result.name === "v2_get_project_delivery_overview" ||
+    result.name === "v2_search_libraries" ||
+    result.name === "v2_draft_delivery_plan"
+  ) {
+    const labelMap: Record<typeof result.name, string> = {
+      v2_get_project_delivery_overview: t(
+        "workspace:v2.stewardCard.tools.projectOverview",
+        { defaultValue: "Project delivery overview" },
+      ),
+      v2_search_libraries: t("workspace:v2.stewardCard.tools.searchLibraries", {
+        defaultValue: "Searched workspace libraries",
+      }),
+      v2_draft_delivery_plan: t("workspace:v2.stewardCard.tools.draftPlan", {
+        defaultValue: "Saved delivery plan draft",
+      }),
+    };
+
+    return (
+      <Collapsible
+        open={open}
+        onOpenChange={setOpen}
+        data-testid={`tool-result-v2-${event.callId}`}
+        className="overflow-hidden rounded-xl border border-border bg-background/80 text-xs"
+      >
+        <CollapsibleTrigger className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-accent/40">
+          <span className="flex min-w-0 items-center gap-2 font-medium text-foreground">
+            <WorkflowIcon
+              aria-hidden="true"
+              className="size-3.5 shrink-0 text-muted-foreground"
+            />
+            <span className="truncate">{labelMap[result.name]}</span>
+          </span>
+          {open ? (
+            <ChevronDownIcon aria-hidden="true" className="size-3.5 shrink-0" />
+          ) : (
+            <ChevronRightIcon
+              aria-hidden="true"
+              className="size-3.5 shrink-0"
+            />
+          )}
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <div className="border-t border-border p-3">
+            <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-md bg-muted/50 p-2 font-mono text-[11px] leading-relaxed text-foreground">
+              {JSON.stringify(result.data, null, 2)}
+            </pre>
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
+    );
+  }
+
+  if (
+    result.name === "v2_propose_start_delivery" &&
+    rawData?.status === "confirmed"
+  ) {
+    const receiptObj =
+      rawData.receipt &&
+      typeof rawData.receipt === "object" &&
+      !Array.isArray(rawData.receipt)
+        ? (rawData.receipt as Record<string, unknown>)
+        : null;
+    const resultObj =
+      rawData.result &&
+      typeof rawData.result === "object" &&
+      !Array.isArray(rawData.result)
+        ? (rawData.result as Record<string, unknown>)
+        : null;
+    const receiptId =
+      typeof receiptObj?.id === "string" ? receiptObj.id : null;
+    const taskId =
+      typeof resultObj?.taskId === "string" ? resultObj.taskId : null;
+
+    return (
+      <div
+        data-testid={`tool-result-v2-confirmed-${event.callId}`}
+        className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-success/35 bg-success/5 px-3 py-2 text-xs"
+      >
+        <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-success-foreground">
+          <CheckCircle2Icon aria-hidden="true" className="size-3.5 shrink-0" />
+          <span className="truncate">
+            {t("workspace:v2.stewardCard.confirmedReceiptTitle", {
+              defaultValue: "Delivery confirmed & queued",
+            })}
+          </span>
+          {receiptId ? (
+            <span className="font-mono text-[10px] text-muted-foreground">
+              #{shortSha256(receiptId, 10)}
+            </span>
+          ) : null}
+        </span>
+        {taskId ? (
+          <Link
+            to="/dashboard/workspace/$workspaceId/deliveries"
+            params={{ workspaceId }}
+            search={{ taskId }}
+            data-testid={`tool-result-v2-confirmed-link-${event.callId}`}
+            className="shrink-0 font-medium text-foreground hover:underline"
+          >
+            {t("workspace:v2.actions.openDeliveryReport", {
+              defaultValue: "Open delivery report",
+            })}
+          </Link>
+        ) : null}
+      </div>
+    );
+  }
+
+  if (result.name !== "get_run_diff_summary") {
+    return null;
   }
 
   // get_run_diff_summary

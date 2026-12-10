@@ -106,6 +106,7 @@ export class AnthropicAdapter extends HttpModelAdapter {
   protected async *parse(
     body: ReadableStream<Uint8Array>,
     waitForInput: WaitForModelInput,
+    request: ProviderStreamRequest,
   ): AsyncGenerator<ProviderStreamEvent> {
     const calls = new ToolCalls();
     const open = new Map<number, OpenBlock>();
@@ -170,13 +171,22 @@ export class AnthropicAdapter extends HttpModelAdapter {
           open.delete(index);
           break;
         }
+        case "message_start": {
+          const usage = data.message == null ? undefined : requireRecord(data.message).usage;
+          if (usage != null && requireRecord(usage).input_tokens != null)
+            yield { type: "usage", inputTokens: streamIndex(requireRecord(usage).input_tokens) };
+          break;
+        }
         case "message_delta": {
+          if (data.usage != null && requireRecord(data.usage).output_tokens != null)
+            yield { type: "usage", outputTokens: streamIndex(requireRecord(data.usage).output_tokens) };
           const delta = requireRecord(data.delta);
           if (delta.stop_reason != null)
             stopReason = streamText(delta.stop_reason);
           break;
         }
         case "message_stop": {
+          request.onFinishReason?.(stopReason);
           if (stopReason === "max_tokens") {
             if (calls.size) throw truncatedToolCall();
             yield { type: "output_truncated" };

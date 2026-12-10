@@ -32,6 +32,7 @@ import {
   assertChatScope,
   assertChatTaskPermission,
   assertChatWorkspace,
+  chatReadAllowed,
   badRequest,
   ChatRouteError,
   forbidden,
@@ -462,6 +463,8 @@ export async function getProposal(actor: ChatActor, id: string) {
 
 export async function listProposals(actor: ChatActor, messageIds?: string[]) {
   if (messageIds?.length === 0) return [];
+  const {role} = await assertChatWorkspace(actor);
+  const projectRead = await chatReadAllowed(actor,role,false), taskRead = await chatReadAllowed(actor,role,true);
   const allowedIds = db
     .select({ id: projects.id })
     .from(projects)
@@ -480,7 +483,7 @@ export async function listProposals(actor: ChatActor, messageIds?: string[]) {
       )
       .orderBy(desc(proposals.createdAt), desc(proposals.proposalId))
       .limit(messageIds ? 1000 : 100)
-  ).map(proposalSummary);
+  ).map(proposalSummary).filter(p => p.payload.name === "propose_update_workflow" ? projectRead : taskRead);
 }
 
 function stale() {

@@ -1,12 +1,12 @@
 ---
-verified: 2026-12-09
+verified: 2026-12-10
 ---
 
 # Orbyt 架构概览
 
 > **现状与目标区分（重要）**：
 > - **当前实况（已确认事实，2026-12-09 核验）**：已完成 **Phase 1 Step 1–4（`R-01`–`R-06`）、Phase 2 Step 5–7（`R-07`–`R-09`）与 AI-Native Phase A（`R-13`）全量落地、自动化隔离实库 + 真实无头 Codeg 回归及双端独立只读异构复审（全部 P0 清零）**——统一 `pnpm` Monorepo 已包含 `apps/api`、`apps/web`、`apps/runtime-core`、`skills/` 四角色默认基线契约、**37 张 Drizzle 增量表**（`0079`–`0084` 共 15 张 v1 表 + `0085`–`0088` 共 22 张 AI-Native v2 底座表，含 `delivery_projects` 单写主、`roles`/`role_revisions`/`backend_profiles`/`project_role_bindings`、`artifacts`/`artifact_revisions`/`library_*`、`workflow_*`/`node_attempts`/`attempt_ports`/`context_*`/`review_evidence`/`acceptance_decisions`、`pending_actions`/`command_receipts`/`command_outbox`/`dependency_contracts`）、`@orbyt/protocol` v1 帧与候选/会话扩展、`@orbyt/workflow-engine`（v1 双轨模板/审批/熔断 + v2 `WorkflowGraphV2` 严格图校验、确定性归约、证据资格与 Fail-Closed 执行后端匹配器）、`@orbyt/runtime-scheduler`、`@orbyt/runtime-daemon`（出站 WSS 反连、真实 `git worktree`、跨节点 SHA-256 只读候选检出、ACP `session_id` 采集与进程组监督）、`@orbyt/git-adapter`（AES-256-GCM + AAD 凭据隔离与非强推/禁直推/禁合入护栏）、`@orbyt/chat-orchestrator`（双层加密模型、三侧 RBAC 上下文与含 `propose_update_workflow` 的提案编排）、`apps/api/src/orbyt/` 全量 v1 REST/SSE/WSS 与不可变人工验收闭环以及 **v2 统一命令与四级策略网关（`/api/orbyt/v2`）、`actorChain`、单写主切主原语与全写入口守卫**，以及 `apps/web`「Runtimes」视图、右侧可折叠「Orbyt 对话面板」、双层「AI 模型设置页」、项目「Runtime 执行 / Orbyt 工作流 / 角色模板」设置页与共用「任务执行与结构化交付验收台」（全量 21 份 i18n），详情见 [UPSTREAM.md](../../UPSTREAM.md)；独立本地评估容器（`kaneo/` 与 `nocobase/`）仍保留供参考（详见 [development.md](../development.md)）。
-> - **目标架构（已确认目标 + 建议实施设计）**：真实内部小项目复盘与 Phase 2 公网真实模型/真仓浏览器手测挂入 [backlog `V-04`–`V-06`](../backlog.md#待验证已落地但缺完整验证证据)；Phase 3 可观测性与浏览器自动验收（`R-10`–`R-11`）、产品级 Runtime 一键接入 CLI 与托管镜像（`R-12`），以及 **AI-Native Phase B–D（`R-14`–`R-16`，含 Slice 1 无仓 PRD 交付闭环、Runtime v2 与 `orbyt` 平台 CLI、有仓代码流单写主切换与 `pr_merged` 取证）** 尚未编码上线。
+> - **目标架构（已确认目标 + 建议实施设计）**：真实内部小项目复盘与 Phase 2 公网真实模型/真仓浏览器手测挂入 [backlog `V-04`–`V-06`](../backlog.md#待验证已落地但缺完整验证证据)；**AI-Native Phase B（`R-14`，Slice 1 无仓 PRD 交付闭环）**已于 2026-12-10 完成 B1–B4 全栈实现（0 新迁移，含 Direct LLM API 与 Runtime v2 `/api/runtime/v2/ws` + 无仓私有 `.task` 双后端、三库最小可用与上下文编译器、大管家 v2 工具、「待我决定 / 我的交付」工作台与全量 21 份 i18n 新增 624 键）及两轮复审修复与自动化回归，尚余第 3 轮 GPT 后端复审 6 项边界 `P0` 与真实浏览器手测（含 `V-06`）待闭环，详见 [backlog `R-14`](../backlog.md#待办已确认方向待进入实施)；Phase 3（`R-10`–`R-11`）、产品级 Runtime 一键接入 CLI 与托管镜像（`R-12`），以及 AI-Native Phase C–D（`R-15`–`R-16`）尚未编码上线。
 
 ---
 
@@ -108,4 +108,4 @@ flowchart TB
 - 一步到位多机 Runtime 反连协议、租约 `fence` 与断连恢复：[runtime-and-protocol.md](runtime-and-protocol.md)
 - 0→1 / 1→100 工作流状态机、4 角色契约与对话提案编排：[workflow-and-orchestration.md](workflow-and-orchestration.md)
 - Phase 1 详细实施顺序、依赖与验收门禁：[2026-12-05 实施方案](../proposals/2026-12-05-Orbyt融合底座与Phase1实施方案.md)
-- AI-Native 演进架构与分阶段实施方案（Phase A `R-13` 已落地并通过双端复审，Phase B–D `R-14`–`R-16` 尚未编码实现）：[2026-12-09 实施方案](../proposals/2026-12-09-Orbyt-AI-Native演进架构与分阶段实施方案.md)
+- AI-Native 演进架构与分阶段实施方案（Phase A `R-13` 已关闭；Phase B `R-14` 全栈已落地待 Pass 3 与手测闭环；Phase C–D `R-15`–`R-16` 尚未编码实现）：[2026-12-09 实施方案](../proposals/2026-12-09-Orbyt-AI-Native演进架构与分阶段实施方案.md)

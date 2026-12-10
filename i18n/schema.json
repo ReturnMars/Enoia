@@ -14452,6 +14452,51 @@
 						},
 						"runtimes": {
 							"type": "string"
+						},
+						"decisions": {
+							"type": "string"
+						},
+						"deliveries": {
+							"type": "string"
+						},
+						"knowledgeLibrary": {
+							"type": "string"
+						},
+						"standardLibrary": {
+							"type": "string"
+						},
+						"processLibrary": {
+							"type": "string"
+						},
+						"roles": {
+							"type": "string"
+						},
+						"backends": {
+							"type": "string"
+						},
+						"groups": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"workbench": {
+									"type": "string"
+								},
+								"collaboration": {
+									"type": "string"
+								},
+								"libraries": {
+									"type": "string"
+								},
+								"aiGovernance": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"workbench",
+								"collaboration",
+								"libraries",
+								"aiGovernance"
+							]
 						}
 					},
 					"required": [
@@ -14464,7 +14509,15 @@
 						"inbox",
 						"myTasks",
 						"invitePeople",
-						"runtimes"
+						"runtimes",
+						"decisions",
+						"deliveries",
+						"knowledgeLibrary",
+						"standardLibrary",
+						"processLibrary",
+						"roles",
+						"backends",
+						"groups"
 					]
 				},
 				"projectList": {
@@ -23165,6 +23218,18 @@
 								"notice",
 								"continuePrompt"
 							]
+						},
+						"redacted": {
+							"type": "object",
+							"properties": {
+								"assistantContentHidden": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"assistantContentHidden"
+							],
+							"additionalProperties": false
 						}
 					},
 					"required": [
@@ -23185,7 +23250,2842 @@
 						"deleteDialog",
 						"toasts",
 						"errors",
-						"outputTruncated"
+						"outputTruncated",
+						"redacted"
+					]
+				},
+				"v2": {
+					"type": "object",
+					"additionalProperties": false,
+					"properties": {
+						"common": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"refresh": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"refresh"
+							]
+						},
+						"stages": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"backlog": {
+									"type": "string"
+								},
+								"ready": {
+									"type": "string"
+								},
+								"in_progress": {
+									"type": "string"
+								},
+								"in_review": {
+									"type": "string"
+								},
+								"waiting_acceptance": {
+									"type": "string"
+								},
+								"done": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"backlog",
+								"ready",
+								"in_progress",
+								"in_review",
+								"waiting_acceptance",
+								"done"
+							]
+						},
+						"dispositions": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"normal": {
+									"type": "string"
+								},
+								"blocked": {
+									"type": "string"
+								},
+								"cancelled": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"normal",
+								"blocked",
+								"cancelled"
+							]
+						},
+						"backendKinds": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"direct_llm_api": {
+									"type": "string"
+								},
+								"acp_runtime": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"direct_llm_api",
+								"acp_runtime"
+							]
+						},
+						"billingKinds": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"workspace": {
+									"type": "string"
+								},
+								"personal": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"workspace",
+								"personal"
+							]
+						},
+						"dataBoundaries": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"local_only": {
+									"type": "string"
+								},
+								"org_approved_cloud": {
+									"type": "string"
+								},
+								"personal_cloud": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"local_only",
+								"org_approved_cloud",
+								"personal_cloud"
+							]
+						},
+						"capabilities": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"doc_read": {
+									"type": "string"
+								},
+								"doc_write_draft": {
+									"type": "string"
+								},
+								"repo_read": {
+									"type": "string"
+								},
+								"repo_write_worktree": {
+									"type": "string"
+								},
+								"exec_test": {
+									"type": "string"
+								},
+								"review_structured": {
+									"type": "string"
+								},
+								"platform_cli": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"doc_read",
+								"doc_write_draft",
+								"repo_read",
+								"repo_write_worktree",
+								"exec_test",
+								"review_structured",
+								"platform_cli"
+							]
+						},
+						"nodeKinds": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"produce": {
+									"type": "string"
+								},
+								"review": {
+									"type": "string"
+								},
+								"qa": {
+									"type": "string"
+								},
+								"decision": {
+									"type": "string"
+								},
+								"human_gate": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"produce",
+								"review",
+								"qa",
+								"decision",
+								"human_gate"
+							]
+						},
+						"commands": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"task_delivery_start": {
+									"type": "string"
+								},
+								"task_delivery_switch_backend": {
+									"type": "string"
+								},
+								"dependency_contract_create": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"task_delivery_start",
+								"task_delivery_switch_backend",
+								"dependency_contract_create"
+							]
+						},
+						"codes": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"HUMAN_SESSION_REQUIRED": {
+									"type": "string"
+								},
+								"APPROVAL_REQUIRED": {
+									"type": "string"
+								},
+								"TASK_ARCHIVED": {
+									"type": "string"
+								},
+								"INSTANCE_CLOSED": {
+									"type": "string"
+								},
+								"ACTIVE_ATTEMPT_EXISTS": {
+									"type": "string"
+								},
+								"ACTIVE_ATTEMPT_UNRECONCILED": {
+									"type": "string"
+								},
+								"CANDIDATE_REQUIRED": {
+									"type": "string"
+								},
+								"REVIEW_EVIDENCE_REQUIRED": {
+									"type": "string"
+								},
+								"NOT_WAITING_ACCEPTANCE": {
+									"type": "string"
+								},
+								"DEPENDENCY_BLOCKED": {
+									"type": "string"
+								},
+								"STALE_CANDIDATE": {
+									"type": "string"
+								},
+								"STALE_STATUS_REVISION": {
+									"type": "string"
+								},
+								"ACTION_EXPIRED": {
+									"type": "string"
+								},
+								"ACTION_STALE": {
+									"type": "string"
+								},
+								"ACTION_CONFIRMED": {
+									"type": "string"
+								},
+								"ACTION_CANCELLED": {
+									"type": "string"
+								},
+								"ACTION_CONFLICT": {
+									"type": "string"
+								},
+								"ACTION_SUPERSEDED": {
+									"type": "string"
+								},
+								"RUNNER_OFFLINE": {
+									"type": "string"
+								},
+								"QUOTA_PAUSED": {
+									"type": "string"
+								},
+								"BACKEND_UNAVAILABLE": {
+									"type": "string"
+								},
+								"HUMAN_REWORK_LIMIT_EXCEEDED": {
+									"type": "string"
+								},
+								"CANCEL_RECONCILING": {
+									"type": "string"
+								},
+								"START_RECONCILE_REQUIRED": {
+									"type": "string"
+								},
+								"HUMAN_RECONCILED": {
+									"type": "string"
+								},
+								"ROLE_BINDING_REQUIRED": {
+									"type": "string"
+								},
+								"PUBLISHED_WORKFLOW_REQUIRED": {
+									"type": "string"
+								},
+								"CANDIDATE_INPUT_REQUIRED": {
+									"type": "string"
+								},
+								"CAPABILITY_MISSING": {
+									"type": "string"
+								},
+								"DATA_BOUNDARY_DENIED": {
+									"type": "string"
+								},
+								"MODEL_CONFIG_DENIED": {
+									"type": "string"
+								},
+								"RUNTIME_NODE_DENIED": {
+									"type": "string"
+								},
+								"BUILTIN_KEY_RESERVED": {
+									"type": "string"
+								},
+								"ROLE_KEY_EXISTS": {
+									"type": "string"
+								},
+								"ROLE_IN_USE": {
+									"type": "string"
+								},
+								"ARTIFACT_KEY_EXISTS": {
+									"type": "string"
+								},
+								"INVALID_WORKFLOW_GRAPH": {
+									"type": "string"
+								},
+								"FORBIDDEN": {
+									"type": "string"
+								},
+								"NOT_INDEPENDENT": {
+									"type": "string"
+								},
+								"HAS_P0": {
+									"type": "string"
+								},
+								"NON_PASSING_VERDICT": {
+									"type": "string"
+								},
+								"CONFLICTING_EVIDENCE": {
+									"type": "string"
+								},
+								"PERSONAL_BACKEND_DENIED": {
+									"type": "string"
+								},
+								"PERSONAL_BACKEND_OWNER_RESUME_REQUIRED": {
+									"type": "string"
+								},
+								"BACKEND_ENDPOINT_DRIFT": {
+									"type": "string"
+								},
+								"PROVIDER_CANCEL_UNCONFIRMED": {
+									"type": "string"
+								},
+								"PROJECT_ACCESS_REVOKED": {
+									"type": "string"
+								},
+								"DELIVERY_CANCELLED": {
+									"type": "string"
+								},
+								"PREFLIGHT_FAILED": {
+									"type": "string"
+								},
+								"RUNNER_V2_UNAVAILABLE": {
+									"type": "string"
+								},
+								"DISK_LOW_PAUSED": {
+									"type": "string"
+								},
+								"AUTO_REVIEW_REWORK_LIMIT_EXCEEDED": {
+									"type": "string"
+								},
+								"NODE_NOT_EXECUTABLE": {
+									"type": "string"
+								},
+								"INVALID_SWITCH_TARGET": {
+									"type": "string"
+								},
+								"ACTION_PENDING": {
+									"type": "string"
+								},
+								"ACTION_NOT_FOUND": {
+									"type": "string"
+								},
+								"DELIVERY_NOT_FOUND": {
+									"type": "string"
+								},
+								"ACP_SESSION_CONFLICT": {
+									"type": "string"
+								},
+								"ACP_SESSION_UNCONFIRMED": {
+									"type": "string"
+								},
+								"ACTIVE_BINDING_INCOMPATIBLE": {
+									"type": "string"
+								},
+								"ARTIFACT_CONFLICT": {
+									"type": "string"
+								},
+								"ARTIFACT_RECEIPT_INVALID": {
+									"type": "string"
+								},
+								"ARTIFACT_SCOPE_CONFLICT": {
+									"type": "string"
+								},
+								"ARTIFACT_SHA256_MISMATCH": {
+									"type": "string"
+								},
+								"ATTEMPT_AUTHORITY_DENIED": {
+									"type": "string"
+								},
+								"ATTEMPT_EVENT_SEQUENCE": {
+									"type": "string"
+								},
+								"ATTEMPT_NOT_ACTIVE": {
+									"type": "string"
+								},
+								"ATTEMPT_NOT_FOUND": {
+									"type": "string"
+								},
+								"ATTEMPT_SCOPE_MISMATCH": {
+									"type": "string"
+								},
+								"BACKEND_CAPABILITY_CONFLICT": {
+									"type": "string"
+								},
+								"BACKEND_DISABLED": {
+									"type": "string"
+								},
+								"BACKEND_NOT_FOUND": {
+									"type": "string"
+								},
+								"BODY_TOO_LARGE": {
+									"type": "string"
+								},
+								"BUILTIN_ROLE": {
+									"type": "string"
+								},
+								"BUILTIN_ROLE_CONFLICT": {
+									"type": "string"
+								},
+								"CANCELLED": {
+									"type": "string"
+								},
+								"CAPABILITY_CEILING_EXCEEDED": {
+									"type": "string"
+								},
+								"COMMAND_NOT_FOUND": {
+									"type": "string"
+								},
+								"CONFIRMATION_REQUIRED": {
+									"type": "string"
+								},
+								"CONTEXT_DIGEST_MISMATCH": {
+									"type": "string"
+								},
+								"CONTEXT_FRAGMENT_MISMATCH": {
+									"type": "string"
+								},
+								"CONTEXT_PROVENANCE_MISSING": {
+									"type": "string"
+								},
+								"CONTEXT_REQUIRED_BUDGET_EXCEEDED": {
+									"type": "string"
+								},
+								"CONTEXT_REVISION_NOT_PERMITTED": {
+									"type": "string"
+								},
+								"CONTEXT_SOURCE_DENIED": {
+									"type": "string"
+								},
+								"CONTEXT_SOURCE_UNPUBLISHED": {
+									"type": "string"
+								},
+								"CONTEXT_TARGET_ALREADY_COMPILED": {
+									"type": "string"
+								},
+								"CONTEXT_TARGET_DENIED": {
+									"type": "string"
+								},
+								"DEFAULT_WORKFLOW_ARCHIVED": {
+									"type": "string"
+								},
+								"DELIVERY_DRAFT_REQUIRED": {
+									"type": "string"
+								},
+								"DEPENDENCY_CYCLE": {
+									"type": "string"
+								},
+								"DEPENDENCY_EXISTS": {
+									"type": "string"
+								},
+								"DEPENDENCY_TARGET_INVALID": {
+									"type": "string"
+								},
+								"DIRECT_DEADLINE_UNCONFIRMED": {
+									"type": "string"
+								},
+								"DIRECT_MODEL_UNAVAILABLE": {
+									"type": "string"
+								},
+								"DOCUMENT_ARCHIVED": {
+									"type": "string"
+								},
+								"DOCUMENT_NOT_FOUND": {
+									"type": "string"
+								},
+								"DRAFT_ROLE_MISMATCH": {
+									"type": "string"
+								},
+								"DUPLICATE_STAGE_COLUMN": {
+									"type": "string"
+								},
+								"EVENT_CONFLICT": {
+									"type": "string"
+								},
+								"EXECUTION_FAILED": {
+									"type": "string"
+								},
+								"EXECUTION_NOT_TRACKED": {
+									"type": "string"
+								},
+								"EXECUTION_ROLE_REQUIRED": {
+									"type": "string"
+								},
+								"GIT_MIRROR_READONLY": {
+									"type": "string"
+								},
+								"IDEMPOTENCY_CONFLICT": {
+									"type": "string"
+								},
+								"IDEMPOTENCY_KEY_REQUIRED": {
+									"type": "string"
+								},
+								"INITIATOR_CREDENTIAL_REVOKED": {
+									"type": "string"
+								},
+								"INSTANCE_NOT_FOUND": {
+									"type": "string"
+								},
+								"INVALID_BACKEND_LOCATOR": {
+									"type": "string"
+								},
+								"INVALID_FRAGMENT_RANGE": {
+									"type": "string"
+								},
+								"INVALID_JSON": {
+									"type": "string"
+								},
+								"INVALID_PAYLOAD": {
+									"type": "string"
+								},
+								"INVALID_REQUEST": {
+									"type": "string"
+								},
+								"INVALID_RESPONSE": {
+									"type": "string"
+								},
+								"INVALID_SCOPE": {
+									"type": "string"
+								},
+								"INVALID_STAGE_COLUMN": {
+									"type": "string"
+								},
+								"JSON_REQUIRED": {
+									"type": "string"
+								},
+								"MANDATORY_STANDARDS_CHANGED": {
+									"type": "string"
+								},
+								"MODEL_OUTPUT_TRUNCATED": {
+									"type": "string"
+								},
+								"MODEL_TIMEOUT": {
+									"type": "string"
+								},
+								"MOUNTED_DOCUMENT_DENIED": {
+									"type": "string"
+								},
+								"MOUNTED_DOCUMENT_UNAVAILABLE": {
+									"type": "string"
+								},
+								"NOT_FOUND": {
+									"type": "string"
+								},
+								"NOT_IN_REVIEW": {
+									"type": "string"
+								},
+								"NOT_PROCESS_DOCUMENT": {
+									"type": "string"
+								},
+								"NO_DETERMINISTIC_SUCCESSOR": {
+									"type": "string"
+								},
+								"OFFER_REJECTED": {
+									"type": "string"
+								},
+								"ORIGIN_DENIED": {
+									"type": "string"
+								},
+								"OUTPUT_INVALID": {
+									"type": "string"
+								},
+								"PERSONAL_BACKEND_REQUIRED": {
+									"type": "string"
+								},
+								"PLAN_BINDING_CHANGED": {
+									"type": "string"
+								},
+								"PORT_CARDINALITY_INVALID": {
+									"type": "string"
+								},
+								"PORT_REVISION_INVALID": {
+									"type": "string"
+								},
+								"PROFILE_KEY_IN_USE": {
+									"type": "string"
+								},
+								"PROJECTION_COLUMN_MISSING": {
+									"type": "string"
+								},
+								"PROJECT_MANAGED_BY_V2": {
+									"type": "string"
+								},
+								"PROJECT_NOT_DRAINING": {
+									"type": "string"
+								},
+								"PROJECT_NOT_LEGACY": {
+									"type": "string"
+								},
+								"PROJECT_NOT_V2": {
+									"type": "string"
+								},
+								"PROJECT_SCOPE_DENIED": {
+									"type": "string"
+								},
+								"PROJECT_WRITER_DRAINING": {
+									"type": "string"
+								},
+								"READONLY_ATTEMPT": {
+									"type": "string"
+								},
+								"RECONCILED_EXIT": {
+									"type": "string"
+								},
+								"RECONCILE_REQUIRED": {
+									"type": "string"
+								},
+								"RECONCILIATION_NOT_REQUIRED": {
+									"type": "string"
+								},
+								"RELATIONS_CHANGED": {
+									"type": "string"
+								},
+								"REVIEW_NOT_INDEPENDENT": {
+									"type": "string"
+								},
+								"REVIEW_OUTPUT_INVALID": {
+									"type": "string"
+								},
+								"REVIEW_PARSE_FAILED": {
+									"type": "string"
+								},
+								"REVISION_MISSING": {
+									"type": "string"
+								},
+								"REVISION_NOT_FOUND": {
+									"type": "string"
+								},
+								"ROLE_DRAFT_NOT_FOUND": {
+									"type": "string"
+								},
+								"ROLE_NOT_FOUND": {
+									"type": "string"
+								},
+								"ROLE_REVISION_DENIED": {
+									"type": "string"
+								},
+								"ROLE_REVISION_MISMATCH": {
+									"type": "string"
+								},
+								"RUNNER_DISCONNECTED": {
+									"type": "string"
+								},
+								"SESSION_DENIED": {
+									"type": "string"
+								},
+								"SOURCE_REVISION_DENIED": {
+									"type": "string"
+								},
+								"STALE_EPOCH": {
+									"type": "string"
+								},
+								"STALE_FENCE": {
+									"type": "string"
+								},
+								"STANDARD_REQUIRED": {
+									"type": "string"
+								},
+								"TASK_MOVED": {
+									"type": "string"
+								},
+								"TASK_NOT_FOUND": {
+									"type": "string"
+								},
+								"TOOL_INPUT_INVALID": {
+									"type": "string"
+								},
+								"UNAUTHORIZED": {
+									"type": "string"
+								},
+								"UNDECLARED_OUTPUT": {
+									"type": "string"
+								},
+								"UNDECLARED_PORT": {
+									"type": "string"
+								},
+								"UNKNOWN_ROLE_OVERRIDE": {
+									"type": "string"
+								},
+								"UNSUPPORTED_ACTION": {
+									"type": "string"
+								},
+								"UNSUPPORTED_DELIVERY_GRAPH": {
+									"type": "string"
+								},
+								"V2_WRITES_ALREADY_EXIST": {
+									"type": "string"
+								},
+								"WORKFLOW_KEY_EXISTS": {
+									"type": "string"
+								},
+								"WORKFLOW_KEY_MISMATCH": {
+									"type": "string"
+								},
+								"WORKFLOW_NOT_FOUND": {
+									"type": "string"
+								},
+								"WORKFLOW_REVISION_ALREADY_PUBLISHED": {
+									"type": "string"
+								},
+								"WRITER_EPOCH_CONFLICT": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"HUMAN_SESSION_REQUIRED",
+								"APPROVAL_REQUIRED",
+								"TASK_ARCHIVED",
+								"INSTANCE_CLOSED",
+								"ACTIVE_ATTEMPT_EXISTS",
+								"ACTIVE_ATTEMPT_UNRECONCILED",
+								"CANDIDATE_REQUIRED",
+								"REVIEW_EVIDENCE_REQUIRED",
+								"NOT_WAITING_ACCEPTANCE",
+								"DEPENDENCY_BLOCKED",
+								"STALE_CANDIDATE",
+								"STALE_STATUS_REVISION",
+								"ACTION_EXPIRED",
+								"ACTION_STALE",
+								"ACTION_CONFIRMED",
+								"ACTION_CANCELLED",
+								"ACTION_CONFLICT",
+								"ACTION_SUPERSEDED",
+								"RUNNER_OFFLINE",
+								"QUOTA_PAUSED",
+								"BACKEND_UNAVAILABLE",
+								"HUMAN_REWORK_LIMIT_EXCEEDED",
+								"CANCEL_RECONCILING",
+								"START_RECONCILE_REQUIRED",
+								"HUMAN_RECONCILED",
+								"ROLE_BINDING_REQUIRED",
+								"PUBLISHED_WORKFLOW_REQUIRED",
+								"CANDIDATE_INPUT_REQUIRED",
+								"CAPABILITY_MISSING",
+								"DATA_BOUNDARY_DENIED",
+								"MODEL_CONFIG_DENIED",
+								"RUNTIME_NODE_DENIED",
+								"BUILTIN_KEY_RESERVED",
+								"ROLE_KEY_EXISTS",
+								"ROLE_IN_USE",
+								"ARTIFACT_KEY_EXISTS",
+								"INVALID_WORKFLOW_GRAPH",
+								"FORBIDDEN",
+								"NOT_INDEPENDENT",
+								"HAS_P0",
+								"NON_PASSING_VERDICT",
+								"CONFLICTING_EVIDENCE",
+								"PERSONAL_BACKEND_DENIED",
+								"PERSONAL_BACKEND_OWNER_RESUME_REQUIRED",
+								"BACKEND_ENDPOINT_DRIFT",
+								"PROVIDER_CANCEL_UNCONFIRMED",
+								"PROJECT_ACCESS_REVOKED",
+								"DELIVERY_CANCELLED",
+								"PREFLIGHT_FAILED",
+								"RUNNER_V2_UNAVAILABLE",
+								"DISK_LOW_PAUSED",
+								"AUTO_REVIEW_REWORK_LIMIT_EXCEEDED",
+								"NODE_NOT_EXECUTABLE",
+								"INVALID_SWITCH_TARGET",
+								"ACTION_PENDING",
+								"ACTION_NOT_FOUND",
+								"DELIVERY_NOT_FOUND",
+								"ACP_SESSION_CONFLICT",
+								"ACP_SESSION_UNCONFIRMED",
+								"ACTIVE_BINDING_INCOMPATIBLE",
+								"ARTIFACT_CONFLICT",
+								"ARTIFACT_RECEIPT_INVALID",
+								"ARTIFACT_SCOPE_CONFLICT",
+								"ARTIFACT_SHA256_MISMATCH",
+								"ATTEMPT_AUTHORITY_DENIED",
+								"ATTEMPT_EVENT_SEQUENCE",
+								"ATTEMPT_NOT_ACTIVE",
+								"ATTEMPT_NOT_FOUND",
+								"ATTEMPT_SCOPE_MISMATCH",
+								"BACKEND_CAPABILITY_CONFLICT",
+								"BACKEND_DISABLED",
+								"BACKEND_NOT_FOUND",
+								"BODY_TOO_LARGE",
+								"BUILTIN_ROLE",
+								"BUILTIN_ROLE_CONFLICT",
+								"CANCELLED",
+								"CAPABILITY_CEILING_EXCEEDED",
+								"COMMAND_NOT_FOUND",
+								"CONFIRMATION_REQUIRED",
+								"CONTEXT_DIGEST_MISMATCH",
+								"CONTEXT_FRAGMENT_MISMATCH",
+								"CONTEXT_PROVENANCE_MISSING",
+								"CONTEXT_REQUIRED_BUDGET_EXCEEDED",
+								"CONTEXT_REVISION_NOT_PERMITTED",
+								"CONTEXT_SOURCE_DENIED",
+								"CONTEXT_SOURCE_UNPUBLISHED",
+								"CONTEXT_TARGET_ALREADY_COMPILED",
+								"CONTEXT_TARGET_DENIED",
+								"DEFAULT_WORKFLOW_ARCHIVED",
+								"DELIVERY_DRAFT_REQUIRED",
+								"DEPENDENCY_CYCLE",
+								"DEPENDENCY_EXISTS",
+								"DEPENDENCY_TARGET_INVALID",
+								"DIRECT_DEADLINE_UNCONFIRMED",
+								"DIRECT_MODEL_UNAVAILABLE",
+								"DOCUMENT_ARCHIVED",
+								"DOCUMENT_NOT_FOUND",
+								"DRAFT_ROLE_MISMATCH",
+								"DUPLICATE_STAGE_COLUMN",
+								"EVENT_CONFLICT",
+								"EXECUTION_FAILED",
+								"EXECUTION_NOT_TRACKED",
+								"EXECUTION_ROLE_REQUIRED",
+								"GIT_MIRROR_READONLY",
+								"IDEMPOTENCY_CONFLICT",
+								"IDEMPOTENCY_KEY_REQUIRED",
+								"INITIATOR_CREDENTIAL_REVOKED",
+								"INSTANCE_NOT_FOUND",
+								"INVALID_BACKEND_LOCATOR",
+								"INVALID_FRAGMENT_RANGE",
+								"INVALID_JSON",
+								"INVALID_PAYLOAD",
+								"INVALID_REQUEST",
+								"INVALID_RESPONSE",
+								"INVALID_SCOPE",
+								"INVALID_STAGE_COLUMN",
+								"JSON_REQUIRED",
+								"MANDATORY_STANDARDS_CHANGED",
+								"MODEL_OUTPUT_TRUNCATED",
+								"MODEL_TIMEOUT",
+								"MOUNTED_DOCUMENT_DENIED",
+								"MOUNTED_DOCUMENT_UNAVAILABLE",
+								"NOT_FOUND",
+								"NOT_IN_REVIEW",
+								"NOT_PROCESS_DOCUMENT",
+								"NO_DETERMINISTIC_SUCCESSOR",
+								"OFFER_REJECTED",
+								"ORIGIN_DENIED",
+								"OUTPUT_INVALID",
+								"PERSONAL_BACKEND_REQUIRED",
+								"PLAN_BINDING_CHANGED",
+								"PORT_CARDINALITY_INVALID",
+								"PORT_REVISION_INVALID",
+								"PROFILE_KEY_IN_USE",
+								"PROJECTION_COLUMN_MISSING",
+								"PROJECT_MANAGED_BY_V2",
+								"PROJECT_NOT_DRAINING",
+								"PROJECT_NOT_LEGACY",
+								"PROJECT_NOT_V2",
+								"PROJECT_SCOPE_DENIED",
+								"PROJECT_WRITER_DRAINING",
+								"READONLY_ATTEMPT",
+								"RECONCILED_EXIT",
+								"RECONCILE_REQUIRED",
+								"RECONCILIATION_NOT_REQUIRED",
+								"RELATIONS_CHANGED",
+								"REVIEW_NOT_INDEPENDENT",
+								"REVIEW_OUTPUT_INVALID",
+								"REVIEW_PARSE_FAILED",
+								"REVISION_MISSING",
+								"REVISION_NOT_FOUND",
+								"ROLE_DRAFT_NOT_FOUND",
+								"ROLE_NOT_FOUND",
+								"ROLE_REVISION_DENIED",
+								"ROLE_REVISION_MISMATCH",
+								"RUNNER_DISCONNECTED",
+								"SESSION_DENIED",
+								"SOURCE_REVISION_DENIED",
+								"STALE_EPOCH",
+								"STALE_FENCE",
+								"STANDARD_REQUIRED",
+								"TASK_MOVED",
+								"TASK_NOT_FOUND",
+								"TOOL_INPUT_INVALID",
+								"UNAUTHORIZED",
+								"UNDECLARED_OUTPUT",
+								"UNDECLARED_PORT",
+								"UNKNOWN_ROLE_OVERRIDE",
+								"UNSUPPORTED_ACTION",
+								"UNSUPPORTED_DELIVERY_GRAPH",
+								"V2_WRITES_ALREADY_EXIST",
+								"WORKFLOW_KEY_EXISTS",
+								"WORKFLOW_KEY_MISMATCH",
+								"WORKFLOW_NOT_FOUND",
+								"WORKFLOW_REVISION_ALREADY_PUBLISHED",
+								"WRITER_EPOCH_CONFLICT"
+							]
+						},
+						"workflow": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"timeoutSec": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"timeoutSec"
+							]
+						},
+						"createProject": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"modeLabel": {
+									"type": "string"
+								},
+								"v2Title": {
+									"type": "string"
+								},
+								"recommendedBadge": {
+									"type": "string"
+								},
+								"v2Description": {
+									"type": "string"
+								},
+								"legacyTitle": {
+									"type": "string"
+								},
+								"legacyDescription": {
+									"type": "string"
+								},
+								"v2CreatedToast": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"modeLabel",
+								"v2Title",
+								"recommendedBadge",
+								"v2Description",
+								"legacyTitle",
+								"legacyDescription",
+								"v2CreatedToast"
+							]
+						},
+						"projectNav": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"ariaLabel": {
+									"type": "string"
+								},
+								"repoLessBadge": {
+									"type": "string"
+								},
+								"deliveries": {
+									"type": "string"
+								},
+								"workflow": {
+									"type": "string"
+								},
+								"bindings": {
+									"type": "string"
+								},
+								"board": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"ariaLabel",
+								"repoLessBadge",
+								"deliveries",
+								"workflow",
+								"bindings",
+								"board"
+							]
+						},
+						"projectWorkflow": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"subtitle": {
+									"type": "string"
+								},
+								"openProcessLibrary": {
+									"type": "string"
+								},
+								"nodeDetailsTitle": {
+									"type": "string"
+								},
+								"empty": {
+									"type": "string"
+								},
+								"loadFailed": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"title",
+								"subtitle",
+								"openProcessLibrary",
+								"nodeDetailsTitle",
+								"empty",
+								"loadFailed"
+							]
+						},
+						"inbox": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"subtitle": {
+									"type": "string"
+								},
+								"quickStartDelivery": {
+									"type": "string"
+								},
+								"quickCreateProject": {
+									"type": "string"
+								},
+								"quickAskSteward": {
+									"type": "string"
+								},
+								"counts": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"pendingActions": {
+											"type": "string"
+										},
+										"waitingAcceptance": {
+											"type": "string"
+										},
+										"blockedAlerts": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"pendingActions",
+										"waitingAcceptance",
+										"blockedAlerts"
+									]
+								},
+								"sections": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"pendingActions": {
+											"type": "string"
+										},
+										"waitingAcceptance": {
+											"type": "string"
+										},
+										"blockedAlerts": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"pendingActions",
+										"waitingAcceptance",
+										"blockedAlerts"
+									]
+								},
+								"emptyPendingActions": {
+									"type": "string"
+								},
+								"emptyWaitingAcceptance": {
+									"type": "string"
+								},
+								"emptyBlockedAlerts": {
+									"type": "string"
+								},
+								"recentActionsToggle": {
+									"type": "string"
+								},
+								"viewAllDeliveries": {
+									"type": "string"
+								},
+								"resolveBlockedCta": {
+									"type": "string"
+								},
+								"loadErrorTitle": {
+									"type": "string"
+								},
+								"loadErrorBody": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"title",
+								"subtitle",
+								"quickStartDelivery",
+								"quickCreateProject",
+								"quickAskSteward",
+								"counts",
+								"sections",
+								"emptyPendingActions",
+								"emptyWaitingAcceptance",
+								"emptyBlockedAlerts",
+								"recentActionsToggle",
+								"viewAllDeliveries",
+								"resolveBlockedCta",
+								"loadErrorTitle",
+								"loadErrorBody"
+							]
+						},
+						"actions": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"pageTitle": {
+									"type": "string"
+								},
+								"backToInbox": {
+									"type": "string"
+								},
+								"confirmExecute": {
+									"type": "string"
+								},
+								"viewDetail": {
+									"type": "string"
+								},
+								"confirmedToast": {
+									"type": "string"
+								},
+								"cancelledToast": {
+									"type": "string"
+								},
+								"confirmFailed": {
+									"type": "string"
+								},
+								"cancelFailed": {
+									"type": "string"
+								},
+								"loadFailedTitle": {
+									"type": "string"
+								},
+								"loadFailedBody": {
+									"type": "string"
+								},
+								"planPreviewTitle": {
+									"type": "string"
+								},
+								"createdAt": {
+									"type": "string"
+								},
+								"expiresAt": {
+									"type": "string"
+								},
+								"expiresAtLabel": {
+									"type": "string"
+								},
+								"receiptTitle": {
+									"type": "string"
+								},
+								"openDeliveryReport": {
+									"type": "string"
+								},
+								"openTaskPage": {
+									"type": "string"
+								},
+								"criteriaCount": {
+									"type": "string"
+								},
+								"carriedCount": {
+									"type": "string"
+								},
+								"statuses": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"pending": {
+											"type": "string"
+										},
+										"confirmed": {
+											"type": "string"
+										},
+										"cancelled": {
+											"type": "string"
+										},
+										"expired": {
+											"type": "string"
+										},
+										"conflict": {
+											"type": "string"
+										},
+										"superseded": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"pending",
+										"confirmed",
+										"cancelled",
+										"expired",
+										"conflict",
+										"superseded"
+									]
+								},
+								"criteriaListTitle": {
+									"type": "string"
+								},
+								"estimatedBudget": {
+									"type": "string"
+								},
+								"nodeAssignmentsTitle": {
+									"type": "string"
+								},
+								"inputRevisionsTitle": {
+									"type": "string"
+								},
+								"dependenciesTitle": {
+									"type": "string"
+								},
+								"fixedStandardsTitle": {
+									"type": "string"
+								},
+								"noFixedStandards": {
+									"type": "string"
+								},
+								"carriedRevisionsTitle": {
+									"type": "string"
+								},
+								"noCarriedRevisions": {
+									"type": "string"
+								},
+								"excludedSourcesTitle": {
+									"type": "string"
+								},
+								"excludedSources": {
+									"type": "object",
+									"properties": {
+										"mounted_knowledge": {
+											"type": "string"
+										},
+										"project_instructions_override": {
+											"type": "string"
+										},
+										"prior_feedback": {
+											"type": "string"
+										},
+										"chat_history": {
+											"type": "string"
+										},
+										"shell_output": {
+											"type": "string"
+										},
+										"memory": {
+											"type": "string"
+										},
+										"session_cache": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"mounted_knowledge",
+										"project_instructions_override",
+										"prior_feedback",
+										"chat_history",
+										"shell_output",
+										"memory",
+										"session_cache"
+									],
+									"additionalProperties": false
+								},
+								"reasonLabel": {
+									"type": "string"
+								},
+								"dependencyUpstream": {
+									"type": "string"
+								},
+								"dependencyDownstream": {
+									"type": "string"
+								},
+								"dependencyPort": {
+									"type": "string"
+								},
+								"dependencyUnlockOn": {
+									"type": "string"
+								},
+								"resolveErrorTitle": {
+									"type": "string"
+								},
+								"resolveErrorBody": {
+									"type": "string"
+								},
+								"billingOwnerLabel": {
+									"type": "string"
+								},
+								"dependencyExpectedEpoch": {
+									"type": "string"
+								},
+								"dependencyRepoId": {
+									"type": "string"
+								},
+								"dependencyTargetRef": {
+									"type": "string"
+								},
+								"humanGatePolicy": {
+									"type": "string"
+								},
+								"redactedPersonalBackend": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"pageTitle",
+								"backToInbox",
+								"confirmExecute",
+								"viewDetail",
+								"confirmedToast",
+								"cancelledToast",
+								"confirmFailed",
+								"cancelFailed",
+								"loadFailedTitle",
+								"loadFailedBody",
+								"planPreviewTitle",
+								"createdAt",
+								"expiresAt",
+								"expiresAtLabel",
+								"receiptTitle",
+								"openDeliveryReport",
+								"openTaskPage",
+								"criteriaCount",
+								"carriedCount",
+								"statuses",
+								"criteriaListTitle",
+								"estimatedBudget",
+								"nodeAssignmentsTitle",
+								"inputRevisionsTitle",
+								"dependenciesTitle",
+								"fixedStandardsTitle",
+								"noFixedStandards",
+								"carriedRevisionsTitle",
+								"noCarriedRevisions",
+								"excludedSourcesTitle",
+								"excludedSources",
+								"reasonLabel",
+								"dependencyUpstream",
+								"dependencyDownstream",
+								"dependencyPort",
+								"dependencyUnlockOn",
+								"resolveErrorTitle",
+								"resolveErrorBody",
+								"billingOwnerLabel",
+								"dependencyExpectedEpoch",
+								"dependencyRepoId",
+								"dependencyTargetRef",
+								"humanGatePolicy",
+								"redactedPersonalBackend"
+							]
+						},
+						"deliveries": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"listTitle": {
+									"type": "string"
+								},
+								"allProjects": {
+									"type": "string"
+								},
+								"allStages": {
+									"type": "string"
+								},
+								"allDispositions": {
+									"type": "string"
+								},
+								"onlyMine": {
+									"type": "string"
+								},
+								"emptyList": {
+									"type": "string"
+								},
+								"emptyPaneTitle": {
+									"type": "string"
+								},
+								"emptyPaneBody": {
+									"type": "string"
+								},
+								"loadFailed": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"listTitle",
+								"allProjects",
+								"allStages",
+								"allDispositions",
+								"onlyMine",
+								"emptyList",
+								"emptyPaneTitle",
+								"emptyPaneBody",
+								"loadFailed"
+							]
+						},
+						"startDelivery": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"description": {
+									"type": "string"
+								},
+								"projectLabel": {
+									"type": "string"
+								},
+								"projectPlaceholder": {
+									"type": "string"
+								},
+								"titleLabel": {
+									"type": "string"
+								},
+								"titlePlaceholder": {
+									"type": "string"
+								},
+								"descriptionLabel": {
+									"type": "string"
+								},
+								"descriptionPlaceholder": {
+									"type": "string"
+								},
+								"criteriaLabel": {
+									"type": "string"
+								},
+								"criteriaPlaceholder": {
+									"type": "string"
+								},
+								"submitButton": {
+									"type": "string"
+								},
+								"proposedToast": {
+									"type": "string"
+								},
+								"confirmedToast": {
+									"type": "string"
+								},
+								"submitFailed": {
+									"type": "string"
+								},
+								"pendingTitle": {
+									"type": "string"
+								},
+								"pendingBody": {
+									"type": "string"
+								},
+								"noV2Projects": {
+									"type": "string"
+								},
+								"projectsLoadFailed": {
+									"type": "string"
+								},
+								"confirmedTitle": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"title",
+								"description",
+								"projectLabel",
+								"projectPlaceholder",
+								"titleLabel",
+								"titlePlaceholder",
+								"descriptionLabel",
+								"descriptionPlaceholder",
+								"criteriaLabel",
+								"criteriaPlaceholder",
+								"submitButton",
+								"proposedToast",
+								"confirmedToast",
+								"submitFailed",
+								"pendingTitle",
+								"pendingBody",
+								"noV2Projects",
+								"projectsLoadFailed",
+								"confirmedTitle"
+							]
+						},
+						"report": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"loadFailedTitle": {
+									"type": "string"
+								},
+								"loadFailedBody": {
+									"type": "string"
+								},
+								"repoLessProject": {
+									"type": "string"
+								},
+								"tabsLabel": {
+									"type": "string"
+								},
+								"tabs": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"report": {
+											"type": "string"
+										},
+										"revisions": {
+											"type": "string"
+										},
+										"runtime": {
+											"type": "string"
+										},
+										"timeline": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"report",
+										"revisions",
+										"runtime",
+										"timeline"
+									]
+								},
+								"acceptanceCriteriaTitle": {
+									"type": "string"
+								},
+								"prdDocumentTitle": {
+									"type": "string"
+								},
+								"noPrdYet": {
+									"type": "string"
+								},
+								"accessDeniedTitle": {
+									"type": "string"
+								},
+								"notFoundTitle": {
+									"type": "string"
+								},
+								"projectMismatchBody": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"loadFailedTitle",
+								"loadFailedBody",
+								"repoLessProject",
+								"tabsLabel",
+								"tabs",
+								"acceptanceCriteriaTitle",
+								"prdDocumentTitle",
+								"noPrdYet",
+								"accessDeniedTitle",
+								"notFoundTitle",
+								"projectMismatchBody"
+							]
+						},
+						"provenance": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"serverLockedBadge": {
+									"type": "string"
+								},
+								"candidateRevision": {
+									"type": "string"
+								},
+								"noCandidate": {
+									"type": "string"
+								},
+								"actualBackend": {
+									"type": "string"
+								},
+								"billingAndBoundary": {
+									"type": "string"
+								},
+								"usageAndReads": {
+									"type": "string"
+								},
+								"usageNotReported": {
+									"type": "string"
+								},
+								"contextReadsCount": {
+									"type": "string"
+								},
+								"libraryRefs": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"title",
+								"serverLockedBadge",
+								"candidateRevision",
+								"noCandidate",
+								"actualBackend",
+								"billingAndBoundary",
+								"usageAndReads",
+								"usageNotReported",
+								"contextReadsCount",
+								"libraryRefs"
+							]
+						},
+						"review": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"sectionTitle": {
+									"type": "string"
+								},
+								"qualified": {
+									"type": "string"
+								},
+								"unverifiedTitle": {
+									"type": "string"
+								},
+								"noCurrentReviews": {
+									"type": "string"
+								},
+								"historicalToggle": {
+									"type": "string"
+								},
+								"supersededBadge": {
+									"type": "string"
+								},
+								"isolationDirectApi": {
+									"type": "string"
+								},
+								"isolationAcpSession": {
+									"type": "string"
+								},
+								"independentVerified": {
+									"type": "string"
+								},
+								"notIndependent": {
+									"type": "string"
+								},
+								"verdicts": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"approve": {
+											"type": "string"
+										},
+										"request_changes": {
+											"type": "string"
+										},
+										"pass": {
+											"type": "string"
+										},
+										"fail": {
+											"type": "string"
+										},
+										"parse_failed": {
+											"type": "string"
+										},
+										"failed": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"approve",
+										"request_changes",
+										"pass",
+										"fail",
+										"parse_failed",
+										"failed"
+									]
+								}
+							},
+							"required": [
+								"sectionTitle",
+								"qualified",
+								"unverifiedTitle",
+								"noCurrentReviews",
+								"historicalToggle",
+								"supersededBadge",
+								"isolationDirectApi",
+								"isolationAcpSession",
+								"independentVerified",
+								"notIndependent",
+								"verdicts"
+							]
+						},
+						"revisions": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"empty": {
+									"type": "string"
+								},
+								"currentTag": {
+									"type": "string"
+								},
+								"diffTitle": {
+									"type": "string"
+								},
+								"diffRangeTitle": {
+									"type": "string"
+								},
+								"initialNoDiff": {
+									"type": "string"
+								},
+								"diffUnavailableMissingText": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"empty",
+								"currentTag",
+								"diffTitle",
+								"diffRangeTitle",
+								"initialNoDiff",
+								"diffUnavailableMissingText"
+							]
+						},
+						"acceptance": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"barTitle": {
+									"type": "string"
+								},
+								"readyPrompt": {
+									"type": "string"
+								},
+								"approveButton": {
+									"type": "string"
+								},
+								"rejectButton": {
+									"type": "string"
+								},
+								"approveTitle": {
+									"type": "string"
+								},
+								"rejectTitle": {
+									"type": "string"
+								},
+								"approveDescription": {
+									"type": "string"
+								},
+								"rejectDescription": {
+									"type": "string"
+								},
+								"lockedVersionTitle": {
+									"type": "string"
+								},
+								"driftTitle": {
+									"type": "string"
+								},
+								"errorTitle": {
+									"type": "string"
+								},
+								"refreshLatest": {
+									"type": "string"
+								},
+								"commentLabel": {
+									"type": "string"
+								},
+								"commentPlaceholder": {
+									"type": "string"
+								},
+								"reasonLabel": {
+									"type": "string"
+								},
+								"reasonPlaceholder": {
+									"type": "string"
+								},
+								"autoDispatchRework": {
+									"type": "string"
+								},
+								"confirmApprove": {
+									"type": "string"
+								},
+								"confirmReject": {
+									"type": "string"
+								},
+								"approveSuccess": {
+									"type": "string"
+								},
+								"rejectSuccess": {
+									"type": "string"
+								},
+								"approveFailed": {
+									"type": "string"
+								},
+								"rejectFailed": {
+									"type": "string"
+								},
+								"historyTitle": {
+									"type": "string"
+								},
+								"approvedBadge": {
+									"type": "string"
+								},
+								"rejectedBadge": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"barTitle",
+								"readyPrompt",
+								"approveButton",
+								"rejectButton",
+								"approveTitle",
+								"rejectTitle",
+								"approveDescription",
+								"rejectDescription",
+								"lockedVersionTitle",
+								"driftTitle",
+								"errorTitle",
+								"refreshLatest",
+								"commentLabel",
+								"commentPlaceholder",
+								"reasonLabel",
+								"reasonPlaceholder",
+								"autoDispatchRework",
+								"confirmApprove",
+								"confirmReject",
+								"approveSuccess",
+								"rejectSuccess",
+								"approveFailed",
+								"rejectFailed",
+								"historyTitle",
+								"approvedBadge",
+								"rejectedBadge"
+							]
+						},
+						"switchBackend": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"triggerButton": {
+									"type": "string"
+								},
+								"title": {
+									"type": "string"
+								},
+								"description": {
+									"type": "string"
+								},
+								"carryWarningTitle": {
+									"type": "string"
+								},
+								"carryWarningBody": {
+									"type": "string"
+								},
+								"selectBackendLabel": {
+									"type": "string"
+								},
+								"noBackends": {
+									"type": "string"
+								},
+								"online": {
+									"type": "string"
+								},
+								"offline": {
+									"type": "string"
+								},
+								"carriedRevisionsLabel": {
+									"type": "string"
+								},
+								"reviewCarryHint": {
+									"type": "string"
+								},
+								"noRevisions": {
+									"type": "string"
+								},
+								"reasonLabel": {
+									"type": "string"
+								},
+								"reasonPlaceholder": {
+									"type": "string"
+								},
+								"submitButton": {
+									"type": "string"
+								},
+								"proposedToast": {
+									"type": "string"
+								},
+								"confirmedToast": {
+									"type": "string"
+								},
+								"submitFailed": {
+									"type": "string"
+								},
+								"pendingTitle": {
+									"type": "string"
+								},
+								"pendingHint": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"triggerButton",
+								"title",
+								"description",
+								"carryWarningTitle",
+								"carryWarningBody",
+								"selectBackendLabel",
+								"noBackends",
+								"online",
+								"offline",
+								"carriedRevisionsLabel",
+								"reviewCarryHint",
+								"noRevisions",
+								"reasonLabel",
+								"reasonPlaceholder",
+								"submitButton",
+								"proposedToast",
+								"confirmedToast",
+								"submitFailed",
+								"pendingTitle",
+								"pendingHint"
+							]
+						},
+						"runtime": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"attemptsTitle": {
+									"type": "string"
+								},
+								"noAttempts": {
+									"type": "string"
+								},
+								"liveLock": {
+									"type": "string"
+								},
+								"reconcileRequired": {
+									"type": "string"
+								},
+								"cancelAttempt": {
+									"type": "string"
+								},
+								"reconcileButton": {
+									"type": "string"
+								},
+								"resumeButton": {
+									"type": "string"
+								},
+								"resumedToast": {
+									"type": "string"
+								},
+								"resumeFailed": {
+									"type": "string"
+								},
+								"cancelAttemptToast": {
+									"type": "string"
+								},
+								"cancelAttemptFailed": {
+									"type": "string"
+								},
+								"reconcileSuccessToast": {
+									"type": "string"
+								},
+								"reconcileFailed": {
+									"type": "string"
+								},
+								"reconcileDialogTitle": {
+									"type": "string"
+								},
+								"reconcileDialogDescription": {
+									"type": "string"
+								},
+								"reconcileReasonLabel": {
+									"type": "string"
+								},
+								"reconcileReasonPlaceholder": {
+									"type": "string"
+								},
+								"reconcileConfirm": {
+									"type": "string"
+								},
+								"contextManifestTitle": {
+									"type": "string"
+								},
+								"noManifest": {
+									"type": "string"
+								},
+								"contextReadsTitle": {
+									"type": "string"
+								},
+								"dependenciesTitle": {
+									"type": "string"
+								},
+								"noDependencies": {
+									"type": "string"
+								},
+								"upstream": {
+									"type": "string"
+								},
+								"downstream": {
+									"type": "string"
+								},
+								"entryTruncated": {
+									"type": "string"
+								},
+								"manifestBudgetEstimate": {
+									"type": "string"
+								},
+								"manifestBudgetEstimateWithReserve": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"attemptsTitle",
+								"noAttempts",
+								"liveLock",
+								"reconcileRequired",
+								"cancelAttempt",
+								"reconcileButton",
+								"resumeButton",
+								"resumedToast",
+								"resumeFailed",
+								"cancelAttemptToast",
+								"cancelAttemptFailed",
+								"reconcileSuccessToast",
+								"reconcileFailed",
+								"reconcileDialogTitle",
+								"reconcileDialogDescription",
+								"reconcileReasonLabel",
+								"reconcileReasonPlaceholder",
+								"reconcileConfirm",
+								"contextManifestTitle",
+								"noManifest",
+								"contextReadsTitle",
+								"dependenciesTitle",
+								"noDependencies",
+								"upstream",
+								"downstream",
+								"entryTruncated",
+								"manifestBudgetEstimate",
+								"manifestBudgetEstimateWithReserve"
+							]
+						},
+						"timeline": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"empty": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"empty"
+							]
+						},
+						"libraries": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"kinds": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"knowledge": {
+											"type": "string"
+										},
+										"standard": {
+											"type": "string"
+										},
+										"process": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"knowledge",
+										"standard",
+										"process"
+									]
+								},
+								"descriptions": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"knowledge": {
+											"type": "string"
+										},
+										"standard": {
+											"type": "string"
+										},
+										"process": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"knowledge",
+										"standard",
+										"process"
+									]
+								},
+								"scopes": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"workspace": {
+											"type": "string"
+										},
+										"project": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"workspace",
+										"project"
+									]
+								},
+								"states": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"draft": {
+											"type": "string"
+										},
+										"in_review": {
+											"type": "string"
+										},
+										"published": {
+											"type": "string"
+										},
+										"superseded": {
+											"type": "string"
+										},
+										"archived": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"draft",
+										"in_review",
+										"published",
+										"superseded",
+										"archived"
+									]
+								},
+								"newDraftButton": {
+									"type": "string"
+								},
+								"newDraftTitle": {
+									"type": "string"
+								},
+								"newDraftDescription": {
+									"type": "string"
+								},
+								"searchPlaceholder": {
+									"type": "string"
+								},
+								"allScopes": {
+									"type": "string"
+								},
+								"allStates": {
+									"type": "string"
+								},
+								"emptyList": {
+									"type": "string"
+								},
+								"selectPrompt": {
+									"type": "string"
+								},
+								"scopeLabel": {
+									"type": "string"
+								},
+								"keyLabel": {
+									"type": "string"
+								},
+								"titleLabel": {
+									"type": "string"
+								},
+								"contentLabel": {
+									"type": "string"
+								},
+								"contentPreviewTitle": {
+									"type": "string"
+								},
+								"revisionsTitle": {
+									"type": "string"
+								},
+								"publicationsTitle": {
+									"type": "string"
+								},
+								"createDraftSubmit": {
+									"type": "string"
+								},
+								"appendRevisionButton": {
+									"type": "string"
+								},
+								"appendSubmit": {
+									"type": "string"
+								},
+								"changeNoteLabel": {
+									"type": "string"
+								},
+								"publishButton": {
+									"type": "string"
+								},
+								"publishTitle": {
+									"type": "string"
+								},
+								"publishDescription": {
+									"type": "string"
+								},
+								"selectRevisionLabel": {
+									"type": "string"
+								},
+								"publishReasonLabel": {
+									"type": "string"
+								},
+								"sourceRevisionLabel": {
+									"type": "string"
+								},
+								"workflowKeyLabel": {
+									"type": "string"
+								},
+								"archiveButton": {
+									"type": "string"
+								},
+								"archiveTitle": {
+									"type": "string"
+								},
+								"archiveReasonLabel": {
+									"type": "string"
+								},
+								"draftCreatedToast": {
+									"type": "string"
+								},
+								"revisionAppendedToast": {
+									"type": "string"
+								},
+								"publishedToast": {
+									"type": "string"
+								},
+								"archivedToast": {
+									"type": "string"
+								},
+								"createFailed": {
+									"type": "string"
+								},
+								"appendFailed": {
+									"type": "string"
+								},
+								"publishFailed": {
+									"type": "string"
+								},
+								"archiveFailed": {
+									"type": "string"
+								},
+								"publishedWorkflowsTitle": {
+									"type": "string"
+								},
+								"noPublishedWorkflows": {
+									"type": "string"
+								},
+								"loadFailed": {
+									"type": "string"
+								},
+								"detailLoadFailed": {
+									"type": "string"
+								},
+								"detailUnavailable": {
+									"type": "string"
+								},
+								"frozenTargetUnavailable": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"kinds",
+								"descriptions",
+								"scopes",
+								"states",
+								"newDraftButton",
+								"newDraftTitle",
+								"newDraftDescription",
+								"searchPlaceholder",
+								"allScopes",
+								"allStates",
+								"emptyList",
+								"selectPrompt",
+								"scopeLabel",
+								"keyLabel",
+								"titleLabel",
+								"contentLabel",
+								"contentPreviewTitle",
+								"revisionsTitle",
+								"publicationsTitle",
+								"createDraftSubmit",
+								"appendRevisionButton",
+								"appendSubmit",
+								"changeNoteLabel",
+								"publishButton",
+								"publishTitle",
+								"publishDescription",
+								"selectRevisionLabel",
+								"publishReasonLabel",
+								"sourceRevisionLabel",
+								"workflowKeyLabel",
+								"archiveButton",
+								"archiveTitle",
+								"archiveReasonLabel",
+								"draftCreatedToast",
+								"revisionAppendedToast",
+								"publishedToast",
+								"archivedToast",
+								"createFailed",
+								"appendFailed",
+								"publishFailed",
+								"archiveFailed",
+								"publishedWorkflowsTitle",
+								"noPublishedWorkflows",
+								"loadFailed",
+								"detailLoadFailed",
+								"detailUnavailable",
+								"frozenTargetUnavailable"
+							]
+						},
+						"roles": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"subtitle": {
+									"type": "string"
+								},
+								"bootstrapButton": {
+									"type": "string"
+								},
+								"bootstrapSuccess": {
+									"type": "string"
+								},
+								"bootstrapFailed": {
+									"type": "string"
+								},
+								"createButton": {
+									"type": "string"
+								},
+								"createDescription": {
+									"type": "string"
+								},
+								"createSubmit": {
+									"type": "string"
+								},
+								"createdToast": {
+									"type": "string"
+								},
+								"createFailed": {
+									"type": "string"
+								},
+								"reservedKeyTitle": {
+									"type": "string"
+								},
+								"reservedKeyBody": {
+									"type": "string"
+								},
+								"emptyTitle": {
+									"type": "string"
+								},
+								"emptyDescription": {
+									"type": "string"
+								},
+								"builtinBadge": {
+									"type": "string"
+								},
+								"revokedBadge": {
+									"type": "string"
+								},
+								"ceilingLabel": {
+									"type": "string"
+								},
+								"publishRevisionButton": {
+									"type": "string"
+								},
+								"publishDialogTitle": {
+									"type": "string"
+								},
+								"publishedToast": {
+									"type": "string"
+								},
+								"publishFailed": {
+									"type": "string"
+								},
+								"revokeButton": {
+									"type": "string"
+								},
+								"revokedToast": {
+									"type": "string"
+								},
+								"revokeFailed": {
+									"type": "string"
+								},
+								"revisionsHistory": {
+									"type": "string"
+								},
+								"keyLabel": {
+									"type": "string"
+								},
+								"displayNameLabel": {
+									"type": "string"
+								},
+								"responsibilitiesLabel": {
+									"type": "string"
+								},
+								"instructionsLabel": {
+									"type": "string"
+								},
+								"loadFailed": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"title",
+								"subtitle",
+								"bootstrapButton",
+								"bootstrapSuccess",
+								"bootstrapFailed",
+								"createButton",
+								"createDescription",
+								"createSubmit",
+								"createdToast",
+								"createFailed",
+								"reservedKeyTitle",
+								"reservedKeyBody",
+								"emptyTitle",
+								"emptyDescription",
+								"builtinBadge",
+								"revokedBadge",
+								"ceilingLabel",
+								"publishRevisionButton",
+								"publishDialogTitle",
+								"publishedToast",
+								"publishFailed",
+								"revokeButton",
+								"revokedToast",
+								"revokeFailed",
+								"revisionsHistory",
+								"keyLabel",
+								"displayNameLabel",
+								"responsibilitiesLabel",
+								"instructionsLabel",
+								"loadFailed"
+							]
+						},
+						"backends": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"subtitle": {
+									"type": "string"
+								},
+								"createButton": {
+									"type": "string"
+								},
+								"createDescription": {
+									"type": "string"
+								},
+								"createSubmit": {
+									"type": "string"
+								},
+								"createdToast": {
+									"type": "string"
+								},
+								"createFailed": {
+									"type": "string"
+								},
+								"linkWorkspaceModels": {
+									"type": "string"
+								},
+								"linkPersonalModels": {
+									"type": "string"
+								},
+								"linkRuntimes": {
+									"type": "string"
+								},
+								"emptyList": {
+									"type": "string"
+								},
+								"disabledBadge": {
+									"type": "string"
+								},
+								"disableButton": {
+									"type": "string"
+								},
+								"disableTitle": {
+									"type": "string"
+								},
+								"disableReasonLabel": {
+									"type": "string"
+								},
+								"disabledToast": {
+									"type": "string"
+								},
+								"disableFailed": {
+									"type": "string"
+								},
+								"profileKeyLabel": {
+									"type": "string"
+								},
+								"displayNameLabel": {
+									"type": "string"
+								},
+								"kindLabel": {
+									"type": "string"
+								},
+								"billingLabel": {
+									"type": "string"
+								},
+								"boundaryLabel": {
+									"type": "string"
+								},
+								"modelConfigLabel": {
+									"type": "string"
+								},
+								"modelConfigPlaceholder": {
+									"type": "string"
+								},
+								"runtimeNodeLabel": {
+									"type": "string"
+								},
+								"useManagedPool": {
+									"type": "string"
+								},
+								"managedPoolLabel": {
+									"type": "string"
+								},
+								"modelLabel": {
+									"type": "string"
+								},
+								"localOnlyConfirm": {
+									"type": "string"
+								},
+								"capabilitiesLabel": {
+									"type": "string"
+								},
+								"strengthTagsHint": {
+									"type": "string"
+								},
+								"strengthTagsLabel": {
+									"type": "string"
+								},
+								"loadFailed": {
+									"type": "string"
+								},
+								"personalRuntimeNodeLabel": {
+									"type": "string"
+								},
+								"personalRuntimePlaceholder": {
+									"type": "string"
+								},
+								"personalManagedPoolDisabled": {
+									"type": "string"
+								},
+								"localOnlyEnvHint": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"title",
+								"subtitle",
+								"createButton",
+								"createDescription",
+								"createSubmit",
+								"createdToast",
+								"createFailed",
+								"linkWorkspaceModels",
+								"linkPersonalModels",
+								"linkRuntimes",
+								"emptyList",
+								"disabledBadge",
+								"disableButton",
+								"disableTitle",
+								"disableReasonLabel",
+								"disabledToast",
+								"disableFailed",
+								"profileKeyLabel",
+								"displayNameLabel",
+								"kindLabel",
+								"billingLabel",
+								"boundaryLabel",
+								"modelConfigLabel",
+								"modelConfigPlaceholder",
+								"runtimeNodeLabel",
+								"useManagedPool",
+								"managedPoolLabel",
+								"modelLabel",
+								"localOnlyConfirm",
+								"capabilitiesLabel",
+								"strengthTagsHint",
+								"strengthTagsLabel",
+								"loadFailed",
+								"personalRuntimeNodeLabel",
+								"personalRuntimePlaceholder",
+								"personalManagedPoolDisabled",
+								"localOnlyEnvHint"
+							]
+						},
+						"bindings": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"subtitle": {
+									"type": "string"
+								},
+								"manageRoles": {
+									"type": "string"
+								},
+								"manageBackends": {
+									"type": "string"
+								},
+								"configureButton": {
+									"type": "string"
+								},
+								"updateButton": {
+									"type": "string"
+								},
+								"emptyTitle": {
+									"type": "string"
+								},
+								"emptyDescription": {
+									"type": "string"
+								},
+								"privateBackendHidden": {
+									"type": "string"
+								},
+								"effectiveCapsLabel": {
+									"type": "string"
+								},
+								"mountedDocsLabel": {
+									"type": "string"
+								},
+								"dialogDescription": {
+									"type": "string"
+								},
+								"roleLabel": {
+									"type": "string"
+								},
+								"roleRevisionLabel": {
+									"type": "string"
+								},
+								"backendLabel": {
+									"type": "string"
+								},
+								"narrowedCapsLabel": {
+									"type": "string"
+								},
+								"noCommonCapabilities": {
+									"type": "string"
+								},
+								"instructionsOverrideLabel": {
+									"type": "string"
+								},
+								"saveButton": {
+									"type": "string"
+								},
+								"savedToast": {
+									"type": "string"
+								},
+								"saveFailed": {
+									"type": "string"
+								},
+								"loadFailed": {
+									"type": "string"
+								},
+								"unpublishedDraftBadge": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"title",
+								"subtitle",
+								"manageRoles",
+								"manageBackends",
+								"configureButton",
+								"updateButton",
+								"emptyTitle",
+								"emptyDescription",
+								"privateBackendHidden",
+								"effectiveCapsLabel",
+								"mountedDocsLabel",
+								"dialogDescription",
+								"roleLabel",
+								"roleRevisionLabel",
+								"backendLabel",
+								"narrowedCapsLabel",
+								"noCommonCapabilities",
+								"instructionsOverrideLabel",
+								"saveButton",
+								"savedToast",
+								"saveFailed",
+								"loadFailed",
+								"unpublishedDraftBadge"
+							]
+						},
+						"stewardCard": {
+							"type": "object",
+							"additionalProperties": false,
+							"properties": {
+								"title": {
+									"type": "string"
+								},
+								"deliveryStarted": {
+									"type": "string"
+								},
+								"tools": {
+									"type": "object",
+									"additionalProperties": false,
+									"properties": {
+										"projectOverview": {
+											"type": "string"
+										},
+										"searchLibraries": {
+											"type": "string"
+										},
+										"deliveryReport": {
+											"type": "string"
+										},
+										"draftPlan": {
+											"type": "string"
+										}
+									},
+									"required": [
+										"projectOverview",
+										"searchLibraries",
+										"deliveryReport",
+										"draftPlan"
+									]
+								},
+								"redactedTitle": {
+									"type": "string"
+								},
+								"redactedBody": {
+									"type": "string"
+								},
+								"reportNoCandidate": {
+									"type": "string"
+								},
+								"reportRevisionCount": {
+									"type": "string"
+								},
+								"reportReadyToApprove": {
+									"type": "string"
+								},
+								"reportPendingAcceptance": {
+									"type": "string"
+								},
+								"actionUnavailableBody": {
+									"type": "string"
+								},
+								"actionUnavailableTitle": {
+									"type": "string"
+								},
+								"confirmedReceiptTitle": {
+									"type": "string"
+								}
+							},
+							"required": [
+								"title",
+								"deliveryStarted",
+								"tools",
+								"redactedTitle",
+								"redactedBody",
+								"reportNoCandidate",
+								"reportRevisionCount",
+								"reportReadyToApprove",
+								"reportPendingAcceptance",
+								"actionUnavailableBody",
+								"actionUnavailableTitle",
+								"confirmedReceiptTitle"
+							]
+						}
+					},
+					"required": [
+						"common",
+						"stages",
+						"dispositions",
+						"backendKinds",
+						"billingKinds",
+						"dataBoundaries",
+						"capabilities",
+						"nodeKinds",
+						"commands",
+						"codes",
+						"workflow",
+						"createProject",
+						"projectNav",
+						"projectWorkflow",
+						"inbox",
+						"actions",
+						"deliveries",
+						"startDelivery",
+						"report",
+						"provenance",
+						"review",
+						"revisions",
+						"acceptance",
+						"switchBackend",
+						"runtime",
+						"timeline",
+						"libraries",
+						"roles",
+						"backends",
+						"bindings",
+						"stewardCard"
 					]
 				}
 			},
@@ -23198,7 +26098,8 @@
 				"myTasks",
 				"archived",
 				"runtimes",
-				"chat"
+				"chat",
+				"v2"
 			]
 		},
 		"team": {

@@ -6,6 +6,7 @@ import {
   type ExecutionPlaneSnapshot,
   type ReadOnlyToolExecutor,
 } from "./chat-core";
+import { deliveryProjectsTable as delivery } from "../database/orbyt-v2-schema";
 import { alias } from "drizzle-orm/pg-core";
 import { and, desc, eq, exists, ilike, inArray, or, sql } from "drizzle-orm";
 import db from "../database";
@@ -23,6 +24,7 @@ import {
   taskTable as tasks,
 } from "../database/schema";
 import {
+  chatReadAllowed,
   assertChatProject,
   assertChatScope,
   forbidden,
@@ -54,8 +56,10 @@ function projectRows(request: ChatContextRequest) {
       id: projects.id,
       name: projects.name,
       description: sql<string | null>`left(${projects.description}, 3000)`,
+      writerMode: delivery.writerMode,
     })
     .from(projects)
+    .leftJoin(delivery, eq(delivery.projectId, projects.id))
     .where(projectScope(request))
     .orderBy(projects.id)
     .limit(100);
@@ -237,11 +241,24 @@ function cleanProject<
 export const chatContext: ChatContextProvider = {
   async loadControlPlane(request, signal) {
     checkChatAbort(signal);
-    const { workspace } = await assertChatScope(request, request.scope);
+    const { workspace, role } = await assertChatScope(request, request.scope);
+    if (!(await chatReadAllowed(request, role, false)))
+      return {
+        scopedReadFiltered: true,
+        workspace: { ...workspace, name: safeSummary(workspace.name, 200) },
+        workflow: null,
+        projects: [],
+        columns: [],
+        tasks: [],
+        relations: [],
+        projectBindings: [],
+        recentTaskComments: [],
+      };
+    const taskRead = await chatReadAllowed(request, role, true);
     const [projectList, taskList, columnList, projectBindings] =
       await Promise.all([
         projectRows(request),
-        taskRows(request, {}, true),
+        taskRead ? taskRows(request, {}, true) : [],
         db
           .select({
             id: columns.id,
@@ -327,8 +344,12 @@ export const chatContext: ChatContextProvider = {
         : [[], []],
     );
     return {
+      scopedReadFiltered: !taskRead && request.scope.kind === "task",
       workspace: { ...workspace, name: safeSummary(workspace.name, 200) },
-      workflow: request.scope.kind === "global" ? null : await visibleWorkflowContext(request, request.scope.projectId),
+      workflow:
+        request.scope.kind === "global"
+          ? null
+          : await visibleWorkflowContext(request, request.scope.projectId),
       projects: projectList.map(cleanProject),
       columns: columnList.map((row) => ({
         ...row,
@@ -359,16 +380,17 @@ export const chatContext: ChatContextProvider = {
   },
   async loadExecutionPlane(request, signal) {
     checkChatAbort(signal);
-    await assertChatScope(request, request.scope);
+    const { role } = await assertChatScope(request, request.scope);
     const [nodes, runs] = await Promise.all([
       runtimeRows(request),
-      runRows(request),
+      (await chatReadAllowed(request, role, true)) ? runRows(request) : [],
     ]);
     return { nodes, runs };
   },
   async loadRepositoryIndex(request, signal) {
     checkChatAbort(signal);
-    await assertChatScope(request, request.scope);
+    const { role } = await assertChatScope(request, request.scope);
+    if (!(await chatReadAllowed(request, role, false))) return { entries: [] };
     const repoId = process.env.ORBYT_CHAT_REPO_ID;
     if (!repoId) return { entries: [] };
     const [binding] = await db
@@ -386,18 +408,25 @@ export const chatContext: ChatContextProvider = {
 export const chatReadOnlyTools: ReadOnlyToolExecutor = {
   async get_project_workflow({ projectId }, request) {
     checkChatAbort(request.signal);
-    await assertChatScope(request, request.scope);
-    if (request.scope.kind !== "global" && request.scope.projectId !== projectId) throw forbidden();
+    const { role } = await assertChatScope(request, request.scope);
+    if (!(await chatReadAllowed(request, role, false))) throw forbidden();
+    if (
+      request.scope.kind !== "global" &&
+      request.scope.projectId !== projectId
+    )
+      throw forbidden();
     return visibleWorkflowContext(request, projectId);
   },
   async list_projects(_args, request) {
     checkChatAbort(request.signal);
-    await assertChatScope(request, request.scope);
+    const { role } = await assertChatScope(request, request.scope);
+    if (!(await chatReadAllowed(request, role, false))) throw forbidden();
     return (await projectRows(request)).map(cleanProject);
   },
   async query_tasks(args, request) {
     checkChatAbort(request.signal);
-    await assertChatScope(request, request.scope);
+    const { role } = await assertChatScope(request, request.scope);
+    if (!(await chatReadAllowed(request, role, true))) throw forbidden();
     if (args.projectId) {
       await assertChatProject(request, args.projectId);
       if (
@@ -425,13 +454,17 @@ export const chatReadOnlyTools: ReadOnlyToolExecutor = {
   },
   async get_run_diff_summary({ runId }, request) {
     checkChatAbort(request.signal);
-    await assertChatScope(request, request.scope);
+    const { role } = await assertChatScope(request, request.scope);
+    if (!(await chatReadAllowed(request, role, true))) throw forbidden();
     const [run] = await runRows(request, runId);
     if (!run) throw notFound();
     return run;
   },
 };
-async function visibleWorkflowContext(request: ChatContextRequest, projectId: string) {
+async function visibleWorkflowContext(
+  request: ChatContextRequest,
+  projectId: string,
+) {
   await authorizeWorkflowScope(request, projectId);
   return workflowContext(db, request.workspaceId, projectId);
 }

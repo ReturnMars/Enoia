@@ -30,7 +30,7 @@ createServer((request, response) => {
         const agent = spawn(process.execPath, [fixture, marker], { env: { PATH: process.env.PATH }, stdio: ["pipe", "ignore", "ignore"] });
         agent.stdin.end(`${JSON.stringify({ method: "session/prompt" })}\n`);
       }
-      data = { runId: "fixture-run", connectionId: "fixture-connection" };
+      data = { runId: "fixture-run", connectionId: "fixture-connection", ...(observeEnv ? {agent:JSON.parse(body).agent} : {}) };
     }
     if (observeEnv && request.url === "/api/cli_run_events") {
       const text = `prefix${process.env.HOME}/agent`;

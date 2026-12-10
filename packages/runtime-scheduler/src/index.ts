@@ -31,3 +31,5 @@ export interface RuntimeScheduler {
   start(snapshot: RunSnapshot, lease: Extract<RunLease, { releasedAt: null }>): Promise<void>;
   cancel(runId: string, fence: number): Promise<void>;
 }
+
+export * from "./v2.ts";

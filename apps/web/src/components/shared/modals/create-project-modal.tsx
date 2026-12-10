@@ -1,8 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { SquarePlusIcon } from "lucide-react";
+import { FolderKanban, Sparkles, SquarePlusIcon } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import { Badge } from "@/components/ui/badge";
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -24,14 +25,18 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { resolveV2ErrorMessage } from "@/components/v2/v2-formatters";
 import icons from "@/constants/project-icons";
 import useCreateProject from "@/hooks/mutations/project/use-create-project";
+import { useCreateV2Project } from "@/hooks/mutations/v2";
 import { prefetchBoard } from "@/hooks/queries/task/prefetch-board";
 import useActiveWorkspace from "@/hooks/queries/workspace/use-active-workspace";
 import { useCanImport } from "@/hooks/use-can-import";
 import { cn } from "@/lib/cn";
 import generateProjectSlug from "@/lib/generate-project-id";
 import { toast } from "@/lib/toast";
+
+type ProjectCreationMode = "v2" | "legacy";
 
 type CreateProjectModalProps = {
   open: boolean;
@@ -40,6 +45,7 @@ type CreateProjectModalProps = {
 
 function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
   const { t } = useTranslation();
+  const [mode, setMode] = useState<ProjectCreationMode>("v2");
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
   const [selectedIcon, setSelectedIcon] = useState("Layout");
@@ -55,6 +61,7 @@ function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
     workspaceId: workspace?.id ?? "",
     icon: selectedIcon,
   });
+  const createV2ProjectMutation = useCreateV2Project(workspace?.id ?? "");
   const SelectedIcon =
     icons[selectedIcon as keyof typeof icons] || icons.Layout;
   const filteredIcons = Object.entries(icons).filter(([iconName]) =>
@@ -63,6 +70,7 @@ function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
   const navigate = useNavigate();
 
   const handleClose = () => {
+    setMode("v2");
     setName("");
     setSlug("");
     setSelectedIcon("Layout");
@@ -73,10 +81,36 @@ function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim() || !slug.trim()) return;
 
     setIsSubmitting(true);
     try {
+      if (mode === "v2") {
+        const response = await createV2ProjectMutation.mutateAsync({
+          name: name.trim(),
+          slug: slug.trim(),
+          icon: selectedIcon,
+          defaultWorkflowKey: "non_repo_prd_v1",
+        });
+        const id = response.result.project.id;
+        await queryClient.invalidateQueries({ queryKey: ["projects"] });
+        await navigate({
+          to: "/dashboard/workspace/$workspaceId/project/$projectId/deliveries",
+          params: {
+            workspaceId: workspace?.id ?? "",
+            projectId: id,
+          },
+        });
+        toast.success(
+          t("workspace:v2.createProject.v2CreatedToast", {
+            defaultValue: "AI-Native delivery project created",
+          }),
+          { icon: SquarePlusIcon },
+        );
+        handleClose();
+        return;
+      }
+
       const { id } = await mutateAsync();
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ["projects"] }),
@@ -95,9 +129,16 @@ function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
       handleClose();
     } catch (error) {
       toast.error(
-        error instanceof Error
-          ? error.message
-          : t("common:modals.createProject.errorToast"),
+        mode === "v2"
+          ? resolveV2ErrorMessage(
+              error,
+              "common:modals.createProject.errorToast",
+              "Failed to create project",
+              t,
+            )
+          : error instanceof Error
+            ? error.message
+            : t("common:modals.createProject.errorToast"),
       );
     } finally {
       setIsSubmitting(false);
@@ -207,6 +248,75 @@ function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
           </div>
 
           <div className="space-y-3 px-3">
+            {/* Project Delivery Mode Selector */}
+            <fieldset className="space-y-1.5">
+              <legend className="text-xs font-medium text-muted-foreground">
+                {t("workspace:v2.createProject.modeLabel", {
+                  defaultValue: "Project mode",
+                })}
+              </legend>
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <button
+                  type="button"
+                  data-testid="project-mode-v2"
+                  aria-pressed={mode === "v2"}
+                  onClick={() => setMode("v2")}
+                  className={cn(
+                    "flex flex-col items-start gap-1 rounded-xl border p-3 text-left transition-colors",
+                    mode === "v2"
+                      ? "border-foreground/50 bg-accent/45"
+                      : "border-border bg-background hover:bg-accent/20",
+                  )}
+                >
+                  <div className="flex w-full items-center justify-between gap-1.5">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                      <Sparkles className="size-3.5" aria-hidden="true" />
+                      {t("workspace:v2.createProject.v2Title", {
+                        defaultValue: "Repo-less AI-Native",
+                      })}
+                    </span>
+                    <Badge variant="info" size="sm">
+                      {t("workspace:v2.createProject.recommendedBadge", {
+                        defaultValue: "Recommended",
+                      })}
+                    </Badge>
+                  </div>
+                  <span className="text-[11px] leading-snug text-muted-foreground">
+                    {t("workspace:v2.createProject.v2Description", {
+                      defaultValue:
+                        "No Git repo required. Ships with built-in roles and the PRD delivery loop.",
+                    })}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  data-testid="project-mode-legacy"
+                  aria-pressed={mode === "legacy"}
+                  onClick={() => setMode("legacy")}
+                  className={cn(
+                    "flex flex-col items-start gap-1 rounded-xl border p-3 text-left transition-colors",
+                    mode === "legacy"
+                      ? "border-foreground/50 bg-accent/45"
+                      : "border-border bg-background hover:bg-accent/20",
+                  )}
+                >
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                    <FolderKanban className="size-3.5" aria-hidden="true" />
+                    {t("workspace:v2.createProject.legacyTitle", {
+                      defaultValue: "Traditional (Legacy)",
+                    })}
+                  </span>
+                  <span className="text-[11px] leading-snug text-muted-foreground">
+                    {t("workspace:v2.createProject.legacyDescription", {
+                      defaultValue:
+                        "Standard board with optional legacy Runtime & Git repository bindings.",
+                    })}
+                  </span>
+                </button>
+              </div>
+            </fieldset>
+
             <div className="flex items-center gap-3 p-3 rounded-xl bg-muted/50 border border-border">
               <div className="flex items-center gap-2">
                 <span className="text-sm font-medium text-muted-foreground">

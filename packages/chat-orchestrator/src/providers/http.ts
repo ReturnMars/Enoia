@@ -243,6 +243,7 @@ export abstract class HttpModelAdapter implements ModelAdapter {
   protected abstract parse(
     body: ReadableStream<Uint8Array>,
     waitForInput: WaitForModelInput,
+    request: ProviderStreamRequest,
   ): AsyncGenerator<ProviderStreamEvent>;
 
   private async post(
@@ -334,7 +335,7 @@ export abstract class HttpModelAdapter implements ModelAdapter {
         waitForInput,
         true,
       );
-      for await (const event of this.parse(body, waitForInput)) {
+      for await (const event of this.parse(body, waitForInput, request)) {
         signal.throwIfAborted();
         yield event;
       }

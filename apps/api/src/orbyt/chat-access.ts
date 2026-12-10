@@ -1,5 +1,7 @@
+import { satisfies, type PermissionMap } from "../utils/role-permissions";
+import { isWorkspaceManager } from "./access";
 import { ChatError, parseChatMasterKey, type ChatScope } from "./chat-core";
-import { and, eq, inArray, or } from "drizzle-orm";
+import { and, eq, inArray, or, isNull } from "drizzle-orm";
 import db from "../database";
 import {
   runtimeNodesTable as nodes,
@@ -32,7 +34,31 @@ export const notFound = () =>
   new ChatRouteError(404, "NOT_FOUND", "Resource not found.");
 export const badRequest = () =>
   new ChatRouteError(400, "BAD_REQUEST", "Invalid chat request.");
-export type ChatActor = { workspaceId: string; userId: string };
+export type ChatActor = {
+  workspaceId: string;
+  userId: string;
+  keyPermissions?: PermissionMap | null | undefined;
+};
+export async function chatReadAllowed(
+  actor: ChatActor,
+  role: string,
+  taskRead: boolean,
+  database: ChatReader = db,
+) {
+  const permission: PermissionMap = taskRead
+    ? { project: ["read"], task: ["read"] }
+    : { project: ["read"] };
+  return (
+    (!actor.keyPermissions || satisfies(actor.keyPermissions, permission)) &&
+    (isWorkspaceManager(role) ||
+      (await roleHasWorkspacePermission(
+        actor.workspaceId,
+        role,
+        permission,
+        database,
+      )))
+  );
+}
 export type ChatReader = Pick<typeof db, "select">;
 
 export function loadChatMasterKey() {
@@ -95,6 +121,7 @@ export async function assertChatTaskPermission(
 export function visibleProjects(actor: ChatActor) {
   return and(
     eq(projects.workspaceId, actor.workspaceId),
+    isNull(projects.archivedAt),
     projectAccessCondition(actor.userId, projects.id),
   );
 }

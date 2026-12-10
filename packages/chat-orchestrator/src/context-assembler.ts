@@ -15,6 +15,7 @@ export type ChatScope =
     };
 
 export interface ChatContextRequest {
+  readonly keyPermissions?: Record<string, string[]> | null | undefined;
   readonly workspaceId: string;
   readonly userId: string;
   readonly scope: ChatScope;
@@ -31,6 +32,7 @@ export interface ProjectWorkflowContext {
 }
 
 export interface ProjectSummary {
+  readonly writerMode?: "legacy" | "draining" | "v2" | null;
   readonly id: string;
   readonly name: string;
   readonly description?: string | null;
@@ -52,6 +54,8 @@ export interface ContextTask extends TaskSummary {
 }
 
 export interface ControlPlaneSnapshot {
+  /** Scope existence was verified, but read permissions filtered the scoped rows. */
+  readonly scopedReadFiltered?: boolean;
   readonly workflow?: ProjectWorkflowContext | null;
   readonly workspace: { readonly id: string; readonly name: string };
   readonly projects: readonly ProjectSummary[];
@@ -318,8 +322,8 @@ export function assembleChatContext(
       ? tasks.find(({ id }) => id === scope.taskId)
       : undefined;
   if (
-    (scope.kind !== "global" && projects.length === 0) ||
-    (scope.kind === "task" && !currentTask)
+    !controlPlane.scopedReadFiltered && ((scope.kind !== "global" && projects.length === 0) ||
+    (scope.kind === "task" && !currentTask))
   ) {
     throw new ChatError("CHAT_SCOPE_UNAVAILABLE");
   }

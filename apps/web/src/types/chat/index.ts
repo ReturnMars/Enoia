@@ -7,6 +7,9 @@ import type {
   WorkflowConfig,
   WorkflowTemplateKey,
 } from "@/types/runtime";
+import type { V2PendingActionCardData } from "@/types/v2";
+
+export type { V2PendingActionCardData };
 
 export type IsoDate = string;
 
@@ -178,6 +181,29 @@ export type ToolResult =
             })
           | null;
       };
+    }
+  | {
+      name: "v2_propose_start_delivery";
+      data:
+        | V2PendingActionCardData
+        | {
+            status: "confirmed";
+            receipt: { id: string };
+            result?: Record<string, unknown>;
+          }
+        | {
+            redacted: true;
+            reason?: string;
+            projectId?: string | null;
+          };
+    }
+  | {
+      name:
+        | "v2_get_project_delivery_overview"
+        | "v2_search_libraries"
+        | "v2_get_delivery_report"
+        | "v2_draft_delivery_plan";
+      data: unknown;
     };
 
 export type ToolResultEvent = {
@@ -300,6 +326,7 @@ export type ChatMessage = {
   role: "user" | "assistant";
   clientMessageId: string | null;
   content: string;
+  contentRedacted?: boolean;
   status: "streaming" | "completed" | "failed";
   toolResults: ToolResultEvent[] | null;
   contextTruncation: ContextTruncation | null;
@@ -322,6 +349,7 @@ export type ChatSseEvent =
   | { type: "context_truncated"; truncation: ContextTruncation }
   | { type: "delta"; text: string }
   | ToolResultEvent
+  | { type: "action"; action: V2PendingActionCardData }
   | {
       type: "proposal";
       callId: string;
@@ -331,7 +359,12 @@ export type ChatSseEvent =
         "proposalId" | "status" | "expiresAt" | "targetFingerprint"
       >;
     }
-  | { type: "done"; source?: ModelSource | null; outputTruncated?: true }
+  | {
+      type: "done";
+      source?: ModelSource | null;
+      outputTruncated?: true;
+      contentRedacted?: true;
+    }
   | {
       type: "error";
       code: string;

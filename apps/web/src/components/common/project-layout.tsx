@@ -17,6 +17,7 @@ import { useProjectViewShortcuts } from "@/components/project/views/use-project-
 import { useTasksView } from "@/components/project/views/use-tasks-view";
 import { viewLocation } from "@/components/project/views/view-location";
 import CreateProjectModal from "@/components/shared/modals/create-project-modal";
+import { V2ProjectNavStrip } from "@/components/v2/v2-project-nav-strip";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import {
   Tooltip,
@@ -159,31 +160,34 @@ export default function ProjectLayout({
       </Layout.Header>
 
       {unavailableReason ? null : (
-        <TooltipProvider>
-          <div
-            className={cn(
-              "flex h-11 shrink-0 items-center gap-2.5 border-border/80 border-b px-2 sm:px-3",
-              { "bg-card/80 backdrop-blur": !!background },
-            )}
-          >
-            {showViewSwitcher && (
-              <ProjectScopeToggle
-                workspaceId={workspaceId}
-                projectId={projectId}
-                currentView={currentView}
-                tasksView={tasksView}
-                onSelect={goToView}
-              />
-            )}
-            {summary}
-            <div className="ml-auto flex shrink-0 items-center gap-1">
-              {toolbar}
+        <>
+          <V2ProjectNavStrip workspaceId={workspaceId} projectId={projectId} />
+          <TooltipProvider>
+            <div
+              className={cn(
+                "flex h-11 shrink-0 items-center gap-2.5 border-border/80 border-b px-2 sm:px-3",
+                { "bg-card/80 backdrop-blur": !!background },
+              )}
+            >
+              {showViewSwitcher && (
+                <ProjectScopeToggle
+                  workspaceId={workspaceId}
+                  projectId={projectId}
+                  currentView={currentView}
+                  tasksView={tasksView}
+                  onSelect={goToView}
+                />
+              )}
+              {summary}
+              <div className="ml-auto flex shrink-0 items-center gap-1">
+                {toolbar}
+              </div>
             </div>
-          </div>
-          <div className={cn({ "bg-card/80 backdrop-blur": !!background })}>
-            {filterBar}
-          </div>
-        </TooltipProvider>
+            <div className={cn({ "bg-card/80 backdrop-blur": !!background })}>
+              {filterBar}
+            </div>
+          </TooltipProvider>
+        </>
       )}
 
       <Layout.Content>

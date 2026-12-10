@@ -6,6 +6,10 @@ const credential = /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]
 const absolutePath = /(?:\bfile:\/\/[^\s"'<>]+|\\\\[^\s"'<>]+|\b[a-z]:[\\/][^\s"'<>]*|(?<![\w./:\\-])\/+[^\s"'<>/][^\s"'<>]*)/gi;
 const sensitiveKey = /^(?:.*(?:api[_-]?key|token|password|secret|private[_-]?key|authorization))$/i;
 
+// Artifact text preserves ordinary URLs and paths; only credential patterns are forbidden.
+const artifactCredential = new RegExp(credential.source, "i");
+export function containsArtifactCredential(text: string) { return artifactCredential.test(text); }
+
 export function redactRunEventText(text: string, knownSecrets: readonly string[] = []): string {
   for (const secret of [...knownSecrets].sort((left, right) => right.length - left.length)) {
     if (secret) text = text.replaceAll(secret, "[REDACTED]");

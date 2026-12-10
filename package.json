@@ -18,6 +18,7 @@
     "dev:deps": "docker compose -f compose.dev.yml up -d --wait",
     "dev:bootstrap": "pnpm install --frozen-lockfile && pnpm dev:deps && pnpm dev:local",
     "db:migrate": "node scripts/verify-step1-kaneo.mjs --migrate-only",
+    "verify:phase-b": "node scripts/verify-phase-b.mjs",
     "verify:phase-a": "node scripts/verify-phase-a.mjs",
     "verify:phase-a-db": "node scripts/verify-phase-a-db.mjs",
     "verify:step2-db": "node scripts/isolated-verification-db.mjs pnpm --filter @kaneo/api exec node scripts/verify-step2-db.mjs",

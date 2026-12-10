@@ -37,9 +37,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       <SidebarHeader className="pt-1 pb-1.5">
         <WorkspaceSwitcher />
       </SidebarHeader>
-      <SidebarContent className="overflow-hidden gap-1 py-1">
-        <NavMain />
-        <NavProjects />
+      <SidebarContent className="overflow-y-auto gap-0.5 py-1">
+        <NavMain projectsSlot={<NavProjects />} />
       </SidebarContent>
       <SidebarFooter>
         <NavSecondary />

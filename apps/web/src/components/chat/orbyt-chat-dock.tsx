@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/components/ui/button";
 import { Kbd } from "@/components/ui/kbd";
+import { ORBYT_OPEN_CHAT_EVENT } from "@/components/v2/v2-chat-trigger";
 import { OrbytChatPanel } from "./orbyt-chat-panel";
 
 type OrbytChatDockProps = {
@@ -99,6 +100,12 @@ export function OrbytChatDock({
 
   const closeDock = useCallback(() => {
     setOpen(false);
+  }, []);
+
+  useEffect(() => {
+    const onOpenChat = () => setOpen(true);
+    window.addEventListener(ORBYT_OPEN_CHAT_EVENT, onOpenChat);
+    return () => window.removeEventListener(ORBYT_OPEN_CHAT_EVENT, onOpenChat);
   }, []);
 
   const toggleOpen = useCallback(() => {

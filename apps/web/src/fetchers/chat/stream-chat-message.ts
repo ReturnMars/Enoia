@@ -81,6 +81,34 @@ function parseSseDataEvent(
   }
   const obj = parsed as Record<string, unknown>;
 
+  // Handle v2 Steward pending action frames (`event: action`, payload `{ kind: "v2_pending_action", ... }`).
+  if (
+    hasEventField &&
+    eventName === "action" &&
+    obj.kind === "v2_pending_action" &&
+    typeof obj.actionId === "string" &&
+    typeof obj.reviewUrl === "string" &&
+    typeof obj.status === "string" &&
+    typeof obj.expiresAt === "string"
+  ) {
+    return {
+      type: "action",
+      action: {
+        kind: "v2_pending_action",
+        actionId: obj.actionId,
+        reviewUrl: obj.reviewUrl,
+        previewSummary:
+          obj.previewSummary &&
+          typeof obj.previewSummary === "object" &&
+          !Array.isArray(obj.previewSummary)
+            ? (obj.previewSummary as Record<string, unknown>)
+            : {},
+        status: obj.status,
+        expiresAt: obj.expiresAt,
+      },
+    };
+  }
+
   // ALWAYS require a non-empty string `data.type` (never fall back to `event:` alone).
   if (typeof obj.type !== "string" || obj.type.length === 0) {
     return null;
@@ -152,6 +180,7 @@ function parseSseDataEvent(
         type: "done",
         source,
         ...(obj.outputTruncated === true ? { outputTruncated: true } : {}),
+        ...(obj.contentRedacted === true ? { contentRedacted: true } : {}),
       };
     }
     case "error": {

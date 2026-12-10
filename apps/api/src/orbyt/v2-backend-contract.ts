@@ -1,4 +1,10 @@
-import type { BackendKind, BillingOwner, Capability, DataBoundary } from "@orbyt/workflow-engine";
+import type { AttemptStart, AttemptTerminal } from "@orbyt/protocol";
+import type {
+  BackendKind,
+  BillingOwner,
+  Capability,
+  DataBoundary,
+} from "@orbyt/workflow-engine";
 export { matchRoleExecutionBackend } from "@orbyt/workflow-engine";
 export type {
   BackendKind,
@@ -27,7 +33,8 @@ export type BackendRequest = AttemptRef & {
   idempotencyKey: string;
 };
 export type BackendResult = AttemptRef & {
-  status: "succeeded" | "failed" | "cancelled" | "timed_out" | "reconcile_required";
+  status:
+    "succeeded" | "failed" | "cancelled" | "timed_out" | "reconcile_required";
   outputs: Record<string, RevisionRef[]>;
   evidenceIds: string[];
   usage: { inputTokens?: number; outputTokens?: number; costMicros?: string };
@@ -35,7 +42,57 @@ export type BackendResult = AttemptRef & {
 };
 export interface RoleExecutionBackend {
   readonly kind: BackendKind;
-  start(request: BackendRequest): Promise<{ executionRef: string }>;
-  inspect(ref: AttemptRef): Promise<"running" | BackendResult>;
-  cancel(ref: AttemptRef): Promise<"stopping" | BackendResult>;
+  start(
+    request: ExecutionRequest,
+  ): Promise<{ executionRef: string; afterCommit?: () => void }>;
+  inspect(ref: AttemptRef): Promise<"running" | ExecutionResult>;
+  cancel(ref: AttemptRef): Promise<"stopping" | ExecutionResult>;
 }
+
+// Text outputs are staged in memory and committed together with the fenced result.
+export type DirectIsolationProof = {
+  mode: "direct_llm_api";
+  freshRequestChain: true;
+  readOnlyCapabilities: true;
+  noProducerHistory: true;
+  manifestId: string;
+  manifestDigest: string;
+  provider: string;
+  model: string;
+  requestId: string;
+};
+export type AcpIsolationProof = {
+  mode: "acp_runtime";
+  acpSessionId: string;
+  producerSessionId: string | null;
+  sessionIsolated: boolean;
+  resolvedAgent: string;
+  nodeId: string;
+  manifestId: string;
+  manifestDigest: string;
+  readOnlyCapabilities: true;
+};
+export type ExecutionResult = BackendResult & {
+  providerAbort?: {
+    localStreamAbortedAt: string;
+    providerTerminationConfirmed: false;
+  };
+  exitProof?: AttemptTerminal["exitProof"];
+  document?: {
+    portKey: string;
+    text: string;
+    sha256: string;
+    truncated: false;
+  };
+  isolationProof?: DirectIsolationProof | AcpIsolationProof;
+};
+export type ExecutionRequest = BackendRequest & {
+  instanceId: string;
+  actorUserId: string;
+  nodeKind: "produce" | "review";
+  outputPortKey: string;
+  manifestDigest: string;
+  runtime?: { nodeId: string; sessionEpoch: number; start: AttemptStart };
+  systemPrompt: string;
+  contextMessage: string;
+};

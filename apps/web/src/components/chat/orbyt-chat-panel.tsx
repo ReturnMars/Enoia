@@ -73,6 +73,7 @@ import type {
   ModelSource,
   Proposal,
   ToolResultEvent,
+  V2PendingActionCardData,
 } from "@/types/chat";
 import {
   ChatMessageItem,
@@ -108,13 +109,45 @@ type LiveTurn = {
   contextTruncation: ContextTruncation | null;
   toolResults: ToolResultEvent[];
   proposals: Proposal[];
+  v2Actions: V2PendingActionCardData[];
   errorCode: string | null;
   reasonCode: string | null;
   httpStatus: number | null;
   detailCode: ModelDetailCode | null;
   outputTruncated: boolean;
+  contentRedacted?: boolean;
   source: ModelSource | null;
 };
+
+export function extractV2ActionsFromToolResults(
+  toolResults: readonly ToolResultEvent[],
+  extraActions: readonly V2PendingActionCardData[] = [],
+): V2PendingActionCardData[] {
+  const byId = new Map<string, V2PendingActionCardData>();
+  for (const event of toolResults) {
+    const result = event?.result as
+      | { name?: unknown; data?: unknown }
+      | undefined;
+    if (result?.name !== "v2_propose_start_delivery") continue;
+    const data = result.data;
+    if (
+      data &&
+      typeof data === "object" &&
+      !Array.isArray(data) &&
+      (data as Record<string, unknown>).kind === "v2_pending_action" &&
+      typeof (data as Record<string, unknown>).actionId === "string" &&
+      typeof (data as Record<string, unknown>).reviewUrl === "string" &&
+      typeof (data as Record<string, unknown>).expiresAt === "string"
+    ) {
+      const card = data as V2PendingActionCardData;
+      byId.set(card.actionId, card);
+    }
+  }
+  for (const card of extraActions) {
+    byId.set(card.actionId, card);
+  }
+  return [...byId.values()];
+}
 
 type RememberedTurnMeta = {
   reasonCode?: string;
@@ -438,12 +471,14 @@ export function OrbytChatPanel({
       items.push({
         id: msg.messageId,
         role: msg.role,
-        content: msg.content,
+        content: msg.contentRedacted === true ? "" : msg.content,
+        contentRedacted: msg.contentRedacted === true,
         status: msg.status,
         isLiveStreaming: false,
         contextTruncation: msg.contextTruncation,
         toolResults: msg.toolResults ?? [],
         proposals: msg.proposals ?? [],
+        v2Actions: extractV2ActionsFromToolResults(msg.toolResults ?? []),
         errorCode: msg.errorCode,
         reasonCode: msg.reasonCode ?? rememberedMeta?.reasonCode ?? null,
         httpStatus:
@@ -474,6 +509,7 @@ export function OrbytChatPanel({
         contextTruncation: null,
         toolResults: [],
         proposals: [],
+        v2Actions: [],
         errorCode: null,
         reasonCode: null,
         httpStatus: null,
@@ -484,7 +520,8 @@ export function OrbytChatPanel({
       items.push({
         id: `live-assistant-${activeLive.clientMessageId}`,
         role: "assistant",
-        content: activeLive.content,
+        content: activeLive.contentRedacted === true ? "" : activeLive.content,
+        contentRedacted: activeLive.contentRedacted === true,
         status:
           activeLive.status === "done"
             ? "completed"
@@ -495,6 +532,10 @@ export function OrbytChatPanel({
         contextTruncation: activeLive.contextTruncation,
         toolResults: activeLive.toolResults,
         proposals: activeLive.proposals,
+        v2Actions: extractV2ActionsFromToolResults(
+          activeLive.toolResults,
+          activeLive.v2Actions,
+        ),
         errorCode: activeLive.errorCode,
         reasonCode: activeLive.reasonCode,
         httpStatus: activeLive.httpStatus,
@@ -629,6 +670,7 @@ export function OrbytChatPanel({
         contextTruncation: null,
         toolResults: [],
         proposals: [],
+        v2Actions: [],
         errorCode: null,
         reasonCode: null,
         httpStatus: null,
@@ -682,6 +724,21 @@ export function OrbytChatPanel({
                       toolResults: [...prev.toolResults, event],
                     };
                   }
+                  case "action": {
+                    const exists = prev.v2Actions.some(
+                      (item) => item.actionId === event.action.actionId,
+                    );
+                    return {
+                      ...prev,
+                      v2Actions: exists
+                        ? prev.v2Actions.map((item) =>
+                            item.actionId === event.action.actionId
+                              ? event.action
+                              : item,
+                          )
+                        : [...prev.v2Actions, event.action],
+                    };
+                  }
                   case "proposal": {
                     const projectId =
                       event.action.name === "propose_create_tasks"
@@ -723,6 +780,9 @@ export function OrbytChatPanel({
                       status: "done",
                       source: event.source ?? null,
                       outputTruncated: event.outputTruncated === true,
+                      ...(event.contentRedacted === true
+                        ? { content: "", contentRedacted: true }
+                        : {}),
                     };
                   case "error":
                     return {

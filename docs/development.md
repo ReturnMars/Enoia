@@ -1,5 +1,5 @@
 ---
-verified: 2026-12-09
+verified: 2026-12-10
 ---
 
 # 开发与运行环境说明
@@ -42,6 +42,14 @@ verified: 2026-12-09
 ---
 
 ## 三、常用运维与校验命令（从仓库根目录执行）
+
+### Phase B 无仓 PRD 交付双后端隔离回归
+
+`pnpm run verify:phase-b` 复用 `scripts/isolated-verification-db.mjs` 在 `orbyt-dev-postgres`（`127.0.0.1:15432`）创建隔离临时库与角色、迁移 `0000`–`0088`（Phase B 为 **0 新迁移**），结束后清理临时库与角色至 `0|0`。脚本使用本地回环模拟 LLM 端点与真实已编译无头 `codeg-server` + `scripts/fixtures/phase-b-non-repo-acp.mjs`，不读根 `.env`、不访问外网：
+
+- 覆盖 B1（无仓 `v2` 项目原子创建与 6 列投影、内置角色与默认 `non_repo_prd_v1` 种子、岗位收窄、后端配置隔离、三库与上下文编译器/`context_reads`）、B2（大管家 v2 起草与混合工具批次、撤权回放脱敏、Direct LLM API 完整无仓 PRD 验收/打回换版旧审阅失效、`artifact_accepted` 依赖解锁、已发请求取消进 `reconcile_required`、截断拒交稿、个人模型隔离）及 B3（`/api/runtime/v2/ws` 先协商后首帧、`non_repo_task` 独占私有 `.task` 与纯文稿 `permissions: "reads"` `orbyt-artifact-json` 原文保真/凭据拦截 `ARTIFACT_SECRET_DETECTED`、受控按端口 SHA-256 上传、真实 ACP 跨会话隔离、WS 瞬断重连上传、`OFFER` 超时迟到 `ACCEPT` 保活、离线暂停不转云、手动换后端仅携带 `fixedStandards ∪ carriedRevisionIds`）。
+- Direct LLM API 使用 `dataBoundary: "local_only"` 时，除 `ORBYT_MODEL_SSRF_ALLOWLIST` 放行的私网/回环字面 IP 外，还须在独立环境变量 **`ORBYT_LOCAL_ONLY_MODEL_ENDPOINTS`**（逗号分隔的 `<origin>|<model>` 条目，默认空 = fail-closed `DATA_BOUNDARY_DENIED`）中显式核准本地推理端点与模型（且仅限工作区管理员配置 `billingKind: "workspace"`）。
+- 2026-12-09/10 Pass 2A 后后端全量回归：`typecheck:ts`、`build:ts`、`test:ts`、`runtime:check`、`runtime:test`、`verify:phase-b`（B1 70 + B2 251 + B3 511 次 HTTP 响应）、`verify:phase-a-db`、`verify:phase-a` 及全部 7 组 `verify:step2-db`～`verify:step7-acceptance`（Step 3 共 643 项断言）均退出 `0`，临时库/角色残留 `0|0`；Pass 2B 后 `typecheck:ts`、`build:ts`、`test:ts`（`@kaneo/web` `432/432` 文件、`2,335` 项单测）均退出 `0`。第 3 轮独立复审余留的 6 项后端 P0 与真实浏览器手测挂入 [backlog `R-14`](backlog.md#待办已确认方向待进入实施)。
 
 ### Phase A 单写主与切换演练
 

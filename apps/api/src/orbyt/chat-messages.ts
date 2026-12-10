@@ -20,6 +20,7 @@ import {
   scopeOf,
   visibleProjects,
   type ChatActor,
+  type ChatReader,
 } from "./chat-access";
 import {
   ChatError,
@@ -42,7 +43,14 @@ import {
   readSession,
 } from "./chat-proposals";
 
-type EventName = ChatTurnEvent["type"];
+import type { OrbytTransaction as Tx } from "./guards";
+import { authorized } from "./v2-command-common";
+import { ApiError } from "../errors/api-error";
+import { SchedulerError } from "@orbyt/runtime-scheduler";
+import { ExecutionError } from "./access";
+import { stewardTools, actionCard } from "./v2-steward";
+import type { Principal } from "./v2-command-gateway";
+type EventName = ChatTurnEvent["type"] | "action";
 type Send = (name: EventName, data: object) => Promise<void>;
 const turnTimeoutMs = 240_000;
 const modelTimeoutMs = 180_000;
@@ -50,8 +58,10 @@ const modelIdleTimeoutMs = 60_000;
 const abandonedAfterMs = turnTimeoutMs + 15_000;
 const replies = alias(messages, "chat_history_replies");
 const historyContentLimit = 4_000;
-const historyWhitespace = "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff";
-const emptyAssistantHistory = "[Assistant completed tool calls or created proposals.]";
+const historyWhitespace =
+  "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff";
+const emptyAssistantHistory =
+  "[Assistant completed tool calls or created proposals.]";
 const messageMeta = z.object({
   source: z.enum(["team", "personal"]).nullable(),
   events: z.array(
@@ -71,15 +81,157 @@ function readMetadata(row: ChatMessage) {
   return row.toolResults === null ? null : messageMeta.parse(row.toolResults);
 }
 
-function failureMetadata(metadata: {
-  reasonCode?: string | undefined;
-  httpStatus?: number | undefined;
-  detailCode?: ModelErrorMetadata["detailCode"];
-} | null) {
+const resourceScope = z.object({
+  workspaceId: z.string(),
+  projectId: z.string(),
+  taskId: z.string().optional(),
+  requiresTaskRead: z.boolean().optional(),
+});
+const toolRecord = z.object({
+  name: z.string(),
+  data: z.unknown(),
+  scope: resourceScope.optional(),
+  scopes: z.array(resourceScope).optional(),
+});
+// Older legacy rows only recorded the result. Recover every contributing project, including global queries.
+async function toolScopes(
+  reader: ChatReader,
+  workspaceId: string,
+  tool: z.infer<typeof toolRecord>,
+  fallback?: string,
+) {
+  const needsTask = [
+    "query_tasks",
+    "get_run_diff_summary",
+    "v2_get_delivery_report",
+    "v2_propose_start_delivery",
+  ].includes(tool.name);
+  const result = new Map<
+    string,
+    {
+      workspaceId: string;
+      projectId: string;
+      taskId?: string | undefined;
+      requiresTaskRead: boolean;
+    }
+  >();
+  const add = (projectId: string, taskId?: string) =>
+    result.set(projectId, {
+      workspaceId,
+      projectId,
+      ...(taskId ? { taskId } : {}),
+      requiresTaskRead: needsTask,
+    });
+  if (tool.name === "get_runtime_status") return [];
+  if (tool.scope || tool.scopes) {
+    for (const s of [
+      ...(tool.scopes ?? []),
+      ...(tool.scope ? [tool.scope] : []),
+    ])
+      result.set(s.projectId, {
+        ...s,
+        requiresTaskRead: needsTask || !!s.requiresTaskRead || !!s.taskId,
+      });
+  } else {
+    if (fallback) add(fallback);
+    if (tool.name === "list_projects")
+      for (const p of z
+        .object({ projects: z.array(z.object({ id: z.string() })) })
+        .parse(tool.data).projects)
+        add(p.id);
+    if (tool.name === "query_tasks")
+      for (const t of z
+        .object({ tasks: z.array(z.object({ projectId: z.string() })) })
+        .parse(tool.data).tasks)
+        add(t.projectId);
+    if (tool.name === "get_project_workflow")
+      add(z.object({ projectId: z.string() }).parse(tool.data).projectId);
+    if (tool.name === "get_run_diff_summary") {
+      const { taskId } = z.object({ taskId: z.string() }).parse(tool.data);
+      const [task] = await reader
+        .select({ projectId: tasks.projectId })
+        .from(tasks)
+        .where(eq(tasks.id, taskId));
+      if (task) add(task.projectId, taskId);
+    }
+  }
+  return [...result.values()];
+}
+async function visibleMetadata(
+  actor: ChatActor,
+  row: ChatMessage,
+  tx: Tx,
+  projectId?: string,
+) {
+  const metadata = readMetadata(row);
+  if (!metadata) return null;
+  let contentRedacted = false;
+  for (const event of metadata.events) {
+    const tool = toolRecord.parse(event.result);
+    const scopes = await toolScopes(tx, actor.workspaceId, tool, projectId);
+    let denied =
+      !scopes.length &&
+      (tool.name.startsWith("v2_") || tool.name === "get_run_diff_summary");
+    let revokedProject: string | null = null;
+    for (const scope of scopes) {
+      if (scope.workspaceId === actor.workspaceId) {
+        try {
+          await authorized(
+            tx,
+            actor.userId,
+            actor.workspaceId,
+            scope.projectId,
+            actor.keyPermissions,
+            scope.requiresTaskRead
+              ? { project: ["read"], task: ["read"] }
+              : { project: ["read"] },
+            "preview",
+          );
+          continue;
+        } catch (e) {
+          if (!(
+            e instanceof ApiError ||
+            e instanceof SchedulerError ||
+            e instanceof ExecutionError
+          ))
+            throw e;
+        }
+      }
+      denied = true;
+      revokedProject = scope.projectId;
+      break;
+    }
+    if (denied) {
+      contentRedacted = true;
+      event.result = {
+        ...tool,
+        data: {
+          redacted: true,
+          reason: "PROJECT_ACCESS_REVOKED",
+          projectId: revokedProject,
+        },
+      };
+    }
+  }
+  return { ...metadata, contentRedacted };
+}
+function failureMetadata(
+  metadata: {
+    reasonCode?: string | undefined;
+    httpStatus?: number | undefined;
+    detailCode?: ModelErrorMetadata["detailCode"];
+  } | null,
+) {
   return {
-    ...(metadata?.reasonCode === undefined ? {} : { reasonCode: metadata.reasonCode }),
-    ...(metadata?.httpStatus === undefined ? {} : { httpStatus: metadata.httpStatus }),
-    ...(metadata?.detailCode === undefined ? {} : { detailCode: metadata.detailCode }),
+    ...(metadata?.reasonCode === undefined
+      ? {}
+      : { reasonCode: metadata.reasonCode }),
+    ...(metadata?.httpStatus === undefined
+      ? {}
+      : { httpStatus: metadata.httpStatus }),
+    ...(metadata?.detailCode === undefined
+      ? {}
+      : { detailCode: metadata.detailCode }),
   };
 }
 
@@ -128,7 +280,7 @@ export async function listMessages(
   afterSeq: number,
   limit: number,
 ) {
-  await readSession(actor, sessionId);
+  const session = await readSession(actor, sessionId);
   const rows = await db
     .select()
     .from(messages)
@@ -141,18 +293,27 @@ export async function listMessages(
     page.map((row) => row.messageId),
   );
   return {
-    messages: page.map((row) => {
-      const metadata = readMetadata(row);
-      return {
-        ...row,
-        toolResults: metadata?.events ?? null,
-        ...failureMetadata(metadata),
-        ...(metadata?.outputTruncated ? { outputTruncated: true as const } : {}),
-        proposals: proposals.filter(
-          (proposal) => proposal.messageId === row.messageId,
-        ),
-      };
-    }),
+    messages: await Promise.all(
+      page.map(async (row) => {
+        const metadata = await db.transaction((tx) =>
+          visibleMetadata(actor, row, tx, session.projectId ?? undefined),
+        );
+        return {
+          ...row,
+          ...(metadata?.contentRedacted
+            ? { content: "", contentRedacted: true }
+            : {}),
+          toolResults: metadata?.events ?? null,
+          ...failureMetadata(metadata),
+          ...(metadata?.outputTruncated
+            ? { outputTruncated: true as const }
+            : {}),
+          proposals: proposals.filter(
+            (proposal) => proposal.messageId === row.messageId,
+          ),
+        };
+      }),
+    ),
     nextCursor: rows.length > limit ? page.at(-1)!.seq : null,
   };
 }
@@ -168,9 +329,11 @@ function storedFailure(row: ChatMessage) {
 function abandonedMessageUpdate(row: ChatMessage) {
   const metadata = readMetadata(row);
   const error = new ChatError("MODEL_TIMEOUT");
-  const failure = chatErrorPayload(metadata?.source
-    ? modelExecutionError({ source: metadata.source }, error)
-    : error);
+  const failure = chatErrorPayload(
+    metadata?.source
+      ? modelExecutionError({ source: metadata.source }, error)
+      : error,
+  );
   return {
     status: "failed" as const,
     errorCode: failure.code,
@@ -239,23 +402,33 @@ export async function reserveTurn(
         ])
         .returning(),
       tx
-        .select({ user: messages.content, assistant: replies.content })
+        .select({ user: messages.content, assistant: replies })
         .from(messages)
-        .innerJoin(replies, and(
-          eq(replies.sessionId, messages.sessionId),
-          eq(replies.seq, sql`${messages.seq} + 1`),
-          eq(replies.role, "assistant"),
-          eq(replies.status, "completed"),
-          or(
-            sql`btrim(${replies.content}, ${historyWhitespace}) <> ''`,
-            sql`jsonb_typeof(${replies.toolResults} -> 'events') = 'array'
+        .innerJoin(
+          replies,
+          and(
+            eq(replies.sessionId, messages.sessionId),
+            eq(replies.seq, sql`${messages.seq} + 1`),
+            eq(replies.role, "assistant"),
+            eq(replies.status, "completed"),
+            or(
+              sql`btrim(${replies.content}, ${historyWhitespace}) <> ''`,
+              sql`jsonb_typeof(${replies.toolResults} -> 'events') = 'array'
               and (${replies.toolResults} -> 'events' -> 0) is not null`,
-            exists(tx.select({ id: proposals.proposalId }).from(proposals).where(and(
-              eq(proposals.sessionId, replies.sessionId),
-              eq(proposals.messageId, replies.messageId),
-            ))),
+              exists(
+                tx
+                  .select({ id: proposals.proposalId })
+                  .from(proposals)
+                  .where(
+                    and(
+                      eq(proposals.sessionId, replies.sessionId),
+                      eq(proposals.messageId, replies.messageId),
+                    ),
+                  ),
+              ),
+            ),
           ),
-        ))
+        )
         .where(
           and(
             eq(messages.sessionId, sessionId),
@@ -267,6 +440,27 @@ export async function reserveTurn(
         .orderBy(desc(messages.seq))
         .limit(6),
     ]);
+    const visibleHistory: ChatHistoryMessage[] = [];
+    for (const pair of history.reverse()) {
+      if (
+        (
+          await visibleMetadata(
+            actor,
+            pair.assistant,
+            tx,
+            session.projectId ?? undefined,
+          )
+        )?.contentRedacted
+      )
+        continue;
+      visibleHistory.push(
+        { role: "user", content: pair.user.slice(0, historyContentLimit) },
+        {
+          role: "assistant",
+          content: assistantHistoryContent(pair.assistant.content),
+        },
+      );
+    }
     const assistant = rows.find((row) => row.role === "assistant")!;
     await tx
       .update(sessions)
@@ -275,12 +469,7 @@ export async function reserveTurn(
     return {
       kind: "turn" as const,
       assistant,
-      history: history
-        .reverse()
-        .flatMap(({ user, assistant }): ChatHistoryMessage[] => [
-          { role: "user", content: user.slice(0, historyContentLimit) },
-          { role: "assistant", content: assistantHistoryContent(assistant) },
-        ]),
+      history: visibleHistory,
       session,
       selectedModel,
     };
@@ -308,23 +497,35 @@ export async function replayTurn(
     if (!row) throw badRequest();
     if (row.status === "streaming") {
       if (Date.now() - row.createdAt.getTime() > abandonedAfterMs) {
-        await db.update(messages).set(abandonedMessageUpdate(row)).where(
-          and(eq(messages.messageId, row.messageId), eq(messages.status, "streaming")),
-        );
+        await db
+          .update(messages)
+          .set(abandonedMessageUpdate(row))
+          .where(
+            and(
+              eq(messages.messageId, row.messageId),
+              eq(messages.status, "streaming"),
+            ),
+          );
       }
       await delay(150, undefined, { signal });
       continue;
     }
-    await readSession(actor, sessionId);
-    const metadata = readMetadata(row);
+    const session = await readSession(actor, sessionId);
+    const metadata = await db.transaction((tx) =>
+      visibleMetadata(actor, row, tx, session.projectId ?? undefined),
+    );
     if (row.contextTruncation !== null)
       await send("context_truncated", {
         type: "context_truncated",
         truncation: row.contextTruncation,
       });
-    if (row.content) await send("delta", { type: "delta", text: row.content });
-    for (const event of metadata?.events ?? [])
+    if (row.content && !metadata?.contentRedacted)
+      await send("delta", { type: "delta", text: row.content });
+    for (const event of metadata?.events ?? []) {
       await send("tool_result", event);
+      const card = actionCard(event.result);
+      if (card) await send("action", card);
+    }
     const linked = await listProposals(actor, [row.messageId]);
     for (const {
       callId,
@@ -346,11 +547,13 @@ export async function replayTurn(
         ...storedFailure(row),
         ...failureMetadata(metadata),
       });
-    else await send("done", {
-      type: "done",
-      source: metadata?.source,
-      ...(metadata?.outputTruncated ? { outputTruncated: true } : {}),
-    });
+    else
+      await send("done", {
+        type: "done",
+        source: metadata?.source,
+        ...(metadata?.contentRedacted ? { contentRedacted: true } : {}),
+        ...(metadata?.outputTruncated ? { outputTruncated: true } : {}),
+      });
     return;
   }
 }
@@ -400,6 +603,7 @@ export async function executeTurn(
   input: { text: string; scene: string },
   disconnected: AbortSignal,
   send: Send,
+  principal?: Principal,
 ) {
   const { assistant, session, history, selectedModel } = reservation;
   const { chosen } = selectedModel;
@@ -432,9 +636,26 @@ export async function executeTurn(
     if (!disconnected.aborted) await send("delta", { type: "delta", text });
   };
   try {
+    const reader = principal
+      ? { ...actor, keyPermissions: principal.keyPermissions }
+      : actor;
+    const controlPlane = await chatContext.loadControlPlane(
+      { ...reader, scope },
+      signal,
+    );
+    const toolConfig =
+      principal &&
+      (await stewardTools(
+        actor,
+        scope,
+        principal,
+        session.sessionId,
+        (value) => redactor.contains(value),
+        controlPlane.projects.filter((p) => p.writerMode === "v2"),
+      ));
     for await (const event of runChatTurn(
       {
-        ...actor,
+        ...reader,
         scope,
         sessionId: session.sessionId,
         messageId: assistant.messageId,
@@ -447,6 +668,7 @@ export async function executeTurn(
         maxContextTokens: 6000,
       },
       {
+        ...(toolConfig ? { toolConfig } : {}),
         ...models,
         ...selectedModel,
         getApiKey(model) {
@@ -454,7 +676,10 @@ export async function executeTurn(
           redactor.protect(key);
           return key;
         },
-        contextProvider: chatContext,
+        contextProvider: {
+          ...chatContext,
+          loadControlPlane: async () => controlPlane,
+        },
         readOnlyTools: chatReadOnlyTools,
         proposalCreator: {
           createPending(action, context) {
@@ -483,7 +708,22 @@ export async function executeTurn(
             ),
           ),
         };
+        const tool = toolRecord.parse(safe.result);
+        const scopes = await toolScopes(
+          db,
+          actor.workspaceId,
+          tool,
+          session.projectId ?? undefined,
+        );
+        if (scopes.length)
+          safe.result = {
+            ...tool,
+            scope: scopes[0],
+            ...(scopes.length > 1 ? { scopes } : {}),
+          };
         tools.push(safe);
+        const card = actionCard(safe.result);
+        if (card) await send("action", card);
         await send("tool_result", safe);
       } else if (event.type === "context_truncated") {
         contextTruncation = event.truncation;
@@ -497,19 +737,22 @@ export async function executeTurn(
     await emitDelta(redactor.flush());
     await assertChatScope(actor, scope);
   } catch (error) {
-    terminal = error instanceof ChatError
-      ? { type: "error", ...chatErrorPayload(error) }
-      : error instanceof ChatRouteError
-        ? { type: "error", code: error.code, message: error.message }
-        : undefined;
+    terminal =
+      error instanceof ChatError
+        ? { type: "error", ...chatErrorPayload(error) }
+        : error instanceof ChatRouteError
+          ? { type: "error", code: error.code, message: error.message }
+          : undefined;
   }
   if (!disconnected.aborted && models.destinationForbidden()) {
     const failure = new ChatError("MODEL_DESTINATION_FORBIDDEN");
     terminal = {
       type: "error",
-      ...chatErrorPayload(chosen.source === "personal"
-        ? new PersonalModelError(failure.code)
-        : failure),
+      ...chatErrorPayload(
+        chosen.source === "personal"
+          ? new PersonalModelError(failure.code)
+          : failure,
+      ),
     };
   } else if (!terminal || disconnected.aborted || timeout.aborted) {
     const failure = new ChatError(
@@ -521,9 +764,11 @@ export async function executeTurn(
     );
     terminal = {
       type: "error",
-      ...chatErrorPayload(timeout.aborted && !disconnected.aborted
-        ? modelExecutionError(chosen, failure)
-        : failure),
+      ...chatErrorPayload(
+        timeout.aborted && !disconnected.aborted
+          ? modelExecutionError(chosen, failure)
+          : failure,
+      ),
     };
   }
   const failure = terminal.type === "error" ? terminal : null;
@@ -561,8 +806,10 @@ export async function executeTurn(
     await send(terminal.type, terminal);
   }
   if (
-    saved && failure &&
-    (failure.code === "PERSONAL_MODEL_ERROR" || failure.code.startsWith("MODEL_"))
+    saved &&
+    failure &&
+    (failure.code === "PERSONAL_MODEL_ERROR" ||
+      failure.code.startsWith("MODEL_"))
   )
     return {
       workspaceId: actor.workspaceId,

@@ -1,5 +1,5 @@
 ---
-verified: 2026-12-08
+verified: 2026-12-09
 ---
 
 # Run 执行与交付接口
@@ -73,3 +73,29 @@ PR 成功后在短事务内关联原生外链、写 Run 摘要并移动仍处在
 | 其他工作区包 | — | `packages/git-adapter/src/bundle.ts`, `packages/git-adapter/src/contracts.ts`, `packages/git-adapter/src/github.ts`, `packages/protocol/src/step4-events.ts`, `packages/runtime-scheduler/src/memory-store.ts`, `packages/runtime-scheduler/src/types.ts` |
 | 验证与命令 | `scripts/fixtures/step4-execution-acp.mjs`, `scripts/verify-step4-execution.mjs` | `package.json`, `apps/api/scripts/verify-step2-db.mjs`, `scripts/local-db-target.mjs`, `scripts/verify-step2-runtime.mjs`, `scripts/verify-step3-chat.mjs` |
 | 文档 | 本页 | `UPSTREAM.md`, `docs/README.md`, `docs/architecture/README.md`, `docs/architecture/runtime-and-protocol.md`, `docs/architecture/workflow-and-orchestration.md`, `docs/backlog.md`, `docs/development.md` |
+
+## Phase B 无仓交付接口（R-14 后端）
+
+以下路径以 `/api/orbyt/v2/workspaces/:workspaceId` 为前缀。
+
+| 接口或对象 | 前端契约 |
+| --- | --- |
+| `GET /projects` | `projects[]` 按名称和 ID 排序。每项含 `id`、`name`、`slug`、`defaultWorkflowKey`、`writerEpoch`。列表限当前用户可见的活跃 v2 项目。 |
+| `GET /tasks/:taskId/delivery-report?projectId=…` | 交付读取要求 `project:read` 和 `task:read`。项目不匹配返回 `404 DELIVERY_NOT_FOUND`。`acceptance.canResume` 和 `resumeBlockedReason` 供恢复按钮使用。缺少任一版正文时 `diffFromPrevious` 为 `null`。他人个人尝试的 `backendProfileId` 为 `null`，后端快照仅保留类型、费用种类和数据边界。 |
+| 启动交付预览 | `previewSummary` 提供标题、描述、完整 `acceptanceCriteria`、工作流键和固定版本、`estimatedMaxTokens`、节点岗位及后端信息、`inputRevisions`、`dependencies`。 |
+| 切换后端预览 | `taskTitle`、`nodeKey`、`targetBackend`、`fixedStandards`、`fixedStandardRevisionIds`、`carriedRevisions`、`excludedSources` 与 `reason` 描述本次派发。强制规范变化后须重新提交。 |
+| 大管家报告工具 | 工具结果带 `scope`。`data` 只含交付状态、验收条款、候选修订引用、审阅与决定摘要和依赖。撤权后消息列表与 SSE 回放返回 `redacted: true`、`reason: PROJECT_ACCESS_REVOKED` 和 `projectId`。 |
+| `GET /inbox` | `pendingActions[]` 和 `recentActions[]` 在原动作字段同层返回 `canConfirm`、`canCancel` 和 `blockedReason`（字符串或 `null`）。两个按钮分别使用对应权限。 |
+| 动作与回执 | 交付动作列表按 `project:read` 和 `task:read` 过滤，详情缺权返回 `403 FORBIDDEN`。他人个人后端预览仅返回 `kind`、`billingKind`、`dataBoundary`，`canonicalPayload.roleBackendOverrides` 中对应值为 `[REDACTED_PERSONAL_BACKEND]`，`targetBackendProfileId` 省略。确认及重放的 `receipt` 字段为 `id`、`command`、`pendingActionId`、`resultRef`、`actorChain`、`committedAt`。 |
+| 交付报告 | `workflow.graphEdges` 与 `graphNodes` 来自同一固定工作流版本。他人个人费用归属为 `{kind:"personal"}`。ACP 隔离证明按两端归属投影，生产端涉及时省略 `producerSessionId`，审阅端涉及时省略 `acpSessionId` 和 `nodeId`。 |
+| 聊天历史 | 项目工具结果的 `scope` 含 `workspaceId`、`projectId`、`requiresTaskRead` 和可选 `taskId`。跨项目汇总另带 `scopes[]`。任一结果撤权时，助手消息返回 `contentRedacted: true` 和空正文。回放保留脱敏结果，后续模型历史跳过整轮。 |
+
+启动确认、换后端、恢复和打回事件记录 `turnAuthorizerUserId`。后继节点以本轮授权人创建尝试。他人个人后端会使实例进入 `blocked / PERSONAL_BACKEND_OWNER_RESUME_REQUIRED`。首次切换派发只携带确认的交接清单，成功后的返工可按数据边界纳入新候选和反馈。生产和审阅均需 `doc_read`，并分别要求 `doc_write_draft` 和 `review_structured`。
+
+ACP 收到 `ATTEMPT_ACCEPT` 后复核授权、绑定、强制规范和每份修订，持锁写出 `ATTEMPT_START`。制品上传与事件结算等待启动记账提交。已送达的尝试保留 `executionRef`、`attempt.started` 和 `context_reads`。启动前撤回会释放预留并关闭实例。显式取消后的 `attempt.reconcile_release` 关闭实例，普通断线对账后进入 `blocked / HUMAN_RECONCILED`，可恢复或换后端。
+
+无仓 PRD 按原始 UTF-8 正文校验端口、字节数和 SHA-256。命中凭据模式以 `ARTIFACT_SECRET_DETECTED` 拒绝交付。日志和事件继续脱敏。
+
+Direct API 的 `local_only` 仅允许管理员配置的工作区后端。除 `endpointPolicy.localOnly: true` 外，目标须为 `ORBYT_MODEL_SSRF_ALLOWLIST` 允许的私网或回环字面 IP，且规范化的 `<origin>|<model>` 须命中服务端 `ORBYT_LOCAL_ONLY_MODEL_ENDPOINTS`（逗号分隔）。清单默认为空，创建及派发均返回 `DATA_BOUNDARY_DENIED`。端点漂移要求重新绑定。ACP 当前拒绝 `local_only`。
+
+> **注（2026-12-10 检查点）**：当前普通（非换后端）ACP 派发在 `ATTEMPT_ACCEPT` 后复核既有 manifest 修订集合，第 3 轮 GPT 独立只读复审余留的 6 项后端 P0 边界项（含无工具调用全局会话 `contextScopes`、交付 `ASK` 命令 `task:read`、自定义角色 `FOR SHARE` 锁、`OFFER` 阶段 `executionRef IS NOT NULL` 拦截、PRD 输出端口必填与服务端凭据检测）与待手测项均统一登记在 [backlog `R-14`](../backlog.md#待办已确认方向待进入实施)。
