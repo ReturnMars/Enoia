@@ -1,6 +1,8 @@
-# Orbyt
+# 一念（Enia）
 
-**AI-Native 任务状态机协同与多机 Agent 研发交付平台**（定位为个人负责人及精干小团队带领多职能 AI Coding Agent 从 0→1 到 1→100 可控交付软件的统一工作台）。
+> **心念起，万物成** ｜ 仓库工程代号：`Orbyt`（[决定 0019](docs/decisions/0019-确定产品品牌名称为一念Enia及品牌标语心念起万物成.md)）
+
+**面向企业 4A 研发全流程的可验证 AI-Native 交付与人机透明协同平台**（支持个人负责人与多角色企业研发团队带领多职能 AI Agent 集群与真人开发者协同，从 0→1 架构搭架到 1→100 持续迭代与分环境发布）。
 
 融合路线已拍板为：**Kaneo 控制面（MIT · 全栈 TypeScript）+ Codeg 无头 AI Runtime（Apache-2.0 · Rust ACP 执行内核）**，以统一 `pnpm` Monorepo 管理源码、以单一 Web 界面提供「对话 AI + 界面点击」双驱动体验（见[决定 0003](docs/decisions/0003-放弃NocoBase底座改以Kaneo控制面与Codeg执行面融合.md)、[决定 0004](docs/decisions/0004-源码纳入统一pnpm-Monorepo并一步到位支持多机Runtime反连.md)）。
 
@@ -30,9 +32,10 @@
 | 查看近期 Phase 1–3 需求、边界与验收标准 | [产品需求文档（PRD）](docs/product/prd.md) |
 | 查看还没决定、还没验证或还没做的事 | [未关闭事项（Backlog）](docs/backlog.md) |
 | 查看所有已拍板决策及原因（ADR） | [决定索引](docs/decisions/README.md) |
-| 理解融合架构、Runtime 协议与工作流引擎 | [架构概览](docs/architecture/README.md) |
-| 查看 Phase 1 详细实施方案与开发准备 | [Phase 1 实施方案](docs/proposals/2026-12-05-Orbyt融合底座与Phase1实施方案.md) |
-| 遵循工程约束与多代理协作细则 | [工程规范](docs/engineering/README.md) |
+| 理解融合架构、v3 目标架构与 `0089+` 契约 | [架构概览](docs/architecture/README.md) · [v3 总体架构](docs/architecture/orbyt-target-architecture-v3.md) |
+| 查看公司级通用技术架构规范（`S2-01`–`04`、`G1-01`） | [通用技术架构规范](docs/engineering/standards/README.md) |
+| 查看 Phase 1 / AI-Native / M1 实施方案与任务包 | [M1 实战任务池包](docs/proposals/2026-12-11-Orbyt-M1实战任务池与简报样例.md) · [Phase 1 实施方案](docs/proposals/2026-12-05-Orbyt融合底座与Phase1实施方案.md) |
+| 遵循工程约束、L3 规范与多代理协作细则 | [工程规范](docs/engineering/README.md) · [L3 工程实施规范](docs/engineering/orbyt-engineering-implementation-v2.md) |
 | 查看本地/穿透环境、工具链与启停命令 | [开发与环境说明](docs/development.md) |
 | 查看上游锁定提交、裁剪边界与最小补丁账本 | [UPSTREAM.md](UPSTREAM.md) · [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
 | 查看首批 4 类核心虚拟角色静态契约 | [skills/README.md](skills/README.md) |
