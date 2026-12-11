@@ -20,6 +20,7 @@ storage/
 .vite/
 .vp/
 /.orbyt-dev/
+/.archify/
 /deploy/frp/frpc.toml
 /deploy/frp/*.log
 /deploy/runtime/*.json
