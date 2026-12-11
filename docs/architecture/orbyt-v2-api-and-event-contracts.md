@@ -1,13 +1,12 @@
 ---
-status: discussing
-date: 2026-12-11
+verified: 2026-12-11
 ---
 
 # Orbyt v2 全量 REST / SSE / Outbox / WSS 接口与事件契约设计（`S2-02` 一号实战样板）
 
-> **文档性质与口径声明**
-> - 本文为 **Step 4 讨论定稿候选（`status: discussing`）**，严格遵循 [S2-02 应用边界与 API 契约规范（AA）](standards-draft/S2-02-aa-api-contract-spec.md) 编写，与 [Orbyt 目标总体技术架构设计方案（v3）](2026-12-11-Orbyt目标总体技术架构设计方案-v3.md)、[Orbyt 架构工程与实施规范（v2）](2026-12-11-Orbyt架构工程与实施规范-v2.md) 及 [Orbyt `0089+` 物理数据模型与状态机](2026-12-11-Orbyt-0089增量物理数据模型与状态机设计.md) 1:1 闭合。
-> - **【已确认事实】** 既有 Phase A/B 端点统一挂载于 `/api/orbyt/v2/workspaces/:workspaceId/...` 并经过统一四级策略网关（见 [run-execution-api.md](../architecture/run-execution-api.md)），端侧通信复用 `@orbyt/protocol` 主动出站 WSS 与「先落库再启动 / 离线不等于停机」安全原则（见 [runtime-and-protocol.md](../architecture/runtime-and-protocol.md)）。本文所有契约将沉淀为 **`packages/contracts/`（`@orbyt/contracts`）** 的唯一 Zod 真相源，当前不单独构成编码授权。
+> **文档性质与口径声明（2026-12-11 总审定稿 · [ADR 0017](../decisions/0017-取消独立人工Gate2收口为确定性门禁加代码审查自动合并与测试左移.md) · [ADR 0018](../decisions/0018-冻结0000至0088迁移并以0089起增量表与绞杀者模块承载v3底座.md)）**
+> - 本文为 **Orbyt 已确认目标 v2 全量 REST / SSE / Outbox / WSS 接口与事件契约规范**，严格遵循 [S2-02 应用边界与 API 契约规范（AA）](../engineering/standards/S2-02-aa-api-contract-spec.md) 编写，与 [Orbyt 目标总体技术架构设计方案（v3）](orbyt-target-architecture-v3.md)、[Orbyt 架构工程与实施规范（v2）](../engineering/orbyt-engineering-implementation-v2.md) 及 [Orbyt `0089+` 物理数据模型与状态机](orbyt-0089-data-model-and-fsm.md) 1:1 闭合。
+> - **【已确认事实】** 既有 Phase A/B 端点统一挂载于 `/api/orbyt/v2/workspaces/:workspaceId/...` 并经过统一四级策略网关（见 [run-execution-api.md](run-execution-api.md)），端侧通信复用 `@orbyt/protocol` 主动出站 WSS 与「先落库再启动 / 离线不等于停机」安全原则（见 [runtime-and-protocol.md](runtime-and-protocol.md)）。本文所有新增契约将随 M1–M3 沉淀为 **`packages/contracts/`（`@orbyt/contracts`）** 的唯一 Zod 真相源。
 
 ---
 

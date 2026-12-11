@@ -1,7 +1,5 @@
 ---
 verified: 2026-12-11
-status: discussing
-date: 2026-12-11
 spec_code: S2-02
 skill_id: aa-api-contract-spec
 mount_scope: role
@@ -11,11 +9,11 @@ tier_policy: T3 必全量编写 / T2 必编写本迭代新增与变更 API、跨
 
 # S2-02｜应用边界与 API 契约规范（AA）
 
-> **草案声明（`status: discussing`）**：本文件为公司级通用技术架构 5 份规范（`S2-01`–`S2-04`、`G1-01`）中的第 4 份落地草案，对应产品 16 份规范框架中的 **`S2-02`（`aa-api-contract-spec`）**。定稿审批后将迁入 `docs/engineering/standards/`，作为岗位技能挂载至 **架构设计 Agent（AA）**、**前后端研发实现 Agent（`S3-01`）**、**代码审查 Agent（`S3-03`）** 与 **测试质检 Agent（`S4-01`/`S4-02`）**。
+> **现行规范声明（2026-12-11 生效 · [ADR 0015](../../decisions/0015-确立五份独立公司级技术架构规范与四大技术栈附表体系.md)）**：本文件为公司级通用技术架构 5 份规范（`S2-01`–`S2-04`、`G1-01`）之一，对应产品 16 份规范框架中的 **`S2-02`（`aa-api-contract-spec`）**，可直接作为岗位技能挂载至 **架构设计 Agent（AA）**、**前后端研发实现 Agent（`S3-01`）**、**代码审查 Agent（`S3-03`）** 与 **测试质检 Agent（`S4-01`/`S4-02`）**。
 >
 > - **上游数据模型规范**：[S2-01 数据模型设计规范（IA）](S2-01-ia-data-model-spec.md)（所有 API 字段与状态跃迁必须与 `TBL-xx`/`FSM-xx` 1:1 一致）
 > - **配套底座与目录规范**：[S2-04 技术栈、中间件与部署架构规范](S2-04-ta-deploy-nfr-spec.md) · [S2-03 工程包目录与脚手架设计规范](S2-03-ta-scaffold-spec.md)
-> - **参考实战样板**：[Orbyt v2 全量 REST / SSE / Outbox / WSS 接口与事件契约设计](../2026-12-11-Orbyt-v2全量接口与事件契约设计.md)
+> - **参考实战样板**：[Orbyt v2 全量 REST / SSE / Outbox / WSS 接口与事件契约设计](../../architecture/orbyt-v2-api-and-event-contracts.md)
 
 ---
 

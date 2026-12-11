@@ -1,7 +1,5 @@
 ---
 verified: 2026-12-11
-status: discussing
-date: 2026-12-11
 spec_code: S2-01
 skill_id: ia-data-model-spec
 mount_scope: role
@@ -11,11 +9,11 @@ tier_policy: T3 必全量编写 / T2 必编写本迭代新增及变更表、索�
 
 # S2-01｜数据模型设计规范（IA）
 
-> **草案声明（`status: discussing`）**：本文件为公司级通用技术架构 5 份规范（`S2-01`–`S2-04`、`G1-01`）中的第 3 份落地草案，对应产品 16 份规范框架中的 **`S2-01`（`ia-data-model-spec`）**。定稿审批后将迁入 `docs/engineering/standards/`，作为岗位技能挂载至 **架构设计 Agent（IA）**、**研发实现 Agent（`S3-01`/`S3-02`）**、**代码审查 Agent（`S3-03`）** 与 **测试质检 Agent（`S4-01`）**。
+> **现行规范声明（2026-12-11 生效 · [ADR 0015](../../decisions/0015-确立五份独立公司级技术架构规范与四大技术栈附表体系.md)）**：本文件为公司级通用技术架构 5 份规范（`S2-01`–`S2-04`、`G1-01`）之一，对应产品 16 份规范框架中的 **`S2-01`（`ia-data-model-spec`）**，可直接作为岗位技能挂载至 **架构设计 Agent（IA）**、**研发实现 Agent（`S3-01`/`S3-02`）**、**代码审查 Agent（`S3-03`）** 与 **测试质检 Agent（`S4-01`）**。
 >
 > - **配套基础设施规范**：[S2-04 技术栈、中间件与部署架构规范](S2-04-ta-deploy-nfr-spec.md)（含 `xinchuang_enabled` 开关与大表阈值）
 > - **配套技术栈附表**：[公司四大技术栈工程附表](tech-stack-profiles.md)（各栈 DDL 迁移工具）
-> - **参考实战样板**：[Orbyt 0089+ 物理数据模型 DDL 与状态机设计](../2026-12-11-Orbyt-0089增量物理数据模型与状态机设计.md)
+> - **参考实战样板**：[Orbyt 0089+ 物理数据模型 DDL 与状态机设计](../../architecture/orbyt-0089-data-model-and-fsm.md)
 
 ---
 

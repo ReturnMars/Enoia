@@ -1,7 +1,5 @@
 ---
 verified: 2026-12-11
-status: discussing
-date: 2026-12-11
 spec_code: G1-01
 skill_id: task-split-brief-spec
 mount_scope: stage
@@ -11,10 +9,10 @@ tier_policy: 全级别适用（T3 完整走 P0→P1 + 测试左移 / T2 增量�
 
 # G1-01｜任务池拆解与任务简报装配规范
 
-> **草案声明（`status: discussing`）**：本文件为公司级通用技术架构 5 份规范（`S2-01`–`S2-04`、`G1-01`）的收口总装草案，对应产品 16 份规范框架中的 **`G1-01`（`task-split-brief-spec`）**。它把前 4 份架构规范（`S2-01`–`S2-04`）真正串联成 **Orbyt 平台可自动解析、自动拆单、自动装配 `TaskBrief` 并驱动 AI Agent 与真人无缝施工的机器契约**。
+> **现行规范声明（2026-12-11 生效 · [ADR 0015](../../decisions/0015-确立五份独立公司级技术架构规范与四大技术栈附表体系.md) · [ADR 0016](../../decisions/0016-采用P0前置架构任务锁定P1业务任务及快捷直入通道分层调度.md)）**：本文件为公司级通用技术架构 5 份规范（`S2-01`–`S2-04`、`G1-01`）的总装规范，对应产品 16 份规范框架中的 **`G1-01`（`task-split-brief-spec`）**。它把前 4 份架构规范（`S2-01`–`S2-04`）串联成 **Orbyt 平台可自动解析、自动拆单、自动装配 `TaskBrief` 并驱动 AI Agent 与真人无缝施工的机器契约**。
 >
 > - **上游四份架构规范**：[S2-01 数据模型](S2-01-ia-data-model-spec.md) · [S2-02 API 与集成](S2-02-aa-api-contract-spec.md) · [S2-03 工程目录与脚手架](S2-03-ta-scaffold-spec.md) · [S2-04 技术栈与部署](S2-04-ta-deploy-nfr-spec.md) · [四大技术栈附表](tech-stack-profiles.md)
-> - **参考实战样板**：[Orbyt M1 实战任务池包与简报样例](../2026-12-11-Orbyt-M1实战任务池与简报样例.md)
+> - **参考实战样板**：[Orbyt M1 实战任务池包与简报样例](../../proposals/2026-12-11-Orbyt-M1实战任务池与简报样例.md)
 
 ---
 

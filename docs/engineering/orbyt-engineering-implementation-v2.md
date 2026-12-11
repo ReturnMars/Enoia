@@ -1,13 +1,12 @@
 ---
-status: discussing
-date: 2026-12-11
+verified: 2026-12-11
 ---
 
 # Orbyt 架构工程与实施规范（v2 · C4 L3 编码防跑偏硬契约）
 
-> **文档性质与口径声明**
-> - 本文为 **v2 讨论定稿候选（`status: discussing`）**，在 [2026-12-10 L3 工程规范（draft-v1）](../records/261210/Orbyt-架构工程与实施规范.md) 之上，完整对齐 [Orbyt 目标总体技术架构设计方案（v3）](2026-12-11-Orbyt目标总体技术架构设计方案-v3.md) 与 [Orbyt研发全流程与任务池全景图.html](../records/261211/Orbyt研发全流程与任务池全景图.html)。
-> - 本文同时作为公司通用规范 [S2-03 工程包目录与脚手架设计规范](standards-draft/S2-03-ta-scaffold-spec.md) 与 [四大技术栈附表（Profile A：TS/React）](standards-draft/tech-stack-profiles.md) 的**一号实战样板**；当前仍属 **M0 架构定稿（0 业务代码变更）**，不单独构成编码授权。
+> **文档性质与口径声明（2026-12-11 总审定稿 · [ADR 0016](../decisions/0016-采用P0前置架构任务锁定P1业务任务及快捷直入通道分层调度.md) · [ADR 0018](../decisions/0018-冻结0000至0088迁移并以0089起增量表与绞杀者模块承载v3底座.md)）**
+> - 本文为 **Orbyt 现行 C4 L3 架构工程与实施规范（v2）**，在 [2026-12-10 L3 工程规范（draft-v1）](../records/261210/Orbyt-架构工程与实施规范.md) 之上，完整对齐 [Orbyt 目标总体技术架构设计方案（v3）](../architecture/orbyt-target-architecture-v3.md) 与 [Orbyt研发全流程与任务池全景图.html](../records/261211/Orbyt研发全流程与任务池全景图.html)。
+> - 本文同时作为公司现行通用规范 [S2-03 工程包目录与脚手架设计规范](standards/S2-03-ta-scaffold-spec.md) 与 [四大技术栈附表（Profile A：TS/React）](standards/tech-stack-profiles.md) 的**一号实战样板**，作为 M1–M3 编码阶段 `.dependency-cruiser.cjs` 门禁与派发契约卡的现行强制依据。
 
 ---
 
@@ -232,7 +231,7 @@ apps/web/src/
 
 ### 7.1 `.dependency-cruiser.cjs` 必配门禁（`pnpm run check:arch`）
 
-| 规则 ID | 机器强制拦截内容（对应 [tech-stack-profiles.md](standards-draft/tech-stack-profiles.md) Profile A） |
+| 规则 ID | 机器强制拦截内容（对应 [tech-stack-profiles.md](standards/tech-stack-profiles.md) Profile A） |
 | --- | --- |
 | `no-circular` | 全仓 `packages/`、`orbyt-modules/`、`apps/web/src/features/` 零循环依赖 |
 | `apps-no-cross-import` | `apps/web` 与 `apps/api` 严禁互相直接 `import` 源码 |
@@ -269,10 +268,10 @@ apps/web/src/
 
 ## 8. 配套文档与视图索引
 
-- **上位总体架构（v3）**：[Orbyt 目标总体技术架构设计方案（v3）](2026-12-11-Orbyt目标总体技术架构设计方案-v3.md)
-- **配套物理数据模型（`0089+`）**：[Orbyt `0089+` 物理数据模型 DDL 与状态机设计](2026-12-11-Orbyt-0089增量物理数据模型与状态机设计.md)
-- **配套全量接口与事件契约**：[Orbyt v2 全量接口与事件契约设计](2026-12-11-Orbyt-v2全量接口与事件契约设计.md)
-- **配套 M1 实战任务池包**：[Orbyt M1 实战任务池包与简报样例](2026-12-11-Orbyt-M1实战任务池与简报样例.md)
-- **公司通用工程目录与脚手架规范**：[S2-03 工程包目录与脚手架设计规范](standards-draft/S2-03-ta-scaffold-spec.md)
-- **公司四大技术栈附表**：[tech-stack-profiles.md](standards-draft/tech-stack-profiles.md)
+- **上位总体架构（v3）**：[Orbyt 目标总体技术架构设计方案（v3）](../architecture/orbyt-target-architecture-v3.md)
+- **配套物理数据模型（`0089+`）**：[Orbyt `0089+` 物理数据模型 DDL 与状态机设计](../architecture/orbyt-0089-data-model-and-fsm.md)
+- **配套全量接口与事件契约**：[Orbyt v2 全量接口与事件契约设计](../architecture/orbyt-v2-api-and-event-contracts.md)
+- **配套 M1 实战任务池包**：[Orbyt M1 实战任务池包与简报样例](../proposals/2026-12-11-Orbyt-M1实战任务池与简报样例.md)
+- **公司通用工程目录与脚手架规范**：[S2-03 工程包目录与脚手架设计规范](standards/S2-03-ta-scaffold-spec.md)
+- **公司四大技术栈附表**：[tech-stack-profiles.md](standards/tech-stack-profiles.md)
 - **对齐全景图**：[Orbyt研发全流程与任务池全景图.html](../records/261211/Orbyt研发全流程与任务池全景图.html) · [Orbyt技术架构设计深度全景图.html](../records/261211/Orbyt技术架构设计深度全景图.html)

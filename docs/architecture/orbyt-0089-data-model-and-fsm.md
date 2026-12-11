@@ -1,14 +1,13 @@
 ---
-status: discussing
-date: 2026-12-11
+verified: 2026-12-11
 ---
 
 # Orbyt `0089+` 物理数据模型 DDL 与状态机设计（`S2-01` 一号实战样板）
 
-> **文档性质与口径声明**
-> - 本文为 **Step 3 讨论定稿候选（`status: discussing`）**，严格依据 [S2-01 数据模型设计规范（IA）](standards-draft/S2-01-ia-data-model-spec.md) 编写，将 [Orbyt 目标总体技术架构设计方案（v3）](2026-12-11-Orbyt目标总体技术架构设计方案-v3.md) 与 [Orbyt 架构工程与实施规范（v2）](2026-12-11-Orbyt架构工程与实施规范-v2.md) 中的逻辑实体全部落到**可直接生成 PostgreSQL / Drizzle 迁移的物理 DDL、索引、按月分区与权威状态机**。
+> **文档性质与口径声明（2026-12-11 总审定稿 · [ADR 0018](../decisions/0018-冻结0000至0088迁移并以0089起增量表与绞杀者模块承载v3底座.md)）**
+> - 本文为 **Orbyt 已确认目标物理数据模型与状态机规范（`0089+`）**，严格依据 [S2-01 数据模型设计规范（IA）](../engineering/standards/S2-01-ia-data-model-spec.md) 编写，将 [Orbyt 目标总体技术架构设计方案（v3）](orbyt-target-architecture-v3.md) 与 [Orbyt 架构工程与实施规范（v2）](../engineering/orbyt-engineering-implementation-v2.md) 中的逻辑实体全部落到**可直接生成 PostgreSQL / Drizzle 迁移的物理 DDL、索引、按月分区与权威状态机**。
 > - **【已确认事实】** 现有仓库迁移 `apps/api/drizzle/0000`–`0088`（含 `0085`–`0088` 共 22 张 Phase A v2 底座表）已落地并冻结；本文所有表结构均严格遵循 `0085`–`0088` 既有惯例：**`id text PRIMARY KEY`（时间有序 UUIDv7 文本）**、**`timestamp DEFAULT (now() AT TIME ZONE 'utc') NOT NULL`**、**复合唯一键 `UNIQUE(workspace_id, id)` 防跨租户引用**、以及 **Append-Only 不可变约束**。
-> - 本文当前不构成直接编码授权；执行迁移前须经 Gate 1 拍板并与 `R-15`/`R-16` 排期统一落号。
+> - **实施口径**：`0089`–`0091` 为已确认目标迁移设计（尚未落库编码），按 [Orbyt M1 实战任务池包](../proposals/2026-12-11-Orbyt-M1实战任务池与简报样例.md) 与 `R-15`/`R-16` 分期落地。
 
 ---
 

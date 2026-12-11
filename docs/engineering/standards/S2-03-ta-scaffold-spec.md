@@ -1,7 +1,5 @@
 ---
 verified: 2026-12-11
-status: discussing
-date: 2026-12-11
 spec_code: S2-03
 skill_id: ta-scaffold-spec
 mount_scope: stage
@@ -11,11 +9,11 @@ tier_policy: T3 必全量编写 / T2 默认只读复用基线（新增业务域�
 
 # S2-03｜工程包目录与脚手架设计规范（TA）
 
-> **草案声明（`status: discussing`）**：本文件为公司级通用技术架构 5 份规范（`S2-01`–`S2-04`、`G1-01`）中的第 2 份落地草案，对应产品 16 份规范框架中的 **`S2-03`（`ta-scaffold-spec`）**。定稿审批后将迁入 `docs/engineering/standards/`，作为节点规范挂载至 **架构设计 Agent** 与 **P0 脚手架初始化任务**。
+> **现行规范声明（2026-12-11 生效 · [ADR 0015](../../decisions/0015-确立五份独立公司级技术架构规范与四大技术栈附表体系.md)）**：本文件为公司级通用技术架构 5 份规范（`S2-01`–`S2-04`、`G1-01`）之一，对应产品 16 份规范框架中的 **`S2-03`（`ta-scaffold-spec`）**，可直接作为节点规范挂载至 **架构设计 Agent** 与 **P0 脚手架初始化任务**。
 >
 > - **配套技术栈附表**：[公司四大技术栈工程附表（TS/React、Java、Go、Vue）](tech-stack-profiles.md)
 > - **配套基础设施规范**：[S2-04 技术栈、中间件与部署架构规范](S2-04-ta-deploy-nfr-spec.md)
-> - **参考实战样板**：[Orbyt 架构工程与实施规范（v2）](../2026-12-11-Orbyt架构工程与实施规范-v2.md)
+> - **参考实战样板**：[Orbyt 架构工程与实施规范（v2）](../orbyt-engineering-implementation-v2.md)
 
 ---
 

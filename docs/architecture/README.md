@@ -1,5 +1,5 @@
 ---
-verified: 2026-12-10
+verified: 2026-12-11
 ---
 
 # Orbyt 架构概览
@@ -107,5 +107,11 @@ flowchart TB
 
 - 一步到位多机 Runtime 反连协议、租约 `fence` 与断连恢复：[runtime-and-protocol.md](runtime-and-protocol.md)
 - 0→1 / 1→100 工作流状态机、4 角色契约与对话提案编排：[workflow-and-orchestration.md](workflow-and-orchestration.md)
+- **v3 已确认目标架构包（`ADR 0015`–`0018`，2026-12-11 总审定稿，尚未进入 M1 编码实施，见 `R-17`）**：
+  - 总体技术架构设计（v3）：[orbyt-target-architecture-v3.md](orbyt-target-architecture-v3.md)
+  - `0089+` 物理数据模型 DDL 与权威状态机：[orbyt-0089-data-model-and-fsm.md](orbyt-0089-data-model-and-fsm.md)
+  - v2 全量 REST / SSE / Outbox / WSS 接口与事件契约：[orbyt-v2-api-and-event-contracts.md](orbyt-v2-api-and-event-contracts.md)
+  - 配套 L3 架构工程与实施规范（v2）：[orbyt-engineering-implementation-v2.md](../engineering/orbyt-engineering-implementation-v2.md)
+  - 配套 M1 实战任务池包（`accepted`）：[2026-12-11-Orbyt-M1实战任务池与简报样例.md](../proposals/2026-12-11-Orbyt-M1实战任务池与简报样例.md)
 - Phase 1 详细实施顺序、依赖与验收门禁：[2026-12-05 实施方案](../proposals/2026-12-05-Orbyt融合底座与Phase1实施方案.md)
 - AI-Native 演进架构与分阶段实施方案（Phase A `R-13` 已关闭；Phase B `R-14` 全栈已落地待 Pass 3 与手测闭环；Phase C–D `R-15`–`R-16` 尚未编码实现）：[2026-12-09 实施方案](../proposals/2026-12-09-Orbyt-AI-Native演进架构与分阶段实施方案.md)

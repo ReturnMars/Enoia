@@ -1,5 +1,5 @@
 ---
-verified: 2026-12-10
+verified: 2026-12-11
 ---
 
 # 工程规范总入口
@@ -14,6 +14,8 @@ verified: 2026-12-10
 
 | 文档 | 范围 |
 | --- | --- |
+| [standards/README.md](standards/README.md) | **公司级通用技术架构设计规范（2026-12-11 正式生效 · `ADR 0015`）**：5 份独立可挂载 Orbyt 技能库规范（`S2-01`–`S2-04`、`G1-01`）+ 共用四大技术栈附表（TS/React、Java、Go、Vue 3） |
+| [orbyt-engineering-implementation-v2.md](orbyt-engineering-implementation-v2.md) | **Orbyt 架构工程与实施规范（v2 · C4 L3 硬契约）**：绞杀者模块化单体、单表写主、0 环 DAG 与 4 条 Outbox 解环、`.dependency-cruiser.cjs` 门禁、8 条不变量红线与 5 栏派发契约卡 |
 | [collaboration-and-workflow.md](collaboration-and-workflow.md) | **Antigravity Desktop 多代理协作分工规范**（主代理 Gemini 4 Neon / 终端 Codex CLI `auto/gpt-6.2-sol` `xhigh` `fast` / UI 子代理）、串行派发顺序、契约交接、写审分离与验收清单 |
 | [../maintenance.md](../maintenance.md) | 五类文档分层、证据性质标注、变更同步矩阵与 `check_docs.py` 自动校验 |
 | [../development.md](../development.md) | 当前本机验证环境（Kaneo / NocoBase Studio / FRP / Certbot）与 Monorepo 本地工具链要求 |
