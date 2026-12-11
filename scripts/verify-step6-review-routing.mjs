@@ -28,7 +28,7 @@ const git = (cwd, ...args) => execFileSync("git", ["-C", cwd, "-c", "core.hooksP
 const sha = value => createHash("sha256").update(value).digest("hex");
 
 export async function verifyReviewRouting(signal, databaseUrl, pool, acceptanceScenario) {
-  const scratch = await realpath(await mkdtemp(join(tmpdir(), "orbyt-step6-")));
+  const scratch = await realpath(await mkdtemp(join(tmpdir(), "enoia-step6-")));
   const original = process.cwd();
   const server = createServer();
   const daemons = [];
@@ -54,13 +54,13 @@ export async function verifyReviewRouting(signal, databaseUrl, pool, acceptanceS
     const origin = `http://127.0.0.1:${server.address().port}`;
     Object.assign(process.env, { NODE_ENV: "test", DATABASE_URL: databaseUrl, AUTH_SECRET: randomBytes(48).toString("hex"),
       KANEO_API_URL: origin, KANEO_INTERNAL_API_URL: origin, KANEO_CLIENT_URL: origin, CORS_ORIGINS: origin,
-      ORBYT_GIT_MASTER_KEY: randomBytes(32).toString("hex"), ORBYT_OFFLINE_SWEEP_INTERVAL_MS: "200" });
-    delete process.env.ORBYT_CHAT_REPO_ID;
-    delete process.env.ORBYT_CHAT_REPO_ROOT;
+      ENOIA_GIT_MASTER_KEY: randomBytes(32).toString("hex"), ENOIA_OFFLINE_SWEEP_INTERVAL_MS: "200" });
+    delete process.env.ENOIA_CHAT_REPO_ID;
+    delete process.env.ENOIA_CHAT_REPO_ROOT;
     process.chdir(scratch);
     const { createApp } = await import("../apps/api/src/index.ts");
     const { getDatabasePool } = await import("../apps/api/src/database/index.ts");
-    const { PgRuntimeSchedulerStore } = await import("../apps/api/src/orbyt/pg-store.ts");
+    const { PgRuntimeSchedulerStore } = await import("../apps/api/src/enoia/pg-store.ts");
     const { initializeWebSocketAdapter, shutdownWebSocketAdapter } = await import("../apps/api/src/ws/index.ts");
     apiPool = getDatabasePool();
     const pushed = new Map();
@@ -110,11 +110,11 @@ export async function verifyReviewRouting(signal, databaseUrl, pool, acceptanceS
       if (acceptanceScenario && request.url?.startsWith("/repos/")) {
         const url = new URL(request.url, origin);
         githubRequests.push({ method: request.method, path: url.pathname });
-        if (request.headers.authorization !== `Bearer ${pat}` || url.pathname !== "/repos/orbyt/step6-fixture/pulls") {
+        if (request.headers.authorization !== `Bearer ${pat}` || url.pathname !== "/repos/enoia/step6-fixture/pulls") {
           response.writeHead(403).end();
           return;
         }
-        const record = number => ({ number, html_url: `https://github.com/orbyt/step6-fixture/pull/${number}` });
+        const record = number => ({ number, html_url: `https://github.com/enoia/step6-fixture/pull/${number}` });
         if (request.method === "GET") {
           const number = pulls.get(url.searchParams.get("head")?.split(":")[1]);
           response.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(number ? [record(number)] : []));
@@ -139,14 +139,14 @@ export async function verifyReviewRouting(signal, databaseUrl, pool, acceptanceS
     });
     api.injectWebSocket(server);
     await initializeWebSocketAdapter(); shutdownWs = shutdownWebSocketAdapter;
-    api.startOrbyt();
+    api.startEnoia();
     let owner;
     const http = async (path, { body, method = body === undefined ? "GET" : "POST", status = 200, auth = owner?.token, headers = {}, binary = false } = {}) => {
       const response = await fetch(`${origin}${path}`, { method, headers: { origin,
         ...(auth ? { authorization: `Bearer ${auth}` } : {}), ...(body !== undefined ? { "content-type": "application/json" } : {}), ...headers },
         body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.any([signal, AbortSignal.timeout(20_000)]) });
       assert.ok([status].flat().includes(response.status), `${method} ${path}: expected ${status}, got ${response.status}`);
-      if (binary) return { bytes: Buffer.from(await response.arrayBuffer()), digest: response.headers.get("x-orbyt-bundle-sha256") };
+      if (binary) return { bytes: Buffer.from(await response.arrayBuffer()), digest: response.headers.get("x-enoia-bundle-sha256") };
       const raw = await response.text();
       assert.ok(!raw.includes(pat));
       return raw ? JSON.parse(raw) : null;
@@ -160,7 +160,7 @@ export async function verifyReviewRouting(signal, databaseUrl, pool, acceptanceS
       [randomUUID(), workspace.id, restricted.user.id]);
     await query("insert into workspace_member_access (id,workspace_id,user_id,project_access) values ($1,$2,$3,'selected')",
       [randomUUID(), workspace.id, restricted.user.id]);
-    const root = `/api/orbyt/workspaces/${workspace.id}`;
+    const root = `/api/enoia/v1/workspaces/${workspace.id}`;
     const startNode = async (name, repo, { auth, visibility = "team" } = {}) => {
       const registryId = `step6-${name}`;
       const agent = `custom:${registryId}`;
@@ -169,7 +169,7 @@ export async function verifyReviewRouting(signal, databaseUrl, pool, acceptanceS
       const wire = { starts: [], frameBytes: new Map(), epoch: 0 };
       const adapter = new ManagedCodegAdapter({ binary, ledgerDirectory: join(scratch, nodeId), groupBoundAgent: agent, isolateWorktree: true,
         agentPath: `${bin}:${gitEnv.PATH}`, prepare: post => post("acp_save_custom_agent", { params: { registryId, name, distributionKind: "npx",
-          supportsMcp: false, spec: { npx: { package: "orbyt-step6-fixture", cmd: "node", args: [fixture] } } } }) });
+          supportsMcp: false, spec: { npx: { package: "enoia-step6-fixture", cmd: "node", args: [fixture] } } } }) });
       const client = new RuntimeDaemonClient({ token: registered.token, nodeId, agents: [agent], maxConcurrency: 1, adapter, pollIntervalMs: 75,
         controlPlaneWsUrl: `wss://127.0.0.1:${server.address().port}/api/runtime/v1/ws`, controlPlaneHttpUrl: origin,
         repositories: new Map([["review-repo", { root: repo, allowedRoot: scratch }]]), eventBuffer: new EventBufferStore(join(scratch, nodeId, "events")),
@@ -218,7 +218,7 @@ export async function verifyReviewRouting(signal, databaseUrl, pool, acceptanceS
       const binding = { repoId: "review-repo", baseBranch: "main", readyColumnId: by("to-do"), inProgressColumnId: by("in-progress"),
         inReviewColumnId: by("in-review"), doneColumnId: by("done"), blockedColumnId: blocked.id, humanAcceptanceColumnId: acceptance.id };
       await http(`${root}/projects/${item.id}/binding`, { method: "PUT", body: { ...binding,
-        ...(delivery ? { repoUrl: "https://github.com/orbyt/step6-fixture", gitAuthMode: "pat", gitAuthToken: pat } : {}) } });
+        ...(delivery ? { repoUrl: "https://github.com/enoia/step6-fixture", gitAuthMode: "pat", gitAuthToken: pat } : {}) } });
       await http(`${root}/projects/${item.id}/workflow`, { method: "PUT", body: { templateKey: "custom", config: { ...preset("fast"), ...options } } });
       return { ...item, ...binding };
     };
@@ -264,13 +264,13 @@ export async function verifyReviewRouting(signal, databaseUrl, pool, acceptanceS
     assert.equal(offered.deliveryEnabled, false);
     assert.equal(offered.heterogeneousFallback, false);
     assert.equal(offered.baseCommit, candidate.baseCommit);
-    const headers = { "x-orbyt-run-fence": String(offered.fence), "x-orbyt-bundle-sha256": candidate.bundleSha256, "x-orbyt-session-epoch": String(nodeB.wire.epoch) };
+    const headers = { "x-enoia-run-fence": String(offered.fence), "x-enoia-bundle-sha256": candidate.bundleSha256, "x-enoia-session-epoch": String(nodeB.wire.epoch) };
     await getBundle(offered, null, headers, 401);
     await getBundle(offered, nodeA.token, headers, 403);
-    await getBundle(offered, nodeB.token, { ...headers, "x-orbyt-run-fence": String(offered.fence + 1) }, 409);
-    await getBundle(offered, nodeB.token, { ...headers, "x-orbyt-session-epoch": String(nodeB.wire.epoch + 1) }, 409);
-    await getBundle(offered, nodeB.token, { ...headers, "x-orbyt-bundle-sha256": "a".repeat(64) }, 409);
-    await getBundle(source.run, nodeA.token, { ...headers, "x-orbyt-run-fence": String(source.run.fence) }, 403);
+    await getBundle(offered, nodeB.token, { ...headers, "x-enoia-run-fence": String(offered.fence + 1) }, 409);
+    await getBundle(offered, nodeB.token, { ...headers, "x-enoia-session-epoch": String(nodeB.wire.epoch + 1) }, 409);
+    await getBundle(offered, nodeB.token, { ...headers, "x-enoia-bundle-sha256": "a".repeat(64) }, 409);
+    await getBundle(source.run, nodeA.token, { ...headers, "x-enoia-run-fence": String(source.run.fence) }, 403);
     const bundle = await getBundle(offered, nodeB.token, headers, 200, true);
     assert.equal(bundle.digest, candidate.bundleSha256);
     assert.equal(sha(bundle.bytes), bundle.digest);
@@ -293,7 +293,7 @@ export async function verifyReviewRouting(signal, databaseUrl, pool, acceptanceS
     } finally { await query("update project set archived_at=null where id=$1", [fast.id]); }
 
     const otherWorkspace = await http("/api/auth/organization/create", { auth: outsider.token, body: { name: "Other tenant", slug: "other-tenant" } });
-    const otherRoot = `/api/orbyt/workspaces/${otherWorkspace.id}`;
+    const otherRoot = `/api/enoia/v1/workspaces/${otherWorkspace.id}`;
     const otherProject = await http("/api/project", { auth: outsider.token, body: { workspaceId: otherWorkspace.id, name: "Unbound", slug: "unbound", icon: "folder" } });
     const otherTask = await http(`/api/task/${otherProject.id}`, { auth: outsider.token,
       body: { title: "Legacy payload validation", description: "Synthetic", status: "to-do", priority: "medium" } });
@@ -602,7 +602,7 @@ export async function verifyReviewRouting(signal, databaseUrl, pool, acceptanceS
     const crash = await task(fast, "crash");
     const crashRun = await dispatch(crash, nodeA);
     const ledger = await waitFor("Codeg process started", async () => (await nodeA.adapter.listLedger()).find(
-      item => item.orbytRunId === crashRun.run.runId && item.state === "running"));
+      item => item.enoiaRunId === crashRun.run.runId && item.state === "running"));
     nodeA.wire.socket.terminate();
     process.kill(ledger.serverPid, "SIGKILL");
     await waitFor("crashed run requires reconciliation", async () => (await taskRuns(crash))[0]?.status === "reconcile_required", 25_000);
@@ -614,7 +614,7 @@ export async function verifyReviewRouting(signal, databaseUrl, pool, acceptanceS
     console.log("PASS candidate preflight failure releases cleanly; disconnect/crash retains reconcile_required lock without workflow retry");
   } finally {
     await Promise.allSettled(daemons.map(client => client.stop()));
-    await api?.stopOrbyt(); await shutdownWs?.();
+    await api?.stopEnoia(); await shutdownWs?.();
     await new Promise(resolve => { server.close(resolve); server.closeAllConnections(); });
     await apiPool?.end();
     process.chdir(original);

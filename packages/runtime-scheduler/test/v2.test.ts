@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseRuntimeV2Frame, type PayloadV2 } from "@orbyt/protocol";
+import { parseRuntimeV2Frame, type PayloadV2 } from "@enoia/protocol";
 import {
   RuntimeV2Scheduler,
   InMemoryRuntimeStore,

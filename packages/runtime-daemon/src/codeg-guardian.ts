@@ -58,7 +58,7 @@ function guard() {
           env: { ...env, PATH: path, HOME: home, TMPDIR: directory, CODEG_DATA_DIR: directory,
             XDG_DATA_HOME: join(directory, "xdg-data"), XDG_STATE_HOME: join(directory, "xdg-state"), XDG_CACHE_HOME: join(directory, "xdg-cache"),
             CODEG_HOST: "127.0.0.1",
-            CODEG_BRIDGE_PORTS: "off", CODEG_SUPERVISED: "1", CODEG_ORBYT_MANAGED: "1", CODEG_PORT: String(port), CODEG_TOKEN: token },
+            CODEG_BRIDGE_PORTS: "off", CODEG_SUPERVISED: "1", CODEG_ENOIA_MANAGED: "1", CODEG_PORT: String(port), CODEG_TOKEN: token },
           stdio: "ignore",
         });
         codeg.once("error", () => stop("server_exit"));

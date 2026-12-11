@@ -15,14 +15,14 @@ let checked = 0,
   stage = "graph tests",
   databaseName;
 async function verify(url, pool) {
-  const scratch = await mkdtemp(join(tmpdir(), "orbyt-phase-a-"));
+  const scratch = await mkdtemp(join(tmpdir(), "enoia-phase-a-"));
   const origin = "http://localhost:1337";
   process.chdir(scratch);
   Object.assign(process.env, {
     NODE_ENV: "test",
     DATABASE_URL: url,
     AUTH_SECRET: randomBytes(48).toString("hex"),
-    ORBYT_CHAT_MASTER_KEY: randomBytes(32).toString("hex"),
+    ENOIA_CHAT_MASTER_KEY: randomBytes(32).toString("hex"),
     KANEO_API_URL: origin,
     KANEO_INTERNAL_API_URL: origin,
     KANEO_CLIENT_URL: origin,
@@ -52,7 +52,7 @@ async function verify(url, pool) {
         body: body === undefined ? undefined : JSON.stringify(body),
       });
       const pathname = new URL(path, origin).pathname;
-      if (pathname.startsWith("/api/orbyt/v2/"))
+      if (pathname.startsWith("/api/enoia/v2/"))
         assert.equal(response.headers.get("Cache-Control"), "no-store", pathname);
       const text = await response.text();
       const data = response.headers.get("content-type")?.includes("text/event-stream")
@@ -142,7 +142,7 @@ async function verify(url, pool) {
     }
     // Hold the first resource, wait for the writer, then prove the second is still available.
     const { default: database } = await import("../apps/api/src/database/index.ts");
-    const { acceptanceScope } = await import("../apps/api/src/orbyt/acceptance-service.ts");
+    const { acceptanceScope } = await import("../apps/api/src/enoia/acceptance-service.ts");
     const parentEdge = await http("/api/task-relation", {
       body: { sourceTaskId: peer.id, targetTaskId: free.id, relationType: "subtask" },
     });
@@ -176,8 +176,8 @@ async function verify(url, pool) {
     await http(`/api/task-relation/${parentEdge.id}`, { method: "DELETE" });
     const edge = { sourceTaskId: a.id, targetTaskId: b.id, relationType: "blocks" };
     const relation = await http("/api/task-relation", { body: edge });
-    const v2 = "/api/orbyt/v2",
-      old = `/api/orbyt/workspaces/${w}`;
+    const v2 = "/api/enoia/v2",
+      old = `/api/enoia/v1/workspaces/${w}`;
     const cmd = (id, p, payload = {}, options = {}) =>
       http(`${v2}/commands/${id}`, {
         body: {
@@ -196,7 +196,7 @@ async function verify(url, pool) {
       values($1,$2,$3,$4,$5,'developer','succeeded','{}',1,now())`, [moveRun,w,sourceProject.id,movable.id,owner.user.id]);
     const movedUrl = "https://github.com/test/moved/pull/7";
     await query(`insert into run_deliveries(delivery_id,run_id,fence,workspace_id,project_id,task_id,repo_owner,repo_name,base_branch,head_branch,base_commit,head_commit)
-      values($1,$2,1,$3,$4,$5,'test','moved','main','orbyt/moved','base','head')`, [randomUUID(),moveRun,w,sourceProject.id,movable.id]);
+      values($1,$2,1,$3,$4,$5,'test','moved','main','enoia/moved','base','head')`, [randomUUID(),moveRun,w,sourceProject.id,movable.id]);
     const assertRemovalBlocked = async (task, destination, code) => {
       for (const [method, path, body] of [
         ["DELETE", `/api/task/${task.id}`],
@@ -214,7 +214,7 @@ async function verify(url, pool) {
     await assertRemovalBlocked(movable, destinationProject);
     await query("update ticket_runs set last_acked_seq=1 where run_id=$1", [moveRun]);
     await query("insert into external_link(id,task_id,resource_type,external_id,url,title) values('moved-pr',$1,'pull_request','7',$2,'original')",[movable.id,movedUrl]);
-    const webhook = await import("../apps/api/src/orbyt/github-delivery-webhook.ts");
+    const webhook = await import("../apps/api/src/enoia/github-delivery-webhook.ts");
     // Both deliveries match. Hold the later project and delete it after the webhook
     // has read its snapshot. The earlier task must still be available to lock.
     const lateId = `zz-${randomUUID()}`, lateTask = randomUUID();
@@ -224,7 +224,7 @@ async function verify(url, pool) {
     await query(`insert into ticket_runs(run_id,workspace_id,project_id,task_id,initiated_by,role,status,snapshot,fence,released_at)
       values('late-run',$1,$2,$3,$4,'developer','succeeded','{}',1,now())`, [w,lateId,lateTask,owner.user.id]);
     await query(`insert into run_deliveries(delivery_id,run_id,fence,workspace_id,project_id,task_id,repo_owner,repo_name,base_branch,head_branch,base_commit,head_commit,pr_number)
-      values('late-delivery','late-run',1,$1,$2,$3,'test','moved','main','orbyt/moved','base','head',7)`, [w,lateId,lateTask]);
+      values('late-delivery','late-run',1,$1,$2,$3,'test','moved','main','enoia/moved','base','head',7)`, [w,lateId,lateTask]);
     const { deleteOrphanedAssets } = await import("../apps/api/src/storage/cleanup-assets.ts");
     const { updateExternalLink } = await import("../apps/api/src/plugins/github/services/link-manager.ts");
     const deleting = await pool.connect();
@@ -232,7 +232,7 @@ async function verify(url, pool) {
     try {
       await deleting.query("begin");
       await deleting.query("delete from project where id=$1", [lateId]);
-      callback = webhook.syncDeliveredPr({owner:{login:"test"},name:"moved"}, {head:{ref:"orbyt/moved"},number:7,html_url:movedUrl,title:"changed",state:"closed",merged:true});
+      callback = webhook.syncDeliveredPr({owner:{login:"test"},name:"moved"}, {head:{ref:"enoia/moved"},number:7,html_url:movedUrl,title:"changed",state:"closed",merged:true});
       await waitForLock(deleting);
       await deleting.query("select id from task where id=$1 for update nowait", [movable.id]);
       cleanup = deleteOrphanedAssets("/api/asset/removed", "", { taskId: lateTask });
@@ -274,7 +274,7 @@ async function verify(url, pool) {
     const linksBefore = await movedLinks();
     assert.equal(linksBefore.length,1);
     await http(`${old}/runs/${moveRun}/retry-delivery`,{method:"POST",status:409,code:"TASK_MOVED"});
-    await webhook.syncDeliveredPr({owner:{login:"test"},name:"moved"},{head:{ref:"orbyt/moved"},number:7,html_url:movedUrl,title:"changed",state:"closed",merged:true});
+    await webhook.syncDeliveredPr({owner:{login:"test"},name:"moved"},{head:{ref:"enoia/moved"},number:7,html_url:movedUrl,title:"changed",state:"closed",merged:true});
     assert.deepEqual(await movedLinks(),linksBefore);
     const integrationTask = await createTask(sourceProject), integrationId = randomUUID();
     await query("insert into integration(id,project_id,type,config) values($1,$2,'github','{}')",[integrationId,sourceProject.id]);
@@ -359,7 +359,7 @@ async function verify(url, pool) {
     ];
     assert.equal(new Set(fields.map((k) => enabled.result[k]).filter(Boolean)).size, 6);
     assert.deepEqual(
-      await query("select project_id from project_orbyt_bindings where project_id=$1", [clean.id]),
+      await query("select project_id from project_enoia_bindings where project_id=$1", [clean.id]),
       [],
     );
     await cut("inspect", managed, {}, { credential: outsider.token, status: 403, code: "FORBIDDEN" });
@@ -494,7 +494,7 @@ async function verify(url, pool) {
         body: { scope: { kind: "project", projectId: managed.id } },
       })
     ).session;
-    const { chatProposalCreator } = await import("../apps/api/src/orbyt/chat-proposals.ts");
+    const { chatProposalCreator } = await import("../apps/api/src/enoia/chat-proposals.ts");
     let seq = 0;
     async function proposeTask() {
       const messageId = randomUUID();
@@ -795,7 +795,7 @@ async function verify(url, pool) {
       "insert into ticket_runs(run_id,workspace_id,project_id,task_id,node_id,initiated_by,role,status,snapshot,fence) values($1,$2,$3,$4,$5,$6,'developer','running',$7,1)",
       [reported, w, managed.id, b.id, node, owner.user.id, snapshot],
     );
-    const { PgRuntimeSchedulerStore } = await import("../apps/api/src/orbyt/pg-store.ts");
+    const { PgRuntimeSchedulerStore } = await import("../apps/api/src/enoia/pg-store.ts");
     const store = new PgRuntimeSchedulerStore(),
       nodeSession = { nodeId: node, sessionEpoch: 1 };
     const terminal = {
@@ -900,7 +900,7 @@ async function verify(url, pool) {
     );
     const delivery = randomUUID();
     await query(
-      "insert into run_deliveries(delivery_id,run_id,fence,workspace_id,project_id,task_id,repo_owner,repo_name,base_branch,head_branch,base_commit,head_commit,status,pushed_at) values($1,$2,1,$3,$4,$5,'test','repo','main','orbyt/phase-a','base','head','failed',now())",
+      "insert into run_deliveries(delivery_id,run_id,fence,workspace_id,project_id,task_id,repo_owner,repo_name,base_branch,head_branch,base_commit,head_commit,status,pushed_at) values($1,$2,1,$3,$4,$5,'test','repo','main','enoia/phase-a','base','head','failed',now())",
       [delivery, trailing, w, managed.id, b.id],
     );
     assert.equal((await cut("inspect", managed)).blockers.pendingLegacyDeliveries, 1);
@@ -920,7 +920,7 @@ async function verify(url, pool) {
     assert.equal((await cut("switch_v2", managed, acknowledge)).result.writerEpoch, 5);
     await seedIntegratedProject(); // Exercise stale integration callbacks against an already-v2 project.
     await nativeMatrix("PROJECT_MANAGED_BY_V2");
-    const { syncDeliveredPr } = await import("../apps/api/src/orbyt/github-delivery-webhook.ts");
+    const { syncDeliveredPr } = await import("../apps/api/src/enoia/github-delivery-webhook.ts");
     const prUrl = "https://github.com/test/repo/pull/1";
     await query(
       "insert into external_link(id,task_id,resource_type,external_id,url,title) values('protected-pr',$1,'pull_request','1',$2,'Original')",
@@ -931,7 +931,7 @@ async function verify(url, pool) {
         await syncDeliveredPr(
           { owner: { login: "test" }, name: "repo" },
           {
-            head: { ref: "orbyt/phase-a" },
+            head: { ref: "enoia/phase-a" },
             number: 1,
             html_url: prUrl,
             title: "Changed",
@@ -1057,7 +1057,7 @@ async function verify(url, pool) {
     assert.equal(await deniesInteractiveAuth("/admin/impersonate-user", { cookie }, sessionState), true);
     assert.equal(
       await deniesInteractiveAuth("/admin/stop-impersonating", { cookie }, async () => ({
-        session: { ...(await sessionState()).session, id: "orbyt-device:fixture" },
+        session: { ...(await sessionState()).session, id: "enoia-device:fixture" },
       })),
       true,
     );
@@ -1229,7 +1229,7 @@ async function verify(url, pool) {
   } finally {
     const failures = [];
     for (const cleanup of [
-      () => app?.stopOrbyt(),
+      () => app?.stopEnoia(),
       () => shutdownWs?.(),
       () => apiPool?.end(),
       () => process.chdir(root),
@@ -1257,10 +1257,10 @@ try {
   console.error(`FAIL ${stage}: ${detail}`);
   process.exitCode = 1;
 } finally {
-  if (databaseName && /^orbyt_v6_[a-f0-9]{16}$/.test(databaseName)) {
+  if (databaseName && /^enoia_v6_[a-f0-9]{16}$/.test(databaseName)) {
     const leftover = execFileSync(
       "docker",
-      ["exec", "-i", "orbyt-dev-postgres", "psql", "-X", "-w", "-At", "-U", "orbyt", "-d", "postgres"],
+      ["exec", "-i", "enoia-dev-postgres", "psql", "-X", "-w", "-At", "-U", "enoia", "-d", "postgres"],
       {
         input: `select (select count(*) from pg_database where datname='${databaseName}'),(select count(*) from pg_roles where rolname='${databaseName}');`,
         encoding: "utf8",

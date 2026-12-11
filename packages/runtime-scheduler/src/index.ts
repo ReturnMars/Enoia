@@ -1,4 +1,4 @@
-import type { RunSnapshot } from "@orbyt/protocol";
+import type { RunSnapshot } from "@enoia/protocol";
 
 export * from "./types.ts";
 export * from "./tokens.ts";

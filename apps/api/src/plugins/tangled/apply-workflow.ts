@@ -1,4 +1,4 @@
-import { assertLegacyWriterAllowedByProjectIdTx } from "../../orbyt/v2-project-writer";
+import { assertLegacyWriterAllowedByProjectIdTx } from "../../enoia/v2-project-writer";
 import { and, eq } from "drizzle-orm";
 import {
   columnTable,
@@ -7,7 +7,7 @@ import {
   workflowRuleTable,
 } from "../../database/schema";
 import type { TangledTransaction, TangledConnection } from "./connection";
-import { workflowAllowsAutomation } from "../../orbyt/guards";
+import { workflowAllowsAutomation } from "../../enoia/guards";
 
 type StatusChange = {
   taskId: string;

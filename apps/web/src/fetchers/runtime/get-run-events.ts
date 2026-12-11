@@ -20,7 +20,7 @@ export async function getRunEvents(
     query.limit = options.limit;
   }
 
-  const response = await client.orbyt.workspaces[":workspaceId"].runs[
+  const response = await client.enoia.v1.workspaces[":workspaceId"].runs[
     ":runId"
   ].events.$get({
     param: { workspaceId, runId },

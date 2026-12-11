@@ -64,7 +64,7 @@ const PROVIDER_DEFAULTS: Record<
 const PRINTABLE_ASCII_NO_SPACE = /^[\x21-\x7e]+$/;
 
 /**
- * Matches backend `apps/api/src/orbyt/chat-models.ts:230` (`normalizedBaseUrl`),
+ * Matches backend `apps/api/src/enoia/chat-models.ts:230` (`normalizedBaseUrl`),
  * stripping trailing slashes so `/v1` vs `/v1/` does not falsely require key re-entry.
  */
 export function normalizeBaseUrlForComparison(raw: string): string {

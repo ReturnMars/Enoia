@@ -1,4 +1,4 @@
-import type { RunEvent, RunSnapshot, TerminalOutcome } from "@orbyt/protocol";
+import type { RunEvent, RunSnapshot, TerminalOutcome } from "@enoia/protocol";
 import type { RunLedgerRecord } from "./run-ledger.ts";
 import type { RunWorkspace } from "./git-artifacts.ts";
 

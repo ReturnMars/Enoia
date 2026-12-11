@@ -2,10 +2,10 @@ import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createInterface } from "node:readline";
 
-const { ORBYT_REMOTE_HELPER, ORBYT_HEAD_REF, ORBYT_HEAD_COMMIT } = process.env;
-if (!ORBYT_REMOTE_HELPER || !ORBYT_HEAD_REF || !ORBYT_HEAD_COMMIT) process.exit(1);
+const { ENOIA_REMOTE_HELPER, ENOIA_HEAD_REF, ENOIA_HEAD_COMMIT } = process.env;
+if (!ENOIA_REMOTE_HELPER || !ENOIA_HEAD_REF || !ENOIA_HEAD_COMMIT) process.exit(1);
 
-const helper = spawn(ORBYT_REMOTE_HELPER, process.argv.slice(2), { stdio: ["pipe", "pipe", "ignore"] });
+const helper = spawn(ENOIA_REMOTE_HELPER, process.argv.slice(2), { stdio: ["pipe", "pipe", "ignore"] });
 const stop = (code: number) => {
   helper.kill();
   process.exit(code);
@@ -20,8 +20,8 @@ for await (const line of createInterface({ input: helper.stdout })) {
   if (line === "stateless-connect") continue;
   const advertised = line.split(" ");
   const value = advertised[0];
-  if (value && /^(?:[a-f0-9]+|\?|@.*)$/i.test(value) && advertised[1] === ORBYT_HEAD_REF && value !== ORBYT_HEAD_COMMIT) {
-    process.stderr.write("ORBYT_REMOTE_BRANCH_CONFLICT\n", () => stop(1));
+  if (value && /^(?:[a-f0-9]+|\?|@.*)$/i.test(value) && advertised[1] === ENOIA_HEAD_REF && value !== ENOIA_HEAD_COMMIT) {
+    process.stderr.write("ENOIA_REMOTE_BRANCH_CONFLICT\n", () => stop(1));
     break;
   }
   process.stdout.write(`${line}\n`);

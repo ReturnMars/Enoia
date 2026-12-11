@@ -92,7 +92,7 @@ export function resolveCreateRuntimeErrorMessage(
   if (code === "HTTPS_REQUIRED") {
     return translate("workspace:runtimes.registerDialog.httpsRequiredBody", {
       defaultValue:
-        "HTTPS is required to issue plaintext runtime tokens across hosts. Open Orbyt over HTTPS (or use loopback localhost for local development).",
+        "HTTPS is required to issue plaintext runtime tokens across hosts. Open Enoia over HTTPS (or use loopback localhost for local development).",
     });
   }
 
@@ -249,7 +249,7 @@ export function resolveRunExecutionErrorMessage(
     case "HUMAN_SESSION_REQUIRED":
       return translate("settings:projectRuntime.errors.humanSessionRequired", {
         defaultValue:
-          "An interactive human session is required to modify Orbyt settings.",
+          "An interactive human session is required to modify Enoia settings.",
       });
     case "APPROVAL_REQUIRED":
       return translate("tasks:execution.errors.approvalRequired", {
@@ -389,7 +389,7 @@ export function resolveProjectBindingErrorMessage(
     case "HUMAN_SESSION_REQUIRED":
       return translate("settings:projectRuntime.errors.humanSessionRequired", {
         defaultValue:
-          "An interactive human session is required to modify Orbyt settings.",
+          "An interactive human session is required to modify Enoia settings.",
       });
     default:
       break;
@@ -415,32 +415,32 @@ export function resolveWorkflowSettingsErrorMessage(
 
   switch (code) {
     case "WORKFLOW_VERSION_CONFLICT":
-      return translate("settings:orbytWorkflow.errors.versionConflict", {
+      return translate("settings:enoiaWorkflow.errors.versionConflict", {
         defaultValue:
           "This workflow was updated by another session. Reload the latest configuration before saving again.",
       });
     case "WORKFLOW_APPROVER_NOT_MEMBER":
-      return translate("settings:orbytWorkflow.errors.approverNotMember", {
+      return translate("settings:enoiaWorkflow.errors.approverNotMember", {
         defaultValue:
           "One or more selected approvers are not members of this workspace.",
       });
     case "HUMAN_SESSION_REQUIRED":
       return translate("settings:projectRuntime.errors.humanSessionRequired", {
         defaultValue:
-          "An interactive human session is required to modify Orbyt settings.",
+          "An interactive human session is required to modify Enoia settings.",
       });
     case "PROJECT_ARCHIVED":
-      return translate("settings:orbytWorkflow.errors.projectArchived", {
+      return translate("settings:enoiaWorkflow.errors.projectArchived", {
         defaultValue:
           "This project is archived and its workflow or role templates cannot be modified.",
       });
     case "WORKSPACE_ARCHIVED":
-      return translate("settings:orbytWorkflow.errors.workspaceArchived", {
+      return translate("settings:enoiaWorkflow.errors.workspaceArchived", {
         defaultValue:
           "This workspace is archived and its workflow or role templates cannot be modified.",
       });
     case "NOT_FOUND":
-      return translate("settings:orbytWorkflow.errors.notFound", {
+      return translate("settings:enoiaWorkflow.errors.notFound", {
         defaultValue:
           "The requested workflow resource or template revision could not be found.",
       });
@@ -449,7 +449,7 @@ export function resolveWorkflowSettingsErrorMessage(
   }
 
   if (status === 403 && isGenericForbiddenMessage(message)) {
-    return translate("settings:orbytWorkflow.errors.forbidden", {
+    return translate("settings:enoiaWorkflow.errors.forbidden", {
       defaultValue:
         "You do not have permission to update workflow or role template settings.",
     });

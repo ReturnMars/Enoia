@@ -6,7 +6,7 @@ export async function getTaskAcceptance(
   workspaceId: string,
   taskId: string,
 ): Promise<TaskAcceptanceResponse> {
-  const response = await client.orbyt.workspaces[":workspaceId"].tasks[
+  const response = await client.enoia.v1.workspaces[":workspaceId"].tasks[
     ":taskId"
   ].acceptance.$get({
     param: { workspaceId, taskId },

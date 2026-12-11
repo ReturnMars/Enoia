@@ -37,7 +37,7 @@ import {
 } from "../../plugins/github/utils/extract-priority";
 import { formatTaskDescriptionFromIssue } from "../../plugins/github/utils/format";
 import { claimTaskNumber } from "../../task/controllers/claim-task-numbers";
-import { importedIntegrationStatus } from "../../orbyt/guards";
+import { importedIntegrationStatus } from "../../enoia/guards";
 
 import {
   type IntegrationDatabase,

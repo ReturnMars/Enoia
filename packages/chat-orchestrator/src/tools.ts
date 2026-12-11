@@ -1,5 +1,5 @@
 import { ChatError } from "./errors.ts";
-import { roleSchema, workflowProposalSchema } from "@orbyt/workflow-engine";
+import { roleSchema, workflowProposalSchema } from "@enoia/workflow-engine";
 import type { z } from "zod";
 
 type JsonSchema =

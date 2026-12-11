@@ -24,7 +24,7 @@ export async function getTaskRuns(
     query.cursor = options.cursor;
   }
 
-  const response = await client.orbyt.workspaces[":workspaceId"].tasks[
+  const response = await client.enoia.v1.workspaces[":workspaceId"].tasks[
     ":taskId"
   ].runs.$get({
     param: { workspaceId, taskId },

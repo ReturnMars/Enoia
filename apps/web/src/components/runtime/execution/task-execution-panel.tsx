@@ -578,7 +578,7 @@ export function TaskExecutionPanel({
               <CollapsibleTrigger asChild>
                 <button
                   type="button"
-                  data-task-action="orbyt-execution"
+                  data-task-action="enoia-execution"
                   className="flex items-center gap-1 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 >
                   <CpuIcon
@@ -587,7 +587,7 @@ export function TaskExecutionPanel({
                   />
                   <span>
                     {t("tasks:execution.title", {
-                      defaultValue: "Orbyt Execution & Delivery",
+                      defaultValue: "Enoia Execution & Delivery",
                     })}
                   </span>
                   {!isOpen ? (

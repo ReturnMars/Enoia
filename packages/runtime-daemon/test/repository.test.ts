@@ -8,7 +8,7 @@ import { resolveRepositoryRoot } from "../src/index.ts";
 import { createRunWorktree } from "../src/worktree.ts";
 
 test("resolves an allowlisted repository but rejects a symlink to a sibling directory", async (context) => {
-  const scratch = await mkdtemp(join(tmpdir(), "orbyt-path-"));
+  const scratch = await mkdtemp(join(tmpdir(), "enoia-path-"));
   context.after(() => rm(scratch, { force: true, recursive: true }));
   const allowedRoot = join(scratch, "allowed");
   const repo = join(allowedRoot, "repo");
@@ -35,7 +35,7 @@ test("resolves an allowlisted repository but rejects a symlink to a sibling dire
 });
 
 test("creates independent worktrees at the exact base commit without changing the main checkout", async context => {
-  const scratch = await mkdtemp(join(tmpdir(), "orbyt-worktree-"));
+  const scratch = await mkdtemp(join(tmpdir(), "enoia-worktree-"));
   context.after(() => rm(scratch, { force: true, recursive: true }));
   const repo = join(scratch, "repo");
   await mkdir(repo);

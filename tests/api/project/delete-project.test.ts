@@ -8,8 +8,8 @@ const mocks = vi.hoisted(() => ({
   publishEvent: vi.fn(),
   getProjectSubtaskParentProjects: vi.fn(),
 }));
-vi.mock("../../../apps/api/src/orbyt/v2-project-writer", async (original) => ({
-  ...await original<typeof import("../../../apps/api/src/orbyt/v2-project-writer")>(),
+vi.mock("../../../apps/api/src/enoia/v2-project-writer", async (original) => ({
+  ...await original<typeof import("../../../apps/api/src/enoia/v2-project-writer")>(),
   lockProjectCascadeTx: async () => new Set(["project-1"]),
 }));
 vi.mock("../../../apps/api/src/database", () => ({

@@ -10,7 +10,7 @@ export async function testProjectBindingGit(
   projectId: string,
   body: TestProjectBindingGitRequest = {},
 ): Promise<TestProjectBindingGitResponse> {
-  const response = await client.orbyt.workspaces[":workspaceId"].projects[
+  const response = await client.enoia.v1.workspaces[":workspaceId"].projects[
     ":projectId"
   ].binding["test-git"].$post({
     param: { workspaceId, projectId },

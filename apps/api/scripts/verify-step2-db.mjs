@@ -14,7 +14,7 @@ const tables = [
   "run_events",
   "chat_proposals",
   "chat_model_configs",
-  "project_orbyt_bindings",
+  "project_enoia_bindings",
 ];
 
 const indexes = [
@@ -65,8 +65,8 @@ const indexes = [
     true,
   ],
   [
-    "project_orbyt_bindings",
-    "project_orbyt_bindings_workspace_repo_idx",
+    "project_enoia_bindings",
+    "project_enoia_bindings_workspace_repo_idx",
     "(workspace_id, repo_id)",
   ],
 ];
@@ -106,7 +106,7 @@ async function verifyCatalog(pool) {
   );
   check(
     relations.length === tables.length,
-    "Expected all six Orbyt tables in public",
+    "Expected all six Enoia tables in public",
   );
 
   const { rows: installed } = await pool.query(
@@ -170,7 +170,7 @@ async function verifyCatalog(pool) {
 }
 
 async function verifyConstraints(pool) {
-  const fixture = `orbyt-step2-${randomUUID()}`;
+  const fixture = `enoia-step2-${randomUUID()}`;
   const workspaceId = `${fixture}-workspace`;
   const otherWorkspaceId = `${fixture}-other-workspace`;
   const ownerId = `${fixture}-owner`;
@@ -396,7 +396,7 @@ async function verifyConstraints(pool) {
     );
     const insertBinding = (workspace, columns) =>
       pool.query(
-        `INSERT INTO public.project_orbyt_bindings
+        `INSERT INTO public.project_enoia_bindings
       (project_id, workspace_id, repo_id, ready_column_id, in_progress_column_id, in_review_column_id, done_column_id, blocked_column_id)
       VALUES ($1, $2, $1, $3, $4, $5, $6, $7) RETURNING base_branch`,
         [projectId, workspace, ...columns],
@@ -404,7 +404,7 @@ async function verifyConstraints(pool) {
     await expectViolation(
       insertBinding(otherWorkspaceId, columnIds),
       "23503",
-      "project_orbyt_bindings_workspace_project_fk",
+      "project_enoia_bindings_workspace_project_fk",
     );
     for (const [position, name] of [
       "ready",
@@ -419,7 +419,7 @@ async function verifyConstraints(pool) {
           columnIds.with(position, `${fixture}-missing`),
         ),
         "23503",
-        `project_orbyt_bindings_${name}_column_id_column_id_fk`,
+        `project_enoia_bindings_${name}_column_id_column_id_fk`,
       );
     }
     const { rows: bindings } = await insertBinding(
@@ -433,14 +433,14 @@ async function verifyConstraints(pool) {
     await expectViolation(
       pool.query(`DELETE FROM public."column" WHERE id = $1`, [readyColumnId]),
       "23503",
-      "project_orbyt_bindings_ready_column_id_column_id_fk",
+      "project_enoia_bindings_ready_column_id_column_id_fk",
     );
     console.log(
-      "PASS chat_proposals and project_orbyt_bindings: pending default, five real column FKs and restricted deletion",
+      "PASS chat_proposals and project_enoia_bindings: pending default, five real column FKs and restricted deletion",
     );
   } finally {
     await pool.query(
-      "DELETE FROM public.project_orbyt_bindings WHERE project_id = $1",
+      "DELETE FROM public.project_enoia_bindings WHERE project_id = $1",
       [projectId],
     );
     await pool.query("DELETE FROM public.workspace WHERE id = ANY($1)", [

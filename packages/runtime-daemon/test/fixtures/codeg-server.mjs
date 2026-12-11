@@ -9,7 +9,7 @@ const marker = process.argv[2];
 const observeEnv = process.argv[3] === "observe-env";
 if (observeEnv) {
   const { CODEG_DATA_DIR, HOME, PATH, TMPDIR, XDG_DATA_HOME, XDG_STATE_HOME, XDG_CACHE_HOME } = process.env;
-  const forbidden = ["ORBYT_RUNTIME_NODE_TOKEN", "ORBYT_RUNTIME_AGENT_HOME", "CODEG_HOME", "CODEX_HOME", "GITHUB_TOKEN", "SSH_AUTH_SOCK", "GIT_CONFIG_GLOBAL"];
+  const forbidden = ["ENOIA_RUNTIME_NODE_TOKEN", "ENOIA_RUNTIME_AGENT_HOME", "CODEG_HOME", "CODEX_HOME", "GITHUB_TOKEN", "SSH_AUTH_SOCK", "GIT_CONFIG_GLOBAL"];
   writeFileSync(join(CODEG_DATA_DIR, "environment.json"), JSON.stringify({ CODEG_DATA_DIR, HOME, PATH, TMPDIR,
     XDG_DATA_HOME, XDG_STATE_HOME, XDG_CACHE_HOME, inherited: forbidden.filter(name => name in process.env) }));
 }

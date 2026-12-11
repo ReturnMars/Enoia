@@ -1,4 +1,4 @@
-import { mayUseTaskAllow } from "@orbyt/protocol";
+import { mayUseTaskAllow } from "@enoia/protocol";
 import { fork, type ChildProcess } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { mkdir, mkdtemp, realpath, rm, stat } from "node:fs/promises";
@@ -6,7 +6,7 @@ import { createServer } from "node:net";
 import { isAbsolute, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
-import { limitFinalOutput, redactRunEventText, terminalDeliveryFields, type AttemptStart, type RunSnapshot, type TerminalOutcome } from "@orbyt/protocol";
+import { limitFinalOutput, redactRunEventText, terminalDeliveryFields, type AttemptStart, type RunSnapshot, type TerminalOutcome } from "@enoia/protocol";
 import type { CodegAdapter, LocalRunEvent, LocalRunIdentity, LocalRunState } from "./index.ts";
 import { RunLedger, hasCode, isPid, object, type RunLedgerRecord } from "./run-ledger.ts";
 import { CandidateCommitUnavailable, prepareRunWorktree, removeCandidateWorktree } from "./worktree.ts";
@@ -267,7 +267,7 @@ export class ManagedCodegAdapter implements CodegAdapter {
           start.workspace.expectedOutputs.length
             ? {
                 outputContract:
-                  'Read the read-only inputs/ files in the .task workspace. Return exactly one fenced JSON block: ```orbyt-artifact-json\n{"artifacts":{"<declared port>":"<complete Markdown>"}}\n```. Use only declared ports. Do not write files.',
+                  'Read the read-only inputs/ files in the .task workspace. Return exactly one fenced JSON block: ```enoia-artifact-json\n{"artifacts":{"<declared port>":"<complete Markdown>"}}\n```. Use only declared ports. Do not write files.',
               }
             : {}),
           workspace: {
@@ -299,7 +299,7 @@ export class ManagedCodegAdapter implements CodegAdapter {
     }
     if (this.#active.has(snapshot.runId)) return this.inspect(snapshot);
     const record: RunLedgerRecord = {
-      orbytRunId: snapshot.runId,
+      enoiaRunId: snapshot.runId,
       fence: snapshot.fence,
       state: "claimed",
       sessionPgid: null,
@@ -618,14 +618,14 @@ export class ManagedCodegAdapter implements CodegAdapter {
   ): Promise<LocalRunState> {
     active.superseded ??= active.claim.then(async (workspace) => {
       if (workspace)
-        await this.#ledger.requireReconciliation(active.record.orbytRunId);
+        await this.#ledger.requireReconciliation(active.record.enoiaRunId);
     });
     await active.superseded;
     if (!(await active.claim)) {
       await active.start;
       return this.inspect(identity);
     }
-    if (this.#active.get(active.record.orbytRunId) !== active) return reconcile;
+    if (this.#active.get(active.record.enoiaRunId) !== active) return reconcile;
     if (active.start) await active.guardian?.stop();
     else await this.#finish(active, false);
     return reconcile;
@@ -806,7 +806,7 @@ export class ManagedCodegAdapter implements CodegAdapter {
     requestCancel: boolean,
     outcome: Exclude<TerminalOutcome, "reconcile_required"> | undefined,
   ): Promise<LocalRunState> {
-    const { orbytRunId, fence, codegRunId } = active.record;
+    const { enoiaRunId, fence, codegRunId } = active.record;
     const guardian = active.guardian;
     let exited = false;
     try {
@@ -814,7 +814,7 @@ export class ManagedCodegAdapter implements CodegAdapter {
         if (active.superseded) await active.superseded;
         else if (canStop) await this.#update(active, { state: "stopping" });
         else if (!fault || fault === "launch_failed")
-          await this.#ledger.requireReconciliation(orbytRunId);
+          await this.#ledger.requireReconciliation(enoiaRunId);
         if (
           requestCancel &&
           !active.superseded &&
@@ -857,7 +857,7 @@ export class ManagedCodegAdapter implements CodegAdapter {
         canStop = true;
         await this.#update(active, { state: "stopping" });
       }
-      const current = await this.#ledger.read({ runId: orbytRunId, fence });
+      const current = await this.#ledger.read({ runId: enoiaRunId, fence });
       if (
         canStop &&
         exited &&
@@ -878,7 +878,7 @@ export class ManagedCodegAdapter implements CodegAdapter {
               ? { outcome: settledOutcome }
               : {}),
           });
-          const result = await this.#readOnly({ runId: orbytRunId, fence });
+          const result = await this.#readOnly({ runId: enoiaRunId, fence });
           if (!active.superseded && result.status === "stopped") {
             const output =
               active.nativeResult ??
@@ -913,7 +913,7 @@ export class ManagedCodegAdapter implements CodegAdapter {
           }
         }
       }
-      await this.#ledger.requireReconciliation(orbytRunId);
+      await this.#ledger.requireReconciliation(enoiaRunId);
       await this.#update(active, {
         state: "reconcile_required",
         processTreeExitedAt: null,
@@ -931,7 +931,7 @@ export class ManagedCodegAdapter implements CodegAdapter {
           this.artifactEnvironment.path,
         ).catch(() => this.#options.onFault?.("query_failed"));
       }
-      this.#active.delete(orbytRunId);
+      this.#active.delete(enoiaRunId);
     }
   }
 }

@@ -406,7 +406,7 @@ export function AiModelSettingsPanel({
             <AlertDescription className="text-xs">
               {t("settings:aiModels.priorityRule.description", {
                 defaultValue:
-                  "Enabled personal config > Workspace default config. When your personal model fails, Orbyt reports the error directly and never silently falls back to team quota.",
+                  "Enabled personal config > Workspace default config. When your personal model fails, Enoia reports the error directly and never silently falls back to team quota.",
               })}
             </AlertDescription>
           </Alert>
@@ -500,7 +500,7 @@ export function AiModelSettingsPanel({
                   <p>
                     {t("settings:aiModels.errors.masterKeyDescription", {
                       defaultValue:
-                        "The server cannot encrypt or decrypt API keys until an administrator configures ORBYT_CHAT_MASTER_KEY.",
+                        "The server cannot encrypt or decrypt API keys until an administrator configures ENOIA_CHAT_MASTER_KEY.",
                     })}
                   </p>
                   <div>
@@ -573,7 +573,7 @@ export function AiModelSettingsPanel({
                     scope === "team"
                       ? t("settings:aiModels.workspace.emptyDescription", {
                           defaultValue:
-                            "Add an OpenAI-compatible or Anthropic model so workspace members can use Orbyt Chat.",
+                            "Add an OpenAI-compatible or Anthropic model so workspace members can use Enoia Chat.",
                         })
                       : t("settings:aiModels.personal.emptyDescription", {
                           defaultValue:

@@ -1,4 +1,4 @@
-import { assertLegacyWriterAllowedByProjectIdTx } from "../../orbyt/v2-project-writer";
+import { assertLegacyWriterAllowedByProjectIdTx } from "../../enoia/v2-project-writer";
 import { publishEvent } from "../../events";
 import { eq, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";

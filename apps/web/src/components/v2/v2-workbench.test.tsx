@@ -148,7 +148,7 @@ vi.mock("@/hooks/mutations/project/use-create-project", () => ({
 
 vi.mock("@/hooks/queries/workspace/use-active-workspace", () => ({
   default: () => ({
-    data: { id: "ws-1", name: "Orbyt Team", slug: "orbyt-team" },
+    data: { id: "ws-1", name: "Enoia Team", slug: "enoia-team" },
     isLoading: false,
   }),
 }));
@@ -415,7 +415,7 @@ describe("V2DecisionsInboxPage", () => {
     fireEvent.click(screen.getByTestId("v2-inbox-confirm-act-1"));
     await waitFor(() => {
       const confirmCall = fetchMock.mock.calls.find((call) =>
-        String(call[0]).includes("/api/orbyt/v2/actions/act-1/confirm"),
+        String(call[0]).includes("/api/enoia/v2/actions/act-1/confirm"),
       );
       expect(confirmCall).toBeDefined();
       const init = confirmCall?.[1] as RequestInit;
@@ -431,7 +431,7 @@ describe("V2DecisionsInboxPage", () => {
     fireEvent.click(screen.getByTestId("v2-inbox-cancel-act-2"));
     await waitFor(() => {
       const cancelCall = fetchMock.mock.calls.find((call) =>
-        String(call[0]).includes("/api/orbyt/v2/actions/act-2/cancel"),
+        String(call[0]).includes("/api/enoia/v2/actions/act-2/cancel"),
       );
       expect(cancelCall).toBeDefined();
       const init = cancelCall?.[1] as RequestInit;
@@ -586,7 +586,7 @@ describe("Global Steward v2_pending_action SSE & Card", () => {
     );
 
     const confirmCall = fetchMock.mock.calls.find((call) =>
-      String(call[0]).includes("/api/orbyt/v2/actions/act-steward-99/confirm"),
+      String(call[0]).includes("/api/enoia/v2/actions/act-steward-99/confirm"),
     );
     expect(confirmCall?.[1]?.body).toBe("{}");
   });
@@ -911,7 +911,7 @@ describe("CreateProjectModal (v2 repo-less vs legacy)", () => {
     await waitFor(() => {
       const call = fetchMock.mock.calls.find((c) =>
         String(c[0]).includes(
-          "/api/orbyt/v2/commands/delivery.project.create_v2",
+          "/api/enoia/v2/commands/delivery.project.create_v2",
         ),
       );
       expect(call).toBeDefined();

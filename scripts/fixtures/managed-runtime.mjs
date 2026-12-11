@@ -51,7 +51,7 @@ export async function managedProbes(signal, restartCodeg) {
   for (const scenario of ["startup-query", "cancel", "timeout", "daemon-before-reserve", "daemon-before-start",
     "daemon-during-start", "daemon-after-start", "server-crash", "guardian-paused", "guardian-crash"]) {
     signal.throwIfAborted();
-    const directory = await mkdtemp(join(tmpdir(), "orbyt-managed-probe-"));
+    const directory = await mkdtemp(join(tmpdir(), "enoia-managed-probe-"));
     let caller;
     let exited;
     let entry;

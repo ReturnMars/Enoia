@@ -6,7 +6,7 @@ import type { RuntimeNodeSummary } from "@/types/runtime";
 async function getRuntimes(workspaceId: string): Promise<RuntimeNodeSummary[]> {
   if (!workspaceId) return [];
 
-  const response = await client.orbyt.workspaces[":workspaceId"].runtimes.$get({
+  const response = await client.enoia.v1.workspaces[":workspaceId"].runtimes.$get({
     param: { workspaceId },
   });
 

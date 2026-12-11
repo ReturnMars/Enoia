@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { DEFAULT_HEARTBEAT_INTERVAL_MS, DEFAULT_OFFLINE_TIMEOUT_MS, MAX_PROTOCOL_INTEGER, PROTOCOL_VERSION, hashEventPayload,
-  parseRuntimeFrame, serializeRuntimeFrame, type CancelReason, type RuntimeMessage } from "@orbyt/protocol";
+  parseRuntimeFrame, serializeRuntimeFrame, type CancelReason, type RuntimeMessage } from "@enoia/protocol";
 import { parseBearerNodeToken, verifyRuntimeNodeToken } from "./tokens.ts";
 import { RetiredRunEventError, SchedulerError, type DispatchRequest, type DispatchResult, type RunFence, type RuntimeNodeEvent,
   type RuntimeNodeRecord, type RuntimeSchedulerStore, type RuntimeSocketHandle } from "./types.ts";

@@ -7182,8 +7182,8 @@
       },
       "isRLSEnabled": false
     },
-    "public.project_orbyt_bindings": {
-      "name": "project_orbyt_bindings",
+    "public.project_enoia_bindings": {
+      "name": "project_enoia_bindings",
       "schema": "",
       "columns": {
         "project_id": {
@@ -7263,8 +7263,8 @@
         }
       },
       "indexes": {
-        "project_orbyt_bindings_workspace_repo_idx": {
-          "name": "project_orbyt_bindings_workspace_repo_idx",
+        "project_enoia_bindings_workspace_repo_idx": {
+          "name": "project_enoia_bindings_workspace_repo_idx",
           "columns": [
             {
               "expression": "workspace_id",
@@ -7286,9 +7286,9 @@
         }
       },
       "foreignKeys": {
-        "project_orbyt_bindings_workspace_id_workspace_id_fk": {
-          "name": "project_orbyt_bindings_workspace_id_workspace_id_fk",
-          "tableFrom": "project_orbyt_bindings",
+        "project_enoia_bindings_workspace_id_workspace_id_fk": {
+          "name": "project_enoia_bindings_workspace_id_workspace_id_fk",
+          "tableFrom": "project_enoia_bindings",
           "tableTo": "workspace",
           "columnsFrom": [
             "workspace_id"
@@ -7299,9 +7299,9 @@
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "project_orbyt_bindings_ready_column_id_column_id_fk": {
-          "name": "project_orbyt_bindings_ready_column_id_column_id_fk",
-          "tableFrom": "project_orbyt_bindings",
+        "project_enoia_bindings_ready_column_id_column_id_fk": {
+          "name": "project_enoia_bindings_ready_column_id_column_id_fk",
+          "tableFrom": "project_enoia_bindings",
           "tableTo": "column",
           "columnsFrom": [
             "ready_column_id"
@@ -7312,9 +7312,9 @@
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "project_orbyt_bindings_in_progress_column_id_column_id_fk": {
-          "name": "project_orbyt_bindings_in_progress_column_id_column_id_fk",
-          "tableFrom": "project_orbyt_bindings",
+        "project_enoia_bindings_in_progress_column_id_column_id_fk": {
+          "name": "project_enoia_bindings_in_progress_column_id_column_id_fk",
+          "tableFrom": "project_enoia_bindings",
           "tableTo": "column",
           "columnsFrom": [
             "in_progress_column_id"
@@ -7325,9 +7325,9 @@
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "project_orbyt_bindings_in_review_column_id_column_id_fk": {
-          "name": "project_orbyt_bindings_in_review_column_id_column_id_fk",
-          "tableFrom": "project_orbyt_bindings",
+        "project_enoia_bindings_in_review_column_id_column_id_fk": {
+          "name": "project_enoia_bindings_in_review_column_id_column_id_fk",
+          "tableFrom": "project_enoia_bindings",
           "tableTo": "column",
           "columnsFrom": [
             "in_review_column_id"
@@ -7338,9 +7338,9 @@
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "project_orbyt_bindings_done_column_id_column_id_fk": {
-          "name": "project_orbyt_bindings_done_column_id_column_id_fk",
-          "tableFrom": "project_orbyt_bindings",
+        "project_enoia_bindings_done_column_id_column_id_fk": {
+          "name": "project_enoia_bindings_done_column_id_column_id_fk",
+          "tableFrom": "project_enoia_bindings",
           "tableTo": "column",
           "columnsFrom": [
             "done_column_id"
@@ -7351,9 +7351,9 @@
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "project_orbyt_bindings_blocked_column_id_column_id_fk": {
-          "name": "project_orbyt_bindings_blocked_column_id_column_id_fk",
-          "tableFrom": "project_orbyt_bindings",
+        "project_enoia_bindings_blocked_column_id_column_id_fk": {
+          "name": "project_enoia_bindings_blocked_column_id_column_id_fk",
+          "tableFrom": "project_enoia_bindings",
           "tableTo": "column",
           "columnsFrom": [
             "blocked_column_id"
@@ -7364,9 +7364,9 @@
           "onDelete": "restrict",
           "onUpdate": "no action"
         },
-        "project_orbyt_bindings_workspace_project_fk": {
-          "name": "project_orbyt_bindings_workspace_project_fk",
-          "tableFrom": "project_orbyt_bindings",
+        "project_enoia_bindings_workspace_project_fk": {
+          "name": "project_enoia_bindings_workspace_project_fk",
+          "tableFrom": "project_enoia_bindings",
           "tableTo": "project",
           "columnsFrom": [
             "workspace_id",

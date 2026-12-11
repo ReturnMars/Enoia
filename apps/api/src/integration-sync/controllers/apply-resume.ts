@@ -18,7 +18,7 @@ import {
   type TaskBefore,
 } from "../../task/controllers/task-mutation-effects";
 import type { reviewSyncResume } from "./review-resume";
-import { assertWorkflowTransition } from "../../orbyt/guards";
+import { assertWorkflowTransition } from "../../enoia/guards";
 
 export async function applySyncResume(
   review: Awaited<ReturnType<typeof reviewSyncResume>>,

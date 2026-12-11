@@ -11,7 +11,7 @@ transport.protocol = "wss"
 transport.tls.useSystemCa = true
 
 [[proxies]]
-name = "orbyt-public"
+name = "enoia-public"
 type = "tcp"
 localIP = "127.0.0.1"
 localPort = 13000

@@ -2,8 +2,8 @@ import { and, eq, inArray } from "drizzle-orm";
 import db from "../database";
 import { externalLinkTable, integrationTable, projectTable, taskTable } from "../database/schema";
 import { ApiError } from "../errors/api-error";
-import { assertNoActiveSyncWrites } from "../orbyt/guards";
-import { readDeliveryModeTx, assertLegacyWriterMode } from "../orbyt/v2-project-writer";
+import { assertNoActiveSyncWrites } from "../enoia/guards";
+import { readDeliveryModeTx, assertLegacyWriterMode } from "../enoia/v2-project-writer";
 
 export function deleteProjectIntegration(
   projectId: string,

@@ -83,7 +83,7 @@ async function verifyKaneo(signal) {
     console.log("Kaneo HTTP 200: sign-up/sign-in, workspace, project, task, board reorder and task readback");
 
     const initialize = { jsonrpc: "2.0", id: 1, method: "initialize", params: {
-      protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "orbyt-step1", version: "1" },
+      protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "enoia-step1", version: "1" },
     } };
     const accept = { accept: "application/json, text/event-stream" };
     const unauthenticated = await expectStatus(await request("/api/mcp", initialize, accept, false), 401, "Unauthenticated MCP");
@@ -136,7 +136,7 @@ await runSafely(async signal => {
     const migrate = start("pnpm", ["--filter", "@kaneo/api", "run", "db:migrate"], { env });
     const migration = await runOnce(migrate, children, signal);
     check(migration.code === 0, `Drizzle migration failed (exit ${migration.code ?? migration.signal ?? "spawn error"}; raw output suppressed)`);
-    console.log("Drizzle migration completed for 127.0.0.1:15432/orbyt");
+    console.log("Drizzle migration completed for 127.0.0.1:15432/enoia");
     if (mode === "--migrate-only") return;
     signal.throwIfAborted();
     const runtime = await access(binary).then(() => true, () => false);
@@ -148,7 +148,7 @@ await runSafely(async signal => {
       check(build.code === 0, `Codeg build failed (exit ${build.code ?? build.signal ?? "spawn error"}); run pnpm runtime:build separately`);
     }
     signal.throwIfAborted();
-    directory = await mkdtemp(join(tmpdir(), "orbyt-kaneo-step1-"));
+    directory = await mkdtemp(join(tmpdir(), "enoia-kaneo-step1-"));
     const port = await listenCheck(0);
     const token = randomBytes(32).toString("hex");
     const codegUrl = `http://127.0.0.1:${port}/api/health`;

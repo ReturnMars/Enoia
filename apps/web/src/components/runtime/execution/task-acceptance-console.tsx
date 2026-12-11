@@ -414,7 +414,7 @@ export function TaskAcceptanceConsole({
             <span>
               {t("tasks:execution.acceptance.approvedBanner.body", {
                 defaultValue:
-                  "Orbyt never auto-merges pull requests. Open the PR on GitHub when you are ready to merge.",
+                  "Enoia never auto-merges pull requests. Open the PR on GitHub when you are ready to merge.",
               })}
             </span>
             {lastOutcome.response.prMergeHint.prUrl &&

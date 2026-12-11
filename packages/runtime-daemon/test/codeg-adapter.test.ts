@@ -14,16 +14,16 @@ import { Guardian, type ManagedCodegOptions } from "../src/codeg-adapter.ts";
 import { RunLedger, type RunLedgerRecord } from "../src/run-ledger.ts";
 
 test("ledger claims a run exactly once across fences and persists the reconciliation latch", async context => {
-  const directory = await mkdtemp(join(tmpdir(), "orbyt-ledger-test-"));
+  const directory = await mkdtemp(join(tmpdir(), "enoia-ledger-test-"));
   context.after(() => rm(directory, { recursive: true, force: true }));
   const first = new RunLedger(directory);
   const second = new RunLedger(directory);
-  const base: RunLedgerRecord = { orbytRunId: "run-1", fence: 1, codegRunId: null,
+  const base: RunLedgerRecord = { enoiaRunId: "run-1", fence: 1, codegRunId: null,
     sessionPgid: null, serverPid: null, state: "claimed", processTreeExitedAt: null };
   const results = await Promise.all([first.claim(base), second.claim({ ...base, fence: 2 })]);
   assert.equal(results.filter(Boolean).length, 1);
   const fence = results[0] ? 1 : 2;
-  const identity = { runId: base.orbytRunId, fence };
+  const identity = { runId: base.enoiaRunId, fence };
   await first.requireReconciliation(identity.runId);
   await second.update({ ...base, fence, codegRunId: "codeg-id", sessionPgid: 101, serverPid: 102,
     state: "stopped", processTreeExitedAt: new Date().toISOString() });
@@ -34,13 +34,13 @@ test("ledger claims a run exactly once across fences and persists the reconcilia
 });
 
 test("a new adapter never starts an unresolved run, even with a higher fence", async context => {
-  const directory = await mkdtemp(join(tmpdir(), "orbyt-recovery-test-"));
+  const directory = await mkdtemp(join(tmpdir(), "enoia-recovery-test-"));
   context.after(() => rm(directory, { recursive: true, force: true }));
   const ledgerDirectory = join(directory, "ledger");
   const ledger = new RunLedger(ledgerDirectory);
   const snapshot = { runId: "run-2", fence: 4, timeoutSec: 60, role: "qa" as const, repoId: "repo",
     baseCommit: "base", allowedPathsHint: [], promptBundle: "test" };
-  await ledger.claim({ orbytRunId: snapshot.runId, fence: snapshot.fence, codegRunId: "reserved-before-crash",
+  await ledger.claim({ enoiaRunId: snapshot.runId, fence: snapshot.fence, codegRunId: "reserved-before-crash",
     sessionPgid: 201, serverPid: 202, state: "starting", processTreeExitedAt: null });
   const options = { binary: join(directory, "not-an-executable"), ledgerDirectory, groupBoundAgent: "custom:fake" };
   const adapter = new ManagedCodegAdapter(options);
@@ -53,11 +53,11 @@ test("a new adapter never starts an unresolved run, even with a higher fence", a
 });
 
 test("a corrupt ledger fails closed instead of manufacturing exit proof", async context => {
-  const directory = await mkdtemp(join(tmpdir(), "orbyt-ledger-invalid-"));
+  const directory = await mkdtemp(join(tmpdir(), "enoia-ledger-invalid-"));
   context.after(() => rm(directory, { recursive: true, force: true }));
   const ledger = new RunLedger(directory);
   const identity = { runId: "run-3", fence: 3 };
-  await ledger.claim({ orbytRunId: identity.runId, fence: identity.fence, codegRunId: "codeg-id",
+  await ledger.claim({ enoiaRunId: identity.runId, fence: identity.fence, codegRunId: "codeg-id",
     sessionPgid: 301, serverPid: 302, state: "running", processTreeExitedAt: null });
   const [filename] = await readdir(directory);
   assert.ok(filename);
@@ -69,7 +69,7 @@ test("a corrupt ledger fails closed instead of manufacturing exit proof", async 
 const needsReconciliation = { status: "reconcile_required" };
 
 async function localRun(context: TestContext, prepare?: ManagedCodegOptions["prepare"]) {
-  const directory = await mkdtemp(join(tmpdir(), "orbyt-guardian-test-"));
+  const directory = await mkdtemp(join(tmpdir(), "enoia-guardian-test-"));
   const ledgerDirectory = join(directory, "ledger");
   const markerPath = join(directory, "marker.json");
   const binary = join(directory, "codeg-server");
@@ -205,12 +205,12 @@ test("a higher fence latch prevents an in-flight cancellation from writing stopp
 });
 
 test("cancelling a pending duplicate claim does not rewrite the existing stopped run", async context => {
-  const directory = await mkdtemp(join(tmpdir(), "orbyt-duplicate-claim-test-"));
+  const directory = await mkdtemp(join(tmpdir(), "enoia-duplicate-claim-test-"));
   context.after(() => rm(directory, { recursive: true, force: true }));
   const snap = snapshot();
   const adapter = new ManagedCodegAdapter({ binary: join(directory, "not-an-executable"),
     ledgerDirectory: directory, groupBoundAgent: "custom:fixture" });
-  const record = { orbytRunId: snap.runId, codegRunId: "prior-run", fence: snap.fence,
+  const record = { enoiaRunId: snap.runId, codegRunId: "prior-run", fence: snap.fence,
     state: "stopped" as const, processTreeExitedAt: new Date().toISOString(), sessionPgid: 41, serverPid: 42 };
   const ledger = new RunLedger(directory);
   assert.equal(await ledger.claim(record), true);
@@ -252,7 +252,7 @@ test("a failure before spawning the guardian reports launch_failed", async conte
 });
 
 test("the ACP probe rejects a nonempty control-key list in either process", async context => {
-  const directory = await mkdtemp(join(tmpdir(), "orbyt-env-probe-test-"));
+  const directory = await mkdtemp(join(tmpdir(), "enoia-env-probe-test-"));
   context.after(() => rm(directory, { recursive: true, force: true }));
   const path = join(directory, "marker.json");
   const fixture = fileURLToPath(new URL("../../../scripts/fixtures/mock-acp-agent.mjs", import.meta.url));

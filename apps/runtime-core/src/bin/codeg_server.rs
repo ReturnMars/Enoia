@@ -60,12 +60,12 @@ fn main() -> ExitCode {
     // SAFETY: this is the single-threaded server entry point, before logging,
     // the stdin watcher, or the Tokio runtime can start any threads.
     unsafe { server_env::capture(&resolved_data_dir) };
-    let orbyt_managed = server_env::value("CODEG_ORBYT_MANAGED").is_some_and(|value| value == "1");
+    let enoia_managed = server_env::value("CODEG_ENOIA_MANAGED").is_some_and(|value| value == "1");
     // This process's `codeg-cli` discovery file, for everything it starts: a
     // CLI run from one of its terminals or agents connects back to THIS
     // runtime, not to whichever else shares the data directory. Overrides a
     // value inherited from a runtime this one was started from.
-    if orbyt_managed {
+    if enoia_managed {
         std::env::remove_var(codeg_lib::cli_run::discovery::ENDPOINT_FILE_ENV);
     } else {
         std::env::set_var(
@@ -199,13 +199,13 @@ fn main() -> ExitCode {
         .enable_all()
         .build()
         .expect("Failed to build tokio runtime")
-        .block_on(async_main(resolved_data_dir, proxy_auth_config, orbyt_managed))
+        .block_on(async_main(resolved_data_dir, proxy_auth_config, enoia_managed))
 }
 
 async fn async_main(
     data_dir: PathBuf,
     proxy_auth_config: Option<codeg_lib::web::proxy_auth::ProxyAuthConfig>,
-    orbyt_managed: bool,
+    enoia_managed: bool,
 ) -> ExitCode {
     // Sweep stale ACP binary cache trash (rename-aside fallback artifacts).
     // Detached OS thread: cannot block startup, panics are caught and dropped,
@@ -793,7 +793,7 @@ async fn async_main(
 
     // Command-line access, unless the setting is off. Every return after this
     // point stops it again (the serve error path and the end of `main`).
-    if !orbyt_managed {
+    if !enoia_managed {
         state.cli_access.start_if_enabled(&state.db.conn).await;
     }
 

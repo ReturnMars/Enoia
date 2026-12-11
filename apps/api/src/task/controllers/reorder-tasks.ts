@@ -1,12 +1,12 @@
-import { assertLegacyWriterAllowedByProjectIdTx } from "../../orbyt/v2-project-writer";
+import { assertLegacyWriterAllowedByProjectIdTx } from "../../enoia/v2-project-writer";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { projectTable, taskTable } from "../../database/schema";
 import { publishEvent } from "../../events";
 import { resolveTaskStatusColumn } from "./resolve-task-status-column";
-import { assertWorkflowTransition } from "../../orbyt/guards";
-import type { WorkflowActor } from "@orbyt/workflow-engine";
+import { assertWorkflowTransition } from "../../enoia/guards";
+import type { WorkflowActor } from "@enoia/workflow-engine";
 import { assertTaskPosition } from "./next-task-position";
 import { publishTaskMutation } from "./task-mutation-effects";
 

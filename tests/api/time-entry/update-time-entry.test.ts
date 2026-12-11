@@ -10,7 +10,7 @@ import {
 const mockSelect = vi.fn();
 const mockUpdate = vi.fn();
 
-vi.mock("../../../apps/api/src/orbyt/v2-project-writer", () => ({assertLegacyTaskWritersTx: vi.fn()}));
+vi.mock("../../../apps/api/src/enoia/v2-project-writer", () => ({assertLegacyTaskWritersTx: vi.fn()}));
 vi.mock("../../../apps/api/src/database", () => ({
   default: {
     transaction: (work: (tx: unknown) => unknown) => work({ update: mockUpdate }),

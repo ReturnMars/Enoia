@@ -130,7 +130,7 @@ function fixtureAdapter(directory) {
         const localExecId = `fixture-${snapshot.runId}`;
         check(
           await ledger.claim({
-            orbytRunId: snapshot.runId,
+            enoiaRunId: snapshot.runId,
             fence: snapshot.fence,
             codegRunId: localExecId,
             serverPid: process.pid,
@@ -219,7 +219,7 @@ await runSafely(async (signal) => {
     );
 
     stage = "ephemeral HTTPS API boot";
-    directory = await mkdtemp(join(tmpdir(), "orbyt-step2-"));
+    directory = await mkdtemp(join(tmpdir(), "enoia-step2-"));
     process.chdir(directory);
     const { key, cert } = tlsForProbe();
     server = createHttpsServer({ key, cert });
@@ -237,16 +237,16 @@ await runSafely(async (signal) => {
     process.env.KANEO_API_URL = origin;
     process.env.KANEO_CLIENT_URL = origin;
     process.env.TRUSTED_PROXIES = "127.0.0.1";
-    delete process.env.ORBYT_HEARTBEAT_INTERVAL_MS;
-    delete process.env.ORBYT_OFFLINE_TIMEOUT_MS;
-    delete process.env.ORBYT_OFFLINE_SWEEP_INTERVAL_MS;
+    delete process.env.ENOIA_HEARTBEAT_INTERVAL_MS;
+    delete process.env.ENOIA_OFFLINE_TIMEOUT_MS;
+    delete process.env.ENOIA_OFFLINE_SWEEP_INTERVAL_MS;
     const { createApp } = await import("../apps/api/src/index.ts");
     const { getDatabasePool } =
       await import("../apps/api/src/database/index.ts");
     const { initializeWebSocketAdapter, shutdownWebSocketAdapter } =
       await import("../apps/api/src/ws/index.ts");
     const { PgRuntimeSchedulerStore } =
-      await import("../apps/api/src/orbyt/pg-store.ts");
+      await import("../apps/api/src/enoia/pg-store.ts");
     apiPool = getDatabasePool();
     api = createApp();
     await initializeWebSocketAdapter();
@@ -258,7 +258,7 @@ await runSafely(async (signal) => {
     httpServer.listen(0, "127.0.0.1");
     await once(httpServer, "listening");
     const loopbackOrigin = `http://127.0.0.1:${httpServer.address().port}`;
-    api.startOrbyt();
+    api.startEnoia();
     dispatcher = new Agent({ connect: { ca: cert } });
 
     const http = async (
@@ -319,7 +319,7 @@ await runSafely(async (signal) => {
       'insert into workspace_member (id,"workspace_id","user_id","role","joined_at") values ($1,$2,$3,$4,now())',
       [randomUUID(), workspace.id, viewer.user.id, "viewer"],
     );
-    const route = `/api/orbyt/workspaces/${workspace.id}`;
+    const route = `/api/enoia/v1/workspaces/${workspace.id}`;
     const project = await json("/api/project", {
       user: owner,
       body: {
@@ -1410,7 +1410,7 @@ await runSafely(async (signal) => {
     );
     await Promise.all([...clients].map((client) => clean(() => client.stop())));
     for (const socket of sockets) socket.terminate();
-    if (api) await clean(() => api.stopOrbyt());
+    if (api) await clean(() => api.stopEnoia());
     if (stopNativeRealtime) await clean(() => stopNativeRealtime());
     if (dispatcher) await clean(() => dispatcher.destroy());
     for (const listener of [server, httpServer])

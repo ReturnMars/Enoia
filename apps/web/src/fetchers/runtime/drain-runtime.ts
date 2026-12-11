@@ -6,7 +6,7 @@ async function drainRuntime(
   workspaceId: string,
   nodeId: string,
 ): Promise<RuntimeNodeResponse> {
-  const response = await client.orbyt.workspaces[":workspaceId"].runtimes[
+  const response = await client.enoia.v1.workspaces[":workspaceId"].runtimes[
     ":nodeId"
   ].drain.$post({
     param: { workspaceId, nodeId },

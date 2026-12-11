@@ -74,9 +74,9 @@ for await (const line of createInterface({ input: process.stdin })) {
     let text = "完成";
     assert.equal(prompt.permissionMode, "reads");
     if (manifest.expectedOutputs.length) {
-      assert.ok(prompt.outputContract.includes("orbyt-artifact-json"));
+      assert.ok(prompt.outputContract.includes("enoia-artifact-json"));
       text =
-        "```orbyt-artifact-json\n" +
+        "```enoia-artifact-json\n" +
         JSON.stringify({
           artifacts: Object.fromEntries(
             manifest.expectedOutputs.map((p) => [
@@ -106,7 +106,7 @@ for await (const line of createInterface({ input: process.stdin })) {
         ),
       );
       text =
-        '```orbyt-review-json\n{"verdict":"approve","summary":"已核验候选","p0":[],"p1":[],"p2":[]}\n```';
+        '```enoia-review-json\n{"verdict":"approve","summary":"已核验候选","p0":[],"p1":[],"p2":[]}\n```';
     }
     send({
       method: "session/update",

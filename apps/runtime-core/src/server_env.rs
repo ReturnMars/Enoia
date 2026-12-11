@@ -18,7 +18,7 @@ const CONTROL_KEYS: &[&str] = &[
     "CODEG_BRIDGE_HOST_PATTERN",
     "CODEG_BRIDGE_PUBLIC_HOST",
     "CODEG_SUPERVISED",
-    "CODEG_ORBYT_MANAGED",
+    "CODEG_ENOIA_MANAGED",
 ];
 
 static CONTROL_ENV: OnceLock<HashMap<&'static str, OsString>> = OnceLock::new();
@@ -78,7 +78,7 @@ mod tests {
             "CODEG_AUTH",
             "CODEG_BRIDGE_PORTS",
             "CODEG_SUPERVISED",
-            "CODEG_ORBYT_MANAGED",
+            "CODEG_ENOIA_MANAGED",
         ];
         let mut env = HashMap::from([("PATH", OsString::from("fixture"))]);
         env.extend(keys.map(|key| (key, OsString::new())));

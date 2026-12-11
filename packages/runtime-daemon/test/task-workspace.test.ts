@@ -16,7 +16,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createHash } from "node:crypto";
-import type { AttemptStart, NonRepoWorkspace } from "@orbyt/protocol";
+import type { AttemptStart, NonRepoWorkspace } from "@enoia/protocol";
 import {
   materializeTaskReply,
   createTaskWorkspace,
@@ -143,7 +143,7 @@ test("reads-only document production materializes exactly the declared UTF-8 art
   const job = { ...start, permissionMode: "reads" as const };
   const root = await createTaskWorkspace(parent, job);
   const fence = (v: unknown) =>
-    "```orbyt-artifact-json\n" + JSON.stringify({ artifacts: v }) + "\n```";
+    "```enoia-artifact-json\n" + JSON.stringify({ artifacts: v }) + "\n```";
   try {
     for (const reply of [
       "missing",
@@ -151,7 +151,7 @@ test("reads-only document production materializes exactly the declared UTF-8 art
       fence({ prd: "a", extra: "b" }),
       fence({ prd: "文".repeat(12) }),
       fence({ prd: "x" }) + "\n" + fence({ prd: "y" }),
-      "```orbyt-artifact-json\n{\n```",
+      "```enoia-artifact-json\n{\n```",
     ])
       await assert.rejects(materializeTaskReply(root, ws, reply));
     await assert.rejects(materializeTaskReply(root, ws, fence({prd:"sk-abcdefghij"})), /ARTIFACT_SECRET_DETECTED/);

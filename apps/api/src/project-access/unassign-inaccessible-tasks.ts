@@ -1,12 +1,12 @@
 import { and, eq, inArray, not } from "drizzle-orm";
 import createActivities from "../activity/controllers/create-activities";
 import { schema } from "../database";
-import type { OrbytTransaction } from "../orbyt/guards";
-import { readLockedWriterModeTx } from "../orbyt/v2-project-writer";
+import type { EnoiaTransaction } from "../enoia/guards";
+import { readLockedWriterModeTx } from "../enoia/v2-project-writer";
 import { projectAccessCondition } from "./project-access-condition";
 
 export async function unassignInaccessibleTasks(
-  database: OrbytTransaction,
+  database: EnoiaTransaction,
   change: { workspaceId: string; userId: string; actorId: string },
 ): Promise<{ id: string; projectId: string }[]> {
   const inaccessible = await database

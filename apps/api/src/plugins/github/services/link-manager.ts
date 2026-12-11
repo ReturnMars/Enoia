@@ -1,10 +1,10 @@
 import { isDeepStrictEqual } from "node:util";
-import { assertNoActiveSyncWrites } from "../../../orbyt/guards";
+import { assertNoActiveSyncWrites } from "../../../enoia/guards";
 import {
   readDeliveryModeTx,
   assertLegacyWriterMode,
   assertLegacyWriterAllowedByProjectIdTx,
-} from "../../../orbyt/v2-project-writer";
+} from "../../../enoia/v2-project-writer";
 import { randomUUID } from "node:crypto";
 import { parseDeferredIssueEdit, type IssueField } from "../utils/deferred-issue-edit";
 import { mergeSyncMetadata } from "../utils/merge-sync-metadata";

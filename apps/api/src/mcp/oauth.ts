@@ -3,7 +3,7 @@ import { createId } from "@paralleldrive/cuid2";
 import { and, eq, gt } from "drizzle-orm";
 import db from "../database";
 import { sessionTable, userTable } from "../database/schema";
-import { mcpSessionPrefix } from "../orbyt/workflow-actor";
+import { mcpSessionPrefix } from "../enoia/workflow-actor";
 import { notBannedCondition } from "../utils/user-ban";
 import { consumeState, getState, putState } from "./oauth-store";
 

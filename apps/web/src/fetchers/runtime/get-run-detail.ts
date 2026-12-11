@@ -16,7 +16,7 @@ export async function getRunDetail(
     query.afterSeq = options.afterSeq;
   }
 
-  const response = await client.orbyt.workspaces[":workspaceId"].runs[
+  const response = await client.enoia.v1.workspaces[":workspaceId"].runs[
     ":runId"
   ].$get({
     param: { workspaceId, runId },

@@ -116,7 +116,7 @@ describe("streamChatMessage (strict WHATWG SSE parser)", () => {
 
   it("decodes multi-byte UTF-8 characters and CRLF delimiters split across arbitrary byte chunks", async () => {
     const fullText =
-      `event: delta\r\ndata: ${JSON.stringify({ type: "delta", text: "你好，Orbyt 🚀" })}\r\n\r\n` +
+      `event: delta\r\ndata: ${JSON.stringify({ type: "delta", text: "你好，Enoia 🚀" })}\r\n\r\n` +
       `event: done\r\ndata: ${JSON.stringify({ type: "done", source: "team" })}\r\n\r\n`;
     const bytes = new TextEncoder().encode(fullText);
 
@@ -138,7 +138,7 @@ describe("streamChatMessage (strict WHATWG SSE parser)", () => {
     );
 
     expect(events).toEqual([
-      { type: "delta", text: "你好，Orbyt 🚀" },
+      { type: "delta", text: "你好，Enoia 🚀" },
       { type: "done", source: "team" },
     ]);
     expect(result).toEqual({ outcome: "done", source: "team" });

@@ -19,7 +19,7 @@ storage/
 .cache/
 .vite/
 .vp/
-/.orbyt-dev/
+/.enoia-dev/
 /.archify/
 /deploy/frp/frpc.toml
 /deploy/frp/*.log

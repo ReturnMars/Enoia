@@ -76,7 +76,7 @@ export function PersonalModelErrorCallout({
         <p className="text-foreground/90">
           {t("workspace:chat.personalError.noFallbackBody", {
             defaultValue:
-              "Your enabled personal AI model failed, and Orbyt intentionally did not silently fall back to the workspace team quota.",
+              "Your enabled personal AI model failed, and Enoia intentionally did not silently fall back to the workspace team quota.",
           })}
         </p>
         {reasonText ? (

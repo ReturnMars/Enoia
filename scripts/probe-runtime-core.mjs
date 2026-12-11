@@ -48,7 +48,7 @@ if (process.argv[2] === "--raw-caller") {
     assert.ok([undefined, "--baseline", "--supervised"].includes(mode), "Unsupported probe mode");
     if (mode !== "--supervised") for (const scenario of ["startup-query", "cancel", "timeout", "daemon-before-start", "daemon-after-start", "server-crash"]) {
       signal.throwIfAborted();
-      const directory = await mkdtemp(join(tmpdir(), "orbyt-raw-probe-"));
+      const directory = await mkdtemp(join(tmpdir(), "enoia-raw-probe-"));
       const servers = [];
       let observedTree;
       const openServer = async config => {

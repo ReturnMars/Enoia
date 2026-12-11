@@ -1,9 +1,9 @@
 import { lookup } from "node:dns/promises";
-import { isDisallowedAddress } from "@orbyt/chat-orchestrator";
+import { isDisallowedAddress } from "@enoia/chat-orchestrator";
 import net from "node:net";
 import { DestinationLookupError } from "./destination-lookup-error";
 
-export { isDisallowedAddress } from "@orbyt/chat-orchestrator";
+export { isDisallowedAddress } from "@enoia/chat-orchestrator";
 
 export function privateDestinationsAllowed(): boolean {
   return (

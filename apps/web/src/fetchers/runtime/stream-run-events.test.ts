@@ -63,7 +63,7 @@ function makeRun(overrides: Partial<TaskRun> = {}): TaskRun {
       taskId: "task-1",
       projectId: "proj-1",
       role: "developer",
-      repoId: "orbyt-core",
+      repoId: "enoia-core",
       baseCommit: "a".repeat(40),
       timeoutSec: 1200,
       allowedPathsHint: [],
@@ -118,7 +118,7 @@ describe("streamRunEvents", () => {
     expect(result.lastSeq).toBe(2);
     expect(statuses).toContain("live");
     expect(fetchMock).toHaveBeenCalledWith(
-      expect.stringContaining("/orbyt/workspaces/ws-1/runs/run-1/stream"),
+      expect.stringContaining("/enoia/v1/workspaces/ws-1/runs/run-1/stream"),
       expect.objectContaining({
         method: "GET",
         credentials: "include",

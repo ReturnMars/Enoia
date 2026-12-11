@@ -489,17 +489,17 @@ export function ToolResultCard({ workspaceId, event }: ToolResultCardProps) {
               <p className="text-muted-foreground">
                 {t("workspace:chat.tools.workflowNotSavedHint", {
                   defaultValue:
-                    "No Orbyt workflow rules have been saved for this project yet.",
+                    "No Enoia workflow rules have been saved for this project yet.",
                 })}
               </p>
             )}
             <Link
-              to="/dashboard/settings/projects/$projectId/orbyt-workflow"
+              to="/dashboard/settings/projects/$projectId/enoia-workflow"
               params={{ projectId: wf.projectId }}
               className="inline-flex items-center gap-1 font-medium text-foreground hover:underline"
             >
               {t("workspace:chat.proposal.receipt.openWorkflowSettings", {
-                defaultValue: "Open Orbyt Workflow settings",
+                defaultValue: "Open Enoia Workflow settings",
               })}
             </Link>
           </div>

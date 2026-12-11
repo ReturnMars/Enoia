@@ -10,7 +10,7 @@ export async function rejectTaskAcceptance(
   taskId: string,
   body: RejectAcceptanceRequest,
 ): Promise<RejectAcceptanceResponse> {
-  const response = await client.orbyt.workspaces[":workspaceId"].tasks[
+  const response = await client.enoia.v1.workspaces[":workspaceId"].tasks[
     ":taskId"
   ].acceptance.reject.$post({
     param: { workspaceId, taskId },

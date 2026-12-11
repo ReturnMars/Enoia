@@ -17,7 +17,7 @@ import {
   type AttemptStart,
   type AttemptTerminal,
   type NonRepoWorkspace,
-} from "@orbyt/protocol";
+} from "@enoia/protocol";
 import { hasCode } from "./run-ledger.ts";
 const digest = (data: string | Buffer) =>
   createHash("sha256").update(data).digest("hex");
@@ -129,7 +129,7 @@ export async function materializeTaskReply(
   ws: NonRepoWorkspace,
   reply: string,
 ) {
-  const match = /^```orbyt-artifact-json\r?\n([^]*?)\r?\n```$/.exec(
+  const match = /^```enoia-artifact-json\r?\n([^]*?)\r?\n```$/.exec(
     reply.trim(),
   );
   if (!match || /^```/m.test(match[1]!)) throw Error("Invalid artifact fence");

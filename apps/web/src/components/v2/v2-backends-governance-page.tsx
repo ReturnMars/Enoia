@@ -831,7 +831,7 @@ export function V2BackendsGovernancePage({
                   <p className="ps-6 text-[11px] text-muted-foreground">
                     {t("workspace:v2.backends.localOnlyEnvHint", {
                       defaultValue:
-                        "Required for local-only Direct API profiles. Ensure the endpoint is allowlisted in server env ORBYT_LOCAL_ONLY_MODEL_ENDPOINTS.",
+                        "Required for local-only Direct API profiles. Ensure the endpoint is allowlisted in server env ENOIA_LOCAL_ONLY_MODEL_ENDPOINTS.",
                     })}
                   </p>
                 </div>

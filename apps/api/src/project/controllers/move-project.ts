@@ -1,5 +1,5 @@
-import { assertLegacyWriterMode } from "../../orbyt/v2-project-writer";
-import { deliveryProjectsTable } from "../../database/orbyt-v2-schema";
+import { assertLegacyWriterMode } from "../../enoia/v2-project-writer";
+import { deliveryProjectsTable } from "../../database/enoia-v2-schema";
 import { and, eq, inArray, isNotNull, max, notInArray, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import createActivities from "../../activity/controllers/create-activities";

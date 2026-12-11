@@ -2,15 +2,15 @@
 verified: 2026-12-11
 ---
 
-# 产品需求文档（PRD）：一念（Enia）首期至三期开发范围
+# 产品需求文档（PRD）：一念（Enoia）首期至三期开发范围
 
-> **品牌与工程代号说明（[决定 0019](../decisions/0019-确定产品品牌名称为一念Enia及品牌标语心念起万物成.md) · [决定 0020](../decisions/0020-将仓库更名为Enia且M1起新工程底座全面启用Enia标识.md)）**：本产品正式命名为 **一念（Enia）**，Slogan 为「**心念起，万物成**」；主仓已更名为 `ReturnMars/Enia`，M1 起新工程底座全面启用 `Enia` 标识，下文历史基线中的 `Orbyt` 为 Phase 1–2 早期兼容代号。
+> **品牌与工程代号（[决定 0019](../decisions/0019-确定产品品牌名称为一念Enia及品牌标语心念起万物成.md) · [ADR 0021](../decisions/0021-英文名与全仓工程代号统一更名为Enoia并取代0020及0019英文名条款.md)）**：本产品命名为 **一念（Enoia）**，Slogan 为「**心念起，万物成**」。主仓为 `ReturnMars/Enoia`，全仓工程代号为 `Enoia`。
 
-> **范围与状态说明**：本文档覆盖 Orbyt 融合架构（Kaneo 控制面 + Codeg 无头执行面）的 Phase 1–3 与 `R-12` 范围。当前 **Phase 1（`R-01`–`R-06`，Step 1–4）与 Phase 2（`R-07`–`R-09`，Step 5–7）均已完成全栈实现、自动化隔离实库 + 真实无头 Codeg 安全回归及双端独立只读异构复审（全部 P0 清零）并关闭**（剩余手测与复盘见 [backlog `V-04`–`V-06`](../backlog.md#待验证已落地但缺完整验证证据)）；Phase 3（`R-10`–`R-11`）与独立产品化专题（`R-12`）尚未实现。
+> **范围与状态说明**：本文档覆盖 Enoia 融合架构（Kaneo 控制面 + Codeg 无头执行面）的 Phase 1–3 与 `R-12` 范围。当前 **Phase 1（`R-01`–`R-06`，Step 1–4）与 Phase 2（`R-07`–`R-09`，Step 5–7）均已完成全栈实现、自动化隔离实库 + 真实无头 Codeg 安全回归及双端独立只读异构复审（全部 P0 清零）并关闭**（剩余手测与复盘见 [backlog `V-04`–`V-06`](../backlog.md#待验证已落地但缺完整验证证据)）；Phase 3（`R-10`–`R-11`）与独立产品化专题（`R-12`）尚未实现。
 >
 > **AI-Native 演进范围（`ADR 0008`–`0014`）**：2026-12-09 已通过 [ADR 0008](../decisions/0008-升维为通用可验证交付平台并以待我决定为首页.md)–[ADR 0014](../decisions/0014-以0085起增量迁移收敛单账本单写主并退役旧写分支.md) 确立 AI-Native 演进底座，其中 **Phase A（`R-13`）已完成实现、16 项自动化隔离实库回归与双端独立复审（P0=0）并关闭**；**Phase B（`R-14`，Slice 1 无仓 PRD 交付闭环）**已于 2026-12-10 完成 B1–B4 全栈实现与检查点提交，待收口第 3 轮只读复审 6 项后端边界 `P0` 与真实浏览器手测（含 `V-06`）；Phase C–D（`R-15`–`R-16`）尚未编码实现，详见 [2026-12-09 实施方案](../proposals/2026-12-09-Orbyt-AI-Native演进架构与分阶段实施方案.md)。
 >
-> **v3 极简 4A 研发协同与公司级技术架构规范升级（`ADR 0015`–`0018`，`R-17`，2026-12-11 总审定稿）**：在保留上述已实现底座的前提下，上层产品流程与架构体验已全面升级对齐至 2026-12-11 [Orbyt研发全流程与任务池全景图.html](../records/261211/Orbyt研发全流程与任务池全景图.html) 与 [Orbyt系统交互原型.html](../records/261210/Orbyt系统交互原型.html)（核心变更：L1–L5 能力矩阵、50 万字大 PRD MinIO H2 `DocChunk` 分块、16 份人机共用规范库、Gate 1 放行双驱动 P0 锁 P1 与 `S4-01` 测试左移、T1/缺陷快捷直入通道、取消独立人工 Gate 2 改由确定性校验 + `S3-03` 独立只读代码审查自动合并与 `TaskAlert` 异常预警、以及 `Test → Staging → Prod` 精准发布）。下方 `R-01`–`R-12` 保留作为 Phase 1–3 历史基线与验收记录；v3 / M1–M3 目标架构与实施任务包见 [总体技术架构 v3](../architecture/orbyt-target-architecture-v3.md)、[工程实施规范 v2](../engineering/orbyt-engineering-implementation-v2.md) 与 [M1 实战任务池包](../proposals/2026-12-11-Orbyt-M1实战任务池与简报样例.md)（待产品侧汇总完整新版 4A PRD 后再全量刷新本页正文）。
+> **v3 极简 4A 研发协同与公司级技术架构规范升级（`ADR 0015`–`0018`，`R-17`，2026-12-11 总审定稿）**：在保留上述已实现底座的前提下，上层产品流程与架构体验已全面升级对齐至 2026-12-11 [研发全流程与任务池全景图](../records/261211/Orbyt研发全流程与任务池全景图.html) 与 [系统交互原型](../records/261210/Orbyt系统交互原型.html)（核心变更：L1–L5 能力矩阵、50 万字大 PRD MinIO H2 `DocChunk` 分块、16 份人机共用规范库、Gate 1 放行双驱动 P0 锁 P1 与 `S4-01` 测试左移、T1/缺陷快捷直入通道、取消独立人工 Gate 2 改由确定性校验 + `S3-03` 独立只读代码审查自动合并与 `TaskAlert` 异常预警、以及 `Test → Staging → Prod` 精准发布）。下方 `R-01`–`R-12` 保留作为 Phase 1–3 历史基线与验收记录；v3 / M1–M3 目标架构与实施任务包见 [总体技术架构 v3](../architecture/enoia-target-architecture-v3.md)、[工程实施规范 v2](../engineering/enoia-engineering-implementation-v2.md) 与 [M1 实战任务池包](../proposals/2026-12-11-Orbyt-M1实战任务池与简报样例.md)（待产品侧汇总完整新版 4A PRD 后再全量刷新本页正文）。
 
 ---
 
@@ -69,7 +69,7 @@ verified: 2026-12-11
 #### R-01 统一 pnpm Monorepo 与双底座源码整合
 - **来源与价值**：[决定 0003](../decisions/0003-放弃NocoBase底座改以Kaneo控制面与Codeg执行面融合.md)、[决定 0004](../decisions/0004-源码纳入统一pnpm-Monorepo并一步到位支持多机Runtime反连.md)；掌控全量开源源码并消除双系统割裂。
 - **状态与实现度**：`已确认目标`｜`已实现并完成双平台验收（2026-12-05：Monorepo 整合、skills/ 契约、无 Rust TS 门禁、Kaneo 端到端回归、macOS 与 Linux arm64 容器进程树监督及环境隔离探针均实测通过并经独立只读审阅 Approve，详见 UPSTREAM.md）`。
-- **前置条件**：遵循[决定 0007](../decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md)（主仓 `https://github.com/ReturnMars/Orbyt.git`、主分支 `main`、锁定上游 commit 子目录导入）；开发机具备 Node 24+、pnpm、PostgreSQL、Rust/Cargo。
+- **前置条件**：遵循[决定 0007](../decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md)（主仓 `https://github.com/ReturnMars/Enoia.git`、主分支 `main`、锁定上游 commit 子目录导入）；开发机具备 Node 24+、pnpm、PostgreSQL、Rust/Cargo。
 - **需求要求**：
   - 建立单一 `pnpm` Monorepo，包含 `apps/api`（Kaneo 控制面）、`apps/web`（统一 Web 界面）、`apps/runtime-core`（Codeg Rust 无头内核，剥离 Tauri 桌面壳与 Codeg Next.js 前端）、独立 `packages/` 增量模块及 `skills/` 首批 4 类核心角色静态契约文件；
   - 保留上游 MIT 与 Apache-2.0 原始版权与许可声明文件（`LICENSE` / `NOTICE`）。
@@ -83,7 +83,7 @@ verified: 2026-12-11
 
 #### R-02 一步到位多机 Runtime 出站反连与状态管理
 - **来源与价值**：[决定 0004](../decisions/0004-源码纳入统一pnpm-Monorepo并一步到位支持多机Runtime反连.md)；兼容服务端托管算力与个人笔记本（NAT 后随时上下线）。
-- **状态与实现度**：`已确认目标`｜`已完成全量实现与验收（2026-12-05：自动化实库/WSS 故障注入回归 verify:step2-runtime、双端独立只读异构复审 P0 清零、以及真实浏览器经 https://orbyt.sneezio.com 公网 HTTPS/WSS/SSE 完成双节点 3 秒内上线、暂停/恢复接单、45 秒离线与 10 秒内重连递增 sessionEpoch、5 秒内吊销断开与 401 拒连全部 5 项实测通过，并已修复手测截图发现的心跳相对时间符号与窄屏筛选条裁切问题）`。
+- **状态与实现度**：`已确认目标`｜`已完成全量实现与验收（2026-12-05：自动化实库/WSS 故障注入回归 verify:step2-runtime、双端独立只读异构复审 P0 清零、以及真实浏览器经当时试跑环境的公网 HTTPS/WSS/SSE 完成双节点 3 秒内上线、暂停/恢复接单、45 秒离线与 10 秒内重连递增 sessionEpoch、5 秒内吊销断开与 401 拒连全部 5 项实测通过，并已修复手测截图发现的心跳相对时间符号与窄屏筛选条裁切问题）`。
 - **前置条件**：控制面已启动并提供 WebSocket 注册端点；节点持有有效注册 Token（绑定归属人或工作空间）。
 - **触发与预期结果**：
   - 服务端托管节点与成员本机 `runtime-daemon` 均通过**出站 WSS 长连接**主动连向控制面；节点的归属人（`owner_user_id`）与可见范围（`visibility`：`team`/`personal`/`shared`）在签发节点 Token 时由控制面权威绑定（**不轻信客户端自报**），节点在 `HELLO` 帧仅上报系统平台、已检测到的可用 Agent 列表（`codex`/`claude`/`opencode` 等）、最大并发数 `maxConcurrency` 与已映射的逻辑仓库标识列表 `repoIds`（真实宿主机目录路径白名单仅保存在节点本地配置，控制面不接收也不信任对端直传绝对路径）；
@@ -101,10 +101,10 @@ verified: 2026-12-11
 
 #### R-03 内嵌对话 AI 面板与三侧上下文装配
 - **来源与价值**：用户 2026-12-04 融合愿景；提供类 NocoBase Studio 的自然语言交互体验，同时不脱离统一看板。
-- **状态与实现度**：`已确认目标`｜`已完成全量实现与验收（2026-12-06：0080 对话持久化表、packages/chat-orchestrator 三侧上下文装配与 Token 裁剪、4 项只读工具与 SSE 流式编排、apps/web 右侧可折叠对话面板及看板 ?taskId= 抽屉作用域自动切换均通过 5,200 项 TS 单测、verify:step3-chat 516 项实库安全回归、双端独立只读异构复审 P0 清零，以及 https://orbyt.sneezio.com 真实浏览器外部模型端到端手测）`。
+- **状态与实现度**：`已确认目标`｜`已完成全量实现与验收（2026-12-06：0080 对话持久化表、packages/chat-orchestrator 三侧上下文装配与 Token 裁剪、4 项只读工具与 SSE 流式编排、apps/web 右侧可折叠对话面板及看板 ?taskId= 抽屉作用域自动切换均通过 5,200 项 TS 单测、verify:step3-chat 516 项实库安全回归、双端独立只读异构复审 P0 清零，以及公网试跑环境的真实浏览器外部模型端到端手测）`。
 - **前置条件**：当前工作空间或当前用户已配置至少一个可用对话 AI 模型（`R-04`）。
 - **触发与预期结果**：
-  - 在统一 Web 界面右侧提供可折叠的「Orbyt 对话面板」，支持按**全局 / 当前项目 / 当前任务**三级上下文自动切换；
+  - 在统一 Web 界面右侧提供可折叠的「一念对话面板」，支持按**全局 / 当前项目 / 当前任务**三级上下文自动切换；
   - 每次发消息时，后端 `chat-orchestrator` 按当前用户权限动态装配三侧上下文（控制面项目/列/任务/工作流/依赖；执行面在线 Runtime/并发/关联任务 Diff 与日志摘要；仓库规范索引 `AGENTS.md`/角色模板摘要）并执行 Token 预算截断；
   - 对话支持只读查询工具（查项目进度、查阻塞单、查在线 Runtime、查任务执行日志与 Diff 摘要）并流式输出回答。
 - **异常与边界**：
@@ -118,7 +118,7 @@ verified: 2026-12-11
 
 #### R-04 双层模型配置（团队统一与成员自配）
 - **来源与价值**：[决定 0005](../decisions/0005-对话AI模型支持团队统一配置与成员个人自配.md)、[决定 0007](../decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md)；兼顾开箱即用与成员自备模型自由。
-- **状态与实现度**：`已确认目标`｜`已完成实现与自动化实库验收（2026-12-06：ORBYT_CHAT_MASTER_KEY 单主密钥 AES-256-GCM + AAD 绑定加密、OpenAI-Compatible + Anthropic 原生双通道适配器、固定解析 IP 且禁重定向 SSRF 防护与可选 ORBYT_MODEL_SSRF_ALLOWLIST、个人故障不回退团队额度、改 baseUrl/provider 强制重填 apiKey、非受控零 DOM 明文密码框及工作空间/个人 AI 模型设置页均通过 verify:step3-chat 与双端独立只读异构复审 P0 清零）`。
+- **状态与实现度**：`已确认目标`｜`已完成实现与自动化实库验收（2026-12-06：ENOIA_CHAT_MASTER_KEY 单主密钥 AES-256-GCM + AAD 绑定加密、OpenAI-Compatible + Anthropic 原生双通道适配器、固定解析 IP 且禁重定向 SSRF 防护与可选 ENOIA_MODEL_SSRF_ALLOWLIST、个人故障不回退团队额度、改 baseUrl/provider 强制重填 apiKey、非受控零 DOM 明文密码框及工作空间/个人 AI 模型设置页均通过 verify:step3-chat 与双端独立只读异构复审 P0 清零）`。
 - **前置条件**：工作空间存在管理员与普通成员；后端已配置主加密密钥（AES-256-GCM）；首期内置 **OpenAI-Compatible + Anthropic 原生**双通道模型适配器（成员/项目级每日 Token 限额归属 Phase 3 `R-10`）。
 - **触发与预期结果**：
   - 管理员可在「工作空间设置 › AI 模型」添加/编辑/测试连通/停用团队默认模型配置；
@@ -149,13 +149,13 @@ verified: 2026-12-11
 
 #### R-06 多机 Runtime 任务下发与 Worktree 隔离执行
 - **来源与价值**：[决定 0004](../decisions/0004-源码纳入统一pnpm-Monorepo并一步到位支持多机Runtime反连.md)、[决定 0007](../decisions/0007-确定GitHub主仓地址与首期Git及对话模型适配范围.md)；打通控制面到 Codeg 无头内核的端到端代码执行闭环。
-- **状态与实现度**：`已确认目标`｜`已完成全栈实现、自动化实库回归、双端独立只读异构复审与公网真仓/真 Codex 全闭环手测并关闭（2026-12-07：0081 迁移与 run_deliveries、@orbyt/git-adapter、skills/ 四角色契约装配、双真实 Codeg Worktree 并发与 30 秒硬超时清理、Run REST/SSE 续传、执行交付面板与「Runtime 执行」绑定页及 21 份 i18n 均已通过门禁与 P0 清零复审，并于 https://orbyt.sneezio.com 实测通过真实 codex-acp + 真实 GitHub 测试仓单任务自动建 PR/移列、双任务并发 Worktree 与 30 秒超时转 Blocked；内部小项目复盘出口门禁见 backlog V-04）`。
+- **状态与实现度**：`已确认目标`｜`已完成全栈实现、自动化实库回归、双端独立只读异构复审与公网真仓/真 Codex 全闭环手测并关闭（2026-12-07：0081 迁移与 run_deliveries、@enoia/git-adapter、skills/ 四角色契约装配、双真实 Codeg Worktree 并发与 30 秒硬超时清理、Run REST/SSE 续传、执行交付面板与「Runtime 执行」绑定页及 21 份 i18n 均已通过门禁与 P0 清零复审，并在公网试跑环境实测通过真实 codex-acp + 真实 GitHub 测试仓单任务自动建 PR/移列、双任务并发 Worktree 与 30 秒超时转 Blocked；内部小项目复盘出口门禁见 backlog V-04）`。
 - **前置条件**：目标项目已绑定 Git 仓库地址；存在至少 1 台在线且具备目标 Agent 能力的 Runtime 节点；任务已被批准进入可执行状态（`Ready`）。
 - **触发与预期结果**：
   - 控制面通过界面点击或对话提案确认，将任务打包为标准 `TaskDispatchPayload`（含 `runId`、`fence`、逻辑 `repoId`、基准提交 `baseCommit`、目标角色对应的 `skills/` 静态规范提示词、任务描述/验收清单、允许修改路径提示 `allowedPathsHint` 与单次硬超时 `timeoutSec`；成本预算上限属 Phase 3 `R-10` 可选扩展）经 WS 下发给目标 Runtime；
   - 控制面在共享写入口的同一数据库事务内校验任务处于 `Ready`、若存在显式前置阻塞关系（Kaneo 原生 `task_relation`）须均已到达 `Done`（Phase 2 `R-07` 再扩展为可配置多阶段工作流引擎），原子将任务置为 `In Progress` 并写入执行锁（`run_lease` + `fence`，防同一任务重复下发）；
-  - Runtime 节点按本地白名单映射 `repoId` 并在目标仓库下创建独立 `git worktree`（分支如 `orbyt/<task-key>-<run-short-id>`），调用本地 `runtime-core`（Codeg ACP 引擎）启动指定 Agent（如 Codex / Claude Code）；
-  - 执行过程中实时流式回传关键事件（阶段日志、文件改动列表、最终 `git diff` 摘要、自测命令输出、Token 用量与受控创建的分支/PR 链接）写入控制面，结束后按项目绑定的真实列 ID（`project_orbyt_bindings`，严禁按列显示名称硬匹配）推进至待人工确认列（Phase 2 `R-07`/`R-08` 接入自动独立审阅与多阶段流转）。
+  - Runtime 节点按本地白名单映射 `repoId` 并在目标仓库下创建独立 `git worktree`（分支如 `enoia/<task-key>-<run-short-id>`），调用本地 `runtime-core`（Codeg ACP 引擎）启动指定 Agent（如 Codex / Claude Code）；
+  - 执行过程中实时流式回传关键事件（阶段日志、文件改动列表、最终 `git diff` 摘要、自测命令输出、Token 用量与受控创建的分支/PR 链接）写入控制面，结束后按项目绑定的真实列 ID（`project_enoia_bindings`，严禁按列显示名称硬匹配）推进至待人工确认列（Phase 2 `R-07`/`R-08` 接入自动独立审阅与多阶段流转）。
 - **异常与边界**：
   - 节点严格校验目标仓库路径经 `realpath` 规范化后位于其本地允许目录白名单内，防止符号链接与路径穿越读写无关目录；
   - 单次运行超过硬超时（默认 20 分钟，可配）由 Runtime 终止子进程树、保留现场分支并上报 `timeout`，控制面自动将任务置为 `Blocked`；
@@ -217,7 +217,7 @@ verified: 2026-12-11
 - **来源与价值**：消除开发者裸跑接入摩擦（手建目录、手拼 JSON/环境变量、前台挂终端），面向团队成员提供正式、长期可维护的个人端一键接入与团队共享托管池能力。
 - **状态与实现度**：`已确认目标`｜`未实现（定位为独立产品化专题，安排在 Phase 2 R-07–R-09 之后按同等架构审阅与验收标准实施；严禁在 Phase 2 中以简陋临时脚本凑数，Phase 2 仅保持节点元信息与 Runtimes 注册弹窗结构干净可扩展）`。
 - **核心要求**：
-  - **成员个人端正式 CLI（`orbyt-runtime`）**：
+  - **成员个人端正式 CLI（`enoia-runtime`）**：
     - 完整生命周期子命令：`init`（交互式向导）、`start` / `stop` / `status`、`doctor`（一键体检 `git`/Agent/ACP/网络/权限）、`repo add|list|remove`（仓库白名单管理）、`service install|uninstall`（原生注册 macOS `launchd` / Linux `systemd` 后台常驻，支持开机自启与合盖唤醒自动重连）、`upgrade`（版本与签名/SHA-256 校验升级）；
     - 自动获取并校验预编译分平台（macOS arm64 / Linux x64/arm64）`codeg-server` / `codeg-mcp` 二进制，成员无需安装 Rust 工具链或拉取源码编译；
     - 自动探测本机 `git`、编码 Agent 与 ACP 组件路径，自动初始化受控隔离 `agentHome` 并引导登录；Node Token 使用系统安全存储（macOS Keychain / Linux secret-service / 严格 `0600` 托管文件，不暴露进 shell 历史）；
@@ -226,7 +226,7 @@ verified: 2026-12-11
     - 生产级多阶段镜像（非 root 最小权限运行、内置 `codeg-server`/`codeg-mcp`/`git` 与主流 ACP 组件、标准 `HEALTHCHECK`、收到 `SIGTERM` 自动进入 `draining` 排空在途任务后优雅停机）；
     - 标准 Docker Compose / 生产编排模板，管理员一次部署即可建立团队共享托管池（`visibility: team`），支持大多数团队成员打开网页零配置直接派单。
 - **验收标准**：
-  1. 在未安装 Rust 工具链且未拉取 Orbyt 源码的 macOS arm64 / Linux 机器上，按 Web 端「+ 注册运行时」引导命令完成 `orbyt-runtime init`、`doctor` 与 `service install`，节点 10 秒内自动上线，Token 落入系统安全存储且不出现在 shell 历史中；
+  1. 在未安装 Rust 工具链且未拉取 Enoia 源码的 macOS arm64 / Linux 机器上，按 Web 端「+ 注册运行时」引导命令完成 `enoia-runtime init`、`doctor` 与 `service install`，节点 10 秒内自动上线，Token 落入系统安全存储且不出现在 shell 历史中；
   2. 团队托管 Docker 镜像以非 root 用户运行并通过 `HEALTHCHECK`，收到 `SIGTERM` 后自动转 `draining`、等待在途 Run 排空后优雅退出；未配置本机 Runtime 的普通成员可直接在 Web 界面向团队托管池派单。
 
 ---
@@ -258,7 +258,7 @@ verified: 2026-12-11
 | R-10 | Phase 3 | P2 | 已确认目标 | 未实现 | `apps/api`、`apps/web` | [架构概览](../architecture/README.md) |
 | R-11 | Phase 3 | P2 | 已确认目标 | 未实现 | `apps/runtime-core`、`packages/runtime-daemon` | [Runtime 协议](../architecture/runtime-and-protocol.md) |
 | R-12 | 独立专题（Phase 2 后） | P1 | 已确认目标 | 未实现 | `packages/runtime-daemon`、`apps/runtime-core`、`apps/api`、`apps/web`、部署镜像与编排 | [Runtime 协议](../architecture/runtime-and-protocol.md) |
-| R-13 | AI-Native Phase A | P0 | 已确认目标 | 已完成验收（2026-12-09，16 项回归全绿、双端异构复审 P0=0） | `apps/api/drizzle`（`0085`–`0088`）、`apps/api/src/orbyt`、`packages/workflow-engine` | [ADR 0008–0014](../decisions/README.md)、[2026-12-09 实施方案](../proposals/2026-12-09-Orbyt-AI-Native演进架构与分阶段实施方案.md) |
+| R-13 | AI-Native Phase A | P0 | 已确认目标 | 已完成验收（2026-12-09，16 项回归全绿、双端异构复审 P0=0） | `apps/api/drizzle`（`0085`–`0088`）、`apps/api/src/enoia`、`packages/workflow-engine` | [ADR 0008–0014](../decisions/README.md)、[2026-12-09 实施方案](../proposals/2026-12-09-Orbyt-AI-Native演进架构与分阶段实施方案.md) |
 | R-14 | AI-Native Phase B（Slice 1） | P0 | 已确认目标 | 未实现 | `apps/api`、`apps/web`、`packages/{workflow-engine,chat-orchestrator,protocol,runtime-daemon}` | [2026-12-09 实施方案](../proposals/2026-12-09-Orbyt-AI-Native演进架构与分阶段实施方案.md#五分阶段路线图包边界与验收门禁) |
-| R-15 | AI-Native Phase C | P1 | 已确认目标 | 未实现 | `apps/api/drizzle`（`0089`）、`packages/{protocol,runtime-scheduler,runtime-daemon}`、`apps/api`、`apps/web`、`orbyt` CLI | [ADR 0010](../decisions/0010-统一平台命令策略网关委托链与不可委托人工决定.md)、[ADR 0013](../decisions/0013-通过Runtime-v2协议协商支持无仓工作区与交互会话.md) |
-| R-16 | AI-Native Phase D | P1 | 已确认目标 | 未实现 | `apps/api/drizzle`（`0090`）、`packages/git-adapter`、`apps/api/src/orbyt` | [ADR 0011](../decisions/0011-采用固定版本工作流单任务串行与双语义依赖解锁.md)、[ADR 0014](../decisions/0014-以0085起增量迁移收敛单账本单写主并退役旧写分支.md) |
+| R-15 | AI-Native Phase C | P1 | 已确认目标 | 未实现 | `apps/api/drizzle`（`0089`）、`packages/{protocol,runtime-scheduler,runtime-daemon}`、`apps/api`、`apps/web`、`enoia` CLI | [ADR 0010](../decisions/0010-统一平台命令策略网关委托链与不可委托人工决定.md)、[ADR 0013](../decisions/0013-通过Runtime-v2协议协商支持无仓工作区与交互会话.md) |
+| R-16 | AI-Native Phase D | P1 | 已确认目标 | 未实现 | `apps/api/drizzle`（`0090`）、`packages/git-adapter`、`apps/api/src/enoia` | [ADR 0011](../decisions/0011-采用固定版本工作流单任务串行与双语义依赖解锁.md)、[ADR 0014](../decisions/0014-以0085起增量迁移收敛单账本单写主并退役旧写分支.md) |

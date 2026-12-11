@@ -1,9 +1,9 @@
-import { assertLegacyWriterAllowedByProjectIdTx } from "../../orbyt/v2-project-writer";
+import { assertLegacyWriterAllowedByProjectIdTx } from "../../enoia/v2-project-writer";
 import type db from "../../database";
 import { activityTable, taskTable } from "../../database/schema";
 import { chunk } from "./chunk";
 import type { PlannedImportTask } from "./plan-import-tasks";
-import { assertWorkflowTransition } from "../../orbyt/guards";
+import { assertWorkflowTransition } from "../../enoia/guards";
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 

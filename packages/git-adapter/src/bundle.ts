@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { resolveOutboundDestination } from "@orbyt/chat-orchestrator";
+import { resolveOutboundDestination } from "@enoia/chat-orchestrator";
 import { GitAdapterError, type PushBundleBranch } from "./contracts.ts";
 
 export const DEFAULT_MAX_BUNDLE_BYTES = 16 * 1024 * 1024;
@@ -16,7 +16,7 @@ type Failure = GitAdapterError["code"];
 
 export async function gitDestination(url: string, timeout: AbortSignal, testEndpoint: boolean) {
   try {
-    const allowlist = [process.env.ORBYT_GIT_SSRF_ALLOWLIST, process.env.ORBYT_MODEL_SSRF_ALLOWLIST].filter(Boolean).join(",");
+    const allowlist = [process.env.ENOIA_GIT_SSRF_ALLOWLIST, process.env.ENOIA_MODEL_SSRF_ALLOWLIST].filter(Boolean).join(",");
     const target = await resolveOutboundDestination(url, timeout, allowlist, testEndpoint ? "git-test" : "git");
     if (target.url.protocol !== "https:" && !(testEndpoint && ["127.0.0.1", "[::1]"].includes(target.url.hostname))) {
       throw new Error();
@@ -38,7 +38,7 @@ export async function pushBundle(input: PushBundleBranch, token: string, remoteU
   if (bundle.byteLength > maxBytes) throw new GitAdapterError("BUNDLE_TOO_LARGE");
   if (!bundle.byteLength) throw new GitAdapterError("INVALID_BUNDLE");
 
-  const directory = await mkdtemp(join(tmpdir(), "orbyt-git-"));
+  const directory = await mkdtemp(join(tmpdir(), "enoia-git-"));
   try {
     const repo = join(directory, "delivery.git");
     const bundleFile = join(directory, "delivery.bundle");
@@ -54,7 +54,7 @@ export async function pushBundle(input: PushBundleBranch, token: string, remoteU
         return stdout.trimEnd();
       } catch (error) {
         if (localEnv !== env && error && typeof error === "object" && "stderr" in error &&
-            typeof error.stderr === "string" && error.stderr.split("\n").includes("ORBYT_REMOTE_BRANCH_CONFLICT")) {
+            typeof error.stderr === "string" && error.stderr.split("\n").includes("ENOIA_REMOTE_BRANCH_CONFLICT")) {
           throw new GitAdapterError("REMOTE_BRANCH_CONFLICT");
         }
         throw new GitAdapterError(failure);
@@ -75,12 +75,12 @@ export async function pushBundle(input: PushBundleBranch, token: string, remoteU
     const port = url.port || (url.protocol === "https:" ? "443" : "80");
     const pin = records.map(({ address, family }) => family === 6 ? `[${address}]` : address).join(",");
     await mkdir(helperDirectory, { mode: 0o700 });
-    await writeFile(askpass, `#!/bin/sh\ncase "$1" in\n  Username*) printf '%s\\n' x-access-token ;;\n  Password*) printf '%s\\n' "$ORBYT_GIT_REQUEST_TOKEN" ;;\n  *) exit 1 ;;\nesac\n`, { mode: 0o700 });
+    await writeFile(askpass, `#!/bin/sh\ncase "$1" in\n  Username*) printf '%s\\n' x-access-token ;;\n  Password*) printf '%s\\n' "$ENOIA_GIT_REQUEST_TOKEN" ;;\n  *) exit 1 ;;\nesac\n`, { mode: 0o700 });
     const scheme = url.protocol.slice(0, -1);
     const execPath = await git(["--exec-path"], "GIT_TRANSPORT_FAILED");
     const realHelper = join(execPath, `git-remote-${scheme}`);
     await writeFile(join(helperDirectory, `git-remote-${scheme}`),
-      `#!/bin/sh\nexec "$ORBYT_NODE" "$ORBYT_PUSH_GUARD" "$@"\n`, { mode: 0o700 });
+      `#!/bin/sh\nexec "$ENOIA_NODE" "$ENOIA_PUSH_GUARD" "$@"\n`, { mode: 0o700 });
     await writeFile(join(helperDirectory, "git-http-push"), "#!/bin/sh\nexit 1\n", { mode: 0o700 });
     const remote = url.href;
     const remoteGit = (args: string[], forPush = false) => git([
@@ -89,10 +89,10 @@ export async function pushBundle(input: PushBundleBranch, token: string, remoteU
       ...(hostname.includes(":") ? [] : ["-c", `http.curloptResolve=${hostname}:${port}:${pin}`]),
       ...args,
     ], "GIT_TRANSPORT_FAILED", { ...env, GIT_ALLOW_PROTOCOL: scheme, GIT_ASKPASS: askpass,
-      ORBYT_GIT_REQUEST_TOKEN: token,
+      ENOIA_GIT_REQUEST_TOKEN: token,
       ...(forPush ? { GIT_EXEC_PATH: helperDirectory, PATH: `${execPath}:${env.PATH ?? "/usr/bin:/bin"}`,
-        ORBYT_NODE: process.execPath, ORBYT_PUSH_GUARD: guard, ORBYT_REMOTE_HELPER: realHelper,
-        ORBYT_HEAD_REF: headRef, ORBYT_HEAD_COMMIT: headCommit } : {}),
+        ENOIA_NODE: process.execPath, ENOIA_PUSH_GUARD: guard, ENOIA_REMOTE_HELPER: realHelper,
+        ENOIA_HEAD_REF: headRef, ENOIA_HEAD_COMMIT: headCommit } : {}),
     }, repo);
 
     await remoteGit(["fetch", "--no-tags", "--no-recurse-submodules", "--", remote, `refs/heads/${baseBranch}`]);

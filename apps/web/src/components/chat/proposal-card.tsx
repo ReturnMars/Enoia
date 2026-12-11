@@ -1378,7 +1378,7 @@ export function ProposalCard({
               <span className="flex min-w-0 max-w-full flex-wrap items-center gap-1.5">
                 {resolvedProjectName ? (
                   <Link
-                    to="/dashboard/settings/projects/$projectId/orbyt-workflow"
+                    to="/dashboard/settings/projects/$projectId/enoia-workflow"
                     params={{ projectId: action.args.projectId }}
                     className="min-w-0 max-w-full whitespace-normal [overflow-wrap:anywhere] font-medium text-foreground hover:underline"
                   >
@@ -1391,7 +1391,7 @@ export function ProposalCard({
                   className={cn(WRAPPABLE_BADGE_CLASS, "font-mono text-[10px]")}
                   render={
                     <Link
-                      to="/dashboard/settings/projects/$projectId/orbyt-workflow"
+                      to="/dashboard/settings/projects/$projectId/enoia-workflow"
                       params={{ projectId: action.args.projectId }}
                     />
                   }
@@ -1433,7 +1433,7 @@ export function ProposalCard({
                           className={WRAPPABLE_BADGE_CLASS}
                         >
                           {t(
-                            `settings:orbytWorkflow.presets.${wf.templateKey}.title`,
+                            `settings:enoiaWorkflow.presets.${wf.templateKey}.title`,
                             { defaultValue: wf.templateKey },
                           )}
                         </Badge>
@@ -2099,7 +2099,7 @@ export function ProposalCard({
                 </div>
                 <div className="flex flex-wrap items-center gap-3 text-[11px]">
                   <Link
-                    to="/dashboard/settings/projects/$projectId/orbyt-workflow"
+                    to="/dashboard/settings/projects/$projectId/enoia-workflow"
                     params={{ projectId: effectiveReceipt.projectId }}
                     data-testid={`proposal-workflow-settings-link-${proposal.proposalId}`}
                     className="inline-flex items-center gap-1 font-medium text-foreground hover:underline"
@@ -2108,7 +2108,7 @@ export function ProposalCard({
                     <span>
                       {t(
                         "workspace:chat.proposal.receipt.openWorkflowSettings",
-                        { defaultValue: "Open Orbyt Workflow settings" },
+                        { defaultValue: "Open Enoia Workflow settings" },
                       )}
                     </span>
                     <ExternalLinkIcon aria-hidden="true" className="size-3" />

@@ -10,7 +10,7 @@ export async function updateProjectWorkflow(
   projectId: string,
   body: UpdateProjectWorkflowRequest,
 ): Promise<UpdateProjectWorkflowResponse> {
-  const response = await client.orbyt.workspaces[":workspaceId"].projects[
+  const response = await client.enoia.v1.workspaces[":workspaceId"].projects[
     ":projectId"
   ].workflow.$put({
     param: { workspaceId, projectId },

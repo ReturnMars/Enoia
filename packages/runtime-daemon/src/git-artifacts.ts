@@ -5,7 +5,7 @@ import { lstat, mkdir, mkdtemp, readFile, realpath, rm } from "node:fs/promises"
 import { homedir, userInfo } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { promisify } from "node:util";
-import { limitDiffData, limitTestResultData, type DiffData, type RunSnapshot, type TerminalOutcome } from "@orbyt/protocol";
+import { limitDiffData, limitTestResultData, type DiffData, type RunSnapshot, type TerminalOutcome } from "@enoia/protocol";
 import { hasCode } from "./run-ledger.ts";
 
 const execute = promisify(execFile);
@@ -118,14 +118,14 @@ export async function collectGitArtifacts(workspace: RunWorkspace, snapshot: Run
   try {
     await isolatedGit(scratch, path)(["init", "--bare", "--template=", `--object-format=${baseCommit.length === 40 ? "sha1" : "sha256"}`]);
     const git = isolatedGit(root, path, { GIT_DIR: scratch, GIT_WORK_TREE: root, GIT_OBJECT_DIRECTORY: objectDir,
-      GIT_AUTHOR_NAME: "Orbyt", GIT_AUTHOR_EMAIL: "runtime@orbyt.invalid", GIT_COMMITTER_NAME: "Orbyt", GIT_COMMITTER_EMAIL: "runtime@orbyt.invalid" });
+      GIT_AUTHOR_NAME: "Enoia", GIT_AUTHOR_EMAIL: "runtime@enoia.invalid", GIT_COMMITTER_NAME: "Enoia", GIT_COMMITTER_EMAIL: "runtime@enoia.invalid" });
     await git(["read-tree", headCommit]);
     await git(["add", "-A", "--", "."]);
     const tree = (await git(["write-tree"])).stdout.trim();
     const oldTree = (await git(["rev-parse", `${headCommit}^{tree}`])).stdout.trim();
     let finalHead = headCommit;
     if (candidate && tree !== oldTree) {
-      finalHead = (await git(["commit-tree", tree, "-p", headCommit, "-m", `Orbyt candidate: ${branchName}`])).stdout.trim();
+      finalHead = (await git(["commit-tree", tree, "-p", headCommit, "-m", `Enoia candidate: ${branchName}`])).stdout.trim();
       await original(["update-ref", ref, finalHead, headCommit]);
       await original(["read-tree", finalHead]);
     }

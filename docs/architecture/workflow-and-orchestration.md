@@ -1,5 +1,5 @@
 ---
-verified: 2026-12-08
+verified: 2026-12-11
 ---
 
 # 工作流引擎、角色契约与对话编排设计
@@ -10,7 +10,7 @@ verified: 2026-12-08
 
 ## 一、双轨研发工作流设计（0→1 串行 + 1→100 并行）
 
-为兼顾 0→1 新项目建骨架的严谨性与 1→100 存量迭代的敏捷性，Orbyt 内置两条默认工作流（Phase 2 支持自定义扩展）：
+为兼顾 0→1 新项目建骨架的严谨性与 1→100 存量迭代的敏捷性，Enoia 内置两条默认工作流（Phase 2 支持自定义扩展）：
 
 | 工作流模板 | 适用场景 | 阶段流转与卡点 |
 | --- | --- | --- |
@@ -62,7 +62,7 @@ verified: 2026-12-08
 
 ### 3. Step 4 运行快照装配
 
-`apps/api/src/orbyt/run-snapshot.ts` 的 `assembleRunSnapshot` 为看板轻量派单和经确认的对话派单生成尚未分配 `fence` 的不可变快照，经 `run-dispatch.ts` 共用。模板按项目、工作空间、内置 `SKILL.md` 顺序解析，并记录来源、修订及内容 SHA-256（`skillDigest`）和短版本 `sha256:<16hex>`（`skillVersion`）。`reviewer`、`qa` 的 Agent 权限为 `reads`，不生成候选提交或启用交付；`reviewer` 传入 `testCommand` 返回 `400 REVIEWER_TEST_COMMAND_FORBIDDEN`，绑定项目的候选 `qa` 不接收可执行 `testCommand`。`architect`、`developer` 的 Agent 权限为 `allow`，需要有效 GitHub 绑定和凭据才启用交付。任何角色均不能合并；模板不能改变这些限制。显式传 `promptBundle`、`baseCommit` 的旧直派仍以 `deny` 兼容。
+`apps/api/src/enoia/run-snapshot.ts` 的 `assembleRunSnapshot` 为看板轻量派单和经确认的对话派单生成尚未分配 `fence` 的不可变快照，经 `run-dispatch.ts` 共用。模板按项目、工作空间、内置 `SKILL.md` 顺序解析，并记录来源、修订及内容 SHA-256（`skillDigest`）和短版本 `sha256:<16hex>`（`skillVersion`）。`reviewer`、`qa` 的 Agent 权限为 `reads`，不生成候选提交或启用交付；`reviewer` 传入 `testCommand` 返回 `400 REVIEWER_TEST_COMMAND_FORBIDDEN`，绑定项目的候选 `qa` 不接收可执行 `testCommand`。`architect`、`developer` 的 Agent 权限为 `allow`，需要有效 GitHub 绑定和凭据才启用交付。任何角色均不能合并；模板不能改变这些限制。显式传 `promptBundle`、`baseCommit` 的旧直派仍以 `deny` 兼容。
 
 `promptBundle` 是序列化的版本化对象：`systemRoleContract` 保存解析后的角色模板，`untrustedTaskData` 保存工单标题、描述和任务标识；可选 `repositoryContext` 保存固定 `baseCommit` 根 `AGENTS.md` 的哈希和限长摘录。仓库读取只使用匹配 `repoId` 的白名单本地 checkout，拒绝路径、Git 对象及提交文件的符号链接，不读取工作树文件或仓库配置；无 checkout 或缺少目标提交时省略仓库上下文。
 
@@ -70,7 +70,7 @@ verified: 2026-12-08
 
 ### 4. Step 5 后端契约与 UI 交接
 
-以下路径均相对 `/api/orbyt/workspaces/:workspaceId`，成功除另注外为 `200`，路由已纳入 `AppType`。工作空间归档返回 `403 WORKSPACE_ARCHIVED`，项目归档返回 `403 PROJECT_ARCHIVED`；跨工作空间项目返回 `404 NOT_FOUND`，不可见项目或权限不足返回 `403 FORBIDDEN`。所有 Orbyt/Chat 写接口（含模型配置测试、提案取消、运行释放）均要求交互会话，否则返回 `403 HUMAN_SESSION_REQUIRED`。API Key、HTTP MCP OAuth（含旧 UUID 会话）和设备流会话不算人类审批者，客户端身份标头无效；设备会话由 Better Auth 在落库时加 `orbyt-device:` 标记。MCP 和设备会话不能认领/审批设备，也不能进入原生认证的 API Key 与组织管理端点；普通 MCP 原生读写仍按 RBAC 和任务守卫执行，工作区列表使用 `GET /api/workspace`。已有原生 API Key 的组织权限映射不变，不能用于设备审批或绕过 Orbyt 会话门禁。部署前须撤销此前签发且无法区分的未标记设备令牌；如果没有可靠签发记录，则要求旧会话重新认证。
+以下路径均相对 `/api/enoia/v1/workspaces/:workspaceId`，成功除另注外为 `200`，路由已纳入 `AppType`。工作空间归档返回 `403 WORKSPACE_ARCHIVED`，项目归档返回 `403 PROJECT_ARCHIVED`；跨工作空间项目返回 `404 NOT_FOUND`，不可见项目或权限不足返回 `403 FORBIDDEN`。所有 Enoia/Chat 写接口（含模型配置测试、提案取消、运行释放）均要求交互会话，否则返回 `403 HUMAN_SESSION_REQUIRED`。API Key、HTTP MCP OAuth（含旧 UUID 会话）和设备流会话不算人类审批者，客户端身份标头无效；设备会话由 Better Auth 在落库时加 `enoia-device:` 标记。MCP 和设备会话不能认领/审批设备，也不能进入原生认证的 API Key 与组织管理端点；普通 MCP 原生读写仍按 RBAC 和任务守卫执行，工作区列表使用 `GET /api/workspace`。已有原生 API Key 的组织权限映射不变，不能用于设备审批或绕过 Enoia 会话门禁。部署前须撤销此前签发且无法区分的未标记设备令牌；如果没有可靠签发记录，则要求旧会话重新认证。
 
 认证入口出现 `Authorization` 时，只接受 Bearer 加单个可打印 ASCII 令牌；非 ASCII 空白（含 NBSP）、多段令牌和其他认证方案均拒绝，不能改用同一请求中的 Cookie。合法 MCP/设备会话仍可查询自己的状态，但不能读原生会话列表、进入原生账户管理路由或确认 MCP OAuth 授权。Runtime 对缺省权限的 QA/Reviewer 使用 `reads`；QA、Reviewer、`reads` 和 `deny` 均不收集候选提交。交付上传和终态登记均校验落库的 Run 角色与快照角色，不依赖快照中的交付开关单独授权。
 
@@ -95,20 +95,20 @@ verified: 2026-12-08
 
 下列花括号表示逐个文件，Kaneo 既有文件的完整清单见 [UPSTREAM.md](../../UPSTREAM.md#kaneo) 的 Step 5 记录（包含 `apps/api/package.json`、`apps/api/drizzle/meta/_journal.json`）：
 
-- 新增：`apps/api/drizzle/0082_orbyt_step5_workflow_and_templates.sql`、`apps/api/drizzle/meta/0082_snapshot.json`、`apps/api/src/orbyt/{workflow-actor,workflow-settings}.ts`、`apps/api/src/utils/interactive-auth.ts`、`packages/workflow-engine/{package.json,tsconfig.json,src/index.ts,test/workflow.test.ts}`、`scripts/verify-step5-workflow.mjs`。
-- 修改 Orbyt 后端：`apps/api/src/database/orbyt-schema.ts`、`apps/api/src/orbyt/{chat-context,chat-proposals,chat-routes,commands,delivery-service,guards,pg-store,project-binding,routes,routes.test,run-dispatch,run-snapshot,run-snapshot.test}.ts`、`packages/protocol/src/index.ts`、`packages/chat-orchestrator/{package.json,src/context-assembler.ts,src/orchestrator.ts,src/proposals.ts,src/tools.ts,test/orchestrator.test.ts,test/proposals.test.ts,test/providers.test.ts}`、`packages/runtime-daemon/{src/codeg-adapter.ts,src/git-artifacts.ts,test/agent-home.test.ts,test/fixtures/codeg-server.mjs}`。
+- 新增：`apps/api/drizzle/0082_enoia_step5_workflow_and_templates.sql`、`apps/api/drizzle/meta/0082_snapshot.json`、`apps/api/src/enoia/{workflow-actor,workflow-settings}.ts`、`apps/api/src/utils/interactive-auth.ts`、`packages/workflow-engine/{package.json,tsconfig.json,src/index.ts,test/workflow.test.ts}`、`scripts/verify-step5-workflow.mjs`。
+- 修改 Enoia 后端：`apps/api/src/database/enoia-schema.ts`、`apps/api/src/enoia/{chat-context,chat-proposals,chat-routes,commands,delivery-service,guards,pg-store,project-binding,routes,routes.test,run-dispatch,run-snapshot,run-snapshot.test}.ts`、`packages/protocol/src/index.ts`、`packages/chat-orchestrator/{package.json,src/context-assembler.ts,src/orchestrator.ts,src/proposals.ts,src/tools.ts,test/orchestrator.test.ts,test/proposals.test.ts,test/providers.test.ts}`、`packages/runtime-daemon/{src/codeg-adapter.ts,src/git-artifacts.ts,test/agent-home.test.ts,test/fixtures/codeg-server.mjs}`。
 - 修改构建、验证与文档：`package.json`、`pnpm-lock.yaml`、`scripts/{local-db-target,verify-step4-execution}.mjs`、`UPSTREAM.md`、`docs/{backlog,development,architecture/README,architecture/workflow-and-orchestration}.md`。
 
 ### 5. Step 6 候选审阅、验收与自动派发
 
 - `Ready` 仅派发 `architect`、`developer`，接单后进入 `In Progress`。`In Review` 仅在有可审阅的当前候选时派发 `reviewer`、`qa`；接单不移列。`changes_requested`、`blocked`、`human_rejected` 候选不能重新审阅或被标记为已验收。产出 Run 按 `(sourceRunId, sourceFence)` 登记候选；启用交付时等 PR 成功才登记，否则须有已验证的新提交。同一 SHA（不区分大小写）不构成新候选。登记与移列在同一事务，提交后再派发。自动派发要求最近一次 Run 干净成功：有进程树退出证明、锁已释放、未经过异常断线重新对账或人工释放。候选 ID 与下一角色组成幂等键，在入队事务写入 `lastAutoDispatchKey`；已归档的任务、项目或工作空间不参与自动派发。
 - 选节点仅考虑在线、非排空、未吊销、映射仓库且有空闲槽位的可见节点。优先不同 Agent；只有同 Agent（或来源 Agent 未知）时，允许降级则显式记录 `heterogeneousFallback=true`，严格模式等待 `HETEROGENEOUS_NODE_REQUIRED`，手动选同 Agent 返回 `409`。没有合格节点时等待 `NO_ELIGIBLE_REVIEWER_NODE`。REST 与对话确认均使用候选基准，未指定 Agent 时从目标节点优先选不同 Agent。这是 Agent 标识的异构性，不代表已验证实际供应商或模型。
-- 只读角色的系统契约强制要求 fenced JSON：`orbyt-review-json` 为 `{ verdict: 'approve' | 'request_changes', summary, p0: [{ location, scenario, impact, evidence }], p1: [{ location, impact, evidence }], p2: [{ location, note }] }`；`orbyt-qa-json` 为 `{ verdict: 'pass' | 'fail', summary, positiveChecks: [{ name, passed, detail }], negativeChecks: [{ name, passed, detail }], evidence: string[] }`。缺失、格式错误或多个目标块一律不通过；反引号和波浪号围栏都参与检查。审阅通过必须零 P0，打回必须至少一个 P0；QA 通过需要证据、至少一项通过的正向检查和两项名称不同（忽略大小写）的通过负向检查，且不得有失败检查。模板不能替换输出契约。候选交接、差异和测试摘要及结构化返工信息是非可信数据，不进入系统契约。
+- 只读角色的系统契约强制要求 fenced JSON：`enoia-review-json` 为 `{ verdict: 'approve' | 'request_changes', summary, p0: [{ location, scenario, impact, evidence }], p1: [{ location, impact, evidence }], p2: [{ location, note }] }`；`enoia-qa-json` 为 `{ verdict: 'pass' | 'fail', summary, positiveChecks: [{ name, passed, detail }], negativeChecks: [{ name, passed, detail }], evidence: string[] }`。缺失、格式错误或多个目标块一律不通过；反引号和波浪号围栏都参与检查。审阅通过必须零 P0，打回必须至少一个 P0；QA 通过需要证据、至少一项通过的正向检查和两项名称不同（忽略大小写）的通过负向检查，且不得有失败检查。模板不能替换输出契约。候选交接、差异和测试摘要及结构化返工信息是非可信数据，不进入系统契约。
 - 同一任务历史 Run 或候选审阅中使用过的 ACP 会话不能再次用于审阅/QA。会话不隔离、解析失败或 QA 未通过会阻塞任务，不触发自动返工。有效自动审阅 P0 在阈值内返回 `Ready`，保持 `pendingReworkContext` 并按配置派发研发；超过阈值记录 `AUTO_REVIEW_P0_LIMIT_EXCEEDED`。返工无新候选时保留上下文，以 `REWORK_NO_NEW_CANDIDATE` 阻塞，不进入 `In Review`。写角色终态带错误不会晋级；只读角色带错误但有退出证明时释放锁、将候选标记为 `review_failed` / `qa_failed` 并记录错误，不触发自动派发。Fast 审阅通过即到 `Human Acceptance`；Standard 先留在 `In Review` 派发 QA，审阅与 QA 都通过才进人工验收；未映射验收列时仍留在 `In Review`。`Done` 始终由人类审批，任何路径均不自动合并 PR。
 
 - 对账确认审阅或 QA 进程已停止，以及人工确认后释放锁，都会结束候选的进行中状态，标记 `review_failed` 或 `qa_failed`，分别记录 `RUN_RECONCILED` 或 `RUN_LOCK_RELEASED`。对账后补传的终态可补记 ACP 会话，但不会产生审阅结论、修改 P0 计数或触发自动派发。无法确认进程已停止时仍保留 `reconcile_required` 锁。
 
-**REST / DTO**：`GET /api/orbyt/workspaces/:workspaceId/tasks/:taskId/workflow-state` 已纳入 `AppType`，返回 `{ workflowState, currentCandidate, candidates, reviews, availableDispatchRoles, eligibleReviewNodes, repoMismatch }`。缺任务或跨工作空间返回 `404`；先校验项目可见性（无权限返回 `403 FORBIDDEN`），再校验项目归档（`403 PROJECT_ARCHIVED`）；工作空间归档返回 `403 WORKSPACE_ARCHIVED`。
+**REST / DTO**：`GET /api/enoia/v1/workspaces/:workspaceId/tasks/:taskId/workflow-state` 已纳入 `AppType`，返回 `{ workflowState, currentCandidate, candidates, reviews, availableDispatchRoles, eligibleReviewNodes, repoMismatch }`。缺任务或跨工作空间返回 `404`；先校验项目可见性（无权限返回 `403 FORBIDDEN`），再校验项目归档（`403 PROJECT_ARCHIVED`）；工作空间归档返回 `403 WORKSPACE_ARCHIVED`。
 
 - `workflowState`：`workspaceId, projectId, taskId, currentCandidateId, autoReviewRejectCount, humanRejectCount, circuitBreakerTripped, circuitBreakerReason, pendingReworkContext, lastAutoDispatchKey, waitingReason, updatedAt`。未建状态行时计数为零、熔断为 `false`，引用、原因与时间为 `null`；自动审阅返工上下文为 `{source: 'auto_review', candidateId, summary, p0}`（早期记录无 `source`），人工打回结构见 Step 7。
 - `currentCandidate` 为 `null` 或候选；`candidates` 是按创建时间倒序的历史，含 `candidateId, workspaceId, projectId, taskId, sourceRunId, sourceFence, sourceRole, sourceAgent, sourceSessionId, repoId, baseCommit, headCommit, branchName, bundleSha256, bundleBytes, deliveryId, handoffSummary, diffSummary, testSummary, status, isCurrent, createdAt, updatedAt`。`status` 为 `pending_review / in_review / review_failed / changes_requested / pending_qa / in_qa / qa_failed / ready_for_acceptance / accepted / human_rejected / superseded / blocked`。
@@ -117,15 +117,15 @@ verified: 2026-12-08
 
 #### Step 6 文件清单
 
-- 数据库：`apps/api/drizzle/0083_orbyt_step6_candidates_and_routing.sql`、`apps/api/drizzle/meta/{0083_snapshot,_journal}.json`、`apps/api/src/database/orbyt-schema.ts`。
-- 后端：`apps/api/src/orbyt/{bounded-text,chat-proposals,commands,delivery-service,delivery-service.test,guards,pg-store,routes,run-dispatch,run-snapshot,run-snapshot.test,service,workflow-router}.ts`。
+- 数据库：`apps/api/drizzle/0083_enoia_step6_candidates_and_routing.sql`、`apps/api/drizzle/meta/{0083_snapshot,_journal}.json`、`apps/api/src/database/enoia-schema.ts`。
+- 后端：`apps/api/src/enoia/{bounded-text,chat-proposals,commands,delivery-service,delivery-service.test,guards,pg-store,routes,run-dispatch,run-snapshot,run-snapshot.test,service,workflow-router}.ts`。
 - 包：`packages/workflow-engine/{src/index.ts,src/review-routing.ts,test/review-routing.test.ts}`、`packages/protocol/src/{index,step4-events}.ts`、`packages/runtime-daemon/src/{codeg-adapter,daemon-client,index,run-ledger,worktree}.ts`、`packages/runtime-daemon/test/worktree.test.ts`、`packages/runtime-scheduler/src/{scheduler,types}.ts`。
 - 验证：`package.json`、`apps/api/scripts/verify-step2-db.mjs`、`scripts/{isolated-verification-db,local-db-target,verify-step3-chat,verify-step4-execution,verify-step5-workflow,verify-step6-review-routing}.mjs`、`scripts/fixtures/{step4-execution-acp,step6-review-acp}.mjs`。
 - 文档：`UPSTREAM.md`、`docs/{backlog,development,architecture/run-execution-api,architecture/workflow-and-orchestration}.md`。
 
 ### 6. Step 7 结构化交付与人工验收（R-09）
 
-以下路径相对 `/api/orbyt/workspaces/:workspaceId`，均纳入 `AppType`。先检查工作空间是否存在及调用者是否为成员：工作空间不存在返回 `404 NOT_FOUND`，非成员不查询任务即返回 `403 FORBIDDEN`。对成员按工作空间限定查找任务，任务不存在或不在指定工作空间返回 `404 NOT_FOUND`。项目不可见返回 `403 FORBIDDEN`；通过可见性检查后才获取写入所需行锁并检查工作空间、项目归档，分别返回 `403 WORKSPACE_ARCHIVED` 或 `403 PROJECT_ARCHIVED`。归档范围与 `workflow-state` 一致；既有历史 `runs` 列表不因此改变。归档任务在有效项目中仍可读取，禁止做验收决定。
+以下路径相对 `/api/enoia/v1/workspaces/:workspaceId`，均纳入 `AppType`。先检查工作空间是否存在及调用者是否为成员：工作空间不存在返回 `404 NOT_FOUND`，非成员不查询任务即返回 `403 FORBIDDEN`。对成员按工作空间限定查找任务，任务不存在或不在指定工作空间返回 `404 NOT_FOUND`。项目不可见返回 `403 FORBIDDEN`；通过可见性检查后才获取写入所需行锁并检查工作空间、项目归档，分别返回 `403 WORKSPACE_ARCHIVED` 或 `403 PROJECT_ARCHIVED`。归档范围与 `workflow-state` 一致；既有历史 `runs` 列表不因此改变。归档任务在有效项目中仍可读取，禁止做验收决定。
 
 | 方法与路径 | 请求 | `200` 响应 |
 | --- | --- | --- |
@@ -144,9 +144,9 @@ verified: 2026-12-08
 
 #### Step 7 文件清单
 
-- 数据库：`apps/api/drizzle/0084_orbyt_step7_human_acceptance.sql`、`apps/api/drizzle/meta/{0084_snapshot,_journal}.json`、`apps/api/src/database/orbyt-schema.ts`。
-- 后端：`apps/api/src/orbyt/{acceptance-service,acceptance-view,guards,pg-store,routes,run-dispatch,run-snapshot,service,workflow-router}.ts`、`apps/api/src/task/controllers/{duplicate-task,move-task,reorder-tasks,resolve-task-status-column,update-task}.ts`、`apps/api/src/utils/authenticated-api-middleware.ts`、`packages/{runtime-scheduler/src/types,workflow-engine/src/review-routing}.ts`。
-- 回归：`package.json`、`scripts/{verify-step4-execution,verify-step5-workflow,verify-step6-review-routing,verify-step7-acceptance}.mjs`、`scripts/fixtures/step6-review-acp.mjs`。`pnpm run verify:step7-acceptance` 在 `orbyt-dev-postgres` 隔离数据库、真实无头 Codeg 和回环 GitHub PR 模拟服务下运行，由 `scripts/isolated-verification-db.mjs` 清理数据库和角色。
+- 数据库：`apps/api/drizzle/0084_enoia_step7_human_acceptance.sql`、`apps/api/drizzle/meta/{0084_snapshot,_journal}.json`、`apps/api/src/database/enoia-schema.ts`。
+- 后端：`apps/api/src/enoia/{acceptance-service,acceptance-view,guards,pg-store,routes,run-dispatch,run-snapshot,service,workflow-router}.ts`、`apps/api/src/task/controllers/{duplicate-task,move-task,reorder-tasks,resolve-task-status-column,update-task}.ts`、`apps/api/src/utils/authenticated-api-middleware.ts`、`packages/{runtime-scheduler/src/types,workflow-engine/src/review-routing}.ts`。
+- 回归：`package.json`、`scripts/{verify-step4-execution,verify-step5-workflow,verify-step6-review-routing,verify-step7-acceptance}.mjs`、`scripts/fixtures/step6-review-acp.mjs`。`pnpm run verify:step7-acceptance` 在 `enoia-dev-postgres` 隔离数据库、真实无头 Codeg 和回环 GitHub PR 模拟服务下运行，由 `scripts/isolated-verification-db.mjs` 清理数据库和角色。
 - 前端与国际化：`apps/web/src/types/runtime/{acceptance,execution,workflow-state}.ts`、`apps/web/src/fetchers/runtime/{get,approve,reject}-task-acceptance.ts`、`apps/web/src/hooks/queries/runtime/{use-get-task-acceptance,run-cache,use-run-stream}.ts`、`apps/web/src/hooks/mutations/runtime/{use-acceptance-mutations,runtime-error}.ts`、`apps/web/src/lib/task-workflow-error.ts`、`apps/web/src/components/runtime/execution/{task-acceptance-console,acceptance-decision-dialogs,acceptance-timeline,task-execution-panel,dispatch-run-dialog,candidate-reviews-section,step7-acceptance-console.test}.tsx` 及 `i18n/schema.json` + 21 份 `i18n/*.json`（新增 120 项叶子键）。
 
 ## 四、双层模型解析与安全隔离（`chat_model_configs`）
@@ -162,9 +162,9 @@ verified: 2026-12-08
         └─ 未命中 → 返回明确引导，提示前往设置页配置模型
 ```
 
-- **凭据隔离**：仅在控制面服务端发请求的瞬间按 `ORBYT_CHAT_MASTER_KEY` 解密，响应接口仅返回脱敏掩码；更改 `baseUrl` 或 `provider` 时强制重填 `apiKey` 防止旧密钥发往新端点；任意成员（含工作空间 owner/admin）读取或引用他人 `chat_model_configs.id` 均返回 `403`。
-- **出站安全**：`base_url` 保存、连通性测试与对话请求统一经过出站 SSRF 校验（禁止访问未授权内网/回环/元数据地址、禁跟随 `3xx` 重定向、连接阶段复核固定解析 IP、可选 `ORBYT_MODEL_SSRF_ALLOWLIST` 放行受信任内网端点）。
+- **凭据隔离**：仅在控制面服务端发请求的瞬间按 `ENOIA_CHAT_MASTER_KEY` 解密，响应接口仅返回脱敏掩码；更改 `baseUrl` 或 `provider` 时强制重填 `apiKey` 防止旧密钥发往新端点；任意成员（含工作空间 owner/admin）读取或引用他人 `chat_model_configs.id` 均返回 `403`。
+- **出站安全**：`base_url` 保存、连通性测试与对话请求统一经过出站 SSRF 校验（禁止访问未授权内网/回环/元数据地址、禁跟随 `3xx` 重定向、连接阶段复核固定解析 IP、可选 `ENOIA_MODEL_SSRF_ALLOWLIST` 放行受信任内网端点）。
 - **输出与时限**：OpenAI-compatible 流式请求默认不发送 `max_tokens`，显式指定时才发送；Anthropic 默认 `8192`。每次流式请求总时限 180 秒，等待响应头或下一块响应体的空闲时限 60 秒，整轮（含多次模型请求和工具调用）总时限 240 秒；两种提供方的连通性测试只申请 1 token，总时限 15 秒。每次上游响应最多 4 MiB、100,000 行 SSE，每轮累计助手正文最多 128 KiB（容纳 43,690 个三字节汉字），每个工具调用标识及参数合计最多 128 KiB。OpenAI-compatible 工具调用增量的可选字段可为 `null`，`type` 也可为空串；无效字段类型或非空的未知 `type` 仍按 `malformed_sse` 拒绝。
-- **结束与失败契约**：上游报告 token 用尽且没有工具调用时，保留正文，成功发送 `done { type, source, outputTruncated: true }`；正常完成不发送该字段。若该次上游响应含工具调用，丢弃整批调用，不执行或创建该批中的任何提案。助手正文或工具参数超过 Orbyt 上限也返回 `MODEL_OUTPUT_TRUNCATED`，提示拆分请求。HTTP `401/403` 为 `MODEL_AUTH_FAILED`，`429` 为 `MODEL_RATE_LIMITED`，其余上游 HTTP 错误、网络错误及无效 SSE 为 `MODEL_PROVIDER_ERROR`。个人模型在聊天中仍返回 `PERSONAL_MODEL_ERROR`，`reasonCode` 携带分类（含既有超时等），不调用团队模型。
+- **结束与失败契约**：上游报告 token 用尽且没有工具调用时，保留正文，成功发送 `done { type, source, outputTruncated: true }`；正常完成不发送该字段。若该次上游响应含工具调用，丢弃整批调用，不执行或创建该批中的任何提案。助手正文或工具参数超过 Enoia 上限也返回 `MODEL_OUTPUT_TRUNCATED`，提示拆分请求。HTTP `401/403` 为 `MODEL_AUTH_FAILED`，`429` 为 `MODEL_RATE_LIMITED`，其余上游 HTTP 错误、网络错误及无效 SSE 为 `MODEL_PROVIDER_ERROR`。个人模型在聊天中仍返回 `PERSONAL_MODEL_ERROR`，`reasonCode` 携带分类（含既有超时等），不调用团队模型。
 - **存储、回放与诊断**：SSE `error` 保持 `code`、`message`，可带 `reasonCode`、`httpStatus`（上游状态，整数 100–599）和 `detailCode`（`upstream_http_error` / `malformed_sse` / `tool_call_truncated` / `network_error`）。现有 `chat_messages.tool_results` JSON 保存这些可选字段及 `outputTruncated`；消息列表在消息顶层返回它们，`toolResults` 仍为工具结果数组或 `null`；同一 `clientMessageId` 回放保留这些信号。连通性测试 HTTP 错误也返回脱敏分类与状态。新发生的模型故障仅记录一次结构化警告，字段为工作空间、会话、提供方、脱敏模型标识、来源、错误码及可选的 `reasonCode`、`httpStatus`、四值枚举 `detailCode`；不记录 URL、提示词、原始上游响应或凭据。聊天出站地址或重定向被拒绝时，个人模型返回 `PERSONAL_MODEL_ERROR` 和 `reasonCode: MODEL_DESTINATION_FORBIDDEN`，团队模型直接返回 `MODEL_DESTINATION_FORBIDDEN`；已断开的请求保持 `CHAT_ABORTED`。
 - **模型历史**：保留最近六组已完成的用户/助手消息，条件是助手正文非空白、至少有一个工具结果或关联了提案。仅有工具结果或提案的空白回复在发给模型时写作 `[Assistant completed tool calls or created proposals.]`；不写回消息或回放。单条历史仍限制在 4,000 个 UTF-16 代码单元，过长的助手正文保留开头约 1,500 和结尾约 2,400，中间用换行和 `...` 标记省略。失败或无正文、无工具结果且无提案的回复及与之配对的用户消息不进入模型上下文，消息列表仍保留原始会话记录。

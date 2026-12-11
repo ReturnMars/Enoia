@@ -40,7 +40,7 @@ export interface ControlledGitAdapter {
 
 const messages = {
   INVALID_REPO_URL: "Expected a GitHub repository URL or owner/repo.",
-  INVALID_HEAD_BRANCH: "Head branch must be a safe Orbyt delivery branch distinct from the base.",
+  INVALID_HEAD_BRANCH: "Head branch must be a safe Enoia delivery branch distinct from the base.",
   INVALID_BASE_BRANCH: "Invalid base branch.",
   INVALID_CREDENTIAL: "Invalid Git credential.",
   UNSUPPORTED_AUTH_MODE: "GitHub App installation authentication is not configured.",
@@ -82,7 +82,7 @@ export function assertBaseBranch(branch: string): void {
 }
 
 export function assertDeliveryBranch(headBranch: string, baseBranch: string): void {
-  if (!/^orbyt\/[a-z0-9][a-z0-9._/-]{1,96}$/.test(headBranch) || /\.\.|@\{|[\p{Cc}]/u.test(headBranch) ||
+  if (!/^enoia\/[a-z0-9][a-z0-9._/-]{1,96}$/.test(headBranch) || /\.\.|@\{|[\p{Cc}]/u.test(headBranch) ||
       headBranch.endsWith(".") || headBranch.split("/").some(part => !part || part.startsWith(".") || part.endsWith(".lock")) ||
       headBranch === baseBranch || /^(?:main|master|head)$/i.test(headBranch)) {
     throw new GitAdapterError("INVALID_HEAD_BRANCH");

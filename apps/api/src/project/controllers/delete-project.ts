@@ -1,10 +1,10 @@
-import { guardRelationCascadeTx, lockProjectCascadeTx } from "../../orbyt/v2-project-writer";
+import { guardRelationCascadeTx, lockProjectCascadeTx } from "../../enoia/v2-project-writer";
 import { and, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { projectTable, taskTable, assetTable } from "../../database/schema";
 import { publishEvent } from "../../events";
-import { assertProjectCanBeRemoved, assertTasksCanBeRemoved } from "../../orbyt/guards";
+import { assertProjectCanBeRemoved, assertTasksCanBeRemoved } from "../../enoia/guards";
 import { queueStorageCleanup } from "../../storage/cleanup-queue";
 import { getProjectSubtaskParentProjects } from "../../task/get-subtask-parent-projects";
 import getProject from "./get-project";

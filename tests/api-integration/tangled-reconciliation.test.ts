@@ -1,4 +1,4 @@
-import { deliveryProjectsTable } from "../../apps/api/src/database/orbyt-v2-schema";
+import { deliveryProjectsTable } from "../../apps/api/src/database/enoia-v2-schema";
 import { and, eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import db, { schema } from "../../apps/api/src/database";

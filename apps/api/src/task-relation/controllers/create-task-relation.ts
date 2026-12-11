@@ -1,12 +1,12 @@
 import { ApiError } from "../../errors/api-error";
-import { assertLegacyTaskWritersTx } from "../../orbyt/v2-project-writer";
+import { assertLegacyTaskWritersTx } from "../../enoia/v2-project-writer";
 import { and, eq, or, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { projectTable, taskRelationTable, taskTable } from "../../database/schema";
 import { publishEvent } from "../../events";
 import { findInaccessibleProjectIds } from "../../project-access/find-inaccessible-project-ids";
-import type { OrbytTransaction } from "../../orbyt/guards";
+import type { EnoiaTransaction } from "../../enoia/guards";
 
 type RelationInput = {
   sourceTaskId: string;
@@ -16,12 +16,12 @@ type RelationInput = {
   workspaceId: string;
 };
 
-export async function lockTaskRelationGraph(tx: OrbytTransaction, workspaceId: string) {
+export async function lockTaskRelationGraph(tx: EnoiaTransaction, workspaceId: string) {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`task-relations:${workspaceId}`}, 0))`);
 }
 
 export async function createTaskRelationTx(
-  tx: OrbytTransaction,
+  tx: EnoiaTransaction,
   { sourceTaskId, targetTaskId, relationType, userId, workspaceId }: RelationInput,
 ) {
   if (sourceTaskId === targetTaskId) {

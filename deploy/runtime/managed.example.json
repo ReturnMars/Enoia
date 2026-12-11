@@ -1,14 +1,14 @@
 {
-  "controlPlaneWsUrl": "wss://orbyt.sneezio.com/api/runtime/v1/ws",
-  "stateDirectory": "/var/lib/orbyt/state-managed",
-  "codegBinary": "/opt/orbyt/bin/codeg-server",
+  "controlPlaneWsUrl": "wss://enoia.example.com/api/runtime/v1/ws",
+  "stateDirectory": "/var/lib/enoia/state-managed",
+  "codegBinary": "/opt/enoia/bin/codeg-server",
   "agent": "codex",
-  "agentPath": "/opt/orbyt/bin:/usr/local/bin:/usr/bin:/bin",
+  "agentPath": "/opt/enoia/bin:/usr/local/bin:/usr/bin:/bin",
   "maxConcurrency": 1,
   "repositories": {
-    "orbyt": {
-      "root": "/srv/orbyt/repos/Orbyt",
-      "allowedRoot": "/srv/orbyt/repos/Orbyt"
+    "enoia": {
+      "root": "/srv/enoia/repos/Enoia",
+      "allowedRoot": "/srv/enoia/repos/Enoia"
     }
   }
 }

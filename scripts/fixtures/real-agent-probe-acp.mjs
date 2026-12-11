@@ -4,7 +4,7 @@ import { renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 
-const blocked = /^(?:ORBYT_|KANEO_|DATABASE_URL$|GITHUB_TOKEN$|GH_TOKEN$|CODEG_(?:TOKEN|PORT|DATA_DIR|HOST|AUTH|BRIDGE.*|SUPERVISED|ORBYT_MANAGED|PROXY_AUTH.*|CLI_ENDPOINT_FILE)$)/;
+const blocked = /^(?:ENOIA_|KANEO_|DATABASE_URL$|GITHUB_TOKEN$|GH_TOKEN$|CODEG_(?:TOKEN|PORT|DATA_DIR|HOST|AUTH|BRIDGE.*|SUPERVISED|ENOIA_MANAGED|PROXY_AUTH.*|CLI_ENDPOINT_FILE)$)/;
 const inherited = () => Object.keys(process.env).some(key => blocked.test(key)) ||
   Object.values(process.env).some(value => value.includes("ghp_probe_synthetic_"));
 

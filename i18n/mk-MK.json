@@ -2936,7 +2936,7 @@
 				"sectionTitle": "Workspace default models",
 				"sectionDescription": "Shared model configurations used when a member does not have an enabled personal override.",
 				"emptyTitle": "No workspace AI models configured",
-				"emptyDescription": "Add an OpenAI-compatible or Anthropic model so workspace members can use Orbyt Chat."
+				"emptyDescription": "Add an OpenAI-compatible or Anthropic model so workspace members can use Enoia Chat."
 			},
 			"personal": {
 				"title": "My AI Models",
@@ -2955,7 +2955,7 @@
 			},
 			"priorityRule": {
 				"title": "Model priority & isolation rule",
-				"description": "Enabled personal config > Workspace default config. When your personal model fails, Orbyt reports the error directly and never silently falls back to team quota."
+				"description": "Enabled personal config > Workspace default config. When your personal model fails, Enoia reports the error directly and never silently falls back to team quota."
 			},
 			"readOnlyNotice": {
 				"title": "Read-only workspace model settings",
@@ -3025,7 +3025,7 @@
 			},
 			"errors": {
 				"masterKeyTitle": "Model encryption key unavailable",
-				"masterKeyDescription": "The server cannot encrypt or decrypt API keys until an administrator configures ORBYT_CHAT_MASTER_KEY.",
+				"masterKeyDescription": "The server cannot encrypt or decrypt API keys until an administrator configures ENOIA_CHAT_MASTER_KEY.",
 				"loadFailed": "Could not load AI model configurations.",
 				"workspaceLoadTitle": "Could not load active workspace",
 				"workspaceLoadDescription": "Failed to load your workspace context. Retry to configure AI models.",
@@ -3057,7 +3057,7 @@
 			},
 			"fields": {
 				"repoIdLabel": "Logical Repository ID (repoId)",
-				"repoIdPlaceholder": "e.g. orbyt-core",
+				"repoIdPlaceholder": "e.g. enoia-core",
 				"repoIdHint": "Must match the logical repoId mapped in the Runtime node's local allowlist. Do not enter a host filesystem absolute path.",
 				"repoUrlLabel": "GitHub Repository URL",
 				"baseBranchLabel": "Base branch"
@@ -3089,9 +3089,9 @@
 			},
 			"gitSection": {
 				"title": "Controlled GitHub delivery credentials",
-				"description": "Security-isolated credentials owned exclusively by the Orbyt control plane for pushing task branches and opening PRs.",
+				"description": "Security-isolated credentials owned exclusively by the Enoia control plane for pushing task branches and opening PRs.",
 				"isolationTitle": "Control-plane isolated & guardrailed GitHub delivery",
-				"isolationBody": "Credentials are encrypted at rest on the control plane and never sent to Runtime nodes or coding agents. Orbyt only pushes to isolated orbyt/* branches — force-pushing, pushing to the base branch, and auto-merging PRs are strictly forbidden.",
+				"isolationBody": "Credentials are encrypted at rest on the control plane and never sent to Runtime nodes or coding agents. Enoia only pushes to isolated enoia/* branches — force-pushing, pushing to the base branch, and auto-merging PRs are strictly forbidden.",
 				"authModeLabel": "Authentication mode",
 				"modePat": "GitHub PAT",
 				"modePatHint": "Fine-grained single-repo token",
@@ -3107,7 +3107,7 @@
 				"patScopeHint": "Use a Fine-grained PAT scoped strictly to this single repository with Contents (Read & write) and Pull requests (Read & write).",
 				"clearCredentialLabel": "Clear saved GitHub credential when saving",
 				"draftPrLabel": "Open pull requests as Draft",
-				"draftPrHint": "When enabled, Orbyt creates GitHub PRs in draft status so reviewers can opt in before CI or reviewers are pinged.",
+				"draftPrHint": "When enabled, Enoia creates GitHub PRs in draft status so reviewers can opt in before CI or reviewers are pinged.",
 				"testButton": "Test GitHub connectivity",
 				"testSuccess": "Push access and base branch \"{{branch}}\" verified."
 			},
@@ -3117,7 +3117,7 @@
 			},
 			"validation": {
 				"repoIdRequired": "Enter a logical repository ID.",
-				"repoIdNoAbsolutePath": "Use a logical allowlist identifier (e.g. orbyt-web), never a host absolute path.",
+				"repoIdNoAbsolutePath": "Use a logical allowlist identifier (e.g. enoia-web), never a host absolute path.",
 				"repoUrlInvalid": "Enter a valid GitHub repository URL.",
 				"baseBranchRequired": "Enter a base branch name (e.g. main).",
 				"columnsRequired": "Select a column for all five required workflow stages.",
@@ -3138,7 +3138,7 @@
 				"forbidden": "You need project management permission to update Runtime settings.",
 				"loadTitle": "Could not load Runtime binding settings",
 				"loadFailed": "Failed to load this project's Runtime binding or workflow columns.",
-				"humanSessionRequired": "An interactive human session is required to modify Orbyt settings."
+				"humanSessionRequired": "An interactive human session is required to modify Enoia settings."
 			},
 			"toasts": {
 				"saved": "Project Runtime binding saved.",
@@ -3146,13 +3146,13 @@
 				"testFailed": "GitHub connectivity test failed."
 			}
 		},
-		"orbytWorkflow": {
-			"navTitle": "Orbyt Workflow",
-			"pageTitle": "Orbyt Workflow & Role Templates",
-			"title": "Orbyt Workflow & Role Templates",
+		"enoiaWorkflow": {
+			"navTitle": "Enoia Workflow",
+			"pageTitle": "Enoia Workflow & Role Templates",
+			"title": "Enoia Workflow & Role Templates",
 			"subtitle": "Configure workflow presets, human approval gates, dependency locks, and role template overrides for this project.",
 			"subtitleWithProject": "Configure workflow presets, human approval gates, dependency locks, and role template overrides for {{name}}.",
-			"readOnlyNote": "You have read-only access to this project's Orbyt workflow and role templates. Ask a workspace owner, admin, or project manager to update them.",
+			"readOnlyNote": "You have read-only access to this project's Enoia workflow and role templates. Ask a workspace owner, admin, or project manager to update them.",
 			"tabs": {
 				"workflow": "Workflow & Approval Gates",
 				"templates": "Role Templates"
@@ -3253,7 +3253,7 @@
 			},
 			"errors": {
 				"loadTitle": "Could not load workflow configuration",
-				"loadFailed": "Failed to load this project's Orbyt workflow settings.",
+				"loadFailed": "Failed to load this project's Enoia workflow settings.",
 				"versionConflict": "This workflow was updated by another session. Reload the latest configuration before saving again.",
 				"approverNotMember": "One or more selected approvers are not members of this workspace.",
 				"projectArchived": "This project is archived and its workflow or role templates cannot be modified.",
@@ -3308,7 +3308,7 @@
 			},
 			"constraints": {
 				"title": "Enforced tool-level security constraints",
-				"notice": "Enforced by the Orbyt control plane and Runtime. Role template Markdown cannot override, weaken, or bypass these boundaries.",
+				"notice": "Enforced by the Enoia control plane and Runtime. Role template Markdown cannot override, weaken, or bypass these boundaries.",
 				"readOnlyYes": "Workspace: Read-only",
 				"readOnlyNo": "Workspace: Read & write",
 				"testAllowed": "Test commands: Allowed",
@@ -4394,7 +4394,7 @@
 			"durationHoursMinutes": "{{hours, number}} ч {{minutes, number}} мин"
 		},
 		"execution": {
-			"title": "Orbyt Execution & Delivery",
+			"title": "Enoia Execution & Delivery",
 			"empty": "No Runtime runs yet. Dispatch this task to a connected Runtime node to start coding or review.",
 			"selectRunLabel": "Select execution run",
 			"lockNotice": "An unreleased run currently holds this task's execution lock. Wait for completion or release it before dispatching a new run.",
@@ -4800,7 +4800,7 @@
 				},
 				"approvedBanner": {
 					"title": "Delivery approved — task transitioned to Done (manual PR merge required)",
-					"body": "Orbyt never auto-merges pull requests. Open the PR on GitHub when you are ready to merge.",
+					"body": "Enoia never auto-merges pull requests. Open the PR on GitHub when you are ready to merge.",
 					"openPrWithNumber": "Open PR #{{number}} on GitHub to Merge",
 					"openPr": "Open PR on GitHub to Merge"
 				},
@@ -5146,7 +5146,7 @@
 				"done": "Done",
 				"tlsNotice": "runtime-daemon strictly requires TLS (wss://). Terminate TLS in front of this API host before connecting.",
 				"httpsRequiredTitle": "HTTPS required across hosts",
-				"httpsRequiredBody": "HTTPS is required to issue plaintext runtime tokens across hosts. Open Orbyt over HTTPS (or use loopback localhost for local development).",
+				"httpsRequiredBody": "HTTPS is required to issue plaintext runtime tokens across hosts. Open Enoia over HTTPS (or use loopback localhost for local development).",
 				"shellHistoryNotice": "Avoid leaving tokens in shell history: store them in a private env file (chmod 600) or clear your shell history after starting the daemon."
 			},
 			"revokeDialog": {
@@ -5171,10 +5171,10 @@
 			}
 		},
 		"chat": {
-			"title": "Orbyt",
+			"title": "Enoia",
 			"dock": {
-				"openAria": "Open Orbyt chat panel",
-				"regionLabel": "Orbyt chat panel"
+				"openAria": "Open Enoia chat panel",
+				"regionLabel": "Enoia chat panel"
 			},
 			"scope": {
 				"global": "Workspace",
@@ -5200,7 +5200,7 @@
 				"deleteAria": "Delete session"
 			},
 			"empty": {
-				"title": "Orbyt · {{scope}}",
+				"title": "Enoia · {{scope}}",
 				"globalHint": "Ask across workspace projects, check live Runtime capacity, or draft structured task proposals.",
 				"projectHint": "Plan tasks with dependencies, inspect blocked work, or review Runtime availability for this project.",
 				"taskHint": "Break down subtasks, inspect blockers, transition status, or propose a Runtime run for this task."
@@ -5212,8 +5212,8 @@
 				"teamCta": "Workspace AI Model"
 			},
 			"composer": {
-				"ariaLabel": "Message Orbyt",
-				"placeholder": "Ask Orbyt to inspect tasks, check Runtimes, or draft a proposal...",
+				"ariaLabel": "Message Enoia",
+				"placeholder": "Ask Enoia to inspect tasks, check Runtimes, or draft a proposal...",
 				"unconfiguredPlaceholder": "Configure an AI model in Settings first...",
 				"proposalSafetyHint": "Writes require explicit proposal confirmation.",
 				"shortcutHint": "Enter to send · Shift+Enter newline"
@@ -5225,7 +5225,7 @@
 				"reconnectReplay": "Reconnect & replay",
 				"loadMore": "Load newer messages",
 				"modelSettings": "Models",
-				"closePanel": "Close Orbyt chat panel",
+				"closePanel": "Close Enoia chat panel",
 				"continueOutput": "Continue"
 			},
 			"streaming": {
@@ -5255,11 +5255,11 @@
 				"noDiffSummary": "No diff summary recorded for this run.",
 				"projectWorkflowTitle": "Project workflow configuration",
 				"workflowUnconfigured": "Not configured",
-				"workflowNotSavedHint": "No Orbyt workflow rules have been saved for this project yet."
+				"workflowNotSavedHint": "No Enoia workflow rules have been saved for this project yet."
 			},
 			"personalError": {
 				"title": "Personal model failed — team quota was not used",
-				"noFallbackBody": "Your enabled personal AI model failed, and Orbyt intentionally did not silently fall back to the workspace team quota.",
+				"noFallbackBody": "Your enabled personal AI model failed, and Enoia intentionally did not silently fall back to the workspace team quota.",
 				"manageLink": "Inspect or disable personal model"
 			},
 			"proposal": {
@@ -5320,7 +5320,7 @@
 					"openRuntimes": "View Runtimes",
 					"queuedBadge": "Queued",
 					"workflowVersion": "Workflow v{{version}}",
-					"openWorkflowSettings": "Open Orbyt Workflow settings"
+					"openWorkflowSettings": "Open Enoia Workflow settings"
 				},
 				"confirmFailed": "Could not confirm proposal.",
 				"cancelFailed": "Could not cancel proposal.",
@@ -5375,7 +5375,7 @@
 				"modelDestinationForbidden": "Model endpoint URL was rejected by outbound security policy (private/internal networks or blocked redirects are not allowed).",
 				"modelProviderError": "The model service returned an error. Check the Base URL, model name, or provider status.",
 				"modelTimeout": "The model request timed out while waiting for a response or stream chunk. Retry, or narrow your request.",
-				"chatKeyUnavailable": "Model encryption key is unavailable on the server. Ask an administrator to configure ORBYT_CHAT_MASTER_KEY.",
+				"chatKeyUnavailable": "Model encryption key is unavailable on the server. Ask an administrator to configure ENOIA_CHAT_MASTER_KEY.",
 				"personalModelError": "Your personal model failed and did not fall back to team quota.",
 				"chatAborted": "Response generation was stopped.",
 				"chatContextBudget": "The conversation exceeded the model context budget. Start a new session or shorten your message.",
@@ -5400,7 +5400,7 @@
 				"projectArchived": "This project is archived and read-only.",
 				"workflowVersionConflict": "The project workflow changed while this proposal was pending. Ask the assistant to generate an updated proposal.",
 				"workflowApproverNotMember": "One or more proposed workflow approvers are not members of this workspace.",
-				"modelOutputTruncated": "The reply reached Orbyt's output size limit and stopped. Break the request into smaller parts or ask for a more concise response.",
+				"modelOutputTruncated": "The reply reached Enoia's output size limit and stopped. Break the request into smaller parts or ask for a more concise response.",
 				"modelOutputTruncatedToolCall": "The model hit its output limit while generating proposal or tool parameters, so the incomplete batch was safely discarded with no changes written. Split large requests into smaller batches (for example, 3–5 tasks at a time) or shorten descriptions.",
 				"modelAuthFailed": "Model authentication or permission failed. Check the API key, model access permissions, and provider account status.",
 				"modelRateLimited": "The model provider rate-limited this request or your quota is exhausted. Wait a moment and retry, or check your provider quota.",
@@ -5772,7 +5772,7 @@
 			},
 			"startDelivery": {
 				"title": "Start repo-less PRD delivery",
-				"description": "Define the goal and acceptance criteria. Orbyt generates a bounded delivery plan for your confirmation before dispatching.",
+				"description": "Define the goal and acceptance criteria. Enoia generates a bounded delivery plan for your confirmation before dispatching.",
 				"projectLabel": "Target v2 project",
 				"projectPlaceholder": "Select a project",
 				"titleLabel": "Delivery title",
@@ -6067,7 +6067,7 @@
 				"personalRuntimeNodeLabel": "Personal runtime node",
 				"personalRuntimePlaceholder": "Select one of your personal nodes",
 				"personalManagedPoolDisabled": "Personal ACP profiles must bind directly to one of your own personal Runtime nodes; managed pools are only available for workspace-billed profiles.",
-				"localOnlyEnvHint": "Required for local-only Direct API profiles. Ensure the endpoint is allowlisted in server env ORBYT_LOCAL_ONLY_MODEL_ENDPOINTS."
+				"localOnlyEnvHint": "Required for local-only Direct API profiles. Ensure the endpoint is allowlisted in server env ENOIA_LOCAL_ONLY_MODEL_ENDPOINTS."
 			},
 			"bindings": {
 				"title": "Project role & library bindings",

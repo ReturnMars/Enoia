@@ -1,4 +1,4 @@
-import { isMcpDispatch, isNonInteractiveSession } from "../orbyt/workflow-actor";
+import { isMcpDispatch, isNonInteractiveSession } from "../enoia/workflow-actor";
 import { verifyApiKey } from "./verify-api-key";
 
 export const humanSessionRequired = {

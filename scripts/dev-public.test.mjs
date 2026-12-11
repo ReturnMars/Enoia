@@ -7,7 +7,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { buildApiEnv, createGateway, defaultOrigin, listenGateway, publicOrigin } from "./dev-public.mjs";
+import { buildApiEnv, createGateway, listenGateway, publicOrigin } from "./dev-public.mjs";
+
+const testOrigin = "https://enoia.example.com";
 
 const host = "127.0.0.1";
 const validFixture = "Bearer fixture-only";
@@ -16,9 +18,9 @@ function probeUpgrade(port, path, authorization) {
   return new Promise((resolve, reject) => {
     const key = randomBytes(16).toString("base64");
     const socket = connect(port, host, () => socket.write([
-      `GET ${path} HTTP/1.1`, `Host: ${new URL(defaultOrigin).host}`, "Connection: Upgrade", "Upgrade: websocket",
+      `GET ${path} HTTP/1.1`, `Host: ${new URL(testOrigin).host}`, "Connection: Upgrade", "Upgrade: websocket",
       `Sec-WebSocket-Key: ${key}`, "Sec-WebSocket-Version: 13", `Authorization: ${authorization}`,
-      "Cookie: fixture=present", `Origin: ${defaultOrigin}`, "", "",
+      "Cookie: fixture=present", `Origin: ${testOrigin}`, "", "",
     ].join("\r\n")));
     let raw = Buffer.alloc(0);
     socket.setTimeout(3000, () => socket.destroy(new Error("Upgrade timed out")));
@@ -39,7 +41,7 @@ function probeUpgrade(port, path, authorization) {
 }
 
 export async function selfTest(builtWebRoot) {
-  const directory = await mkdtemp(join(tmpdir(), "orbyt-public-test-"));
+  const directory = await mkdtemp(join(tmpdir(), "enoia-public-test-"));
   const webRoot = builtWebRoot ?? directory;
   const fixtureAsset = "/assets/probe-ABCDEFGH.js";
   const longScript = "/* public static fixture */\n".repeat(128);
@@ -50,7 +52,7 @@ export async function selfTest(builtWebRoot) {
       response.setHeader("Set-Cookie", ["test1=yes; Secure; HttpOnly; Path=/", "test2=yes; Secure; Path=/"]);
       response.end(JSON.stringify({ path: request.url, host: headers.host, proto: headers["x-forwarded-proto"],
         origin: headers.origin, forwardedFor: headers["x-forwarded-for"], cookie: headers.cookie }));
-    } else if (request.url === "/api/orbyt/events") {
+    } else if (request.url === "/api/enoia/v1/events") {
       response.writeHead(request.headers["accept-encoding"] === "identity" ? 200 : 400,
         { "Content-Type": "text/event-stream" });
       response.write("data: first\n\n");
@@ -65,7 +67,7 @@ export async function selfTest(builtWebRoot) {
     const headers = request.headers;
     const allowed = ["/api/runtime/v1/ws", "/api/ws/test"].includes(request.url) &&
       headers.authorization === validFixture && headers.cookie === "fixture=present" &&
-      headers.origin === defaultOrigin && headers.host === new URL(defaultOrigin).host &&
+      headers.origin === testOrigin && headers.host === new URL(testOrigin).host &&
       headers["x-forwarded-proto"] === "https" && headers["sec-websocket-version"] === "13";
     if (!allowed) {
       socket.end("HTTP/1.1 401 Unauthorized\r\nConnection: close\r\nContent-Length: 6\r\n\r\ndenied");
@@ -77,28 +79,29 @@ export async function selfTest(builtWebRoot) {
   });
   let gateway;
   try {
+    assert.throws(() => publicOrigin(), /Set ENOIA_PUBLIC_ORIGIN/);
     for (const invalid of ["http://example.test", "https://user:pass@example.test", "https://example.test/?", "https://example.test/#", "https://example.test/a/..", "https://@example.test"]) {
       assert.throws(() => publicOrigin(invalid));
     }
     const index = builtWebRoot ? await readFile(join(webRoot, "index.html"), "utf8") :
-      `<html><head><meta name="orbyt-public-origin" content="${defaultOrigin}"></head></html>`;
+      `<html><head><meta name="enoia-public-origin" content="${testOrigin}"></head></html>`;
     if (!builtWebRoot) {
       await mkdir(join(webRoot, "assets"));
       await writeFile(join(webRoot, "index.html"), index);
       await writeFile(join(webRoot, fixtureAsset), longScript);
     }
     await listenGateway(backend, 0);
-    gateway = createGateway({ origin: publicOrigin(), apiPort: backend.address().port, webRoot });
+    gateway = createGateway({ origin: publicOrigin(testOrigin), apiPort: backend.address().port, webRoot });
     await listenGateway(gateway.server, 0);
     const port = gateway.server.address().port;
     await assert.rejects(listenGateway(createServer(), port), /is already in use/);
     const url = `http://${host}:${port}`;
     const fetchPath = (path, options) => fetch(url + path, { signal: AbortSignal.timeout(3000), ...options });
 
-    const health = await fetchPath("/api/health", { headers: { Origin: defaultOrigin,
+    const health = await fetchPath("/api/health", { headers: { Origin: testOrigin,
       Cookie: "fixture=present", "X-Forwarded-For": "192.0.2.1", "X-Forwarded-Proto": "http" } });
     assert.equal(health.status, 200);
-    assert.deepEqual(await health.json(), { path: "/api/health", host: new URL(defaultOrigin).host, proto: "https", origin: defaultOrigin,
+    assert.deepEqual(await health.json(), { path: "/api/health", host: new URL(testOrigin).host, proto: "https", origin: testOrigin,
       forwardedFor: `192.0.2.1, ${host}`, cookie: "fixture=present" });
     assert.deepEqual(health.headers.getSetCookie(), ["test1=yes; Secure; HttpOnly; Path=/", "test2=yes; Secure; Path=/"]);
     assert.equal((await (await fetchPath("/api/health?check=1")).json()).path, "/api/health?check=1");
@@ -115,7 +118,7 @@ export async function selfTest(builtWebRoot) {
       assert.deepEqual(upgrade.body, Buffer.from([0x81, 2, 0x6f, 0x6b]));
     }
 
-    const sse = await fetchPath("/api/orbyt/events");
+    const sse = await fetchPath("/api/enoia/v1/events");
     assert.equal(sse.status, 200);
     assert.equal(sse.headers.get("x-accel-buffering"), "no");
     const reader = sse.body.getReader();
@@ -148,7 +151,7 @@ export async function selfTest(builtWebRoot) {
     assert.equal(spa.headers.get("content-type"), "text/html; charset=utf-8");
     assert.equal(spa.headers.get("cache-control"), "no-cache");
     assert.equal(await spa.text(), index);
-    assert.ok(index.includes(`content="${defaultOrigin}"`));
+    assert.ok(index.includes(`content="${testOrigin}"`));
     assert.equal((await fetchPath("/assets/missing.js")).status, 404);
     if (!builtWebRoot) {
       const asset = await fetchPath(fixtureAsset);
@@ -172,45 +175,45 @@ export async function selfTest(builtWebRoot) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const apiOptions = {
     baseEnv: Object.freeze({ PATH: "/fixture/bin", NODE_ENV: "production" }),
-    databaseUrl: "postgresql://127.0.0.1:15432/orbyt",
+    databaseUrl: "postgresql://127.0.0.1:15432/enoia",
     apiPort: 1337,
-    origin: publicOrigin(),
+    origin: publicOrigin(testOrigin),
     version: "1.2.3",
   };
   const expectedApiEnv = {
     ...apiOptions.baseEnv, DATABASE_URL: apiOptions.databaseUrl, AUTH_SECRET: "fixture-auth",
-    KANEO_HOST: host, KANEO_PORT: "1337", KANEO_API_URL: defaultOrigin, KANEO_CLIENT_URL: defaultOrigin,
-    CORS_ORIGINS: defaultOrigin, KANEO_VERSION: "1.2.3",
+    KANEO_HOST: host, KANEO_PORT: "1337", KANEO_API_URL: testOrigin, KANEO_CLIENT_URL: testOrigin,
+    CORS_ORIGINS: testOrigin, KANEO_VERSION: "1.2.3",
   };
 
   test("buildApiEnv forwards only whitelisted chat and delivery settings, preferring the process environment", () => {
     const env = buildApiEnv({
       ...apiOptions,
       vars: {
-        AUTH_SECRET: "fixture-auth", ORBYT_CHAT_MASTER_KEY: "file-fixture-key",
-        ORBYT_MODEL_SSRF_ALLOWLIST: "file.example.test", ORBYT_CHAT_REPO_ID: "file-repo", FILE_ONLY: "unrelated",
-        ORBYT_GIT_MASTER_KEY: "file-delivery-fixture", ORBYT_GIT_SSRF_ALLOWLIST: "git.example.test",
+        AUTH_SECRET: "fixture-auth", ENOIA_CHAT_MASTER_KEY: "file-fixture-key",
+        ENOIA_MODEL_SSRF_ALLOWLIST: "file.example.test", ENOIA_CHAT_REPO_ID: "file-repo", FILE_ONLY: "unrelated",
+        ENOIA_GIT_MASTER_KEY: "file-delivery-fixture", ENOIA_GIT_SSRF_ALLOWLIST: "git.example.test",
       },
       processEnv: {
-        ORBYT_CHAT_MASTER_KEY: "process-fixture-key", ORBYT_CHAT_REPO_ID: undefined,
-        ORBYT_CHAT_REPO_ROOT: "/fixture/repo", PROCESS_ONLY: "unrelated",
-        ORBYT_GIT_MASTER_KEY: "process-delivery-fixture", ORBYT_BUNDLE_DIRECTORY: "/fixture/bundles",
+        ENOIA_CHAT_MASTER_KEY: "process-fixture-key", ENOIA_CHAT_REPO_ID: undefined,
+        ENOIA_CHAT_REPO_ROOT: "/fixture/repo", PROCESS_ONLY: "unrelated",
+        ENOIA_GIT_MASTER_KEY: "process-delivery-fixture", ENOIA_BUNDLE_DIRECTORY: "/fixture/bundles",
       },
     });
 
     assert.deepEqual(env, {
-      ...expectedApiEnv, ORBYT_CHAT_MASTER_KEY: "process-fixture-key", ORBYT_MODEL_SSRF_ALLOWLIST: "file.example.test",
-      ORBYT_CHAT_REPO_ID: "file-repo", ORBYT_CHAT_REPO_ROOT: "/fixture/repo",
-      ORBYT_GIT_MASTER_KEY: "process-delivery-fixture", ORBYT_GIT_SSRF_ALLOWLIST: "git.example.test", ORBYT_BUNDLE_DIRECTORY: "/fixture/bundles",
+      ...expectedApiEnv, ENOIA_CHAT_MASTER_KEY: "process-fixture-key", ENOIA_MODEL_SSRF_ALLOWLIST: "file.example.test",
+      ENOIA_CHAT_REPO_ID: "file-repo", ENOIA_CHAT_REPO_ROOT: "/fixture/repo",
+      ENOIA_GIT_MASTER_KEY: "process-delivery-fixture", ENOIA_GIT_SSRF_ALLOWLIST: "git.example.test", ENOIA_BUNDLE_DIRECTORY: "/fixture/bundles",
     });
   });
 
   test("buildApiEnv omits unset and empty optional settings without falling back from an empty override", () => {
     const env = buildApiEnv({
       ...apiOptions,
-      vars: { AUTH_SECRET: "fixture-auth", ORBYT_MODEL_SSRF_ALLOWLIST: "", ORBYT_CHAT_REPO_ID: "file-repo",
-        ORBYT_GIT_MASTER_KEY: "file-delivery-fixture", ORBYT_BUNDLE_DIRECTORY: "" },
-      processEnv: { ORBYT_CHAT_REPO_ID: "", ORBYT_CHAT_REPO_ROOT: undefined, ORBYT_GIT_MASTER_KEY: "" },
+      vars: { AUTH_SECRET: "fixture-auth", ENOIA_MODEL_SSRF_ALLOWLIST: "", ENOIA_CHAT_REPO_ID: "file-repo",
+        ENOIA_GIT_MASTER_KEY: "file-delivery-fixture", ENOIA_BUNDLE_DIRECTORY: "" },
+      processEnv: { ENOIA_CHAT_REPO_ID: "", ENOIA_CHAT_REPO_ROOT: undefined, ENOIA_GIT_MASTER_KEY: "" },
     });
 
     assert.deepEqual(env, expectedApiEnv);

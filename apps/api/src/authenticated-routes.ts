@@ -35,11 +35,12 @@ import user from "./user";
 import workflowRule from "./workflow-rule";
 import workspace from "./workspace";
 import { requireIntegrationProviderEnabled } from "./instance-settings/require-integration-provider-enabled";
-import { createOrbytRoutes } from "./orbyt/routes";
-import type { OrbytService } from "./orbyt/service";
+import { createEnoiaV1Routes, enoiaV2Routes } from "./enoia/routes";
+import type { EnoiaService } from "./enoia/service";
 
-export function registerAuthenticatedRoutes(api: OpenAPIHono<ApiEnvironment>, orbyt: OrbytService) {
-  const orbytApi = api.route("/orbyt", createOrbytRoutes(orbyt));
+export function registerAuthenticatedRoutes(api: OpenAPIHono<ApiEnvironment>, enoia: EnoiaService) {
+  const enoiaV1Api = api.route("/enoia/v1", createEnoiaV1Routes(enoia));
+  const enoiaV2Api = api.route("/enoia/v2", enoiaV2Routes);
   const oauthApi = api.route("/oauth", oauth);
 
   const billingApi = api.route("/billing", billing);
@@ -113,7 +114,8 @@ export function registerAuthenticatedRoutes(api: OpenAPIHono<ApiEnvironment>, or
   api.all("/plugins/:pluginId/*", dispatchPluginRoute);
 
   return {
-    orbytApi,
+    enoiaV1Api,
+    enoiaV2Api,
     oauthApi,
     billingApi,
     projectApi,

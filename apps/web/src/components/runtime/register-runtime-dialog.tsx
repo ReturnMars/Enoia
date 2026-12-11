@@ -105,8 +105,8 @@ const DEPLOYMENT_OPTIONS: Array<{
 
 function buildDaemonSnippet(tokenValue: string, wsEndpoint: string): string {
   return [
-    `export ORBYT_RUNTIME_NODE_TOKEN=${shellSingleQuote(tokenValue)}`,
-    `export ORBYT_RUNTIME_WS_URL=${shellSingleQuote(wsEndpoint)}`,
+    `export ENOIA_RUNTIME_NODE_TOKEN=${shellSingleQuote(tokenValue)}`,
+    `export ENOIA_RUNTIME_WS_URL=${shellSingleQuote(wsEndpoint)}`,
     "node packages/runtime-daemon/dist/cli.js /path/to/runtime-settings.json",
   ].join("\n");
 }

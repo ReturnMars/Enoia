@@ -27,7 +27,7 @@ import { stopActiveImports } from "./import/runs/stop-active-imports";
 import { stopActiveRequestLeases } from "./database/with-request-lease";
 import { isPendingLabelDeletionError } from "./label/is-pending-label-deletion-error";
 import mcpRoutes, { mcpWellKnownRoutes, registerMcpDispatch } from "./mcp";
-import { dispatchMcpRequest } from "./orbyt/workflow-actor";
+import { dispatchMcpRequest } from "./enoia/workflow-actor";
 import { migrateColumns } from "./migrations/column-migration";
 import { createRoute, z } from "./openapi";
 import {
@@ -60,13 +60,13 @@ import { registerPublicAssetRoutes } from "./public-asset-routes";
 import { registerPublicRoutes } from "./public-routes";
 import { authenticatedApiMiddleware } from "./utils/authenticated-api-middleware";
 import { registerWebSocketRoutes } from "./ws/routes";
-import { createOrbytService } from "./orbyt/service";
-import { createRuntimeBundleRoutes, createRuntimeArtifactRoutes } from "./orbyt/routes";
-import { registerRuntimeWebSocket } from "./orbyt/ws-gateway";
+import { createEnoiaService } from "./enoia/service";
+import { createRuntimeBundleRoutes, createRuntimeArtifactRoutes } from "./enoia/routes";
+import { registerRuntimeWebSocket } from "./enoia/ws-gateway";
 
-export function createApp(orbytOptions?: Parameters<typeof createOrbytService>[0]) {
+export function createApp(enoiaOptions?: Parameters<typeof createEnoiaService>[0]) {
   const app = new Hono<AppEnvironment>();
-  app.use("/api/orbyt/v2/*", async (c, next) => {
+  app.use("/api/enoia/v2/*", async (c, next) => {
     await next();
     c.header("Cache-Control", "no-store");
   });
@@ -105,11 +105,11 @@ export function createApp(orbytOptions?: Parameters<typeof createOrbytService>[0
 
   const nodeWs = createNodeWebSocket({ app });
   const { upgradeWebSocket } = nodeWs;
-  const orbyt = createOrbytService(orbytOptions);
-  const { injectWebSocket, close } = registerRuntimeWebSocket(app, orbyt.scheduler, nodeWs, MAX_WEBSOCKET_MESSAGE_BYTES, orbyt.schedulerV2);
-  app.route("/api/runtime/v2",createRuntimeArtifactRoutes(orbyt));
-  const runtimeBundleApi = app.route("/api/runtime/v1", createRuntimeBundleRoutes(orbyt));
-  const stopOrbyt = async () => { close(); await orbyt.stop(); };
+  const enoia = createEnoiaService(enoiaOptions);
+  const { injectWebSocket, close } = registerRuntimeWebSocket(app, enoia.scheduler, nodeWs, MAX_WEBSOCKET_MESSAGE_BYTES, enoia.schedulerV2);
+  app.route("/api/runtime/v2",createRuntimeArtifactRoutes(enoia));
+  const runtimeBundleApi = app.route("/api/runtime/v1", createRuntimeBundleRoutes(enoia));
+  const stopEnoia = async () => { close(); await enoia.stop(); };
   const corsOriginSource = [
     process.env.CORS_ORIGINS,
     process.env.KANEO_CLIENT_URL,
@@ -382,7 +382,7 @@ export function createApp(orbytOptions?: Parameters<typeof createOrbytService>[0
 
   api.use("*", authenticatedApiMiddleware);
 
-  const authenticatedRoutes = registerAuthenticatedRoutes(api, orbyt);
+  const authenticatedRoutes = registerAuthenticatedRoutes(api, enoia);
 
   app.route(
     "/",
@@ -402,8 +402,8 @@ export function createApp(orbytOptions?: Parameters<typeof createOrbytService>[0
     app,
     api,
     injectWebSocket,
-    startOrbyt: orbyt.start,
-    stopOrbyt,
+    startEnoia: enoia.start,
+    stopEnoia,
     configApi,
     invitationPublicApi,
     publicProjectApi,
@@ -483,7 +483,7 @@ export async function startServer(
   );
 
   injectWebSocket(server);
-  startOrbyt();
+  startEnoia();
   const stopWebhookWorker = startWebhookWorker();
 
   const gracefulShutdown = async () => {
@@ -495,7 +495,7 @@ export async function startServer(
     const requestLeasesStopped = stopActiveRequestLeases();
     shutdownScheduler();
     stopPluginJobs();
-    await stopOrbyt();
+    await stopEnoia();
     await stopWebhookWorker();
     await shutdownWebSocketAdapter();
     const [, signInEmailsDrained, , requestLeasesReleased] = await Promise.all([
@@ -524,7 +524,7 @@ export async function startServer(
   });
 }
 
-const { app, injectWebSocket, startOrbyt, stopOrbyt } = createApp();
+const { app, injectWebSocket, startEnoia, stopEnoia } = createApp();
 
 const entrypoint = process.argv[1];
 const isMainModule =
@@ -544,7 +544,7 @@ if (isMainModule) {
 
 type ClientRoutes = Omit<
   ReturnType<typeof createApp>,
-  "app" | "api" | "runtimeBundleApi" | "injectWebSocket" | "startOrbyt" | "stopOrbyt"
+  "app" | "api" | "runtimeBundleApi" | "injectWebSocket" | "startEnoia" | "stopEnoia"
 >;
 
 export type AppType = ClientRoutes[keyof ClientRoutes];

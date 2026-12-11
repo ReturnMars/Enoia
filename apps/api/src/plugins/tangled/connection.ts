@@ -1,4 +1,4 @@
-import { readLockedWriterModeTx } from "../../orbyt/v2-project-writer";
+import { readLockedWriterModeTx } from "../../enoia/v2-project-writer";
 import { and, eq, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import * as v from "valibot";

@@ -33,7 +33,7 @@ import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { cn } from "@/lib/cn";
 import { toast } from "@/lib/toast";
 import { V2ActionPreviewSummary } from "./v2-action-preview";
-import { openOrbytChatDock } from "./v2-chat-trigger";
+import { openEnoiaChatDock } from "./v2-chat-trigger";
 import {
   actionStatusBadgeTone,
   actionStatusLabel,
@@ -161,7 +161,7 @@ export function V2DecisionsInboxPage({
               size="sm"
               variant="outline"
               data-testid="v2-inbox-ask-steward-btn"
-              onClick={() => openOrbytChatDock()}
+              onClick={() => openEnoiaChatDock()}
             >
               <BotIcon aria-hidden="true" className="size-3.5" />
               {t("workspace:v2.inbox.quickAskSteward", {

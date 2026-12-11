@@ -1,4 +1,4 @@
-import { assertLegacyWriterMode, readDeliveryModeTx } from "../../orbyt/v2-project-writer";
+import { assertLegacyWriterMode, readDeliveryModeTx } from "../../enoia/v2-project-writer";
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import {
@@ -7,7 +7,7 @@ import {
   labelTable,
   taskTable,
 } from "../../database/schema";
-import type { OrbytTransaction } from "../../orbyt/guards";
+import type { EnoiaTransaction } from "../../enoia/guards";
 import { readSyncRules } from "../../plugins/sync/rules";
 import { getSyncIntegration } from "./get-integration";
 import { getAuthorizedSyncProject } from "./authorized-project";
@@ -17,7 +17,7 @@ export async function lockResumeScope(
   provider: string,
   linkId: string,
   authorizedWorkspaceId: string,
-  tx: OrbytTransaction,
+  tx: EnoiaTransaction,
   settlingProviderWrite = false,
 ) {
   await getAuthorizedSyncProject(projectId, authorizedWorkspaceId, tx, true);

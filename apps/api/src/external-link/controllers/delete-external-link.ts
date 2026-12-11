@@ -1,5 +1,5 @@
-import { assertNoActiveSyncWrites } from "../../orbyt/guards";
-import { assertLegacyTaskWritersTx } from "../../orbyt/v2-project-writer";
+import { assertNoActiveSyncWrites } from "../../enoia/guards";
+import { assertLegacyTaskWritersTx } from "../../enoia/v2-project-writer";
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";

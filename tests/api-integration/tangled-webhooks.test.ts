@@ -1,4 +1,4 @@
-import { deliveryProjectsTable } from "../../apps/api/src/database/orbyt-v2-schema";
+import { deliveryProjectsTable } from "../../apps/api/src/database/enoia-v2-schema";
 import { createHmac } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";

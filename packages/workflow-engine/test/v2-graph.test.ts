@@ -16,7 +16,7 @@ const workflow = "$workflow";
 const port = (key: string) => ({
   key,
   artifactKind: "prd",
-  schemaId: "orbyt.prd",
+  schemaId: "enoia.prd",
   schemaVersion: 1,
   cardinality: "one" as const,
   required: true,

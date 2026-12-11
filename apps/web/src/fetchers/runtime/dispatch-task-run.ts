@@ -9,7 +9,7 @@ export async function dispatchTaskRun(
   workspaceId: string,
   body: DispatchTaskRunRequest,
 ): Promise<DispatchTaskRunResponse> {
-  const response = await client.orbyt.workspaces[
+  const response = await client.enoia.v1.workspaces[
     ":workspaceId"
   ].runs.dispatch.$post({
     param: { workspaceId },

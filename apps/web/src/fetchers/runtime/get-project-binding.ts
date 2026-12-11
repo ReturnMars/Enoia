@@ -10,7 +10,7 @@ export async function getProjectBinding(
     return { binding: null };
   }
 
-  const response = await client.orbyt.workspaces[":workspaceId"].projects[
+  const response = await client.enoia.v1.workspaces[":workspaceId"].projects[
     ":projectId"
   ].binding.$get({
     param: { workspaceId, projectId },

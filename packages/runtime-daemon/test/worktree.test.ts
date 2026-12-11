@@ -4,11 +4,11 @@ import { mkdir, mkdtemp, readdir, realpath, rm, stat, writeFile } from "node:fs/
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import type { RunSnapshot } from "@orbyt/protocol";
+import type { RunSnapshot } from "@enoia/protocol";
 import { CandidateCommitUnavailable, prepareRunWorktree, removeCandidateWorktree } from "../src/worktree.ts";
 
 test("candidate checkout rejects identical SHAs and verifies HEAD before returning a private read-only tree", async () => {
-  const scratch = await realpath(await mkdtemp(join(tmpdir(), "orbyt-review-worktree-test-")));
+  const scratch = await realpath(await mkdtemp(join(tmpdir(), "enoia-review-worktree-test-")));
   const worktrees = join(scratch, "trees");
   const bin = join(scratch, "bin");
   const path = process.env.PATH ?? "/usr/bin:/bin";

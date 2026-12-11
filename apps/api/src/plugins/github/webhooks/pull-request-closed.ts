@@ -1,5 +1,5 @@
 import { withIntegrationLink } from "../services/with-integration-link";
-import { ownsGithubDeliveryBranch, syncDeliveredPr } from "../../../orbyt/github-delivery-webhook";
+import { ownsGithubDeliveryBranch, syncDeliveredPr } from "../../../enoia/github-delivery-webhook";
 import { and, eq } from "drizzle-orm";
 import db from "../../../database";
 import { externalLinkTable } from "../../../database/schema";

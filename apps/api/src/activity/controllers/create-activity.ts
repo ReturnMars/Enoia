@@ -1,4 +1,4 @@
-import { assertLegacyTaskWritersTx } from "../../orbyt/v2-project-writer";
+import { assertLegacyTaskWritersTx } from "../../enoia/v2-project-writer";
 import db from "../../database";
 import { activityTable } from "../../database/schema";
 

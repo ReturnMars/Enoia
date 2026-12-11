@@ -640,7 +640,7 @@ describe("V2DeliveryReportPanel", () => {
     await waitFor(() => {
       const approveCall = fetchMock.mock.calls.find((call) =>
         String(call[0]).includes(
-          "/api/orbyt/v2/commands/task.acceptance.approve",
+          "/api/enoia/v2/commands/task.acceptance.approve",
         ),
       );
       expect(approveCall).toBeDefined();
@@ -862,7 +862,7 @@ describe("V2DeliveryReportPanel", () => {
     await waitFor(() => {
       const switchCall = fetchMock.mock.calls.find((call) =>
         String(call[0]).includes(
-          "/api/orbyt/v2/commands/task.delivery.switch_backend",
+          "/api/enoia/v2/commands/task.delivery.switch_backend",
         ),
       );
       expect(switchCall).toBeDefined();
@@ -890,7 +890,7 @@ describe("V2DeliveryReportPanel", () => {
 
     await waitFor(() => {
       const confirmCall = fetchMock.mock.calls.find((call) =>
-        String(call[0]).includes("/api/orbyt/v2/actions/act-switch-1/confirm"),
+        String(call[0]).includes("/api/enoia/v2/actions/act-switch-1/confirm"),
       );
       expect(confirmCall).toBeDefined();
       const init = confirmCall?.[1] as RequestInit;

@@ -1,13 +1,13 @@
 import { createHash, randomUUID } from "node:crypto";
 import { link, mkdir, open, readdir, readFile, rename, unlink } from "node:fs/promises";
 import { join } from "node:path";
-import { terminalDeliveryFields, terminalOutcomeSchema, type TerminalOutcome } from "@orbyt/protocol";
+import { terminalDeliveryFields, terminalOutcomeSchema, type TerminalOutcome } from "@enoia/protocol";
 import type { LocalRunIdentity } from "./index.ts";
 
 const states = ["claimed", "reserved", "starting", "running", "stopping", "stopped", "reconcile_required"] as const;
 
 export interface RunLedgerRecord {
-  readonly orbytRunId: string;
+  readonly enoiaRunId: string;
   readonly fence: number;
   readonly codegRunId: string | null;
   readonly sessionPgid: number | null;
@@ -36,8 +36,8 @@ function validState(value: unknown): value is RunLedgerRecord["state"] {
 }
 
 function decode(value: unknown, runId: string): RunLedgerRecord {
-  const { orbytRunId, fence, codegRunId, sessionPgid, serverPid, state, processTreeExitedAt, outcome, acpSessionId } = object(value);
-  if (orbytRunId !== runId || typeof fence !== "number" || !Number.isSafeInteger(fence) || fence < 1
+  const { enoiaRunId, fence, codegRunId, sessionPgid, serverPid, state, processTreeExitedAt, outcome, acpSessionId } = object(value);
+  if (enoiaRunId !== runId || typeof fence !== "number" || !Number.isSafeInteger(fence) || fence < 1
     || !(codegRunId === null || (typeof codegRunId === "string" && codegRunId.length > 0))
     || !(sessionPgid === null || isPid(sessionPgid)) || !(serverPid === null || isPid(serverPid)) || !validState(state)
     || !(processTreeExitedAt === null || typeof processTreeExitedAt === "string")
@@ -49,7 +49,7 @@ function decode(value: unknown, runId: string): RunLedgerRecord {
   const result = outcome === undefined ? undefined : terminalOutcomeSchema.parse(outcome);
   if (result === "reconcile_required" || (result !== undefined && state !== "stopped")) throw new Error("Invalid local run outcome");
   const session=terminalDeliveryFields.acpSessionId.parse(acpSessionId);
-  return { ...(session ? {acpSessionId:session} : {}), orbytRunId, fence, codegRunId, sessionPgid, serverPid, state, processTreeExitedAt,
+  return { ...(session ? {acpSessionId:session} : {}), enoiaRunId, fence, codegRunId, sessionPgid, serverPid, state, processTreeExitedAt,
     ...(result !== undefined ? { outcome: result } : {}) };
 }
 
@@ -98,11 +98,11 @@ export class RunLedger {
   }
 
   claim(record: RunLedgerRecord) {
-    return this.write(this.path(record.orbytRunId), record, true);
+    return this.write(this.path(record.enoiaRunId), record, true);
   }
 
   update(record: RunLedgerRecord) {
-    return this.write(this.path(record.orbytRunId), record, false);
+    return this.write(this.path(record.enoiaRunId), record, false);
   }
 
   async requireReconciliation(runId: string) {
@@ -130,9 +130,9 @@ export class RunLedger {
       throw error;
     });
     const entries = await Promise.all(candidates.filter(name => /^[a-f0-9]{64}\.json$/.test(name)).map(async name => {
-      const { orbytRunId } = object(JSON.parse(await readFile(join(this.directory, name), "utf8")));
-      if (typeof orbytRunId !== "string" || this.path(orbytRunId) !== join(this.directory, name)) throw new Error("Invalid run ledger identity");
-      return this.read({ runId: orbytRunId, fence: 0 });
+      const { enoiaRunId } = object(JSON.parse(await readFile(join(this.directory, name), "utf8")));
+      if (typeof enoiaRunId !== "string" || this.path(enoiaRunId) !== join(this.directory, name)) throw new Error("Invalid run ledger identity");
+      return this.read({ runId: enoiaRunId, fence: 0 });
     }));
     return entries.filter(entry => entry !== undefined);
   }

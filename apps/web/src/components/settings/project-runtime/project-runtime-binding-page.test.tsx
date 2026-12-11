@@ -19,7 +19,7 @@ import {
 import { RuntimeApiError } from "@/fetchers/runtime/runtime-http";
 import { projectBindingQueryKey } from "@/hooks/queries/runtime/run-cache";
 import type {
-  ProjectOrbytBinding,
+  ProjectEnoiaBinding,
   TestProjectBindingGitResponse,
   UpdateProjectBindingResponse,
 } from "@/types/runtime";
@@ -131,7 +131,7 @@ vi.mock("@/components/page-title", () => ({
 
 vi.mock("@/hooks/queries/workspace/use-active-workspace", () => ({
   default: () => ({
-    data: { id: "ws-1", name: "Orbyt Core" },
+    data: { id: "ws-1", name: "Enoia Core" },
     isLoading: false,
     isError: false,
   }),
@@ -139,7 +139,7 @@ vi.mock("@/hooks/queries/workspace/use-active-workspace", () => ({
 
 vi.mock("@/hooks/queries/project/use-get-project", () => ({
   default: () => ({
-    data: { id: "proj-1", name: "Orbyt Web" },
+    data: { id: "proj-1", name: "Enoia Web" },
     isLoading: false,
   }),
 }));
@@ -181,11 +181,11 @@ vi.mock("@/fetchers/runtime/test-project-binding-git", () => ({
   default: (...args: unknown[]) => mocks.testProjectBindingGit(...args),
 }));
 
-const EXISTING_BINDING: ProjectOrbytBinding = {
+const EXISTING_BINDING: ProjectEnoiaBinding = {
   projectId: "proj-1",
   workspaceId: "ws-1",
-  repoId: "orbyt-core",
-  repoUrl: "https://github.com/acme/orbyt",
+  repoId: "enoia-core",
+  repoUrl: "https://github.com/acme/enoia",
   baseBranch: "main",
   readyColumnId: "col-ready",
   inProgressColumnId: "col-progress",
@@ -241,7 +241,7 @@ beforeEach(() => {
   mocks.updateProjectBinding.mockResolvedValue({ binding: EXISTING_BINDING });
   mocks.testProjectBindingGit.mockResolvedValue({
     ok: true,
-    repoUrl: "https://github.com/acme/orbyt",
+    repoUrl: "https://github.com/acme/enoia",
     baseBranch: "main",
   });
 });
@@ -306,7 +306,7 @@ describe("ProjectRuntimeBindingPage", () => {
         "ws-1",
         "proj-1",
         expect.objectContaining({
-          repoId: "orbyt-core",
+          repoId: "enoia-core",
           gitAuthMode: "pat",
           gitAuthToken: saveSecretToken,
         }),
@@ -325,7 +325,7 @@ describe("ProjectRuntimeBindingPage", () => {
   it("blocks duplicate workflow column mappings client-side before sending PUT", async () => {
     renderPage();
 
-    await screen.findByDisplayValue("orbyt-core");
+    await screen.findByDisplayValue("enoia-core");
 
     // Change In Progress column to Ready -> duplicates col-ready
     const inProgressTrigger = screen.getByRole("combobox", {
@@ -355,7 +355,7 @@ describe("ProjectRuntimeBindingPage", () => {
     renderPage();
 
     const repoUrlInput = await screen.findByDisplayValue(
-      "https://github.com/acme/orbyt",
+      "https://github.com/acme/enoia",
     );
     expect(
       screen.getByTestId("saved-credential-mask-badge").textContent,
@@ -408,7 +408,7 @@ describe("ProjectRuntimeBindingPage", () => {
   it("tests GitHub connectivity and maps backend errors such as ACTIVE_RUNS_EXIST and GIT_ACCESS_DENIED", async () => {
     renderPage();
 
-    await screen.findByDisplayValue("orbyt-core");
+    await screen.findByDisplayValue("enoia-core");
 
     // 1. Successful connectivity test
     fireEvent.click(
@@ -443,9 +443,9 @@ describe("ProjectRuntimeBindingPage", () => {
   it("rejects host absolute paths entered into repoId", async () => {
     renderPage();
 
-    const repoIdInput = await screen.findByDisplayValue("orbyt-core");
+    const repoIdInput = await screen.findByDisplayValue("enoia-core");
     fireEvent.change(repoIdInput, {
-      target: { value: "/Users/developer/orbyt" },
+      target: { value: "/Users/developer/enoia" },
     });
     fireEvent.click(
       screen.getByRole("button", { name: /Save Runtime binding/i }),
@@ -481,7 +481,7 @@ describe("ProjectRuntimeBindingPage", () => {
     fireEvent.change(branchInput, { target: { value: "release" } });
     resolveDeferredTest({
       ok: true,
-      repoUrl: "https://github.com/acme/orbyt",
+      repoUrl: "https://github.com/acme/enoia",
       baseBranch: "main",
     });
     await waitFor(() => {
@@ -533,12 +533,12 @@ describe("ProjectRuntimeBindingPage", () => {
   });
 
   it("does not cross-contaminate Project B cache or view when Project A save settles after switching projects", async () => {
-    const bindingA: ProjectOrbytBinding = {
+    const bindingA: ProjectEnoiaBinding = {
       ...EXISTING_BINDING,
       projectId: "proj-a",
       repoId: "repo-alpha",
     };
-    const bindingB: ProjectOrbytBinding = {
+    const bindingB: ProjectEnoiaBinding = {
       ...EXISTING_BINDING,
       projectId: "proj-b",
       repoId: "repo-beta",
@@ -592,14 +592,14 @@ describe("ProjectRuntimeBindingPage", () => {
 
     await waitFor(() => {
       const cachedA = queryClient.getQueryData<{
-        binding: ProjectOrbytBinding | null;
+        binding: ProjectEnoiaBinding | null;
       }>(projectBindingQueryKey("ws-1", "proj-a"));
       expect(cachedA?.binding?.repoId).toBe("repo-alpha-saved");
     });
 
     // Project B cache & rendered input MUST remain untouched, and no toast from Project A
     const cachedB = queryClient.getQueryData<{
-      binding: ProjectOrbytBinding | null;
+      binding: ProjectEnoiaBinding | null;
     }>(projectBindingQueryKey("ws-1", "proj-b"));
     expect(cachedB?.binding?.repoId).toBe("repo-beta");
     expect(screen.getByDisplayValue("repo-beta")).toBeInTheDocument();
@@ -624,12 +624,12 @@ describe("ProjectRuntimeBindingPage", () => {
       binding: EXISTING_BINDING,
     });
     fireEvent.click(screen.getByRole("button", { name: /^Retry$/i }));
-    expect(await screen.findByDisplayValue("orbyt-core")).toBeInTheDocument();
+    expect(await screen.findByDisplayValue("enoia-core")).toBeInTheDocument();
   });
 
   it("wipes detached PAT input value on unmount even after a cold-load skeleton render", async () => {
     let resolveBinding!: (value: {
-      binding: ProjectOrbytBinding | null;
+      binding: ProjectEnoiaBinding | null;
     }) => void;
     mocks.getProjectBinding.mockImplementationOnce(
       () =>
@@ -658,12 +658,12 @@ describe("ProjectRuntimeBindingPage", () => {
   });
 
   it("prevents A -> B -> A cross-instance out-of-order save from rolling back newer Project A cache", async () => {
-    const bindingA: ProjectOrbytBinding = {
+    const bindingA: ProjectEnoiaBinding = {
       ...EXISTING_BINDING,
       projectId: "proj-a",
       repoId: "repo-a-initial",
     };
-    const bindingB: ProjectOrbytBinding = {
+    const bindingB: ProjectEnoiaBinding = {
       ...EXISTING_BINDING,
       projectId: "proj-b",
       repoId: "repo-b-initial",
@@ -741,7 +741,7 @@ describe("ProjectRuntimeBindingPage", () => {
     await save2Promise;
     await waitFor(() => {
       const cached = queryClient.getQueryData<{
-        binding: ProjectOrbytBinding | null;
+        binding: ProjectEnoiaBinding | null;
       }>(projectBindingQueryKey("ws-1", "proj-a"));
       expect(cached?.binding?.repoId).toBe("repo-a-v2");
     });
@@ -758,7 +758,7 @@ describe("ProjectRuntimeBindingPage", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     const cachedAfterStaleSave = queryClient.getQueryData<{
-      binding: ProjectOrbytBinding | null;
+      binding: ProjectEnoiaBinding | null;
     }>(projectBindingQueryKey("ws-1", "proj-a"));
     expect(cachedAfterStaleSave?.binding?.repoId).toBe("repo-a-v2");
   });
@@ -772,14 +772,14 @@ describe("ProjectRuntimeBindingPage", () => {
     });
 
     renderPage("proj-1", queryClient);
-    const repoInput = await screen.findByDisplayValue("orbyt-core");
+    const repoInput = await screen.findByDisplayValue("enoia-core");
 
     // Start a slow background GET /binding refetch
     let resolveSlowGet!: (value: {
-      binding: ProjectOrbytBinding | null;
+      binding: ProjectEnoiaBinding | null;
     }) => void;
     const slowGetPromise = new Promise<{
-      binding: ProjectOrbytBinding | null;
+      binding: ProjectEnoiaBinding | null;
     }>((resolve) => {
       resolveSlowGet = resolve;
     });
@@ -792,23 +792,23 @@ describe("ProjectRuntimeBindingPage", () => {
     );
 
     // While slow GET is still in-flight, submit a newer PUT save
-    const savedBinding: ProjectOrbytBinding = {
+    const savedBinding: ProjectEnoiaBinding = {
       ...EXISTING_BINDING,
-      repoId: "orbyt-saved-newer",
+      repoId: "enoia-saved-newer",
       updatedAt: "2026-12-06T13:00:00.000Z",
     };
     mocks.updateProjectBinding.mockResolvedValueOnce({ binding: savedBinding });
 
-    fireEvent.change(repoInput, { target: { value: "orbyt-saved-newer" } });
+    fireEvent.change(repoInput, { target: { value: "enoia-saved-newer" } });
     fireEvent.click(
       screen.getByRole("button", { name: /Save Runtime binding/i }),
     );
 
     await waitFor(() => {
       const cached = queryClient.getQueryData<{
-        binding: ProjectOrbytBinding | null;
+        binding: ProjectEnoiaBinding | null;
       }>(projectBindingQueryKey("ws-1", "proj-1"));
-      expect(cached?.binding?.repoId).toBe("orbyt-saved-newer");
+      expect(cached?.binding?.repoId).toBe("enoia-saved-newer");
     });
 
     // Now the stale slow GET finally resolves with the older snapshot -> MUST NOT roll back cache
@@ -817,9 +817,9 @@ describe("ProjectRuntimeBindingPage", () => {
     await new Promise((resolve) => setTimeout(resolve, 0));
 
     const cachedAfterSlowGet = queryClient.getQueryData<{
-      binding: ProjectOrbytBinding | null;
+      binding: ProjectEnoiaBinding | null;
     }>(projectBindingQueryKey("ws-1", "proj-1"));
-    expect(cachedAfterSlowGet?.binding?.repoId).toBe("orbyt-saved-newer");
+    expect(cachedAfterSlowGet?.binding?.repoId).toBe("enoia-saved-newer");
   });
 
   it("supports optional Backlog and Human Acceptance 7-column binding, unbinding to null, and duplicate validation", async () => {
@@ -863,7 +863,7 @@ describe("ProjectRuntimeBindingPage", () => {
     });
 
     renderPage();
-    await screen.findByDisplayValue("orbyt-core");
+    await screen.findByDisplayValue("enoia-core");
 
     // 1. Selecting Ready for Backlog causes duplicate validation across optional + required stages
     const backlogTrigger = screen.getByRole("combobox", { name: /^Backlog$/i });
@@ -916,7 +916,7 @@ describe("ProjectRuntimeBindingPage", () => {
 
   it("surfaces HUMAN_SESSION_REQUIRED and BINDING_COLUMNS_INVALID errors cleanly", async () => {
     renderPage();
-    await screen.findByDisplayValue("orbyt-core");
+    await screen.findByDisplayValue("enoia-core");
 
     mocks.updateProjectBinding.mockRejectedValueOnce(
       new RuntimeApiError(403, "Human session required", {
@@ -944,14 +944,14 @@ describe("ProjectRuntimeBindingPage", () => {
     });
 
     const first = renderPage("proj-1", queryClient);
-    expect(await screen.findByDisplayValue("orbyt-core")).toBeInTheDocument();
+    expect(await screen.findByDisplayValue("enoia-core")).toBeInTheDocument();
     expect(mocks.getProjectBinding).toHaveBeenCalledTimes(1);
     first.unmount();
 
     mocks.getProjectBinding.mockResolvedValueOnce({
       binding: {
         ...EXISTING_BINDING,
-        repoId: "orbyt-refetched-fresh",
+        repoId: "enoia-refetched-fresh",
         updatedAt: "2026-12-07T12:00:00.000Z",
       },
     });
@@ -964,7 +964,7 @@ describe("ProjectRuntimeBindingPage", () => {
       expect(mocks.getProjectBinding).toHaveBeenCalledTimes(2);
     });
     expect(
-      await screen.findByDisplayValue("orbyt-refetched-fresh"),
+      await screen.findByDisplayValue("enoia-refetched-fresh"),
     ).toBeInTheDocument();
   });
 

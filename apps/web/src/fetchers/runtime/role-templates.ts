@@ -15,7 +15,7 @@ export async function getWorkspaceRoleTemplates(
     return { templates: [] };
   }
 
-  const response = await client.orbyt.workspaces[":workspaceId"][
+  const response = await client.enoia.v1.workspaces[":workspaceId"][
     "role-templates"
   ].$get({
     param: { workspaceId },
@@ -33,7 +33,7 @@ export async function updateWorkspaceRoleTemplate(
   role: RunRole,
   body: UpdateRoleTemplateRequest,
 ): Promise<RoleTemplateMutationResponse> {
-  const response = await client.orbyt.workspaces[":workspaceId"][
+  const response = await client.enoia.v1.workspaces[":workspaceId"][
     "role-templates"
   ][":role"].$put({
     param: { workspaceId, role },
@@ -52,7 +52,7 @@ export async function rollbackWorkspaceRoleTemplate(
   role: RunRole,
   body: RollbackRoleTemplateRequest,
 ): Promise<RoleTemplateMutationResponse> {
-  const response = await client.orbyt.workspaces[":workspaceId"][
+  const response = await client.enoia.v1.workspaces[":workspaceId"][
     "role-templates"
   ][":role"].rollback.$post({
     param: { workspaceId, role },
@@ -74,7 +74,7 @@ export async function getProjectRoleTemplates(
     return { templates: [] };
   }
 
-  const response = await client.orbyt.workspaces[":workspaceId"].projects[
+  const response = await client.enoia.v1.workspaces[":workspaceId"].projects[
     ":projectId"
   ]["role-templates"].$get({
     param: { workspaceId, projectId },
@@ -93,7 +93,7 @@ export async function updateProjectRoleTemplate(
   role: RunRole,
   body: UpdateRoleTemplateRequest,
 ): Promise<RoleTemplateMutationResponse> {
-  const response = await client.orbyt.workspaces[":workspaceId"].projects[
+  const response = await client.enoia.v1.workspaces[":workspaceId"].projects[
     ":projectId"
   ]["role-templates"][":role"].$put({
     param: { workspaceId, projectId, role },
@@ -113,7 +113,7 @@ export async function rollbackProjectRoleTemplate(
   role: RunRole,
   body: RollbackRoleTemplateRequest,
 ): Promise<RoleTemplateMutationResponse> {
-  const response = await client.orbyt.workspaces[":workspaceId"].projects[
+  const response = await client.enoia.v1.workspaces[":workspaceId"].projects[
     ":projectId"
   ]["role-templates"][":role"].rollback.$post({
     param: { workspaceId, projectId, role },

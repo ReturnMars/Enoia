@@ -1,10 +1,10 @@
 ---
-verified: 2026-12-06
+verified: 2026-12-11
 ---
 
 # 多机 AI Runtime 架构与出站 WSS 通信协议
 
-> **文档性质**：Phase 1 Step 2（2026-12-05）与 **Step 4（2026-12-06）** 已完成全栈实现、实库/WSS/30 秒超时与受控 GitHub 交付回归及双端独立只读异构复审（P0 清零）：涵盖 9 张 Drizzle 增量表、`@orbyt/protocol` v1 帧与 Step 4 事件、`@orbyt/runtime-scheduler`、`@orbyt/git-adapter`、`/api/runtime/v1/{ws,runs/:runId/bundle}`、`/api/orbyt/*` REST/SSE、`@orbyt/runtime-daemon` 出站 WSS 反连/真实 `git worktree`/产物回传/进程组监督，以及 `apps/web` 执行交付面板与项目绑定页；真实外部编码模型与真实 GitHub 仓库公网手测挂入 [backlog `V-04`](../backlog.md#待验证已落地但缺完整验证证据)，测试环境预览与浏览器自动验收属 Phase 3（`R-11`）。
+> **文档性质**：Phase 1 Step 2（2026-12-05）与 **Step 4（2026-12-06）** 已完成全栈实现、实库/WSS/30 秒超时与受控 GitHub 交付回归及双端独立只读异构复审（P0 清零）：涵盖 9 张 Drizzle 增量表、`@enoia/protocol` v1 帧与 Step 4 事件、`@enoia/runtime-scheduler`、`@enoia/git-adapter`、`/api/runtime/v1/{ws,runs/:runId/bundle}`、`/api/enoia/v1/*` REST/SSE、`@enoia/runtime-daemon` 出站 WSS 反连/真实 `git worktree`/产物回传/进程组监督，以及 `apps/web` 执行交付面板与项目绑定页；真实外部编码模型与真实 GitHub 仓库公网手测挂入 [backlog `V-04`](../backlog.md#待验证已落地但缺完整验证证据)，测试环境预览与浏览器自动验收属 Phase 3（`R-11`）。
 
 ---
 
@@ -12,7 +12,7 @@ verified: 2026-12-06
 
 按[决定 0004](../decisions/0004-源码纳入统一pnpm-Monorepo并一步到位支持多机Runtime反连.md)，**服务端托管节点与成员个人电脑节点使用完全同一套接入协议，不做“单机直连过渡版”**：
 
-1. **统一出站 WSS 长连接**：无论节点部署在云服务器还是个人笔记本（NAT 内网之后），均由本机 `packages/runtime-daemon` 主动连向控制面 `wss://<orbyt-host>/api/runtime/v1/ws`（同机部署亦不绕过），彻底免去个人电脑配置公网 IP 或内网穿透。
+1. **统一出站 WSS 长连接**：无论节点部署在云服务器还是个人笔记本（NAT 内网之后），均由本机 `packages/runtime-daemon` 主动连向控制面 `wss://<enoia-host>/api/runtime/v1/ws`（同机部署亦不绕过），彻底免去个人电脑配置公网 IP 或内网穿透。
 2. **隔离本机 `runtime-core`**：`runtime-daemon` 在本机以独立认证令牌拉起并连接 `apps/runtime-core`（Codeg 无头内核 `codeg-server`），显式仅绑定回环地址，不对外发布端口，也不代理任意未声明请求。
 3. **最大风险防控——防“脑裂双跑”**：分布式执行中最大的工程风险不是 WS 断连，而是**控制面误以为旧 Run 已停止并改派，但旧机器上的 Coding Agent 仍在后台继续改代码或提 PR**。因此必须同时引入 **会话纪元（`sessionEpoch`）+ 执行代号（`fence`）+ 显式释放锁（`released_at`）**。
 
@@ -85,8 +85,8 @@ sequenceDiagram
 
 - `0081` 为 `ticket_runs` 增加 `(task_id, created_at DESC, run_id DESC)` 索引；新增 `run_deliveries`，以 `(run_id, fence)` 去重（`fence >= 1`），关联工作区、项目、工单与运行，支持 `pending → pushed → pr_created` 及 `failed`，并记录 `pushed_at` 里程碑使建 PR 失败后的 `retry-delivery` 无需重推或依赖本地暂存 bundle。绑定表增加可空 GitHub provider、`pat` / `github_app` 模式和五列凭据封套（全空或全非空），草稿 PR 默认关闭。
 - v1 `RUN_START` 快照支持可选 `taskKey`、`baseBranch`、`skillDigest`、`permissionMode`、`testCommand`、`deliveryEnabled`；未提供权限时按 `reviewer → reads`（且控制面与 Daemon 双重禁止 `reviewer` 执行 `testCommand`）、其他角色 `allow` 传给 Codeg。`RUN_EVENT` 保持六类并兼容旧 `{phase}` / `{text}`，整帧和 `data` 上限为 256 KiB / 252 KiB；发送侧先脱敏再按 UTF-8 字节截断，只上报仓库相对路径。
-- `@orbyt/git-adapter` 提供 `parseRepoUrl`、`verifyAccess`、`pushBundleBranch`、`findOrCreatePullRequest`，没有合并或强推接口。GitHub PAT 已实现，GitHub App installation token 注入点及其他 provider 类型预留。AES-256-GCM 封套的 AAD 绑定工作区、项目、规范化仓库地址；`ORBYT_GIT_MASTER_KEY` 未设置才回退 `ORBYT_CHAT_MASTER_KEY`。控制面 `DeliveryService` 采用三段式短事务（全部外部 Git/GitHub 网络 I/O 移出数据库事务），并在归档工作空间/项目、凭据解密前严格 fail-closed 拦截。
-- 交付 Git 要求 2.37+，默认只接收不超过 16 MiB、含单个目标 ref 的 bundle。临时 bare repo 验证提交与祖先关系；固定 IP 的 HTTPS Git 不接受重定向，凭据只透过单次 Git 调用的 askpass 环境供给。远端已有同 SHA 可重试，异 SHA 拒绝；实际推送端再次校验接收端引用广告，覆盖首次查询后出现的同名分支竞态。Git REST 与传输共同使用出站地址策略；`ORBYT_GIT_SSRF_ALLOWLIST` 和 `ORBYT_MODEL_SSRF_ALLOWLIST` 可放行经核准的 TUN Fake-IP，不放行私网、回环与元数据地址。
+- `@enoia/git-adapter` 提供 `parseRepoUrl`、`verifyAccess`、`pushBundleBranch`、`findOrCreatePullRequest`，没有合并或强推接口。GitHub PAT 已实现，GitHub App installation token 注入点及其他 provider 类型预留。AES-256-GCM 封套的 AAD 绑定工作区、项目、规范化仓库地址；`ENOIA_GIT_MASTER_KEY` 未设置才回退 `ENOIA_CHAT_MASTER_KEY`。控制面 `DeliveryService` 采用三段式短事务（全部外部 Git/GitHub 网络 I/O 移出数据库事务），并在归档工作空间/项目、凭据解密前严格 fail-closed 拦截。
+- 交付 Git 要求 2.37+，默认只接收不超过 16 MiB、含单个目标 ref 的 bundle。临时 bare repo 验证提交与祖先关系；固定 IP 的 HTTPS Git 不接受重定向，凭据只透过单次 Git 调用的 askpass 环境供给。远端已有同 SHA 可重试，异 SHA 拒绝；实际推送端再次校验接收端引用广告，覆盖首次查询后出现的同名分支竞态。Git REST 与传输共同使用出站地址策略；`ENOIA_GIT_SSRF_ALLOWLIST` 和 `ENOIA_MODEL_SSRF_ALLOWLIST` 可放行经核准的 TUN Fake-IP，不放行私网、回环与元数据地址。
 - 前后端全栈闭环与双端独立只读异构复审均已达成 P0 清零（含 `apps/web` 共用任务执行与交付面板、项目设置「Runtime 执行」非受控 Callback Ref 密码输入与零缓存驻留、全量 21 份 i18n 227 项新键）；HTTP/SSE 契约与阶段守卫见 [Run 执行与交付接口](run-execution-api.md)，探针及自动化命令见[开发与运行环境](../development.md#step-4-执行与交付实库回归)。
 
 ---
@@ -111,6 +111,6 @@ sequenceDiagram
 
 ### 3. 本地执行隔离与进程树清理
 - `runtime-daemon` 将控制面下发的逻辑 `repoId` 映射为本机配置白名单路径，并校验规范化绝对路径（`realpath`）防符号链接/路径穿越；
-- 每个 Run 固定 `baseCommit` 创建独立 `git worktree` 与独立分支（`orbyt/<task-key>-<run-short-id>`），绝不在主工作树或默认分支直接修改；
+- 每个 Run 固定 `baseCommit` 创建独立 `git worktree` 与独立分支（`enoia/<task-key>-<run-short-id>`），绝不在主工作树或默认分支直接修改；
 - Agent 进程不继承宿主无关通用凭据；达到硬超时（默认 20 分钟）或收到 `RUN_CANCEL` 时，强制清理整个进程组/子进程树，保留现场分支便于人工排查，并回传终态使任务转入 `Blocked`；
 - 推送分支与创建 PR 通过受控 Git 适配器执行（按分支与目标分支查重、禁止 `force push`、禁止自动合入主分支）。

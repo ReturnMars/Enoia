@@ -7,7 +7,7 @@ import {
   type AttemptEvent,
   type AttemptRefV2,
   type PayloadV2,
-} from "@orbyt/protocol";
+} from "@enoia/protocol";
 import {
   SchedulerError,
   type RuntimeSchedulerStore,

@@ -1,4 +1,4 @@
-import { assertLegacyWriterAllowedByProjectIdTx } from "../../orbyt/v2-project-writer";
+import { assertLegacyWriterAllowedByProjectIdTx } from "../../enoia/v2-project-writer";
 import { and, eq, getTableColumns, sql } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
@@ -14,8 +14,8 @@ import {
 } from "../../utils/assert-assignable-user";
 import { boardDescription, descriptionDeferred } from "../description-pages";
 import { resolveTaskStatusColumn } from "./resolve-task-status-column";
-import { assertWorkflowTransition } from "../../orbyt/guards";
-import type { WorkflowActor } from "@orbyt/workflow-engine";
+import { assertWorkflowTransition } from "../../enoia/guards";
+import type { WorkflowActor } from "@enoia/workflow-engine";
 import { assertTaskPosition } from "./next-task-position";
 
 async function updateTask(

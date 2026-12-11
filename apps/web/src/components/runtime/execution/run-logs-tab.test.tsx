@@ -72,7 +72,7 @@ function makeRun(overrides: Partial<TaskRun> = {}): TaskRun {
       taskId: "task-1",
       projectId: "proj-1",
       role: "developer",
-      repoId: "orbyt-core",
+      repoId: "enoia-core",
       baseCommit: "a".repeat(40),
       timeoutSec: 1200,
       allowedPathsHint: [],

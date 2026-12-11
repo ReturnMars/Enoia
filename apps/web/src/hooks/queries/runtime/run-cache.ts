@@ -11,23 +11,23 @@ import type {
 import { runtimesQueryKey } from "./runtime-cache";
 
 export function taskRunsQueryKey(workspaceId: string, taskId: string) {
-  return ["orbyt-task-runs", workspaceId, taskId] as const;
+  return ["enoia-task-runs", workspaceId, taskId] as const;
 }
 
 export function taskWorkflowStateQueryKey(workspaceId: string, taskId: string) {
-  return ["orbyt-task-workflow-state", workspaceId, taskId] as const;
+  return ["enoia-task-workflow-state", workspaceId, taskId] as const;
 }
 
 export function taskAcceptanceQueryKey(workspaceId: string, taskId: string) {
-  return ["orbyt-task-acceptance", workspaceId, taskId] as const;
+  return ["enoia-task-acceptance", workspaceId, taskId] as const;
 }
 
 export function runDetailQueryKey(workspaceId: string, runId: string) {
-  return ["orbyt-run-detail", workspaceId, runId] as const;
+  return ["enoia-run-detail", workspaceId, runId] as const;
 }
 
 export function projectBindingQueryKey(workspaceId: string, projectId: string) {
-  return ["orbyt-project-binding", workspaceId, projectId] as const;
+  return ["enoia-project-binding", workspaceId, projectId] as const;
 }
 
 export function isActiveRunStatus(status: RunStatus): boolean {

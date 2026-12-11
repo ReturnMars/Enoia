@@ -38,7 +38,7 @@ export class V2ApiError extends HttpError {
 
 export function v2Url(path: string): string {
   const normalized = path.startsWith("/") ? path : `/${path}`;
-  return getApiUrl(`/orbyt/v2${normalized}`);
+  return getApiUrl(`/enoia/v2${normalized}`);
 }
 
 export function createIdempotencyKey(): string {

@@ -54,7 +54,7 @@ import { cn } from "@/lib/cn";
 import { toast } from "@/lib/toast";
 import type {
   EligibleReviewNode,
-  ProjectOrbytBinding,
+  ProjectEnoiaBinding,
   RunRole,
   RuntimeNodeSummary,
 } from "@/types/runtime";
@@ -66,7 +66,7 @@ type DispatchRunDialogProps = {
   workspaceId: string;
   projectId: string;
   taskId: string;
-  binding: ProjectOrbytBinding | null;
+  binding: ProjectEnoiaBinding | null;
   backgroundQueryError?: boolean;
   backgroundQueryErrorMessage?: string;
   onDispatched?: (runId: string) => void;

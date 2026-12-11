@@ -1,8 +1,8 @@
-import { assertLegacyTaskWritersTx } from "../orbyt/v2-project-writer";
+import { assertLegacyTaskWritersTx } from "../enoia/v2-project-writer";
 import { withVerifiedStorageObject } from "../storage/cleanup-queue";
 import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import { workflowRequestActor } from "../orbyt/workflow-actor";
+import { workflowRequestActor } from "../enoia/workflow-actor";
 import { requireEntitlement } from "../billing/require-entitlement-middleware";
 import db from "../database";
 import {

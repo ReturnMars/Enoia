@@ -2,7 +2,7 @@ import { getApiUrl } from "@/fetchers/get-api-url";
 
 export function getRuntimeStreamUrl(workspaceId: string): string {
   return getApiUrl(
-    `/orbyt/workspaces/${encodeURIComponent(workspaceId)}/runtimes/stream`,
+    `/enoia/v1/workspaces/${encodeURIComponent(workspaceId)}/runtimes/stream`,
   );
 }
 
@@ -12,7 +12,7 @@ export function getRunStreamUrl(
   afterSeq?: number,
 ): string {
   const base = getApiUrl(
-    `/orbyt/workspaces/${encodeURIComponent(workspaceId)}/runs/${encodeURIComponent(runId)}/stream`,
+    `/enoia/v1/workspaces/${encodeURIComponent(workspaceId)}/runs/${encodeURIComponent(runId)}/stream`,
   );
   if (afterSeq !== undefined && Number.isInteger(afterSeq) && afterSeq > 0) {
     const separator = base.includes("?") ? "&" : "?";
@@ -76,7 +76,7 @@ export function isInsecureCrossHostHttp(
     }
   }
 
-  const resolvedApiUrl = apiBaseUrl ?? getApiUrl("/orbyt");
+  const resolvedApiUrl = apiBaseUrl ?? getApiUrl("/enoia");
   return isInsecureHttpUrl(resolvedApiUrl, baseOrigin);
 }
 

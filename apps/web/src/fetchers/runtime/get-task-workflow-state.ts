@@ -30,7 +30,7 @@ export async function getTaskWorkflowState(
     };
   }
 
-  const response = await client.orbyt.workspaces[":workspaceId"].tasks[
+  const response = await client.enoia.v1.workspaces[":workspaceId"].tasks[
     ":taskId"
   ]["workflow-state"].$get({
     param: { workspaceId, taskId },

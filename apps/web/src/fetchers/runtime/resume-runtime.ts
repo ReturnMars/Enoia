@@ -6,7 +6,7 @@ async function resumeRuntime(
   workspaceId: string,
   nodeId: string,
 ): Promise<RuntimeNodeResponse> {
-  const response = await client.orbyt.workspaces[":workspaceId"].runtimes[
+  const response = await client.enoia.v1.workspaces[":workspaceId"].runtimes[
     ":nodeId"
   ].resume.$post({
     param: { workspaceId, nodeId },

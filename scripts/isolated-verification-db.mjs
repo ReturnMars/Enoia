@@ -9,11 +9,11 @@ const { Pool } = requireApi("pg");
 const { drizzle } = requireApi("drizzle-orm/node-postgres");
 const { migrate } = requireApi("drizzle-orm/node-postgres/migrator");
 const migrationsFolder = fileURLToPath(new URL("../apps/api/drizzle", import.meta.url));
-const admin = input => execFileSync("docker", ["exec", "-i", "orbyt-dev-postgres", "psql", "-X", "-w", "-q", "-v", "ON_ERROR_STOP=1", "-U", "orbyt", "-d", "postgres"],
+const admin = input => execFileSync("docker", ["exec", "-i", "enoia-dev-postgres", "psql", "-X", "-w", "-q", "-v", "ON_ERROR_STOP=1", "-U", "enoia", "-d", "postgres"],
   { input, stdio: ["pipe", "ignore", "ignore"], timeout: 15_000 });
 
 export async function withVerificationDatabase(callback) {
-  const name = `orbyt_v6_${randomBytes(8).toString("hex")}`;
+  const name = `enoia_v6_${randomBytes(8).toString("hex")}`;
   const secret = randomBytes(24).toString("hex");
   const url = requireLocalDatabaseUrl(`postgresql://${name}:${secret}@127.0.0.1:15432/${name}`, { verificationOnly: true });
   const pool = new Pool({ connectionString: url, connectionTimeoutMillis: 3000, statement_timeout: 6000 });
@@ -35,7 +35,7 @@ if (process.argv[1] === import.meta.filename) {
   const invoke = url => execFileSync(command, args, { env: { ...process.env, DATABASE_URL: url }, stdio: "inherit", timeout: 180_000 });
   try {
     const supplied = process.env.DATABASE_URL;
-    if (supplied && /\/orbyt_v[456]_[a-f0-9]{16}$/.test(supplied)) invoke(requireLocalDatabaseUrl(supplied, { verificationOnly: true }));
+    if (supplied && /\/enoia_v[456]_[a-f0-9]{16}$/.test(supplied)) invoke(requireLocalDatabaseUrl(supplied, { verificationOnly: true }));
     else await withVerificationDatabase(invoke);
   } catch { console.error("Isolated database verification failed"); process.exitCode = 1; }
 }

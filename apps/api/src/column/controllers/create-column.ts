@@ -1,4 +1,4 @@
-import { assertLegacyWriterAllowedByProjectIdTx } from "../../orbyt/v2-project-writer";
+import { assertLegacyWriterAllowedByProjectIdTx } from "../../enoia/v2-project-writer";
 import { availableSlug } from "../available-slug";
 import { toSlug } from "../to-slug";
 import { publishEvent } from "../../events";

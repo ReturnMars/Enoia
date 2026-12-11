@@ -1,4 +1,4 @@
-# `@orbyt/chat-orchestrator`
+# `@enoia/chat-orchestrator`
 
 Phase 1 Step 3 Batch 1A 的对话核心，不访问数据库、不读取环境变量、不执行写操作，也不内置网络传输。
 
@@ -15,4 +15,4 @@ Phase 1 Step 3 Batch 1A 的对话核心，不访问数据库、不读取环境�
 
 `runChatTurn(request, dependencies)` 返回异步事件流：`context_truncated`、`delta`、`tool_result`、`proposal`，最后是 `done` 或 `error`。编排器不保存事件、不分配消息 `seq`，也不处理会话幂等；服务端接线负责这些事务，以及校验任务确实属于会话指定的项目。会话删除会级联删消息，但保留提案和回执。
 
-包内验证：`pnpm --filter @orbyt/chat-orchestrator run typecheck`、`pnpm --filter @orbyt/chat-orchestrator run build`、`pnpm --filter @orbyt/chat-orchestrator run test`，无需 Postgres 或 Rust。
+包内验证：`pnpm --filter @enoia/chat-orchestrator run typecheck`、`pnpm --filter @enoia/chat-orchestrator run build`、`pnpm --filter @enoia/chat-orchestrator run test`，无需 Postgres 或 Rust。

@@ -11,7 +11,7 @@ import { isPid, present, waitFor } from "./local-processes.mjs";
 
 const exec = promisify(execFile);
 const fixture = fileURLToPath(new URL("./fixtures/real-agent-probe-acp.mjs", import.meta.url));
-const customAgent = "custom:orbyt-real-agent-probe";
+const customAgent = "custom:enoia-real-agent-probe";
 const aborter = new AbortController();
 const synthetic = "ghp_probe_synthetic_secret_never_leak";
 const report = { probe: "real-agent", agent: null, llmMode: null, timeoutSec: null, checks: {}, ok: false };
@@ -61,9 +61,9 @@ async function main() {
   const { ManagedCodegAdapter, createRunWorktree } = await import("../packages/runtime-daemon/dist/index.js");
   const output = args["output-dir"] ? resolve(args["output-dir"]) : undefined;
   if (output) await mkdir(output, { mode: 0o700 });
-  const directory = output ?? await mkdtemp(join(tmpdir(), "orbyt-real-agent-"));
+  const directory = output ?? await mkdtemp(join(tmpdir(), "enoia-real-agent-"));
   const sessions = [];
-  process.env.ORBYT_PROBE_SYNTHETIC_GITHUB_TOKEN = synthetic;
+  process.env.ENOIA_PROBE_SYNTHETIC_GITHUB_TOKEN = synthetic;
   try {
     const repo = join(directory, "repo");
     const bin = join(directory, "bin");
@@ -80,7 +80,7 @@ async function main() {
       await writeFile(join(repo, target, "check.txt"), "initial\n");
     }
     await git(repo, "add", "--", "alpha/check.txt", "beta/check.txt");
-    await git(repo, "-c", "user.name=Orbyt Probe", "-c", "user.email=probe@example.invalid", "commit", "-m", "Probe base");
+    await git(repo, "-c", "user.name=Enoia Probe", "-c", "user.email=probe@example.invalid", "commit", "-m", "Probe base");
     const baseCommit = await git(repo, "rev-parse", "HEAD");
     const start = async (scenario, target, hold) => {
       aborter.signal.throwIfAborted();
@@ -90,8 +90,8 @@ async function main() {
       const faults = [];
       const adapter = new ManagedCodegAdapter({ binary, ledgerDirectory: ledger, groupBoundAgent: customAgent, agentPath: path,
         onFault: fault => faults.push(fault), prepare: post => post("acp_save_custom_agent", { params: {
-          registryId: customAgent.split(":")[1], name: "Orbyt Probe ACP", distributionKind: "npx", supportsMcp: false,
-          spec: { npx: { package: "orbyt-probe", cmd: "node", args: [fixture, marker, target, hold ? "hold" : "edit", executable, agentHome] } },
+          registryId: customAgent.split(":")[1], name: "Enoia Probe ACP", distributionKind: "npx", supportsMcp: false,
+          spec: { npx: { package: "enoia-probe", cmd: "node", args: [fixture, marker, target, hold ? "hold" : "edit", executable, agentHome] } },
         } }) });
       const snapshot = { runId: randomUUID(), fence: 1, taskId: scenario, projectId: "probe", repoId: "probe", baseCommit,
         role: "developer", permissionMode: "allow", agent: customAgent, timeoutSec: hold ? timeoutSec : Math.max(60, timeoutSec),
@@ -172,14 +172,14 @@ async function main() {
       return true;
     }, timeoutSec * 1000 + 12_000);
     await gone(timedOut);
-    requireCheck(branch.startsWith("refs/heads/orbyt/") && await git(repo, "show-ref", "--verify", "--hash", branch) === baseCommit);
+    requireCheck(branch.startsWith("refs/heads/enoia/") && await git(repo, "show-ref", "--verify", "--hash", branch) === baseCommit);
     report.checks.timeout = { passed: true, processGroup: "ESRCH", observedProcesses: timedOut.pids.length, branchRetained: true };
     report.checks.credentialIsolation = { passed: true, sessions: sessions.length, observedAgentCommands: executable === "fixture" ? 0 : 2 };
     report.retainedByRequest = Boolean(output);
     report.ok = true;
     return true;
   } finally {
-    delete process.env.ORBYT_PROBE_SYNTHETIC_GITHUB_TOKEN;
+    delete process.env.ENOIA_PROBE_SYNTHETIC_GITHUB_TOKEN;
     await Promise.allSettled(sessions.map(({ adapter, snapshot }) => adapter.cancel(snapshot)));
     if (!output) await rm(directory, { recursive: true, force: true });
   }

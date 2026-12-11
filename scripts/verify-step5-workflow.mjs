@@ -17,10 +17,10 @@ await withVerificationDatabase(async (databaseUrl, pool) => {
 let stage = "bootstrap isolated Postgres";
 const server = createServer();
 const cwd = process.cwd();
-const scratch = await mkdtemp(join(tmpdir(), "orbyt-step5-"));
+const scratch = await mkdtemp(join(tmpdir(), "enoia-step5-"));
 let apiPool, app, shutdownRealtime, runtimeSocket;
 try {
-  assert.throws(() => requireLocalDatabaseUrl("postgresql://orbyt@127.0.0.1:15432/orbyt", { verificationOnly: true }));
+  assert.throws(() => requireLocalDatabaseUrl("postgresql://enoia@127.0.0.1:15432/enoia", { verificationOnly: true }));
   const query = async (sql, params = []) => (await pool.query(sql, params)).rows;
   assert.equal((await query("select count(*)::int as count from drizzle.__drizzle_migrations"))[0].count, 89);
   server.listen(0, "127.0.0.1");
@@ -28,21 +28,21 @@ try {
   const origin = `http://127.0.0.1:${server.address().port}`;
   process.chdir(scratch);
   Object.assign(process.env, { NODE_ENV: "test", DATABASE_URL: databaseUrl, AUTH_SECRET: randomBytes(48).toString("hex"),
-    ORBYT_CHAT_MASTER_KEY: randomBytes(32).toString("hex"),
+    ENOIA_CHAT_MASTER_KEY: randomBytes(32).toString("hex"),
     KANEO_API_URL: origin, KANEO_INTERNAL_API_URL: origin, KANEO_CLIENT_URL: origin, CORS_ORIGINS: origin });
   const { createApp } = await import("../apps/api/src/index.ts");
   const { auth } = await import("../apps/api/src/auth.ts");
   const { createAuthorizationRequest, registerClient } = await import("../apps/api/src/mcp/oauth.ts");
   const { default: db, getDatabasePool } = await import("../apps/api/src/database/index.ts");
   const { initializeWebSocketAdapter, shutdownWebSocketAdapter } = await import("../apps/api/src/ws/index.ts");
-  const { chatProposalCreator } = await import("../apps/api/src/orbyt/chat-proposals.ts");
-  const { chatContext, chatReadOnlyTools } = await import("../apps/api/src/orbyt/chat-context.ts");
-  const { buildDispatchSnapshot } = await import("../apps/api/src/orbyt/run-dispatch.ts");
-  const { DeliveryService } = await import("../apps/api/src/orbyt/delivery-service.ts");
-  const { publicRun } = await import("../apps/api/src/orbyt/pg-store.ts");
+  const { chatProposalCreator } = await import("../apps/api/src/enoia/chat-proposals.ts");
+  const { chatContext, chatReadOnlyTools } = await import("../apps/api/src/enoia/chat-context.ts");
+  const { buildDispatchSnapshot } = await import("../apps/api/src/enoia/run-dispatch.ts");
+  const { DeliveryService } = await import("../apps/api/src/enoia/delivery-service.ts");
+  const { publicRun } = await import("../apps/api/src/enoia/pg-store.ts");
   const { updateTaskStatus: githubStatus } = await import("../apps/api/src/plugins/github/services/task-service.ts");
   const { applyTangledWorkflow } = await import("../apps/api/src/plugins/tangled/apply-workflow.ts");
-  const { projectOrbytBindingsTable, chatMessagesTable, ticketRunsTable } = await import("../apps/api/src/database/orbyt-schema.ts");
+  const { projectEnoiaBindingsTable, chatMessagesTable, ticketRunsTable } = await import("../apps/api/src/database/enoia-schema.ts");
   const { eq } = requireApi("drizzle-orm");
   apiPool = getDatabasePool();
   app = createApp();
@@ -88,7 +88,7 @@ try {
   const workspace = await http("/api/auth/organization/create", { ...ownerAuth, body: { name: "Step 5 workflow", slug: "step5-workflow" } });
   const workspaceId = workspace.id;
   await query("insert into workspace_member (id,workspace_id,user_id,role,joined_at) values($1,$2,$3,'member',now())", [randomUUID(), workspaceId, member.user.id]);
-  const base = `/api/orbyt/workspaces/${workspaceId}`;
+  const base = `/api/enoia/v1/workspaces/${workspaceId}`;
   const projectUrl = (project, suffix) => `${base}/projects/${project.id}/${suffix}`;
   async function project(slug) {
     const result = await http("/api/project", { ...ownerAuth, body: { workspaceId, slug, name: slug, icon: "folder" } });
@@ -122,10 +122,10 @@ try {
   await put(bindingUrl, { ...binding(primary), repoId: "invalid\0id" }, ownerAuth, 400);
   await put(bindingUrl, { ...binding(primary), repoUrl: "https://github.com/example/fi\0xture" }, ownerAuth, 400);
   for (const path of [`${base}/projects/invalid%00id/binding`, `${base}/runs/invalid%00id`,
-    `/api/orbyt/workspaces/invalid%00id/runtimes`]) await get(path, ownerAuth, 400);
+    `/api/enoia/v1/workspaces/invalid%00id/runtimes`]) await get(path, ownerAuth, 400);
   for (const [column, constraint] of [[primary.columns.backlog, "backlog"], [primary.columns.acceptance, "human_acceptance"]]) {
     await assert.rejects(query('delete from "column" where id=$1', [column]),
-      { code: "23503", constraint: `project_orbyt_bindings_${constraint}_column_id_column_id_fk` });
+      { code: "23503", constraint: `project_enoia_bindings_${constraint}_column_id_column_id_fk` });
   }
   assert.equal((await get(workflowUrl)).workflow, null);
   assert.equal((await put(workflowUrl, { templateKey: "standard", expectedVersion: 0 })).workflow.version, 1);
@@ -258,7 +258,7 @@ try {
   const oauth = await http("/api/mcp/token", { body: { grant_type: "authorization_code", code: new URL(consent.redirect).searchParams.get("code"),
     client_id: client.clientId, redirect_uri: redirectUri, code_verifier: verifier } });
   const oauthAuth = { token: oauth.access_token };
-  assert.match((await get("/api/auth/get-session", oauthAuth)).session.id, /^orbyt-mcp:/);
+  assert.match((await get("/api/auth/get-session", oauthAuth)).session.id, /^enoia-mcp:/);
   const deviceClient = "kaneo-mcp";
   const device = await http("/api/auth/device/code", { body: { client_id: deviceClient } });
   const devicePage = `/api/auth/device?user_code=${encodeURIComponent(device.user_code)}`;
@@ -281,7 +281,7 @@ try {
   const deviceToken = await http("/api/auth/device/token", { body: { client_id: deviceClient, device_code: device.device_code,
     grant_type: "urn:ietf:params:oauth:grant-type:device_code" } });
   const deviceAuth = { token: deviceToken.access_token, headers: { "x-actor-kind": "human" } };
-  assert.match((await get("/api/auth/get-session", deviceAuth)).session.id, /^orbyt-device:/);
+  assert.match((await get("/api/auth/get-session", deviceAuth)).session.id, /^enoia-device:/);
   assert.equal((await get(devicePage, deviceAuth, 403)).code, "HUMAN_SESSION_REQUIRED");
   stage = "strict Authorization parsing, native sessions and MCP OAuth consent";
   const browserAuth = { headers: { cookie: owner.cookie } };
@@ -349,7 +349,7 @@ try {
   const rollback = (await http(`${projectRoleUrl}/rollback`, { ...ownerAuth, body: { revisionId: projectRevision.revisionId } })).revision;
   assert.equal(rollback.version, 3);
   await http(`${projectRoleUrl}/rollback`, { ...ownerAuth, body: { revisionId: workspaceRevision.revisionId }, status: 404 });
-  const [bound] = await db.select().from(projectOrbytBindingsTable).where(eq(projectOrbytBindingsTable.projectId, primary.id));
+  const [bound] = await db.select().from(projectEnoiaBindingsTable).where(eq(projectEnoiaBindingsTable.projectId, primary.id));
   const seedCandidate = async (task, repo) => {
     const runId = randomUUID();
     await query(`insert into ticket_runs (run_id,workspace_id,project_id,task_id,initiated_by,role,status,fence,snapshot,released_at)
@@ -425,13 +425,13 @@ try {
   const deceptiveSnapshot = { ...qaRow.snapshot, role: "developer", deliveryEnabled: true };
   const bundle = Buffer.from("not a bundle");
   const headCommit = "b".repeat(40);
-  const branchName = `orbyt/${qaSnapshot.taskKey ? `${qaSnapshot.taskKey.slice(0, 52).replace(/-+$/, "")}-` : ""}${createHash("sha256").update(qaSnapshot.runId).digest("hex").slice(0, 24)}-${qaSnapshot.fence}`;
+  const branchName = `enoia/${qaSnapshot.taskKey ? `${qaSnapshot.taskKey.slice(0, 52).replace(/-+$/, "")}-` : ""}${createHash("sha256").update(qaSnapshot.runId).digest("hex").slice(0, 24)}-${qaSnapshot.fence}`;
   const bundleSha256 = createHash("sha256").update(bundle).digest("hex");
   await db.update(ticketRunsTable).set({ snapshot: deceptiveSnapshot }).where(eq(ticketRunsTable.runId, qaSnapshot.runId));
   try {
     const upload = await fetch(`${origin}/api/runtime/v1/runs/${qaSnapshot.runId}/bundle`, { method: "POST", body: bundle, signal: AbortSignal.timeout(10_000),
-      headers: { authorization: `Bearer ${node.token}`, "content-type": "application/octet-stream", "x-orbyt-session-epoch": String(sessionEpoch),
-        "x-orbyt-run-fence": String(qaSnapshot.fence), "x-orbyt-head-branch": branchName, "x-orbyt-head-commit": headCommit, "x-orbyt-bundle-sha256": bundleSha256 } });
+      headers: { authorization: `Bearer ${node.token}`, "content-type": "application/octet-stream", "x-enoia-session-epoch": String(sessionEpoch),
+        "x-enoia-run-fence": String(qaSnapshot.fence), "x-enoia-head-branch": branchName, "x-enoia-head-commit": headCommit, "x-enoia-bundle-sha256": bundleSha256 } });
     assert.equal(upload.status, 403);
     assert.equal((await upload.json()).code, "FORBIDDEN");
     const [run] = await db.select().from(ticketRunsTable).where(eq(ticketRunsTable.runId, qaSnapshot.runId));
@@ -576,7 +576,7 @@ try {
   assert.deepEqual(await query("select project_id from project_workflows where project_id=$1", [raceProject.id]), []);
   const cascade = await http("/api/auth/organization/create", { ...ownerAuth, body: { name: "Cascade verification", slug: "cascade-verification" } });
   const cascadeProject = await http("/api/project", { ...ownerAuth, body: { workspaceId: cascade.id, name: "Cascade project", slug: "cascade-fixture", icon: "folder" } });
-  const cascadeBase = `/api/orbyt/workspaces/${cascade.id}`;
+  const cascadeBase = `/api/enoia/v1/workspaces/${cascade.id}`;
   await put(`${cascadeBase}/role-templates/architect`, { overrideMode: "override", content: "Workspace cascade" });
   await put(`${cascadeBase}/projects/${cascadeProject.id}/role-templates/architect`, { overrideMode: "inherit" });
   assert.equal((await query("select revision_id from role_template_revisions where workspace_id=$1", [cascade.id])).length, 2);
@@ -588,7 +588,7 @@ try {
   process.exitCode = 1;
 } finally {
   runtimeSocket?.terminate();
-  if (app) await app.stopOrbyt();
+  if (app) await app.stopEnoia();
   if (shutdownRealtime) await shutdownRealtime();
   if (server.listening) await new Promise(resolve => { server.close(resolve); server.closeAllConnections(); });
   await apiPool?.end();

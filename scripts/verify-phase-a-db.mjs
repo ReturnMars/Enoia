@@ -66,8 +66,8 @@ async function upgrade(db, migrateRange, checkSnapshot) {
     VALUES ('upgrade-run','w','p','t','upgrade-user','developer','succeeded','{}',1,now())`);
   await db.query(`INSERT INTO run_deliveries(delivery_id,run_id,fence,workspace_id,project_id,task_id,repo_owner,repo_name,
       base_branch,head_branch,base_commit,head_commit,status,updated_at)
-    VALUES ('upgrade-delivery','upgrade-run',1,'w','p','t','org','repo','main','orbyt/old','base','head','failed','2026-01-15'),
-           ('upgrade-pending','upgrade-run',2,'w','p','t','org','repo','main','orbyt/old','base','head','pending','2026-01-16')`);
+    VALUES ('upgrade-delivery','upgrade-run',1,'w','p','t','org','repo','main','enoia/old','base','head','failed','2026-01-15'),
+           ('upgrade-pending','upgrade-run',2,'w','p','t','org','repo','main','enoia/old','base','head','pending','2026-01-16')`);
   const legacy = () =>
     db.query(
       `SELECT to_jsonb(t) AS task, to_jsonb(w) AS workflow FROM task t JOIN project_workflows w USING (project_id) WHERE t.id='t'`,
@@ -1122,23 +1122,34 @@ async function verifyContracts(db) {
 }
 
 async function main() {
+  const journal = "apps/api/drizzle/meta/_journal.json";
+  const frozenEntries = JSON.parse(
+    execFileSync("git", ["show", `32dc64b:${journal}`]),
+  ).entries.slice(0, 85);
+  // ADR 0021 permits only the engineering name to change in the frozen migrations.
+  const firstRenamedMigration = 79;
+  const historicalIdentifier = frozenEntries[firstRenamedMigration].tag.split("_")[1];
+  const renameIdentifier = (value) => value.replaceAll(historicalIdentifier, "enoia");
   const historical = execFileSync("git", ["ls-tree", "-r", "--name-only", "32dc64b", "apps/api/drizzle"], {
     encoding: "utf8",
   })
     .trim()
     .split("\n")
-    .filter((file) => /\/(\d{4})_/.test(file) && Number(file.match(/\/(\d{4})_/)[1]) <= 84);
+    .map((file) => ({ file, index: Number(file.match(/\/(\d{4})_/)?.[1]) }))
+    .filter(({ index }) => index < frozenEntries.length);
   const sha = (data) => createHash("sha256").update(data).digest("hex");
-  for (const file of historical)
-    assert.equal(
-      sha(readFileSync(file)),
-      sha(execFileSync("git", ["show", `32dc64b:${file}`], { maxBuffer: 16 * 1024 * 1024 })),
-      file,
-    );
-  const journal = "apps/api/drizzle/meta/_journal.json";
+  for (const { file, index } of historical) {
+    const baseline = execFileSync("git", ["show", `32dc64b:${file}`], { maxBuffer: 16 * 1024 * 1024 });
+    const renamed = index >= firstRenamedMigration;
+    const currentPath = renamed ? renameIdentifier(file) : file;
+    const expected = renamed ? renameIdentifier(baseline.toString("utf8")) : baseline;
+    assert.equal(sha(readFileSync(currentPath)), sha(expected), currentPath);
+  }
   assert.deepEqual(
     JSON.parse(readFileSync(journal)).entries.slice(0, 85),
-    JSON.parse(execFileSync("git", ["show", `32dc64b:${journal}`])).entries.slice(0, 85),
+    frozenEntries.map((entry) =>
+      entry.idx >= firstRenamedMigration ? { ...entry, tag: renameIdentifier(entry.tag) } : entry,
+    ),
   );
   console.log(`PASS ${historical.length} historical file hashes and 85 journal entries`);
   requireApi("tsx/cjs");
@@ -1156,7 +1167,7 @@ async function main() {
       const {
         rows: [target],
       } = await pool.query("SELECT current_database() AS db, current_user AS role");
-      assert.match(target.db, /^orbyt_v6_[0-9a-f]{16}$/);
+      assert.match(target.db, /^enoia_v6_[0-9a-f]{16}$/);
       assert.equal(target.role, target.db);
       name = target.db;
       await ledger(pool, migrations.length - 1);
@@ -1185,7 +1196,7 @@ async function main() {
     if (name) {
       const leftovers = execFileSync(
         "docker",
-        ["exec", "-i", "orbyt-dev-postgres", "psql", "-X", "-w", "-At", "-U", "orbyt", "-d", "postgres"],
+        ["exec", "-i", "enoia-dev-postgres", "psql", "-X", "-w", "-At", "-U", "enoia", "-d", "postgres"],
         {
           input: `SELECT (SELECT count(*) FROM pg_database WHERE datname='${name}'), (SELECT count(*) FROM pg_roles WHERE rolname='${name}');`,
           encoding: "utf8",

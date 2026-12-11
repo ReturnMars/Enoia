@@ -1,7 +1,7 @@
 import { and, eq, sql } from "drizzle-orm";
 import { externalLinkTable as links, projectTable as projects, taskTable as tasks } from "../../database/schema";
-import { readDeliveryModeTx } from "../../orbyt/v2-project-writer";
-import type { OrbytTransaction } from "../../orbyt/guards";
+import { readDeliveryModeTx } from "../../enoia/v2-project-writer";
+import type { EnoiaTransaction } from "../../enoia/guards";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
 import { publishEvent } from "../../events";
@@ -82,7 +82,7 @@ async function resumeWithLease(
   let providerWritten = false;
   let updatedAt: string | null = null;
   let adoption: Awaited<ReturnType<typeof applySyncResume>>;
-  const validate = async (tx: OrbytTransaction) => {
+  const validate = async (tx: EnoiaTransaction) => {
     await lockResumeScope(
       projectId,
       provider,

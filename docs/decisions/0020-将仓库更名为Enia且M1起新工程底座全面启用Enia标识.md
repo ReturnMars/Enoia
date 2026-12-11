@@ -1,5 +1,6 @@
 ---
-status: accepted
+status: superseded
+superseded_by: 0021
 date: 2026-12-11
 ---
 
@@ -29,7 +30,7 @@ date: 2026-12-11
 ## 影响
 
 - 更新 [README.md](../../README.md)、[AGENTS.md](../../AGENTS.md)、[产品愿景](../product/vision.md)、[PRD](../product/prd.md)、[backlog.md](../backlog.md)（`D-04` 与 `R-17`）的工程代号与仓库地址。
-- 更新已转正的 M1–M3 蓝图文档（[v3 总体架构](../architecture/orbyt-target-architecture-v3.md)、[L3 工程实施规范](../engineering/orbyt-engineering-implementation-v2.md)、[`0089+` 物理 DDL](../architecture/orbyt-0089-data-model-and-fsm.md)、[v2 接口契约](../architecture/orbyt-v2-api-and-event-contracts.md) 与 [M1 任务池包](../proposals/2026-12-11-Orbyt-M1实战任务池与简报样例.md)）中的新包、新目录、新迁移与新路由标识为 `Enia`。
+- 更新已转正的 M1–M3 蓝图文档（[v3 总体架构](../architecture/enoia-target-architecture-v3.md)、[L3 工程实施规范](../engineering/enoia-engineering-implementation-v2.md)、[`0089+` 物理 DDL](../architecture/enoia-0089-data-model-and-fsm.md)、[v2 接口契约](../architecture/enoia-v2-api-and-event-contracts.md) 与 [M1 任务池包](../proposals/2026-12-11-Orbyt-M1实战任务池与简报样例.md)）中的新包、新目录、新迁移与新路由标识为 `Enia`。
 - 既有 100% 自动化单测与隔离实库回归（`verify:phase-a/b` 等）零改动即可持续通过。
 
 ## 依据

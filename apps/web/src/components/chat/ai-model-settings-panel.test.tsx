@@ -66,14 +66,14 @@ const mocks = vi.hoisted(() => ({
   getActiveMemberRole: vi.fn(),
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
-  activeOrg: { id: "ws-ai-1", name: "Orbyt Core" } as {
+  activeOrg: { id: "ws-ai-1", name: "Enoia Core" } as {
     id: string;
     name: string;
   } | null,
   activeOrgPending: false,
   activeOrgError: null as Error | null,
   organizations: [
-    { id: "ws-ai-1", name: "Orbyt Core" },
+    { id: "ws-ai-1", name: "Enoia Core" },
     { id: "ws-ai-2", name: "Workspace Beta" },
   ] as Array<{ id: string; name: string }>,
   organizationsPending: false,
@@ -233,11 +233,11 @@ function renderPanel(scope: ModelSource, requestedWorkspaceId?: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocks.activeOrg = { id: WORKSPACE_ID, name: "Orbyt Core" };
+  mocks.activeOrg = { id: WORKSPACE_ID, name: "Enoia Core" };
   mocks.activeOrgPending = false;
   mocks.activeOrgError = null;
   mocks.organizations = [
-    { id: WORKSPACE_ID, name: "Orbyt Core" },
+    { id: WORKSPACE_ID, name: "Enoia Core" },
     { id: "ws-ai-2", name: "Workspace Beta" },
   ];
   mocks.organizationsPending = false;
@@ -315,7 +315,7 @@ describe("AiModelSettingsPanel", () => {
     await screen.findByTestId("model-config-cfg-personal-1");
     expect(
       screen.getByTestId("personal-active-workspace-banner"),
-    ).toHaveTextContent("Orbyt Core");
+    ).toHaveTextContent("Enoia Core");
 
     fireEvent.click(screen.getByRole("button", { name: "Add model" }));
     const dialog = await screen.findByRole("dialog");
@@ -599,7 +599,7 @@ describe("AiModelSettingsPanel", () => {
     );
     const first = renderPanel("team");
     const alert = await screen.findByTestId("master-key-unavailable-alert");
-    expect(alert).toHaveTextContent("ORBYT_CHAT_MASTER_KEY");
+    expect(alert).toHaveTextContent("ENOIA_CHAT_MASTER_KEY");
     expect(
       within(alert).getByRole("button", { name: "Retry" }),
     ).toBeInTheDocument();
@@ -633,7 +633,7 @@ describe("AiModelSettingsPanel", () => {
     third.unmount();
 
     // 4. P1-7: Stale save response from Config A cannot close or corrupt Config B's dialog
-    mocks.activeOrg = { id: WORKSPACE_ID, name: "Orbyt Core" };
+    mocks.activeOrg = { id: WORKSPACE_ID, name: "Enoia Core" };
     mocks.activeOrgError = null;
     const secondTeamConfig: ModelConfig = {
       ...TEAM_CONFIG,

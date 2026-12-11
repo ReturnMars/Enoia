@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { once, EventEmitter } from "node:events";
 import { test } from "node:test";
-import { parseRuntimeFrame, serializeRuntimeFrame, type RuntimeMessage, type RunEvent } from "@orbyt/protocol";
+import { parseRuntimeFrame, serializeRuntimeFrame, type RuntimeMessage, type RunEvent } from "@enoia/protocol";
 import { RetiredRunEventError, InMemoryRuntimeStore, RuntimeGatewayScheduler, issueRuntimeNodeToken, parseBearerNodeToken, verifyRuntimeNodeToken,
   type DispatchRequest, type RuntimeNodeRecord, type RuntimeSocketHandle } from "../src/index.ts";
 

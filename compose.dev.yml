@@ -1,20 +1,20 @@
-name: orbyt-dev
+name: enoia-dev
 services:
   postgres:
     image: postgres:17-alpine
-    container_name: orbyt-dev-postgres
+    container_name: enoia-dev-postgres
     environment:
-      POSTGRES_USER: orbyt
-      POSTGRES_DB: orbyt
-      POSTGRES_PASSWORD: ${ORBYT_DEV_POSTGRES_PASSWORD:?Set ORBYT_DEV_POSTGRES_PASSWORD in .env}
+      POSTGRES_USER: enoia
+      POSTGRES_DB: enoia
+      POSTGRES_PASSWORD: ${ENOIA_DEV_POSTGRES_PASSWORD:?Set ENOIA_DEV_POSTGRES_PASSWORD in .env}
     ports:
       - "127.0.0.1:15432:5432"
     volumes:
-      - orbyt-dev-postgres:/var/lib/postgresql/data
+      - enoia-dev-postgres:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "orbyt", "-d", "orbyt"]
+      test: ["CMD", "pg_isready", "-U", "enoia", "-d", "enoia"]
       interval: 3s
       timeout: 3s
       retries: 15
 volumes:
-  orbyt-dev-postgres:
+  enoia-dev-postgres:

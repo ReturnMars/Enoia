@@ -19,7 +19,7 @@ const mockSyncLabelToGitHub = vi.fn();
 const mockSyncLabelToGitea = vi.fn();
 const mockAssertProjectAccess = vi.fn();
 
-vi.mock("../../../apps/api/src/orbyt/v2-project-writer", () => ({
+vi.mock("../../../apps/api/src/enoia/v2-project-writer", () => ({
   assertLegacyTaskWritersTx: async (_tx: unknown, ids: string[]) => ids.map(id => ({id, projectId:"proj-1"})),
 }));
 function createMockTxContext() {

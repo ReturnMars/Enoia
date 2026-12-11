@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { runtimeHelloV2Schema } from "@orbyt/protocol";
+import { runtimeHelloV2Schema } from "@enoia/protocol";
 import { arch, platform } from "node:os";
 import { readFile, mkdir, statfs } from "node:fs/promises";
 import { basename, isAbsolute, join } from "node:path";
@@ -22,7 +22,7 @@ async function main() {
       throw Error("Unsupported protocol");
     args.splice(flag, 2);
   }
-  const configPath = args[0] ?? process.env.ORBYT_RUNTIME_SETTINGS_JSON;
+  const configPath = args[0] ?? process.env.ENOIA_RUNTIME_SETTINGS_JSON;
   if (
     !configPath ||
     !configPath.endsWith(".json") ||
@@ -38,12 +38,12 @@ async function main() {
   };
   const controlPlaneWsUrl = text(
     "controlPlaneWsUrl",
-    process.env.ORBYT_RUNTIME_WS_URL,
+    process.env.ENOIA_RUNTIME_WS_URL,
   );
-  const token = process.env.ORBYT_RUNTIME_NODE_TOKEN;
+  const token = process.env.ENOIA_RUNTIME_NODE_TOKEN;
   const stateDirectory = text(
     "stateDirectory",
-    process.env.ORBYT_RUNTIME_STATE_DIRECTORY,
+    process.env.ENOIA_RUNTIME_STATE_DIRECTORY,
   );
   if (!token || !isAbsolute(stateDirectory))
     throw new Error(
@@ -51,7 +51,7 @@ async function main() {
     );
   const agent = text("agent");
   const agentPath = text("agentPath");
-  const homeOverride = process.env.ORBYT_RUNTIME_AGENT_HOME;
+  const homeOverride = process.env.ENOIA_RUNTIME_AGENT_HOME;
   const agentHome =
     homeOverride === undefined && raw.agentHome === undefined
       ? undefined
@@ -82,7 +82,7 @@ async function main() {
     throw Error("Unsupported protocolVersion");
   const v2 = protocol ? protocol === "v2" : raw.protocolVersion === 2;
   const adapter = new ManagedCodegAdapter({
-    binary: text("codegBinary", process.env.ORBYT_CODEG_BINARY),
+    binary: text("codegBinary", process.env.ENOIA_CODEG_BINARY),
     stateDirectory,
     ledgerDirectory: join(stateDirectory, v2 ? "v2-codeg" : "codeg"),
     groupBoundAgent: agent,
@@ -177,7 +177,7 @@ async function main() {
 
 main().catch(() => {
   console.error(
-    "Runtime daemon startup failed. Check the JSON settings, optional agentHome, and ORBYT_RUNTIME_NODE_TOKEN.",
+    "Runtime daemon startup failed. Check the JSON settings, optional agentHome, and ENOIA_RUNTIME_NODE_TOKEN.",
   );
   process.exitCode = 1;
 });

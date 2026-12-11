@@ -23,8 +23,8 @@ verified: 2026-12-11
 
 | 主题 | 文档 |
 | --- | --- |
-| 项目定位、当前状态与总入口（无 YAML 文件头） | [根 README](../README.md) |
-| AI 代理启动规则与三方协作分工（无 YAML 文件头） | [AGENTS.md](../AGENTS.md) |
+| 项目定位、当前状态与总入口 | [根 README](../README.md) |
+| AI 代理启动规则与三方协作分工 | [AGENTS.md](../AGENTS.md) |
 | 唯一未关闭事项总表（待决定 / 待验证 / 待办 / 已知约束） | [未关闭事项（Backlog）](backlog.md) |
 | 目标用户、核心价值、非目标与指标口径 | [产品愿景](product/vision.md) |
 | Phase 1–3 功能需求、角色流与验收标准 | [产品需求文档（PRD）](product/prd.md) |
@@ -32,12 +32,12 @@ verified: 2026-12-11
 | 一步到位多机 AI Runtime 与出站 WS 通信协议 | [Runtime 与通信协议](architecture/runtime-and-protocol.md) |
 | Run 派发、REST/SSE、项目 GitHub 绑定与交付重试 | [Run 执行与交付接口](architecture/run-execution-api.md) |
 | 0→1 / 1→100 自定义工作流、4 角色契约与对话提案确认机制 | [工作流与对话编排](architecture/workflow-and-orchestration.md) |
-| Orbyt v3 目标总体技术架构（对齐产品 5 列 / 16 份规范、分层任务池、测试左移与 `S3-03` 自动合并） | [Orbyt 目标总体技术架构（v3）](architecture/orbyt-target-architecture-v3.md) |
-| Orbyt `0089+` 物理数据模型 DDL（`0089`–`0091` 向前兼容迁移）与权威状态机（`FSM-01`–`03`） | [Orbyt `0089+` 数据模型与状态机](architecture/orbyt-0089-data-model-and-fsm.md) |
-| Orbyt v2 全量 REST / SSE / Outbox / WSS 接口与事件契约（`@orbyt/contracts` 唯一真相源） | [Orbyt v2 全量接口与事件契约](architecture/orbyt-v2-api-and-event-contracts.md) |
+| Enoia v3 目标总体技术架构（对齐产品 5 列 / 16 份规范、分层任务池、测试左移与 `S3-03` 自动合并） | [Enoia 目标总体技术架构（v3）](architecture/enoia-target-architecture-v3.md) |
+| Enoia `0089+` 物理数据模型 DDL（`0089`–`0091` 向前兼容迁移）与权威状态机（`FSM-01`–`03`） | [Enoia `0089+` 数据模型与状态机](architecture/enoia-0089-data-model-and-fsm.md) |
+| Enoia v2 全量 REST / SSE / Outbox / WSS 接口与事件契约（`@enoia/contracts` 唯一真相源） | [Enoia v2 全量接口与事件契约](architecture/enoia-v2-api-and-event-contracts.md) |
 | 工程规范、外部参考标准与安全/质量红线 | [工程规范总入口](engineering/README.md) |
-| **公司级通用技术架构设计规范（`S2-01`–`S2-04`、`G1-01` + 四大技术栈附表，可挂载 Orbyt 技能库）** | [公司级通用技术架构规范](engineering/standards/README.md) |
-| Orbyt C4 L3 架构工程与实施规范（绞杀者模块、0 环 DAG、`.dependency-cruiser.cjs` 与 8 条不变量红线） | [Orbyt 工程实施规范（v2）](engineering/orbyt-engineering-implementation-v2.md) |
+| **公司级通用技术架构设计规范（`S2-01`–`S2-04`、`G1-01` + 四大技术栈附表，可挂载 Enoia 技能库）** | [公司级通用技术架构规范](engineering/standards/README.md) |
+| Enoia C4 L3 架构工程与实施规范（绞杀者模块、0 环 DAG、`.dependency-cruiser.cjs` 与 8 条不变量红线） | [Enoia 工程实施规范（v2）](engineering/enoia-engineering-implementation-v2.md) |
 | Antigravity Desktop 三方协作执行细则（主代理 / Codex CLI / UI 子代理） | [协作分工规范](engineering/collaboration-and-workflow.md) |
 | 本机工具链、验证环境（Kaneo / NocoBase / FRP / Certbot）与运维命令 | [开发与运行环境](development.md) |
 | 文档分类、证据性质规则、更新触发与校验脚本 | [文档维护规则](maintenance.md) |
@@ -48,9 +48,9 @@ verified: 2026-12-11
 
 | 方案 | 状态 | 说明 |
 | --- | --- | --- |
-| [Orbyt 融合底座与 Phase 1 实施方案](proposals/2026-12-05-Orbyt融合底座与Phase1实施方案.md) | `accepted` | 基于 `ADR 0001`–`0007` 的 Phase 1–2 实施路线；Phase 1 Step 1–4（`R-01`–`R-06`）与 Phase 2 Step 5–7（`R-07`–`R-09`）均已完成全栈实现、自动化实库/Codeg 验收与双端独立异构复审（全部 P0 清零），余留真实内部小项目复盘（`V-04`）与公网真仓/真模型手测（`V-05`、`V-06`） |
-| [Orbyt AI-Native 演进架构与分阶段实施方案](proposals/2026-12-09-Orbyt-AI-Native演进架构与分阶段实施方案.md) | `accepted` | 基于 `ADR 0008`–`0014` 的 AI-Native 联合架构蓝图：**Phase A（`R-13`）**已完成实现、16 项回归验证与双端独立异构复审（P0=0）并关闭；**Phase B（`R-14`，Slice 1 无仓 PRD 交付闭环）**已完成 B1–B4 全栈实现（0 新迁移）、两轮独立复审修复及全量自动化回归，第 3 轮只读复审已达 Gemini `P0=0` 与 GPT 前端界面本身 `P0=0`，余 6 项后端 `P0` 边界项与真实浏览器手测（含 `V-06`）见 [backlog.md](backlog.md)；Phase C–D（`R-15`–`R-16`）尚未编码实现 |
-| [Orbyt M1 实战任务池包与简报样例](proposals/2026-12-11-Orbyt-M1实战任务池与简报样例.md) | `accepted` | 基于 `ADR 0015`–`0018` 与 `G1-01` 产出的 Orbyt M1 已批准实施任务包（前置清零 `R-14` + 5 项 P0 锁 7 项 P1、依赖解锁 DAG、测试左移 `S4-01` 场景包与 2 份完整 `TaskBrief` 样例，尚未进入编码实施，见 [backlog.md](backlog.md) `R-17`） |
+| [Enoia 融合底座与 Phase 1 实施方案](proposals/2026-12-05-Orbyt融合底座与Phase1实施方案.md) | `accepted` | 基于 `ADR 0001`–`0007` 的 Phase 1–2 实施路线；Phase 1 Step 1–4（`R-01`–`R-06`）与 Phase 2 Step 5–7（`R-07`–`R-09`）均已完成全栈实现、自动化实库/Codeg 验收与双端独立异构复审（全部 P0 清零），余留真实内部小项目复盘（`V-04`）与公网真仓/真模型手测（`V-05`、`V-06`） |
+| [Enoia AI-Native 演进架构与分阶段实施方案](proposals/2026-12-09-Orbyt-AI-Native演进架构与分阶段实施方案.md) | `accepted` | 基于 `ADR 0008`–`0014` 的 AI-Native 联合架构蓝图：**Phase A（`R-13`）**已完成实现、16 项回归验证与双端独立异构复审（P0=0）并关闭；**Phase B（`R-14`，Slice 1 无仓 PRD 交付闭环）**已完成 B1–B4 全栈实现（0 新迁移）、两轮独立复审修复及全量自动化回归，第 3 轮只读复审已达 Gemini `P0=0` 与 GPT 前端界面本身 `P0=0`，余 6 项后端 `P0` 边界项与真实浏览器手测（含 `V-06`）见 [backlog.md](backlog.md)；Phase C–D（`R-15`–`R-16`）尚未编码实现 |
+| [Enoia M1 实战任务池包与简报样例](proposals/2026-12-11-Orbyt-M1实战任务池与简报样例.md) | `accepted` | 基于 `ADR 0015`–`0018` 与 `G1-01` 产出的 Enoia M1 已批准实施任务包（前置清零 `R-14` + 5 项 P0 锁 7 项 P1、依赖解锁 DAG、测试左移 `S4-01` 场景包与 2 份完整 `TaskBrief` 样例，尚未进入编码实施，见 [backlog.md](backlog.md) `R-17`） |
 
 ---
 

@@ -1,4 +1,4 @@
-import { assertLegacyTaskWritersTx } from "../../orbyt/v2-project-writer";
+import { assertLegacyTaskWritersTx } from "../../enoia/v2-project-writer";
 import { and, eq, isNotNull, not, or } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";

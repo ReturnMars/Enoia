@@ -1,5 +1,5 @@
 {
-  "extends": "../../tsconfig.orbyt.json",
+  "extends": "../../tsconfig.enoia.json",
   "compilerOptions": {
     "rootDir": "src",
     "outDir": "dist"

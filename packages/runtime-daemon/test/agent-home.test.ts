@@ -14,7 +14,7 @@ const snapshot = { runId: "agent-home-run", fence: 1, timeoutSec: 30, role: "dev
 const quote = (value: string) => `'${value.replaceAll("'", `'"'"'`)}'`;
 
 async function scratch(context: TestContext) {
-  const directory = await realpath(await mkdtemp(join(tmpdir(), "orbyt-agent-home-")));
+  const directory = await realpath(await mkdtemp(join(tmpdir(), "enoia-agent-home-")));
   context.after(() => rm(directory, { recursive: true, force: true }));
   return directory;
 }
@@ -32,7 +32,7 @@ test("agentHome rejects the real and effective host home, their ancestors, and s
 test("agentHome rejects host sensitive directories and their descendants through symlinks", async context => {
   const directory = await scratch(context);
   const host = join(directory, "host");
-  const dedicated = join(host, ".local", "share", "orbyt", "agent-home");
+  const dedicated = join(host, ".local", "share", "enoia", "agent-home");
   const external = join(directory, "external-aws");
   const alias = join(directory, "alias");
   await mkdir(dedicated, { recursive: true });
@@ -144,8 +144,8 @@ test("CLI fails closed for an empty agentHome override, without printing setting
   const cli = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
   await writeFile(config, JSON.stringify({ controlPlaneWsUrl: "wss://127.0.0.1:1", stateDirectory: join(directory, "state"),
     agent: "codex", agentPath: path, agentHome: directory, codegBinary: join(directory, "unused"), maxConcurrency: 1, repositories: {} }));
-  assert.throws(() => execFileSync(process.execPath, [cli, config], { env: { PATH: path, ORBYT_RUNTIME_NODE_TOKEN: "fixture-only",
-    ORBYT_RUNTIME_AGENT_HOME: "" }, stdio: ["ignore", "pipe", "pipe"], timeout: 3000, encoding: "utf8" }), {
+  assert.throws(() => execFileSync(process.execPath, [cli, config], { env: { PATH: path, ENOIA_RUNTIME_NODE_TOKEN: "fixture-only",
+    ENOIA_RUNTIME_AGENT_HOME: "" }, stdio: ["ignore", "pipe", "pipe"], timeout: 3000, encoding: "utf8" }), {
     status: 1, stdout: "", stderr: /^Runtime daemon startup failed\.[^\n]*agentHome[^\n]*\n$/,
   });
 });
@@ -161,7 +161,7 @@ test("managed Codeg shares only the configured HOME and redacts it while Runs ke
   const fixture = fileURLToPath(new URL("./fixtures/codeg-server.mjs", import.meta.url));
   await writeFile(binary, `#!/bin/sh\nexec ${quote(process.execPath)} ${quote(fixture)} ignored observe-env\n`, { mode: 0o700 });
   const options = { binary, ledgerDirectory, groupBoundAgent: "codex", agentPath: path,
-    passEnvironment: ["HOME", "CODEG_HOME", "CODEX_HOME", "GITHUB_TOKEN", "SSH_AUTH_SOCK", "ORBYT_RUNTIME_NODE_TOKEN", "GIT_CONFIG_GLOBAL"] };
+    passEnvironment: ["HOME", "CODEG_HOME", "CODEX_HOME", "GITHUB_TOKEN", "SSH_AUTH_SOCK", "ENOIA_RUNTIME_NODE_TOKEN", "GIT_CONFIG_GLOBAL"] };
   const second = { ...snapshot, runId: "second", role: "qa" as const };
   const legacy = { ...snapshot, runId: "legacy", role: "reviewer" as const };
   try {

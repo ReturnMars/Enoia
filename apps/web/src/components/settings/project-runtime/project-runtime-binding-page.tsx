@@ -55,7 +55,7 @@ import { isWorkspaceManagerRole } from "@/hooks/queries/chat/use-ai-models-works
 import { useWorkspacePermission } from "@/hooks/use-workspace-permission";
 import { cn } from "@/lib/cn";
 import { toast } from "@/lib/toast";
-import type { GitAuthMode, ProjectOrbytBinding } from "@/types/runtime";
+import type { GitAuthMode, ProjectEnoiaBinding } from "@/types/runtime";
 
 type ColumnStageKey =
   | "backlogColumnId"
@@ -68,7 +68,7 @@ type ColumnStageKey =
 
 type AuthModeSelection = "none" | GitAuthMode;
 
-const UNMAPPED_COLUMN_VALUE = "__orbyt_unmapped__";
+const UNMAPPED_COLUMN_VALUE = "__enoia_unmapped__";
 
 const COLUMN_STAGES: readonly {
   key: ColumnStageKey;
@@ -236,7 +236,7 @@ function ProjectRuntimeBindingPageInner({
   const { canUpdateProjects, role } = useWorkspacePermission();
   const canEdit = canUpdateProjects() || isWorkspaceManagerRole(role);
 
-  const existingBinding: ProjectOrbytBinding | null =
+  const existingBinding: ProjectEnoiaBinding | null =
     bindingQuery.data?.binding ?? null;
 
   const [repoId, setRepoId] = useState("");
@@ -639,7 +639,7 @@ function ProjectRuntimeBindingPageInner({
         "settings:projectRuntime.validation.repoIdNoAbsolutePath",
         {
           defaultValue:
-            "Use a logical allowlist identifier (e.g. orbyt-web), never a host absolute path.",
+            "Use a logical allowlist identifier (e.g. enoia-web), never a host absolute path.",
         },
       );
     }
@@ -925,7 +925,7 @@ function ProjectRuntimeBindingPageInner({
                     className="font-mono text-xs"
                     placeholder={t(
                       "settings:projectRuntime.fields.repoIdPlaceholder",
-                      { defaultValue: "e.g. orbyt-core" },
+                      { defaultValue: "e.g. enoia-core" },
                     )}
                     onChange={(event) => {
                       setRepoId(event.target.value);
@@ -1056,7 +1056,7 @@ function ProjectRuntimeBindingPageInner({
                     variant="outline"
                     render={
                       <Link
-                        to="/dashboard/settings/projects/$projectId/orbyt-workflow"
+                        to="/dashboard/settings/projects/$projectId/enoia-workflow"
                         params={{ projectId }}
                       />
                     }
@@ -1197,7 +1197,7 @@ function ProjectRuntimeBindingPageInner({
               })}
               description={t("settings:projectRuntime.gitSection.description", {
                 defaultValue:
-                  "Security-isolated credentials owned exclusively by the Orbyt control plane for pushing task branches and opening PRs.",
+                  "Security-isolated credentials owned exclusively by the Enoia control plane for pushing task branches and opening PRs.",
               })}
             >
               <SettingsCard className="divide-y-0 space-y-4 p-4">
@@ -1219,7 +1219,7 @@ function ProjectRuntimeBindingPageInner({
                     <p className="leading-relaxed text-muted-foreground">
                       {t("settings:projectRuntime.gitSection.isolationBody", {
                         defaultValue:
-                          "Credentials are encrypted at rest on the control plane and never sent to Runtime nodes or coding agents. Orbyt only pushes to isolated orbyt/* branches — force-pushing, pushing to the base branch, and auto-merging PRs are strictly forbidden.",
+                          "Credentials are encrypted at rest on the control plane and never sent to Runtime nodes or coding agents. Enoia only pushes to isolated enoia/* branches — force-pushing, pushing to the base branch, and auto-merging PRs are strictly forbidden.",
                       })}
                     </p>
                   </div>
@@ -1485,7 +1485,7 @@ function ProjectRuntimeBindingPageInner({
                     <p className="text-[11px] text-muted-foreground">
                       {t("settings:projectRuntime.gitSection.draftPrHint", {
                         defaultValue:
-                          "When enabled, Orbyt creates GitHub PRs in draft status so reviewers can opt in before CI or reviewers are pinged.",
+                          "When enabled, Enoia creates GitHub PRs in draft status so reviewers can opt in before CI or reviewers are pinged.",
                       })}
                     </p>
                   </div>

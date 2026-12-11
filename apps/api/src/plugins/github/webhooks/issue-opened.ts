@@ -1,4 +1,4 @@
-import { assertLegacyWriterAllowedByProjectIdTx } from "../../../orbyt/v2-project-writer";
+import { assertLegacyWriterAllowedByProjectIdTx } from "../../../enoia/v2-project-writer";
 import { acceptsIssue } from "../../sync/rules";
 import { importIssueLabels } from "../../sync/issue-labels";
 import { canSyncTask } from "../../sync/eligibility";
@@ -259,4 +259,4 @@ export async function handleIssueOpened(
     }
   }
 }
-import { workflowAllowsAutomation } from "../../../orbyt/guards";
+import { workflowAllowsAutomation } from "../../../enoia/guards";

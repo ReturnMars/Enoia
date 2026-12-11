@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import { chmod, link, mkdir, open, readdir, readFile, rename, unlink } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
-import { MAX_PROTOCOL_INTEGER, runEventSchema, serializeRuntimeFrame, PROTOCOL_VERSION, terminalDataSchema, type RunEvent } from "@orbyt/protocol";
+import { MAX_PROTOCOL_INTEGER, runEventSchema, serializeRuntimeFrame, PROTOCOL_VERSION, terminalDataSchema, type RunEvent } from "@enoia/protocol";
 import { hasCode, object } from "./run-ledger.ts";
 
 interface BufferRecord {

@@ -1,5 +1,5 @@
 import { and, eq, gt, notInArray, sql } from "drizzle-orm";
-import { legacyWriterModeSql, readLockedWriterModeTx } from "../orbyt/v2-project-writer";
+import { legacyWriterModeSql, readLockedWriterModeTx } from "../enoia/v2-project-writer";
 import db from "../database";
 import {
   integrationTable,

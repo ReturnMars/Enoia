@@ -22,10 +22,10 @@ const { getRequestListener } = apiRequire("@hono/node-server");
 const { Agent } = apiRequire("undici");
 const WebSocket = daemonRequire("ws");
 const fixture = fileURLToPath(new URL("./fixtures/step4-execution-acp.mjs", import.meta.url));
-const repoUrl = "https://github.com/orbyt/step4-fixture";
+const repoUrl = "https://github.com/enoia/step4-fixture";
 const prefix = "ghp_step4_fixture_";
 const token = `${prefix}${randomBytes(18).toString("hex")}`;
-const agentName = "custom:orbyt-step4";
+const agentName = "custom:enoia-step4";
 const repoId = "step4-repository";
 const gitEnv = { PATH: process.env.PATH, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null", GIT_TERMINAL_PROMPT: "0", LC_ALL: "C" };
 const git = (cwd, ...args) => execFileSync("git", ["-c", "core.hooksPath=/dev/null", "-C", cwd, ...args], {
@@ -81,11 +81,11 @@ function mockGitHub(directory, baseCommit) {
       if (request.headers.authorization !== `Bearer ${token}`) { counters.unauthorized++; response.writeHead(403).end(); return; }
       const reply = (status, body) => response.writeHead(status, { "content-type": "application/json" }).end(JSON.stringify(body));
       switch (url.pathname) {
-        case "/repos/orbyt/step4-fixture": return reply(200, { permissions: { push: true } });
-        case "/repos/orbyt/step4-fixture/branches/main": return reply(200, { name: "main", commit: { sha: baseCommit } });
-        case "/repos/orbyt/step4-fixture/pulls": {
+        case "/repos/enoia/step4-fixture": return reply(200, { permissions: { push: true } });
+        case "/repos/enoia/step4-fixture/branches/main": return reply(200, { name: "main", commit: { sha: baseCommit } });
+        case "/repos/enoia/step4-fixture/pulls": {
           if (request.method === "GET") {
-            const head = url.searchParams.get("head").replace(/^orbyt:/, "");
+            const head = url.searchParams.get("head").replace(/^enoia:/, "");
             const previous = records.get(head);
             if (previous) counters.reused++;
             return reply(200, previous ? [previous] : []);
@@ -93,10 +93,10 @@ function mockGitHub(directory, baseCommit) {
           let body = "";
           for await (const part of request) body += part;
           const pr = JSON.parse(body);
-          if (pr.base !== "main" || !pr.draft || !pr.head.startsWith("orbyt/")) return reply(400, {});
+          if (pr.base !== "main" || !pr.draft || !pr.head.startsWith("enoia/")) return reply(400, {});
           counters.prPosts++;
           const record = { number: records.size + 1, html_url: `${repoUrl}/pull/${records.size + 1}` };
-          if (pr.head.startsWith("orbyt/retry-") && failure) {
+          if (pr.head.startsWith("enoia/retry-") && failure) {
             if (failure === "after-create") records.set(pr.head, record);
             failure = null;
             counters.injected++;
@@ -106,7 +106,7 @@ function mockGitHub(directory, baseCommit) {
           return reply(201, record);
         }
         default: {
-          const prefix = "/repos/orbyt/step4-fixture/branches/";
+          const prefix = "/repos/enoia/step4-fixture/branches/";
           if (url.pathname.startsWith(prefix)) {
             const branch = decodeURIComponent(url.pathname.slice(prefix.length));
             const sha = git(join(directory, "remote.git"), "for-each-ref", "--format=%(objectname)", `refs/heads/${branch}`);
@@ -123,7 +123,7 @@ function mockGitHub(directory, baseCommit) {
 async function verify(signal, connectionString, pool, timeoutSec, verifyPrevious) {
   const binary = fileURLToPath(new URL("../apps/runtime-core/target/debug/codeg-server", import.meta.url));
   await access(binary);
-  const directory = await realpath(await mkdtemp(join(tmpdir(), "orbyt-step4-")));
+  const directory = await realpath(await mkdtemp(join(tmpdir(), "enoia-step4-")));
   const initialDirectory = process.cwd();
   const daemons = [];
   const servers = [];
@@ -195,11 +195,11 @@ async function verify(signal, connectionString, pool, timeoutSec, verifyPrevious
     const uploadOrigin = `http://127.0.0.1:${await listen(loopback)}`;
     dispatcher = new Agent({ connect: { ca: cert } });
     Object.assign(process.env, { NODE_ENV: "test", DATABASE_URL: connectionString, AUTH_SECRET: randomBytes(48).toString("hex"), KANEO_API_URL: origin,
-      KANEO_CLIENT_URL: origin, CORS_ORIGINS: origin, ORBYT_GIT_MASTER_KEY: randomBytes(32).toString("hex"),
-      ORBYT_GIT_SSRF_ALLOWLIST: "", ORBYT_MODEL_SSRF_ALLOWLIST: "", GITHUB_TOKEN: token, GH_TOKEN: token, CODEG_OTHER_FIXTURE: token, GIT_ASKPASS: token, SSH_AUTH_SOCK: token });
-    delete process.env.ORBYT_CHAT_MASTER_KEY;
-    delete process.env.ORBYT_CHAT_REPO_ROOT;
-    delete process.env.ORBYT_CHAT_REPO_ID;
+      KANEO_CLIENT_URL: origin, CORS_ORIGINS: origin, ENOIA_GIT_MASTER_KEY: randomBytes(32).toString("hex"),
+      ENOIA_GIT_SSRF_ALLOWLIST: "", ENOIA_MODEL_SSRF_ALLOWLIST: "", GITHUB_TOKEN: token, GH_TOKEN: token, CODEG_OTHER_FIXTURE: token, GIT_ASKPASS: token, SSH_AUTH_SOCK: token });
+    delete process.env.ENOIA_CHAT_MASTER_KEY;
+    delete process.env.ENOIA_CHAT_REPO_ROOT;
+    delete process.env.ENOIA_CHAT_REPO_ID;
     process.chdir(directory);
     const { createApp } = await import("../apps/api/src/index.ts");
     const { getDatabasePool } = await import("../apps/api/src/database/index.ts");
@@ -211,10 +211,10 @@ async function verify(signal, connectionString, pool, timeoutSec, verifyPrevious
     for (const method of Object.keys(deliveryCalls)) {
       const invoke = adapter[method].bind(adapter);
       adapter[method] = async input => {
-        if (input.headBranch.startsWith("orbyt/retry-")) {
+        if (input.headBranch.startsWith("enoia/retry-")) {
           const locks = await query(`select delivery_id from run_deliveries as delivery
             join ticket_runs as run using (run_id) join task on task.id=delivery.task_id
-            join project_orbyt_bindings as binding on binding.project_id=delivery.project_id
+            join project_enoia_bindings as binding on binding.project_id=delivery.project_id
             where delivery.head_branch=$1 for update of delivery, run, task, binding nowait`, [input.headBranch]);
           assert.equal(locks.length, 1);
         }
@@ -231,7 +231,7 @@ async function verify(signal, connectionString, pool, timeoutSec, verifyPrevious
     api.injectWebSocket(tls);
     await initializeWebSocketAdapter();
     stopNative = shutdownWebSocketAdapter;
-    api.startOrbyt();
+    api.startEnoia();
     const http = async (path, { method, body, headers, user, status = 200, stream = false, node = false, deadline } = {}) => {
       signal.throwIfAborted();
       const result = await fetch(`${node ? uploadOrigin : origin}${path}`, { dispatcher, method: method ?? (body === undefined ? "GET" : "POST"),
@@ -259,8 +259,8 @@ async function verify(signal, connectionString, pool, timeoutSec, verifyPrevious
     for (const [account, role] of [[member, "member"], [admin, "admin"]])
       await query("insert into workspace_member (id,workspace_id,user_id,role,joined_at) values ($1,$2,$3,$4,now())",
         [randomUUID(), workspace.id, account.user.id, role]);
-    const root = `/api/orbyt/workspaces/${workspace.id}`;
-    assert.equal((await http(`/api/orbyt/workspaces/${randomUUID()}/runtimes`, { user: owner, status: 404 })).code, "NOT_FOUND");
+    const root = `/api/enoia/v1/workspaces/${workspace.id}`;
+    assert.equal((await http(`/api/enoia/v1/workspaces/${randomUUID()}/runtimes`, { user: owner, status: 404 })).code, "NOT_FOUND");
     const createProject = slug => http("/api/project", { user: owner, body: { workspaceId: workspace.id, name: slug, slug, icon: "folder" } });
     const bindingFor = async project => {
       const columns = await http(`/api/column/${project.id}`, { user: owner });
@@ -274,10 +274,10 @@ async function verify(signal, connectionString, pool, timeoutSec, verifyPrevious
     const bindPath = (target = project) => `${root}/projects/${target.id}/binding`;
     const writeBinding = (value, status = 200, target = project) => http(bindPath(target), { user: owner, method: "PUT", body: value, status });
     stage = "credential and binding guards";
-    const keyValue = process.env.ORBYT_GIT_MASTER_KEY;
-    delete process.env.ORBYT_GIT_MASTER_KEY;
+    const keyValue = process.env.ENOIA_GIT_MASTER_KEY;
+    delete process.env.ENOIA_GIT_MASTER_KEY;
     assert.equal((await writeBinding({ ...binding, gitAuthToken: token }, 503)).code, "GIT_KEY_UNAVAILABLE");
-    process.env.ORBYT_GIT_MASTER_KEY = keyValue;
+    process.env.ENOIA_GIT_MASTER_KEY = keyValue;
     const saved = (await writeBinding({ ...binding, gitAuthToken: token })).binding;
     assert.equal(saved.hasGitCredential, true);
     assert.equal(saved.gitProvider, "github");
@@ -285,7 +285,7 @@ async function verify(signal, connectionString, pool, timeoutSec, verifyPrevious
     assert.equal((await http(bindPath(), { user: owner })).binding.gitCredentialMask, saved.gitCredentialMask);
     assert.equal((await writeBinding({ ...binding, blockedColumnId: binding.doneColumnId }, 400)).code, "BINDING_COLUMNS_DUPLICATE");
     assert.equal((await writeBinding({ ...binding, blockedColumnId: retryBinding.blockedColumnId }, 400)).code, "BINDING_COLUMNS_INVALID");
-    assert.equal((await writeBinding({ ...binding, repoUrl: "orbyt/other" }, 400)).code, "GIT_CREDENTIAL_REQUIRED_ON_REPO_CHANGE");
+    assert.equal((await writeBinding({ ...binding, repoUrl: "enoia/other" }, 400)).code, "GIT_CREDENTIAL_REQUIRED_ON_REPO_CHANGE");
     assert.equal((await writeBinding({ ...binding, gitAuthMode: "github_app" }, 400)).code, "GIT_CREDENTIAL_REQUIRED_ON_AUTH_MODE_CHANGE");
     const cleared = (await writeBinding({ ...binding, gitAuthMode: "github_app", clearGitCredential: true })).binding;
     assert.equal(cleared.gitAuthMode, "github_app");
@@ -298,7 +298,7 @@ async function verify(signal, connectionString, pool, timeoutSec, verifyPrevious
     assert.equal((await http(`${bindPath()}/test-git`, { user: owner, body: { gitAuthToken: token, baseBranch: "missing" }, status: 403 })).code, "GIT_ACCESS_DENIED");
     await http(bindPath(), { user: outsider, status: 403 });
     await http(`${bindPath()}/test-git`, { user: outsider, body: {}, status: 403 });
-    assert.notEqual((await query("select git_credential_ciphertext from project_orbyt_bindings where project_id=$1", [project.id]))[0].git_credential_ciphertext, token);
+    assert.notEqual((await query("select git_credential_ciphertext from project_enoia_bindings where project_id=$1", [project.id]))[0].git_credential_ciphertext, token);
 
     stage = "managed and personal Codeg runtimes";
     const startNode = async (visibility, deploymentKind) => {
@@ -308,7 +308,7 @@ async function verify(signal, connectionString, pool, timeoutSec, verifyPrevious
       const adapter = new ManagedCodegAdapter({ binary, ledgerDirectory: state, groupBoundAgent: agentName, isolateWorktree: true,
         agentPath: `${bin}:${gitEnv.PATH}`, passEnvironment: ["LANG", "GITHUB_TOKEN", "CODEG_OTHER_FIXTURE", "DATABASE_URL", "GIT_ASKPASS"],
         prepare: post => post("acp_save_custom_agent", { params: { registryId: agentName.split(":")[1], name: "Step4 ACP", distributionKind: "npx",
-          supportsMcp: false, spec: { npx: { package: "orbyt-step4-fixture", cmd: "node", args: [fixture] } } } }) });
+          supportsMcp: false, spec: { npx: { package: "enoia-step4-fixture", cmd: "node", args: [fixture] } } } }) });
       const wire = { epoch: 0, ready: false, faults: [] };
       const client = new RuntimeDaemonClient({ token: registered.token, nodeId, agents: [agentName], maxConcurrency: 1, adapter,
         controlPlaneWsUrl: `${origin.replace("https://", "wss://")}/api/runtime/v1/ws`, controlPlaneHttpUrl: uploadOrigin,
@@ -357,8 +357,8 @@ async function verify(signal, connectionString, pool, timeoutSec, verifyPrevious
     const noCheckout = await proof(managed, "alpha");
     assert.equal(alphaRun.snapshot.baseCommit, baseCommit);
     assert.equal(noCheckout.hasPinnedAgents, false);
-    process.env.ORBYT_CHAT_REPO_ID = repoId;
-    process.env.ORBYT_CHAT_REPO_ROOT = repo;
+    process.env.ENOIA_CHAT_REPO_ID = repoId;
+    process.env.ENOIA_CHAT_REPO_ROOT = repo;
     const betaRun = await dispatch(beta, personal, { allowedPathsHint: ["beta"], testCommand: command("beta") });
     assert.equal(alphaRun.snapshot.timeoutSec, 1200);
     assert.ok(alphaRun.snapshot.skillVersion && alphaRun.snapshot.skillDigest);
@@ -380,9 +380,9 @@ async function verify(signal, connectionString, pool, timeoutSec, verifyPrevious
       assert.equal(summary.testSummary.exitCode, 0);
       assert.equal(summary.usage.available, false);
       assert.ok(summary.bundleBytes > 0 && summary.bundleSha256.length === 64);
-      assert.ok(result.delivery.headBranch.startsWith("orbyt/exec-"));
+      assert.ok(result.delivery.headBranch.startsWith("enoia/exec-"));
       assert.equal(git(remote, "rev-parse", result.delivery.headBranch), summary.headCommit);
-      assert.equal(git(remote, "log", "-1", "--format=%an", result.delivery.headBranch), "Orbyt");
+      assert.equal(git(remote, "log", "-1", "--format=%an", result.delivery.headBranch), "Enoia");
       assert.equal((await query("select count(*)::int as count from external_link where task_id=$1 and resource_type='pull_request' and url=$2", [item.id, result.delivery.prUrl]))[0].count, 1);
       assert.equal(await dbTaskColumn(item.id), binding.inReviewColumnId);
     }
@@ -428,17 +428,17 @@ async function verify(signal, connectionString, pool, timeoutSec, verifyPrevious
     await details(aId, outsider, 403);
     await http(`${root}/runs/${aId}/stream`, { user: outsider, status: 403 });
     await http(`${root}/runs/${aId}/retry-delivery`, { user: outsider, method: "POST", status: 403 });
-    stage = "native GitHub webhook preserves Orbyt task column and external link";
+    stage = "native GitHub webhook preserves Enoia task column and external link";
     const { handlePullRequestOpened } = await import("../apps/api/src/plugins/github/webhooks/pull-request-opened.ts");
     const { handlePullRequestClosed } = await import("../apps/api/src/plugins/github/webhooks/pull-request-closed.ts");
     const { handlePush } = await import("../apps/api/src/plugins/github/webhooks/push.ts");
     await query("insert into integration (id,project_id,type,config) values ($1,$2,'github',$3)", [randomUUID(), project.id,
       JSON.stringify({ installationId: 51, repositoryId: 52, verifiedGithubAccountId: "53", verifiedByUserId: owner.user.id,
-        customBranchRegex: "^(?:orbyt/)?exec-(\\d+)-" })]);
+        customBranchRegex: "^(?:enoia/)?exec-(\\d+)-" })]);
     for (const eventType of ["pr_opened", "pr_merged", "branch_push"])
       await query("insert into workflow_rule (id,project_id,integration_type,event_type,column_id) values ($1,$2,'github',$3,$4)",
         [randomUUID(), project.id, eventType, binding.doneColumnId]);
-    const githubEvent = { installation: { id: 51 }, repository: { id: 52, owner: { login: "orbyt" }, name: "step4-fixture" },
+    const githubEvent = { installation: { id: 51 }, repository: { id: 52, owner: { login: "enoia" }, name: "step4-fixture" },
       pull_request: { number: a.delivery.prNumber, html_url: a.delivery.prUrl, title: `Exec #${alpha.number ?? 1}`, body: null,
         draft: true, merged: false, user: null, state: "open", head: { ref: a.delivery.headBranch } } };
     await handlePullRequestOpened({ ...githubEvent, action: "opened" });
@@ -488,13 +488,13 @@ async function verify(signal, connectionString, pool, timeoutSec, verifyPrevious
       assert.equal((await retryRun(owner, 403)).code, code);
       assert.equal((await http(scopedStream, { user: owner, status: 403 })).code, code);
     };
-    delete process.env.ORBYT_CHAT_REPO_ID;
-    delete process.env.ORBYT_CHAT_REPO_ROOT;
+    delete process.env.ENOIA_CHAT_REPO_ID;
+    delete process.env.ENOIA_CHAT_REPO_ROOT;
     await query("update project set archived_at=now() where id=$1", [retryProject.id]);
     await verifyArchived("PROJECT_ARCHIVED");
     await query("update project set archived_at=null where id=$1", [retryProject.id]);
-    process.env.ORBYT_CHAT_REPO_ID = repoId;
-    process.env.ORBYT_CHAT_REPO_ROOT = repo;
+    process.env.ENOIA_CHAT_REPO_ID = repoId;
+    process.env.ENOIA_CHAT_REPO_ROOT = repo;
     const activeStream = await http(scopedStream, { user: owner, stream: true, deadline: 19_000 });
     try {
       let message = "";
@@ -580,28 +580,28 @@ async function verify(signal, connectionString, pool, timeoutSec, verifyPrevious
     void finishLive.catch(() => {});
     const fakeBundle = Buffer.from("not a bundle");
     const header = { authorization: `Bearer ${personal.token}`, "content-type": "application/octet-stream", "content-length": String(fakeBundle.byteLength),
-      "x-orbyt-session-epoch": String(personal.wire.epoch), "x-orbyt-run-fence": String(hold.run.fence),
-      "x-orbyt-head-branch": git(hProof.cwd, "branch", "--show-current"), "x-orbyt-head-commit": "f".repeat(40), "x-orbyt-bundle-sha256": "0".repeat(64) };
+      "x-enoia-session-epoch": String(personal.wire.epoch), "x-enoia-run-fence": String(hold.run.fence),
+      "x-enoia-head-branch": git(hProof.cwd, "branch", "--show-current"), "x-enoia-head-commit": "f".repeat(40), "x-enoia-bundle-sha256": "0".repeat(64) };
     const upload = (changes, status, bytes = fakeBundle) => http(`/api/runtime/v1/runs/${hId}/bundle`, { node: true, method: "POST", headers: { ...header, ...changes }, body: bytes, status });
     await upload({ authorization: "Bearer invalid" }, 401);
-    await upload({ authorization: `Bearer ${managed.token}`, "x-orbyt-session-epoch": String(managed.wire.epoch) }, 403);
-    assert.equal((await upload({ "x-orbyt-session-epoch": String(personal.wire.epoch + 1) }, 409)).code, "CONFLICT_STALE_EPOCH");
-    assert.equal((await upload({ "x-orbyt-run-fence": String(hold.run.fence + 1) }, 409)).code, "INVALID_STATE");
+    await upload({ authorization: `Bearer ${managed.token}`, "x-enoia-session-epoch": String(managed.wire.epoch) }, 403);
+    assert.equal((await upload({ "x-enoia-session-epoch": String(personal.wire.epoch + 1) }, 409)).code, "CONFLICT_STALE_EPOCH");
+    assert.equal((await upload({ "x-enoia-run-fence": String(hold.run.fence + 1) }, 409)).code, "INVALID_STATE");
     assert.equal((await upload({}, 400)).code, "BUNDLE_DIGEST_MISMATCH");
-    assert.equal((await upload({ "x-orbyt-head-branch": "main" }, 400)).code, "INVALID_HEAD_BRANCH");
+    assert.equal((await upload({ "x-enoia-head-branch": "main" }, 400)).code, "INVALID_HEAD_BRANCH");
     const bundlePath = `/api/runtime/v1/runs/${hId}/bundle`;
     const remoteHttp = await api.app.request(`http://remote.example.invalid${bundlePath}`, { method: "POST", headers: header, body: fakeBundle });
     assert.equal(remoteHttp.status, 403);
     assert.equal((await remoteHttp.json()).code, "HTTPS_REQUIRED");
     const wrongLength = await api.app.request(`http://127.0.0.1${bundlePath}`, { method: "POST", body: fakeBundle,
-      headers: { ...header, "content-length": String(fakeBundle.length + 1), "x-orbyt-bundle-sha256": sha256(fakeBundle) } });
+      headers: { ...header, "content-length": String(fakeBundle.length + 1), "x-enoia-bundle-sha256": sha256(fakeBundle) } });
     assert.equal(wrongLength.status, 400);
     assert.equal((await wrongLength.json()).code, "BUNDLE_LENGTH_MISMATCH");
-    const validHeaders = { "x-orbyt-bundle-sha256": sha256(fakeBundle) };
+    const validHeaders = { "x-enoia-bundle-sha256": sha256(fakeBundle) };
     const uploaded = await upload(validHeaders, 201);
     assert.deepEqual(await upload(validHeaders, 201), uploaded);
     const otherBundle = Buffer.alloc(fakeBundle.length, 42);
-    assert.equal((await upload({ "x-orbyt-bundle-sha256": sha256(otherBundle) }, 409, otherBundle)).code, "CONFLICT_PAYLOAD_MISMATCH");
+    assert.equal((await upload({ "x-enoia-bundle-sha256": sha256(otherBundle) }, 409, otherBundle)).code, "CONFLICT_PAYLOAD_MISMATCH");
     const oversized = Buffer.alloc(16 * 1024 * 1024 + 1);
     assert.equal((await upload({ "content-length": String(oversized.length) }, 413, oversized)).code, "BUNDLE_TOO_LARGE");
     assert.equal((await writeBinding({ ...binding, baseBranch: "other" }, 409)).code, "ACTIVE_RUNS_EXIST");
@@ -654,7 +654,7 @@ async function verify(signal, connectionString, pool, timeoutSec, verifyPrevious
       assert.equal(git(remote, "for-each-ref", `refs/heads/${completed.run.resultSummary.branchName}`), "");
     }
     stage = "in-flight terminal during drain and failed delivery retry versus switch_v2";
-    const cut = (name, status = 200) => http(`/api/orbyt/v2/commands/delivery.project.${name}`, { user: owner, status,
+    const cut = (name, status = 200) => http(`/api/enoia/v2/commands/delivery.project.${name}`, { user: owner, status,
       body: { workspaceId: workspace.id, projectId: project.id, idempotencyKey: randomUUID(),
         payload: name === "switch_v2" ? { acknowledgePhaseALegacyTasks: true } : {} } });
     const inFlight = await dispatch(await task("alpha", project, "Concurrent fixture"), managed);
@@ -717,7 +717,7 @@ async function verify(signal, connectionString, pool, timeoutSec, verifyPrevious
   } finally {
     for (const [key, fn] of Object.entries(oldConsole)) console[key] = fn;
     await Promise.allSettled(daemons.map(daemon => daemon.stop()));
-    await api?.stopOrbyt();
+    await api?.stopEnoia();
     await stopNative?.();
     await dispatcher?.destroy();
     await Promise.all(servers.map(server => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); })));

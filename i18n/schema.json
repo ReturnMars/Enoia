@@ -13388,7 +13388,7 @@
 						"toasts"
 					]
 				},
-				"orbytWorkflow": {
+				"enoiaWorkflow": {
 					"type": "object",
 					"additionalProperties": false,
 					"properties": {
@@ -14322,7 +14322,7 @@
 				"adminWebhooks",
 				"aiModels",
 				"projectRuntime",
-				"orbytWorkflow",
+				"enoiaWorkflow",
 				"roleTemplates"
 			]
 		},

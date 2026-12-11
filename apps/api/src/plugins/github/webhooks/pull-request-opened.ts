@@ -1,6 +1,6 @@
 import { withIntegrationTask } from "../services/integration-task-scope";
-import { redactRunEventText } from "@orbyt/protocol";
-import { ownsGithubDeliveryBranch, syncDeliveredPr } from "../../../orbyt/github-delivery-webhook";
+import { redactRunEventText } from "@enoia/protocol";
+import { ownsGithubDeliveryBranch, syncDeliveredPr } from "../../../enoia/github-delivery-webhook";
 import { publishEvent } from "../../../events";
 import type { GitHubConfig } from "../config";
 import { createExternalLink, findExternalLink } from "../services/link-manager";

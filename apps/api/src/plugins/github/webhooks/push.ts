@@ -3,7 +3,7 @@ import {
   withIntegrationTask,
 } from "../../github/services/integration-task-scope";
 import { publishEvent } from "../../../events";
-import { ownsGithubDeliveryBranch } from "../../../orbyt/github-delivery-webhook";
+import { ownsGithubDeliveryBranch } from "../../../enoia/github-delivery-webhook";
 import type { GitHubConfig } from "../config";
 import { createOrUpdateExternalLink } from "../services/link-manager";
 import {

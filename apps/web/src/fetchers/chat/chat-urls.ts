@@ -1,7 +1,7 @@
 import { getApiUrl } from "@/fetchers/get-api-url";
 
 function chatBase(workspaceId: string): string {
-  return getApiUrl(`/orbyt/workspaces/${encodeURIComponent(workspaceId)}/chat`);
+  return getApiUrl(`/enoia/v1/workspaces/${encodeURIComponent(workspaceId)}/chat`);
 }
 
 export function getModelConfigsUrl(

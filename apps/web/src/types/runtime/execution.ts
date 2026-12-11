@@ -194,7 +194,7 @@ export type TaskRunEvent = {
   truncated?: boolean;
 };
 
-export type ProjectOrbytBinding = {
+export type ProjectEnoiaBinding = {
   projectId: string;
   workspaceId: string;
   repoId: string;
@@ -281,7 +281,7 @@ export type RetryRunDeliveryResponse = {
 };
 
 export type GetProjectBindingResponse = {
-  binding: ProjectOrbytBinding | null;
+  binding: ProjectEnoiaBinding | null;
 };
 
 export type UpdateProjectBindingRequest = {
@@ -302,7 +302,7 @@ export type UpdateProjectBindingRequest = {
 };
 
 export type UpdateProjectBindingResponse = {
-  binding: ProjectOrbytBinding;
+  binding: ProjectEnoiaBinding;
 };
 
 export type TestProjectBindingGitRequest = {

@@ -5,7 +5,7 @@ import WebSocket, { type ClientOptions, type RawData } from "ws";
 import { DEFAULT_OFFLINE_TIMEOUT_MS, DEFAULT_RECONNECT_MAX_DELAY_MS, MAX_FRAME_BYTES, PROTOCOL_VERSION,
   ProtocolFrameError, limitTerminalDelivery, parseRuntimeFrame, processExitTimestampSchema, serializeRuntimeFrame,
   type CancelReason, type RejectReason, type ResumeRun, type RunEvent, type RunSnapshot, type RuntimeMessage,
-  type TerminalDelivery, type TerminalOutcome } from "@orbyt/protocol";
+  type TerminalDelivery, type TerminalOutcome } from "@enoia/protocol";
 import { EventBufferStore } from "./event-buffer.ts";
 import { RepositoryResolutionError, resolveRepositoryRootRealpath } from "./repo-whitelist.ts";
 import type { CodegAdapter, LocalRunIdentity, LocalRunState, RepositoryMapping } from "./index.ts";
@@ -185,7 +185,7 @@ export class RuntimeDaemonClient {
       maxConcurrency: this.#options.maxConcurrency, repoIds: [...this.#options.repositories.keys()] } });
     await Promise.all([...this.#runs.values()].map(run => run.starting));
     if (this.#session !== session) return;
-    const ledger = new Map((await this.#options.adapter.listLedger?.() ?? []).map(record => [record.orbytRunId, record]));
+    const ledger = new Map((await this.#options.adapter.listLedger?.() ?? []).map(record => [record.enoiaRunId, record]));
     const runIds = new Set([...(await this.#options.eventBuffer.listRunIds()), ...ledger.keys(), ...this.#runs.keys()]);
     const reports: ResumeRun[] = [];
     for (const runId of runIds) {
@@ -244,7 +244,7 @@ export class RuntimeDaemonClient {
     for (const runId of runIds) {
       if (!this.#uncertain.has(runId) || this.#runs.has(runId)) continue;
       const buffered = await eventBuffer.getRun(runId);
-      const entry = (await adapter.listLedger?.())?.find(record => record.orbytRunId === runId);
+      const entry = (await adapter.listLedger?.())?.find(record => record.enoiaRunId === runId);
       const fence = buffered?.fence ?? entry?.fence;
       if (fence === undefined || (entry && entry.fence !== fence)) continue;
       const identity = { runId, fence };
@@ -301,7 +301,7 @@ export class RuntimeDaemonClient {
           const buffered = await this.#options.eventBuffer.getRun(runId);
           if (buffered?.terminal || (buffered && buffered.fence !== fence)) return;
           if (!buffered) {
-            const entry = (await this.#options.adapter.listLedger?.())?.find(record => record.orbytRunId === runId);
+            const entry = (await this.#options.adapter.listLedger?.())?.find(record => record.enoiaRunId === runId);
             if ((entry && entry.fence !== fence) || !await this.#options.eventBuffer.claimRun(runId, fence)) return;
           }
           this.#cancel(this.#track({ runId, fence }, Infinity, null), reason);
@@ -326,7 +326,7 @@ export class RuntimeDaemonClient {
       ...(errorCode ? { errorCode } : {}),
     });
     run.starting = this.#queue(run, async () => {
-      const ledger = (await this.#options.adapter.listLedger?.())?.find(record => record.orbytRunId === runId);
+      const ledger = (await this.#options.adapter.listLedger?.())?.find(record => record.enoiaRunId === runId);
       if (ledger) { this.#forget(run); return; }
       if (!await this.#options.eventBuffer.claimRun(runId, fence)) { this.#forget(run); return; }
       if (!offer || this.#session !== session || this.#draining || this.#uncertain.size || this.#stopping || offer.repoId !== repoId || offer.agent !== snapshot.agent
@@ -355,10 +355,10 @@ export class RuntimeDaemonClient {
     if (!digest) throw new Error("Candidate bundle digest is required");
     const url = new URL(`/api/runtime/v1/runs/${encodeURIComponent(snapshot.runId)}/candidate-bundle`, this.#httpUrl);
     const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(15_000), headers: {
-      authorization: `Bearer ${this.#options.token}`, "x-orbyt-session-epoch": String(session.epoch),
-      "x-orbyt-run-fence": String(snapshot.fence), "x-orbyt-bundle-sha256": digest,
+      authorization: `Bearer ${this.#options.token}`, "x-enoia-session-epoch": String(session.epoch),
+      "x-enoia-run-fence": String(snapshot.fence), "x-enoia-bundle-sha256": digest,
     } });
-    if (!response.ok || !response.body || response.headers.get("x-orbyt-bundle-sha256")?.toLowerCase() !== digest ||
+    if (!response.ok || !response.body || response.headers.get("x-enoia-bundle-sha256")?.toLowerCase() !== digest ||
       Number(response.headers.get("content-length")) > MAX_CANDIDATE_BUNDLE_BYTES) {
       await response.body?.cancel();
       throw new Error("Candidate bundle download rejected");
@@ -489,8 +489,8 @@ export class RuntimeDaemonClient {
             if (session?.resumed) {
               const response = await fetch(url, { method: "POST", redirect: "error", signal,
                 headers: { authorization: `Bearer ${token}`, "content-type": "application/octet-stream", "content-length": String(body.byteLength),
-                  "X-Orbyt-Session-Epoch": String(session.epoch), "X-Orbyt-Run-Fence": String(fence), "X-Orbyt-Head-Branch": branchName,
-                  "X-Orbyt-Head-Commit": headCommit, "X-Orbyt-Bundle-Sha256": sha }, body }).catch(() => null);
+                  "X-Enoia-Session-Epoch": String(session.epoch), "X-Enoia-Run-Fence": String(fence), "X-Enoia-Head-Branch": branchName,
+                  "X-Enoia-Head-Commit": headCommit, "X-Enoia-Bundle-Sha256": sha }, body }).catch(() => null);
               await response?.body?.cancel();
               if (response?.ok) break;
               if (this.#session === session) throw new Error("Bundle upload rejected");

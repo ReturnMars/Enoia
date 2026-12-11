@@ -13,11 +13,11 @@ tier_policy: T3 必全量编写 / T2 默认只读复用基线（新增业务域�
 >
 > - **配套技术栈附表**：[公司四大技术栈工程附表（TS/React、Java、Go、Vue）](tech-stack-profiles.md)
 > - **配套基础设施规范**：[S2-04 技术栈、中间件与部署架构规范](S2-04-ta-deploy-nfr-spec.md)
-> - **参考实战样板**：[Orbyt 架构工程与实施规范（v2）](../orbyt-engineering-implementation-v2.md)
+> - **参考实战样板**：[Enoia 架构工程与实施规范（v2）](../enoia-engineering-implementation-v2.md)
 
 ---
 
-## 1. 规范定位、分级裁剪与 Orbyt 消费契约
+## 1. 规范定位、分级裁剪与 Enoia 消费契约
 
 ### 1.1 本规范解决什么核心断层？
 1. **消除 AI 施工“文件乱放”**：如果没有提前画清仓库结构、模块目录与前端切片，多个研发 Agent（或工程师）并行做不同 L5 功能时，必然各自发明目录名、重复造工具类并写脏公共文件。
@@ -33,7 +33,7 @@ tier_policy: T3 必全量编写 / T2 默认只读复用基线（新增业务域�
 | **T2 标准特性迭代（~80%）** | 日常业务模块迭代，复用既有工程底座 | **默认只读复用**已归档的《工程目录规范.md》与依赖规则；**仅需增量补写 §5《L5 工程格子落点映射表》**；若本次新增全新后端域目录、公共包或独立子仓，再同步增量登记 §3 与 §6 P0 脚手架任务 |
 | **T3 系统级架构包（0→1 / 重构）** | 0→1 新项目、新增微服务/独立工程、存量系统绞杀重构 | **完整编写本规范 §2–§7 全部章节**，独立归档为项目根《工程目录规范.md》并触发 P0 脚手架任务 |
 
-### 1.3 Orbyt 平台与下游 Agent 消费契约
+### 1.3 Enoia 平台与下游 Agent 消费契约
 - **知识库拆章（`DocChunk`）**：按 `H2` 独立切块；本规范使用 4 类稳定语义 ID：
   - **`MOD-xx`**：后端业务域 / 共享包模块标识；
   - **`SLOT-xx`**：L5 工程格子落点与扩展预留槽位标识；
@@ -94,11 +94,11 @@ tier_policy: T3 必全量编写 / T2 默认只读复用基线（新增业务域�
 
 ### 3.3 项目交付物：《工程目录规范.md》标准头部与结构模板
 
-T3 架构师必须产出可被 Orbyt 解析写入 `ProjectWorkspace` 的工程结构声明（以下为机读块模板）：
+T3 架构师必须产出可被 Enoia 解析写入 `ProjectWorkspace` 的工程结构声明（以下为机读块模板）：
 
 ```yaml
 workspace_layout:
-  project_code: "<如 SCM-PM-PPM 或 ORBYT>"
+  project_code: "<如 SCM-PM-PPM 或 ENOIA>"
   repo_mode: "monorepo"                 # monorepo | polyrepo
   repos:
     - repo_id: "REPO-BE"
@@ -151,7 +151,7 @@ workspace_layout:
 ## 5. 逐条 L5 工程格子落点映射与扩展预留位（核心交付表）
 
 > **为什么这张表是“打通 PRD 到 AI 写代码”的关键枢纽？**
-> 产品 `S1-01` 给出了全量 L5 能力列表，但没说写进哪个工程文件；本表把每一条 L5 精确绑定到**后端包路径 + 前端切片/路由路径 + 数据归属域 + 前置 P0 脚手架**。Gate 1 放行后，Orbyt 将直接按本表填充每条 P1 任务的 `TaskBrief`，AI 进场即知确切施工位置与修改白名单。
+> 产品 `S1-01` 给出了全量 L5 能力列表，但没说写进哪个工程文件；本表把每一条 L5 精确绑定到**后端包路径 + 前端切片/路由路径 + 数据归属域 + 前置 P0 脚手架**。Gate 1 放行后，Enoia 将直接按本表填充每条 P1 任务的 `TaskBrief`，AI 进场即知确切施工位置与修改白名单。
 
 ### 5.1 必填映射表规范（T3 全量填写，T2 增量填写）
 
@@ -159,7 +159,7 @@ workspace_layout:
 | --- | --- | --- | --- | --- | --- | --- |
 | `SLOT-01` | *【企业业务域示范】* `SCM-PM-PPM-01` 采购策划方案编制 | `REPO-BE` · `MOD-PLAN` (`.../plan/{api,application,domain,infra}`) | `REPO-FE` · `/ppm/plans` (`src/features/procurement-plan/`) | `plan` | `SCAF-01`, `SCAF-02`, `INFRA-01` | 预留审批流策略槽位对接 `PT-LCPT` |
 | `SLOT-02` | *【企业业务域示范】* `SCM-PM-PPM-04` 采购策略与预算校验 | `REPO-BE` · `MOD-PLAN` (`.../plan/domain/strategy*`) + 调 `MOD-BUDGET.facade` | `REPO-FE` · 复用 `src/features/procurement-plan/components/StrategyTab.vue` | `plan`（只读 `budget`） | `SCAF-01`, `INFRA-02` | 规则校验抽为独立 `StrategyRule` 接口便于后续扩展 |
-| `SLOT-03` | *【Orbyt 实战示范】* `ORB-CAT-01` L1–L5 能力矩阵与 CSV 导入 | `apps/api` · `orbyt-modules/catalog/**` + `packages/contracts/**` | `apps/web` · `/projects/:id/catalog` (`src/features/catalog-matrix/`) | `catalog` | `SCAF-01`, `SCAF-02`, `INFRA-01` | 预留 `requires_human_check` 与多维标签扩展列 |
+| `SLOT-03` | *【Enoia 实战示范】* `ORB-CAT-01` L1–L5 能力矩阵与 CSV 导入 | `apps/api` · `enoia-modules/catalog/**` + `packages/contracts/**` | `apps/web` · `/projects/:id/catalog` (`src/features/catalog-matrix/`) | `catalog` | `SCAF-01`, `SCAF-02`, `INFRA-01` | 预留 `requires_human_check` 与多维标签扩展列 |
 
 ### 5.2 扩展预留位（Extension Slots）设计纪律
 对于明确存在二期/三期演进方向的区域（如多渠道通知、多 Git 托管商、多审批流引擎、新岗位 Agent），架构师必须在 `S2-03` 显式声明 **接口槽位路径**（如 `packages/workspace-adapter/` 或 `infra/adapters/`）：
@@ -199,4 +199,4 @@ workspace_layout:
 - [ ] **全量 L5 已落格子**：§5 已覆盖本次迭代 `S1-01` 中的 **100% L5 业务条目**，每一条均给出精确的后端路径、前端路径、唯一写表域与前置 P0 ID。
 - [ ] **P0 脚手架可验证**：§6 已为所有新建仓库/底座分配 `SCAF-xx` ID，并写清确定性验收命令与阻塞映射（对应 P1 未解锁前保持 `Waiting`）。
 - [ ] **自动化门禁已选定**：已明确对应技术栈的架构依赖门禁（T3 必配；存量老项目已明确豁免范围与新模块开启策略）。
-- [ ] **分块边界合规**：全文按 `H2` 独立分段，便于 Orbyt 拆章入 `DocChunk` 并在新增模块时精准局部升版。
+- [ ] **分块边界合规**：全文按 `H2` 独立分段，便于 Enoia 拆章入 `DocChunk` 并在新增模块时精准局部升版。

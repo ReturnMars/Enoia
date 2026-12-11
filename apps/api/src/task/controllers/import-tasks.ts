@@ -1,8 +1,8 @@
-import { assertLegacyWriterAllowedByProjectIdTx } from "../../orbyt/v2-project-writer";
+import { assertLegacyWriterAllowedByProjectIdTx } from "../../enoia/v2-project-writer";
 import { and, asc, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
-import type { WorkflowActor } from "@orbyt/workflow-engine";
-import { assertWorkflowTransition } from "../../orbyt/guards";
+import type { WorkflowActor } from "@enoia/workflow-engine";
+import { assertWorkflowTransition } from "../../enoia/guards";
 import db from "../../database";
 import { columnTable, projectTable, taskTable } from "../../database/schema";
 import { publishEvent } from "../../events";

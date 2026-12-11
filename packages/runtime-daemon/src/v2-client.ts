@@ -14,7 +14,7 @@ import {
   type AttemptStart,
   type AttemptTerminal,
   type RunEvent,
-} from "@orbyt/protocol";
+} from "@enoia/protocol";
 import {
   type RuntimeWebSocketFactory,
   reconnectDelayMs,

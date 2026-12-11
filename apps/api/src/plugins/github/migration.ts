@@ -1,4 +1,4 @@
-import { readLockedWriterModeTx } from "../../orbyt/v2-project-writer";
+import { readLockedWriterModeTx } from "../../enoia/v2-project-writer";
 import { and, eq, sql } from "drizzle-orm";
 import db from "../../database";
 import {

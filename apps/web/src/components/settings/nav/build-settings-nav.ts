@@ -107,7 +107,7 @@ const PROJECT_SECTIONS = [
   { id: "visibility", labelKey: "settings:projectVisibility.title" },
   { id: "integrations", labelKey: "settings:projectIntegrations.title" },
   { id: "runtime", labelKey: "settings:projectRuntime.title" },
-  { id: "orbyt-workflow", labelKey: "settings:orbytWorkflow.navTitle" },
+  { id: "enoia-workflow", labelKey: "settings:enoiaWorkflow.navTitle" },
   { id: "calendar", labelKey: "settings:calendarFeeds.title" },
 ] as const;
 

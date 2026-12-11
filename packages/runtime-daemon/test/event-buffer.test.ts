@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { EventBufferStore } from "../src/event-buffer.ts";
 
 test("persists monotonic sequences, exclusive claims, and ACK pruning across reopen", async context => {
-  const scratch = await mkdtemp(join(tmpdir(), "orbyt-events-"));
+  const scratch = await mkdtemp(join(tmpdir(), "enoia-events-"));
   context.after(() => rm(scratch, { recursive: true, force: true }));
   const path = join(scratch, "events");
   const store = new EventBufferStore(path);

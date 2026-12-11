@@ -2,7 +2,7 @@ import { withLockedTask } from "./with-locked-task";
 import { publishEvent } from "../../events";
 import { publishTaskMutation } from "./task-mutation-effects";
 import { transitionTaskTx } from "./resolve-task-status-column";
-import type { WorkflowActor } from "@orbyt/workflow-engine";
+import type { WorkflowActor } from "@enoia/workflow-engine";
 
 async function updateTaskStatus({
   id,

@@ -9,7 +9,7 @@ async function createRuntime(
   workspaceId: string,
   payload: CreateRuntimeRequest,
 ): Promise<CreateRuntimeResponse> {
-  const response = await client.orbyt.workspaces[":workspaceId"].runtimes.$post(
+  const response = await client.enoia.v1.workspaces[":workspaceId"].runtimes.$post(
     {
       param: { workspaceId },
       json: payload,

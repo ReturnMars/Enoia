@@ -195,8 +195,8 @@ class MockEventSource {
   }
 }
 
-const WORKSPACE_ID = "ws-orbyt-1";
-const OTHER_WORKSPACE_ID = "ws-orbyt-2";
+const WORKSPACE_ID = "ws-enoia-1";
+const OTHER_WORKSPACE_ID = "ws-enoia-2";
 
 const ONLINE_NODE: RuntimeNodeSummary = {
   nodeId: "node-online",
@@ -210,7 +210,7 @@ const ONLINE_NODE: RuntimeNodeSummary = {
   platformOs: "darwin",
   platformArch: "arm64",
   agents: ["codex", "claude"],
-  repoIds: ["repo-orbyt"],
+  repoIds: ["repo-enoia"],
   maxConcurrency: 4,
   activeRunCount: 2,
   sessionEpoch: 3,
@@ -376,7 +376,7 @@ describe("RuntimesPage", () => {
     expect(within(onlineCard).getByText("2 / 4")).toBeInTheDocument();
     expect(within(onlineCard).getByText("codex")).toBeInTheDocument();
     expect(within(onlineCard).getByText("claude")).toBeInTheDocument();
-    expect(within(onlineCard).getByText("repo-orbyt")).toBeInTheDocument();
+    expect(within(onlineCard).getByText("repo-enoia")).toBeInTheDocument();
     expect(
       within(onlineCard).getByRole("button", { name: /Pause accepting/i }),
     ).toBeInTheDocument();
@@ -498,7 +498,7 @@ describe("RuntimesPage", () => {
       screen.queryByTestId("runtime-node-node-draining"),
     ).not.toBeInTheDocument();
 
-    fireEvent.change(searchInput, { target: { value: "repo-orbyt" } });
+    fireEvent.change(searchInput, { target: { value: "repo-enoia" } });
     expect(screen.getByTestId("runtime-node-node-online")).toBeInTheDocument();
     expect(
       screen.queryByTestId("runtime-node-node-offline"),
@@ -592,15 +592,15 @@ describe("RuntimesPage", () => {
     const snippetEl = within(dialog).getByTestId("daemon-startup-snippet");
     const expectedQuotedToken = shellSingleQuote(issuedToken);
     expect(snippetEl.textContent).toContain(
-      `export ORBYT_RUNTIME_NODE_TOKEN=${expectedQuotedToken}`,
+      `export ENOIA_RUNTIME_NODE_TOKEN=${expectedQuotedToken}`,
     );
     expect(snippetEl.textContent).toMatch(
-      /export ORBYT_RUNTIME_WS_URL='wss:\/\/[^']+\/api\/runtime\/v1\/ws'/,
+      /export ENOIA_RUNTIME_WS_URL='wss:\/\/[^']+\/api\/runtime\/v1\/ws'/,
     );
     expect(snippetEl.textContent).toContain(
       "node packages/runtime-daemon/dist/cli.js /path/to/runtime-settings.json",
     );
-    expect(snippetEl.textContent).not.toContain("ORBYT_RUNTIME_TOKEN=");
+    expect(snippetEl.textContent).not.toContain("ENOIA_RUNTIME_TOKEN=");
     expect(snippetEl.textContent).not.toContain("ws://");
     expect(
       within(dialog).getByText(/Avoid leaving tokens in shell history/i),
@@ -617,7 +617,7 @@ describe("RuntimesPage", () => {
     await waitFor(() =>
       expect(mocks.copyToClipboard).toHaveBeenCalledWith(
         expect.stringContaining(
-          `export ORBYT_RUNTIME_NODE_TOKEN=${expectedQuotedToken}`,
+          `export ENOIA_RUNTIME_NODE_TOKEN=${expectedQuotedToken}`,
         ),
       ),
     );
@@ -883,8 +883,8 @@ describe("RuntimesPage", () => {
     ).toBe(false);
     expect(
       isInsecureCrossHostHttp(
-        "https://orbyt.example.test/dashboard",
-        "https://orbyt.example.test/api",
+        "https://enoia.example.test/dashboard",
+        "https://enoia.example.test/api",
       ),
     ).toBe(false);
 
@@ -1132,7 +1132,7 @@ describe("RuntimesPage", () => {
     const stream = MockEventSource.instances[0];
     expect(stream.withCredentials).toBe(true);
     expect(stream.url).toContain(
-      `/api/orbyt/workspaces/${WORKSPACE_ID}/runtimes/stream`,
+      `/api/enoia/v1/workspaces/${WORKSPACE_ID}/runtimes/stream`,
     );
 
     const callsBeforeOpen = mocks.getRuntimes.mock.calls.length;
@@ -1158,7 +1158,7 @@ describe("RuntimesPage", () => {
       platformOs: "linux",
       platformArch: "arm64",
       agents: ["codex", "gemini"],
-      repoIds: ["repo-orbyt"],
+      repoIds: ["repo-enoia"],
       activeRunCount: 2,
       maxConcurrency: 4,
       sessionEpoch: 2,
@@ -1174,7 +1174,7 @@ describe("RuntimesPage", () => {
     expect(within(offlineCard).getByText("linux / arm64")).toBeInTheDocument();
     expect(within(offlineCard).getByText("codex")).toBeInTheDocument();
     expect(within(offlineCard).getByText("gemini")).toBeInTheDocument();
-    expect(within(offlineCard).getByText("repo-orbyt")).toBeInTheDocument();
+    expect(within(offlineCard).getByText("repo-enoia")).toBeInTheDocument();
     expect(within(offlineCard).getByText("2 / 4")).toBeInTheDocument();
     expect(within(offlineCard).getByText("epoch #2")).toBeInTheDocument();
 
@@ -1431,7 +1431,7 @@ describe("RuntimesPage", () => {
       screen.getByRole("searchbox", { name: "Filter runtimes" }),
     ).toHaveValue("");
     expect(MockEventSource.instances.at(-1)?.url).toContain(
-      `/api/orbyt/workspaces/${OTHER_WORKSPACE_ID}/runtimes/stream`,
+      `/api/enoia/v1/workspaces/${OTHER_WORKSPACE_ID}/runtimes/stream`,
     );
   });
 

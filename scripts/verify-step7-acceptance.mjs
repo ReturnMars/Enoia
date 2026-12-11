@@ -74,7 +74,7 @@ async function acceptanceScenario(fixture) {
 
   const backlog = await http(`/api/column/${fast.id}`, { body: { name: "Backlog" } });
   const unmapped = await http(`/api/column/${fast.id}`, { body: { name: "Unmapped" } });
-  await query("update project_orbyt_bindings set backlog_column_id=$2 where project_id=$1", [fast.id, backlog.id]);
+  await query("update project_enoia_bindings set backlog_column_id=$2 where project_id=$1", [fast.id, backlog.id]);
   for (const auth of automations) {
     for (const target of ["to-do", "in-progress", "done"]) {
       const denied = await statusRoute(item, target, 403, auth);
@@ -121,7 +121,7 @@ async function acceptanceScenario(fixture) {
   };
   await checkOutsider();
   assert.equal((await acceptanceView(absent, { status: 404 })).code, "NOT_FOUND");
-  assert.equal((await http(`/api/orbyt/workspaces/${randomUUID()}/tasks/${item.id}/acceptance`, { status: 404, auth: outsider.token })).code, "NOT_FOUND");
+  assert.equal((await http(`/api/enoia/v1/workspaces/${randomUUID()}/tasks/${item.id}/acceptance`, { status: 404, auth: outsider.token })).code, "NOT_FOUND");
 
   const foreign = await http("/api/auth/organization/create", { auth: outsider.token, body: { name: "Other workspace", slug: "step7-other" } });
   const foreignProject = await http("/api/project", { auth: outsider.token, body: { workspaceId: foreign.id, name: "Other project", slug: "step7-other", icon: "folder" } });
@@ -254,14 +254,14 @@ async function acceptanceScenario(fixture) {
   const pending = await acceptanceView(waiting);
   const expected = { taskId: waiting.id, nodeId: nodeB.nodeId, role: "reviewer", expectedCandidateId: randomUUID() };
   for (const role of ["reviewer", "qa"]) assert.equal((await http(`${root}/runs/dispatch`, { status: 409, body: { ...expected, role } })).code, "STALE_CANDIDATE");
-  await query("update project_orbyt_bindings set repo_id='different-repo' where project_id=$1", [manual.id]);
+  await query("update project_enoia_bindings set repo_id='different-repo' where project_id=$1", [manual.id]);
   for (const view of [await workflow(waiting), await acceptanceView(waiting)]) {
     assert.equal(view.repoMismatch, true);
     assert.equal(view.currentCandidate.repoMismatch, true);
     assert.ok(!view.availableDispatchRoles.includes("reviewer") && !view.availableDispatchRoles.includes("qa"));
     assert.deepEqual(view.eligibleReviewNodes, []);
   }
-  await query("update project_orbyt_bindings set repo_id='review-repo' where project_id=$1", [manual.id]);
+  await query("update project_enoia_bindings set repo_id='review-repo' where project_id=$1", [manual.id]);
   await http(`${root}/runs/dispatch`, { body: { ...expected, expectedCandidateId: pending.currentCandidate.candidateId, timeoutSec: 30 }, status: 201 });
   await writeFile(join(scratch, "release-manual"), "ok");
   const waitingView = await readyForAcceptance(waiting);

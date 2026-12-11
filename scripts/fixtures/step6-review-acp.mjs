@@ -29,7 +29,7 @@ for await (const line of createInterface({ input: process.stdin })) {
     const { systemRoleContract, untrustedTaskData } = JSON.parse(params.prompt[0].text);
     const { title, candidate, rework, reworkFeedback } = untrustedTaskData;
     const { role } = systemRoleContract;
-    assert.equal(Object.keys(process.env).some(name => /^(?:GH_TOKEN$|GITHUB_TOKEN$|ORBYT_|DATABASE_URL$)/.test(name)), false);
+    assert.equal(Object.keys(process.env).some(name => /^(?:GH_TOKEN$|GITHUB_TOKEN$|ENOIA_|DATABASE_URL$)/.test(name)), false);
     assert.equal(Object.values(process.env).some(value => value.includes("ghp_step6_fixture_")), false);
     if (role === "developer" || role === "architect") {
       if (title === "crash") {
@@ -49,7 +49,7 @@ for await (const line of createInterface({ input: process.stdin })) {
       if (!noChanges) writeFileSync(join(cwd, "candidate.txt"), `${title} candidate ${sessionId}${reworkFeedback ? " fixed from human feedback" : ""}\n`);
       output(title === "step7-lifecycle" ? "STEP7_RAW_OUTPUT_SENTINEL" : "Candidate is ready for independent review.");
     } else {
-      assert.ok(systemRoleContract.text.includes(role === "reviewer" ? "orbyt-review-json" : "orbyt-qa-json"));
+      assert.ok(systemRoleContract.text.includes(role === "reviewer" ? "enoia-review-json" : "enoia-qa-json"));
       assert.equal(git("rev-parse", "HEAD"), candidate.candidateCommit);
       assert.equal(git("branch", "--show-current"), "");
       const base = git("rev-list", "--max-parents=0", "HEAD");
@@ -63,14 +63,14 @@ for await (const line of createInterface({ input: process.stdin })) {
       }
       if (role === "qa") {
         const check = name => ({ name, passed: true, detail: "Verified from pinned diff" });
-        output(fenced("orbyt-qa-json", { verdict: "pass", summary: "QA verified pinned candidate", positiveChecks: [check("baseline")],
+        output(fenced("enoia-qa-json", { verdict: "pass", summary: "QA verified pinned candidate", positiveChecks: [check("baseline")],
           negativeChecks: [check("missing input"), check("invalid input")], evidence: ["candidate.txt"] }));
       } else if (title === "missing") output("Looks good, but no structured report.");
-      else if (title === "malformed") output("```orbyt-review-json\n{bad\n```");
-      else if (title === "contradiction") output(fenced("orbyt-review-json", { verdict: "approve", summary: "Contradictory", p0: [p0], p1: [], p2: [] }));
+      else if (title === "malformed") output("```enoia-review-json\n{bad\n```");
+      else if (title === "contradiction") output(fenced("enoia-review-json", { verdict: "approve", summary: "Contradictory", p0: [p0], p1: [], p2: [] }));
       else if (["p0", "zero-commit-rework", "historical-session"].includes(title))
-        output(fenced("orbyt-review-json", { verdict: "request_changes", summary: "P0", p0: [p0], p1: [], p2: [] }));
-      else output(fenced("orbyt-review-json", { verdict: "approve", summary: "Checked detached candidate diff", p0: [], p1: [], p2: [] }));
+        output(fenced("enoia-review-json", { verdict: "request_changes", summary: "P0", p0: [p0], p1: [], p2: [] }));
+      else output(fenced("enoia-review-json", { verdict: "approve", summary: "Checked detached candidate diff", p0: [], p1: [], p2: [] }));
     }
     send({ id, result: { stopReason: "end_turn" } });
   } else if (method === "session/load" || method === "session/resume") throw new Error("Codeg attempted to reuse a fixture session");

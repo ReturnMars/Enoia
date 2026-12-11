@@ -1,4 +1,4 @@
-import { processExitTimestampSchema, terminalDataSchema, type ResumeRun, type TerminalOutcome } from "@orbyt/protocol";
+import { processExitTimestampSchema, terminalDataSchema, type ResumeRun, type TerminalOutcome } from "@enoia/protocol";
 import { SchedulerError, type BlockingDependencyCheck, type DispatchRequest, type NodeCapabilities, type NodeSession,
   type RunEventRecord, type RunFence, type RunReleaseEvidence, type RuntimeNodeRecord, type RuntimeSchedulerStore,
   type TicketRunRecord } from "./types.ts";

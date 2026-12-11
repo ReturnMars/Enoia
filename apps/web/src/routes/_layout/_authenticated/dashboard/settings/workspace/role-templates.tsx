@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { WorkspaceRoleTemplatesPage } from "@/components/settings/orbyt-workflow/workspace-role-templates-page";
+import { WorkspaceRoleTemplatesPage } from "@/components/settings/enoia-workflow/workspace-role-templates-page";
 
 type WorkspaceRoleTemplatesSearch = {
   workspaceId?: string;

@@ -1,4 +1,4 @@
-import { guardRelationCascadeTx } from "../../orbyt/v2-project-writer";
+import { guardRelationCascadeTx } from "../../enoia/v2-project-writer";
 import { eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import db from "../../database";
@@ -7,7 +7,7 @@ import {
   taskTable,
 } from "../../database/schema";
 import { publishEvent } from "../../events";
-import { assertTasksCanBeRemoved } from "../../orbyt/guards";
+import { assertTasksCanBeRemoved } from "../../enoia/guards";
 import { queueStorageCleanup } from "../../storage/cleanup-queue";
 import getTask from "./get-task";
 

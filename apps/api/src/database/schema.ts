@@ -22,8 +22,8 @@ import type { TangledOutcome } from "../plugins/tangled/outcome-types";
 import { utcNow } from "./utc-now";
 
 export { utcNow } from "./utc-now";
-export * from "./orbyt-schema";
-export * from "./orbyt-v2-schema";
+export * from "./enoia-schema";
+export * from "./enoia-v2-schema";
 
 const bytea = customType<{ data: Buffer; driverData: Buffer }>({
   dataType() {

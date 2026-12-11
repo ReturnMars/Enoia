@@ -1,6 +1,6 @@
 import type { Context, Next } from "hono";
 import { ApiError } from "../errors/api-error";
-import { isMcpDispatch, isNonInteractiveSession } from "../orbyt/workflow-actor";
+import { isMcpDispatch, isNonInteractiveSession } from "../enoia/workflow-actor";
 import { humanSessionRequired } from "./interactive-auth";
 
 /** Sensitive account operations cannot inherit the owner's privileges from an API key. */

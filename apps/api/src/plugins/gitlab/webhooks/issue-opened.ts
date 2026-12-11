@@ -1,4 +1,4 @@
-import { assertLegacyWriterAllowedByProjectIdTx } from "../../../orbyt/v2-project-writer";
+import { assertLegacyWriterAllowedByProjectIdTx } from "../../../enoia/v2-project-writer";
 import { acceptsIssue } from "../../sync/rules";
 import { importIssueLabels } from "../../sync/issue-labels";
 import { canSyncTask } from "../../sync/eligibility";
@@ -12,7 +12,7 @@ import {
   taskTable,
 } from "../../../database/schema";
 import { publishEvent } from "../../../events";
-import { workflowAllowsAutomation } from "../../../orbyt/guards";
+import { workflowAllowsAutomation } from "../../../enoia/guards";
 import { claimTaskNumber } from "../../../task/controllers/claim-task-numbers";
 import {
   createExternalLink,

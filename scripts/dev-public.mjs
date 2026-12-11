@@ -14,7 +14,6 @@ import { health, launch, listenCheck, runOnce, runSafely, stopGroup } from "./lo
 
 const root = new URL("../", import.meta.url);
 const loopback = "127.0.0.1";
-export const defaultOrigin = "https://orbyt.sneezio.com";
 const runtimePath = "/api/runtime/v1/ws";
 const mime = new Map(Object.entries({
   ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
@@ -28,11 +27,12 @@ const mime = new Map(Object.entries({
 const hopHeaders = ["connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
   "proxy-connection", "te", "trailer", "transfer-encoding", "upgrade"];
 
-export function publicOrigin(value = defaultOrigin) {
+export function publicOrigin(value) {
+  if (!value) throw new Error("Set ENOIA_PUBLIC_ORIGIN to the HTTPS origin of the public deployment");
   const origin = URL.parse(value);
   if (!/^https:\/\/[^/?#@\s\\]+\/?$/i.test(value) || origin?.protocol !== "https:" ||
     origin.username || origin.password || origin.pathname !== "/") {
-    throw new Error("ORBYT_PUBLIC_ORIGIN must be a bare HTTPS origin without credentials, path, query or hash");
+    throw new Error("ENOIA_PUBLIC_ORIGIN must be a bare HTTPS origin without credentials, path, query or hash");
   }
   return origin;
 }
@@ -80,7 +80,7 @@ function requestPath(target) {
 export function createGateway({ origin, apiPort, webRoot, isReady = () => true }) {
   const sockets = new Set();
   const server = createServer((request, response) => {
-    if (!isReady()) return endText(response, 503, "Orbyt is starting");
+    if (!isReady()) return endText(response, 503, "Enoia is starting");
     const pathname = requestPath(request.url);
     if (pathname === null) return endText(response, 400, "Bad request");
     if ((request.method === "GET" || request.method === "HEAD") && (pathname === "/main" || pathname === "/main/")) {
@@ -89,7 +89,7 @@ export function createGateway({ origin, apiPort, webRoot, isReady = () => true }
     }
     if (pathname === "/api" || pathname.startsWith("/api/")) {
       const headers = upstreamHeaders(request, origin);
-      if (pathname.startsWith("/api/orbyt/")) headers["accept-encoding"] = "identity";
+      if (pathname.startsWith("/api/enoia/")) headers["accept-encoding"] = "identity";
       const upstream = httpRequest({ hostname: loopback, port: apiPort, path: request.url,
         method: request.method, headers }, upstreamResponse => {
         const responseHeaders = withoutHopHeaders(upstreamResponse.headers);
@@ -208,16 +208,16 @@ async function buildWeb(origin, outDir) {
     root: fileURLToPath(new URL("apps/web", root)), envDir: false,
     define: { "import.meta.env.VITE_API_URL": JSON.stringify(origin.origin) },
     build: { outDir, emptyOutDir: false },
-    plugins: [{ name: "orbyt-public-origin", transformIndexHtml: () => [
-      { tag: "meta", attrs: { name: "orbyt-public-origin", content: origin.origin }, injectTo: "head" },
+    plugins: [{ name: "enoia-public-origin", transformIndexHtml: () => [
+      { tag: "meta", attrs: { name: "enoia-public-origin", content: origin.origin }, injectTo: "head" },
     ] }],
   });
 }
 
 export function optionalChatEnv(vars, processEnv) {
   const env = {};
-  for (const name of ["ORBYT_CHAT_MASTER_KEY", "ORBYT_MODEL_SSRF_ALLOWLIST", "ORBYT_CHAT_REPO_ID", "ORBYT_CHAT_REPO_ROOT",
-    "ORBYT_GIT_MASTER_KEY", "ORBYT_GIT_SSRF_ALLOWLIST", "ORBYT_BUNDLE_DIRECTORY"]) {
+  for (const name of ["ENOIA_CHAT_MASTER_KEY", "ENOIA_MODEL_SSRF_ALLOWLIST", "ENOIA_CHAT_REPO_ID", "ENOIA_CHAT_REPO_ROOT",
+    "ENOIA_GIT_MASTER_KEY", "ENOIA_GIT_SSRF_ALLOWLIST", "ENOIA_BUNDLE_DIRECTORY"]) {
     const value = processEnv[name] ?? vars[name];
     if (value) env[name] = value;
   }
@@ -233,13 +233,13 @@ export function buildApiEnv({ baseEnv, vars, processEnv, databaseUrl, apiPort, o
 }
 
 async function runPublic(signal) {
-  const origin = publicOrigin(process.env.ORBYT_PUBLIC_ORIGIN);
-  if ((process.env.ORBYT_GATEWAY_HOST ?? loopback) !== loopback) throw new Error("ORBYT_GATEWAY_HOST must be 127.0.0.1");
-  const gatewayPort = portFromEnv("ORBYT_GATEWAY_PORT", "13000");
-  const apiPort = portFromEnv("ORBYT_API_PORT", "1337");
-  if (gatewayPort === apiPort) throw new Error("ORBYT_GATEWAY_PORT and ORBYT_API_PORT must differ");
+  const origin = publicOrigin(process.env.ENOIA_PUBLIC_ORIGIN);
+  if ((process.env.ENOIA_GATEWAY_HOST ?? loopback) !== loopback) throw new Error("ENOIA_GATEWAY_HOST must be 127.0.0.1");
+  const gatewayPort = portFromEnv("ENOIA_GATEWAY_PORT", "13000");
+  const apiPort = portFromEnv("ENOIA_API_PORT", "1337");
+  if (gatewayPort === apiPort) throw new Error("ENOIA_GATEWAY_PORT and ENOIA_API_PORT must differ");
   const children = new Set();
-  const directory = await mkdtemp(join(tmpdir(), "orbyt-public-"));
+  const directory = await mkdtemp(join(tmpdir(), "enoia-public-"));
   let gateway;
   let api;
   let ready = false;
@@ -280,7 +280,7 @@ async function runPublic(signal) {
     });
     await health(`http://${loopback}:${apiPort}/api/health`, {}, api.child, signal);
     ready = true;
-    console.log(`Orbyt public gateway ready on ${loopback}:${gatewayPort}`);
+    console.log(`Enoia public gateway ready on ${loopback}:${gatewayPort}`);
     await Promise.race([api.exited, aborted(signal, api.child)]);
     signal.throwIfAborted();
     throw new Error("Public API exited; raw output suppressed");

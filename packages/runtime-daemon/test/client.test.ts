@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
-import { parseRuntimeFrame, serializeRuntimeFrame, type RuntimeMessage } from "@orbyt/protocol";
+import { parseRuntimeFrame, serializeRuntimeFrame, type RuntimeMessage } from "@enoia/protocol";
 import WebSocket, { WebSocketServer } from "ws";
 import { EventBufferStore, RuntimeDaemonClient, reconnectDelayMs, type CodegAdapter } from "../src/index.ts";
 import { runWorkspaceTest } from "../src/git-artifacts.ts";
@@ -32,7 +32,7 @@ async function until<Result>(read: () => Result | undefined) {
 }
 
 async function harness(context: TestContext, mode: "normal" | "no-proof" | "http" | "timeout" = "normal") {
-  const scratch = await mkdtemp(join(tmpdir(), "orbyt-ws-"));
+  const scratch = await mkdtemp(join(tmpdir(), "enoia-ws-"));
   const eventBuffer = new EventBufferStore(join(scratch, "events"));
   let connections = 0;
   const peers: { socket: WebSocket; received: RuntimeMessage[]; send(type: string, payload: unknown): void }[] = [];
@@ -104,7 +104,7 @@ test("reviewer ignores a test command even if the control plane sends one", asyn
   const { client, waitPeer, adapter, scratch } = await harness(context);
   const root = await realpath(scratch);
   const path = "/usr/bin:/bin";
-  const branchName = "orbyt/reviewer-test";
+  const branchName = "enoia/reviewer-test";
   const git = (...args: string[]) => execFileSync("git", args, { cwd: root, encoding: "utf8",
     env: { PATH: path, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" } });
   git("init", "--template=", "-b", branchName);
@@ -131,7 +131,7 @@ test("reviewer ignores a test command even if the control plane sends one", asyn
 });
 
 test("test-command process cleanup rejects non-ESRCH errors without throwing from the exit callback", async context => {
-  const scratch = await mkdtemp(join(tmpdir(), "orbyt-test-command-"));
+  const scratch = await mkdtemp(join(tmpdir(), "enoia-test-command-"));
   context.after(() => rm(scratch, { recursive: true, force: true }));
   const failure = Object.assign(new Error("fixture kill failed"), { code: "EPERM" });
   context.mock.method(process, "kill", () => { throw failure; });

@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
-import { parseChatMasterKey } from "@orbyt/chat-orchestrator";
+import { parseChatMasterKey } from "@enoia/chat-orchestrator";
 import { GitAdapterError, parseGitHubRepoUrl } from "./contracts.ts";
 
 export const GIT_KEY_ID = "v1";
@@ -18,14 +18,14 @@ export interface EncryptedGitCredential {
 
 export function resolveGitMasterKey(env: NodeJS.ProcessEnv = process.env): Buffer {
   try {
-    return parseChatMasterKey(env.ORBYT_GIT_MASTER_KEY ?? env.ORBYT_CHAT_MASTER_KEY);
+    return parseChatMasterKey(env.ENOIA_GIT_MASTER_KEY ?? env.ENOIA_CHAT_MASTER_KEY);
   } catch {
     throw new GitAdapterError("GIT_KEY_UNAVAILABLE");
   }
 }
 
 function aad(binding: GitCredentialBinding) {
-  return Buffer.from(JSON.stringify(["orbyt-git-credential-v1", binding.workspaceId, binding.projectId,
+  return Buffer.from(JSON.stringify(["enoia-git-credential-v1", binding.workspaceId, binding.projectId,
     parseGitHubRepoUrl(binding.normalizedRepoUrl).normalizedRepoUrl]));
 }
 

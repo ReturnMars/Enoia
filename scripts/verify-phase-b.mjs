@@ -28,15 +28,15 @@ let checked = 0,
   stage = "migrations",
   databaseName;
 async function verify(url, pool) {
-  const scratch = await mkdtemp(join(tmpdir(), "orbyt-phase-b-"));
+  const scratch = await mkdtemp(join(tmpdir(), "enoia-phase-b-"));
   const origin = "http://localhost:1337";
   process.chdir(scratch);
   Object.assign(process.env, {
     NODE_ENV: "test",
-    ORBYT_MODEL_SSRF_ALLOWLIST: "127.0.0.1/32",
+    ENOIA_MODEL_SSRF_ALLOWLIST: "127.0.0.1/32",
     DATABASE_URL: url,
     AUTH_SECRET: randomBytes(48).toString("hex"),
-    ORBYT_CHAT_MASTER_KEY: randomBytes(32).toString("hex"),
+    ENOIA_CHAT_MASTER_KEY: randomBytes(32).toString("hex"),
     KANEO_API_URL: origin,
     KANEO_INTERNAL_API_URL: origin,
     KANEO_CLIENT_URL: origin,
@@ -75,7 +75,7 @@ async function verify(url, pool) {
         body: body === undefined ? undefined : JSON.stringify(body),
       });
       const pathname = new URL(path, origin).pathname;
-      if (pathname.startsWith("/api/orbyt/v2/"))
+      if (pathname.startsWith("/api/enoia/v2/"))
         assert.equal(
           response.headers.get("Cache-Control"),
           "no-store",
@@ -128,9 +128,9 @@ async function verify(url, pool) {
       )[0].n,
       89,
     );
-    const prefix = `/api/orbyt/v2/workspaces/${w}`;
+    const prefix = `/api/enoia/v2/workspaces/${w}`;
     async function cmd(command, payload = {}, opts = {}) {
-      const { result } = await http(`/api/orbyt/v2/commands/${command}`, {
+      const { result } = await http(`/api/enoia/v2/commands/${command}`, {
         body: {
           workspaceId: w,
           projectId: opts.projectId,
@@ -212,7 +212,7 @@ async function verify(url, pool) {
     assert.equal(
       (
         await query(
-          "select * from project_orbyt_bindings where project_id=$1",
+          "select * from project_enoia_bindings where project_id=$1",
           [projectId],
         )
       ).length,
@@ -232,7 +232,7 @@ async function verify(url, pool) {
     assert.equal((await http(prefix + "/workflows")).workflows.length, 1);
     assert.equal(
       (
-        await http("/api/orbyt/v2/commands/workflow.graph.validate", {
+        await http("/api/enoia/v2/commands/workflow.graph.validate", {
           body: { workspaceId: w, payload: { graph: workflow.graph } },
         })
       ).publishable,
@@ -568,7 +568,7 @@ async function verify(url, pool) {
     stage = "context compile and live reads";
     const { default: db } = await import("../apps/api/src/database/index.ts");
     const { compileContextManifestTx, readContextRevisionTx } =
-      await import("../apps/api/src/orbyt/v2-context-compiler.ts");
+      await import("../apps/api/src/enoia/v2-context-compiler.ts");
     const session = randomUUID();
     await query(
       "insert into chat_sessions(session_id,workspace_id,created_by,scope_kind) values($1,$2,$3,'global')",
@@ -730,7 +730,7 @@ async function verify(url, pool) {
     );
     stage = "B2 direct delivery";
     const project = (await create("delivery-slice")).project.id;
-    const chatBase = `/api/orbyt/workspaces/${w}/chat`;
+    const chatBase = `/api/enoia/v1/workspaces/${w}/chat`;
     const plan = {
       title: "无仓产品设计",
       description: "定义用户旅程",
@@ -798,7 +798,7 @@ async function verify(url, pool) {
           assert.ok(!body.tools);
           assert.ok(JSON.stringify(body.messages).includes("# PRD"));
           const content =
-            "```orbyt-review-json\n" +
+            "```enoia-review-json\n" +
             JSON.stringify({
               verdict: demandRework ? "request_changes" : "approve",
               summary: "已核对",
@@ -1022,7 +1022,7 @@ async function verify(url, pool) {
           (n) => n.backendProfileId && n.displayName,
         ),
       );
-      const pending = await http(`/api/orbyt/v2/actions?workspaceId=${w}`);
+      const pending = await http(`/api/enoia/v2/actions?workspaceId=${w}`);
       assert.ok(
         pending.actions.length &&
           pending.actions.every(
@@ -1046,12 +1046,12 @@ async function verify(url, pool) {
       );
       assert.equal(actionDetail.action.sessionId, thread.sessionId);
       const confirm = (actionId, opts = {}) =>
-        http(`/api/orbyt/v2/actions/${actionId}/confirm`, {
+        http(`/api/enoia/v2/actions/${actionId}/confirm`, {
           body: {},
           ...opts,
         });
       const ask = (name, payload, opts = {}) =>
-        http("/api/orbyt/v2/commands/" + name, {
+        http("/api/enoia/v2/commands/" + name, {
           status: 202,
           body: {
             workspaceId: w,
@@ -1071,7 +1071,7 @@ async function verify(url, pool) {
       );
       await confirm(card.actionId, { credential: member.token, status: 403 });
       const blockedCredentials = [apiKey];
-      for (const prefix of ["orbyt-mcp:", "orbyt-device:"]) {
+      for (const prefix of ["enoia-mcp:", "enoia-device:"]) {
         const token = randomBytes(32).toString("hex");
         await query(
           "insert into session(id,user_id,token,created_at,updated_at,expires_at) values($1,$2,$3,now(),now(),now()+interval '1 hour')",
@@ -1142,7 +1142,7 @@ async function verify(url, pool) {
       );
       assert.ok(
         !(
-          await http(`/api/orbyt/v2/actions?workspaceId=${w}`, other)
+          await http(`/api/enoia/v2/actions?workspaceId=${w}`, other)
         ).actions.some((a) => a.id === unreadable.actionId),
       );
       for (const key of ["pendingActions", "recentActions"])
@@ -1171,7 +1171,7 @@ async function verify(url, pool) {
         body: { scope: { kind: "global" } },
       });
       const { stewardTools, actionCard } =
-        await import("../apps/api/src/orbyt/v2-steward.ts");
+        await import("../apps/api/src/enoia/v2-steward.ts");
       const runtime = await stewardTools(
         actor,
         { kind: "global" },
@@ -1273,7 +1273,7 @@ async function verify(url, pool) {
       assert.equal(hidden.content, "");
       assert.deepEqual(hidden.toolResults[1].result.data, redacted);
       const { replayTurn, reserveTurn } =
-        await import("../apps/api/src/orbyt/chat-messages.ts");
+        await import("../apps/api/src/enoia/chat-messages.ts");
       const replay = [];
       await replayTurn(
         actor,
@@ -1291,7 +1291,7 @@ async function verify(url, pool) {
         [randomUUID(), globalThread.sessionId],
       );
       const { loadChatMasterKey } =
-        await import("../apps/api/src/orbyt/chat-access.ts");
+        await import("../apps/api/src/enoia/chat-access.ts");
       const reserved = await reserveTurn(
         actor,
         globalThread.sessionId,
@@ -1420,7 +1420,7 @@ async function verify(url, pool) {
       const reviewed = await wait(job.taskId, waiting);
       const race = await Promise.all(
         [1, 2].map(() =>
-          http("/api/orbyt/v2/commands/task.acceptance.approve", {
+          http("/api/enoia/v2/commands/task.acceptance.approve", {
             status: [200, 409],
             body: {
               workspaceId: w,
@@ -1665,13 +1665,13 @@ async function verify(url, pool) {
         dataBoundary: "local_only",
         endpointPolicy: { localOnly: true },
       };
-      process.env.ORBYT_LOCAL_ONLY_MODEL_ENDPOINTS = `${baseUrl}|other-model`;
+      process.env.ENOIA_LOCAL_ONLY_MODEL_ENDPOINTS = `${baseUrl}|other-model`;
       await cmd(
         "backend.profile.create",
         localProfile,
         fail(403, "DATA_BOUNDARY_DENIED"),
       );
-      process.env.ORBYT_LOCAL_ONLY_MODEL_ENDPOINTS = `${baseUrl}|review-model,${baseUrl}|personal-fails`;
+      process.env.ENOIA_LOCAL_ONLY_MODEL_ENDPOINTS = `${baseUrl}|review-model,${baseUrl}|personal-fails`;
       await cmd(
         "backend.profile.create",
         {
@@ -1945,7 +1945,7 @@ async function verify(url, pool) {
       );
       const registryId = "phase-b-agent",
         agent = `custom:${registryId}`;
-      const registered = await http(`/api/orbyt/workspaces/${w}/runtimes`, {
+      const registered = await http(`/api/enoia/v1/workspaces/${w}/runtimes`, {
         status: 201,
         body: { name: "phase-b", visibility: "team", deploymentKind: "local" },
       });
@@ -2121,7 +2121,7 @@ async function verify(url, pool) {
         }, "ACP delivery timed out");
       await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
       app.injectWebSocket(server);
-      app.startOrbyt();
+      app.startEnoia();
       const address = `ws://127.0.0.1:${server.address().port}`;
       const connect = async () => {
         ready = false;
@@ -2727,7 +2727,7 @@ async function verify(url, pool) {
           ],
         );
         const { sweepDirectAttempts } =
-          await import("../apps/api/src/orbyt/v2-backend-registry.ts");
+          await import("../apps/api/src/enoia/v2-backend-registry.ts");
         await sweepDirectAttempts();
         assert.deepEqual(
           (
@@ -2813,7 +2813,7 @@ async function verify(url, pool) {
   } finally {
     const failures = [];
     for (const cleanup of [
-      () => app?.stopOrbyt(),
+      () => app?.stopEnoia(),
       () => shutdownWs?.(),
       () => apiPool?.end(),
       () => process.chdir(root),
@@ -2840,19 +2840,19 @@ try {
   console.error(`FAIL ${stage}: ${detail}`);
   process.exitCode = 1;
 } finally {
-  if (databaseName && /^orbyt_v6_[a-f0-9]{16}$/.test(databaseName)) {
+  if (databaseName && /^enoia_v6_[a-f0-9]{16}$/.test(databaseName)) {
     const leftover = execFileSync(
       "docker",
       [
         "exec",
         "-i",
-        "orbyt-dev-postgres",
+        "enoia-dev-postgres",
         "psql",
         "-X",
         "-w",
         "-At",
         "-U",
-        "orbyt",
+        "enoia",
         "-d",
         "postgres",
       ],

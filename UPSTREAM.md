@@ -111,3 +111,10 @@ PID 顺序为 Agent／孙进程。是否退出以 `kill(pid, 0)` 返回 `ESRCH` 
 | guardian 暂停 / 被杀 | — | `guardian-paused`（`944/953`）与 `guardian-crash`（`1016/1025`）均回收进程组并保持 `reconcile_required` |
 
 全部托管采样中 `forwardedOutputBytes=0`、`agentControlKeys=[]`、`descendantControlKeys=[]`、`agentInheritedDiscovery=false`、`descendantInheritedDiscovery=false`。Step 1 的 Mock Agent 跨平台（macOS + Linux）进程树与崩溃对账门禁已闭环；真实编码 Agent（Codex/Claude Code/OpenCode）在 Step 4 接入前仍须经同等探针验证后方可开放无人值守自动重试/改派。
+
+## 2026-12-11 工程代号改名
+
+- 控制面补丁目录从 `apps/api/src/orbyt/` 迁至 `apps/api/src/enoia/`。`apps/api/src/database/orbyt-schema.ts` 与 `orbyt-v2-schema.ts` 分别迁至同目录的 `enoia-schema.ts` 与 `enoia-v2-schema.ts`。
+- 迁移文件从 `apps/api/drizzle/0079_orbyt_*.sql`–`0088_orbyt_*.sql` 改为同编号的 `*_enoia_*.sql`。`apps/api/drizzle/meta/` 中的 journal 与快照随迁移同步。
+- Web 补丁路径中的 `apps/web/src/components/chat/orbyt-chat-{panel,dock}.tsx`、`apps/web/src/components/settings/orbyt-workflow/` 以及 `apps/web/src/routes/_layout/_authenticated/dashboard/settings/projects/$projectId/orbyt-workflow.tsx`，对应路径段分别变为 `enoia-chat-{panel,dock}.tsx`、`enoia-workflow/` 与 `enoia-workflow.tsx`。
+- 上游 Codeg 的包与二进制仍使用 `codeg` / `codeg-server` 等原生名称。集成层传入 `codeg-server` 的 `CODEG_ORBYT_MANAGED` 改为 `CODEG_ENOIA_MANAGED`。

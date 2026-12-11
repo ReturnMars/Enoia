@@ -10,7 +10,7 @@ export async function releaseTaskRun(
   runId: string,
   body: ReleaseTaskRunRequest,
 ): Promise<ReleaseTaskRunResponse> {
-  const response = await client.orbyt.workspaces[":workspaceId"].runs[
+  const response = await client.enoia.v1.workspaces[":workspaceId"].runs[
     ":runId"
   ].release.$post({
     param: { workspaceId, runId },

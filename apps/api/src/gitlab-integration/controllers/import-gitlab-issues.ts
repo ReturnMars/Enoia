@@ -36,7 +36,7 @@ import {
 import { taskDescriptionFromIssue } from "../../plugins/gitlab/utils/issue-description";
 import { isSystemLabelName } from "../../plugins/gitlab/utils/system-labels";
 import { claimTaskNumber } from "../../task/controllers/claim-task-numbers";
-import { importedIntegrationStatus } from "../../orbyt/guards";
+import { importedIntegrationStatus } from "../../enoia/guards";
 
 type GitlabClient = ReturnType<typeof createGitlabClient>;
 

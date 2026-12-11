@@ -7,24 +7,24 @@ const finding = { location: "src/app.ts:5", scenario: "Missing synchronized upda
 const fenced = (language: string, value: unknown) => `\`\`\`${language}\n${JSON.stringify(value)}\n\`\`\``;
 
 test("review is strict, contradictory or ambiguous output never approves", () => {
-  const valid = fenced("orbyt-review-json", review);
+  const valid = fenced("enoia-review-json", review);
   assert.deepEqual(parseStructuredReviewOutput(`Notes\r\n${valid.replaceAll("\n", "\r\n")}`), review);
-  const tilde = `  ~~~~ \torbyt-review-json\n${JSON.stringify(review)}\n   ~~~~~`;
+  const tilde = `  ~~~~ \tenoia-review-json\n${JSON.stringify(review)}\n   ~~~~~`;
   assert.deepEqual(parseStructuredReviewOutput(tilde), review);
-  const spaced = valid.replace("```orbyt", "```  orbyt");
+  const spaced = valid.replace("```enoia", "```  enoia");
   assert.deepEqual(parseStructuredReviewOutput(spaced), review);
-  for (const invalid of ["approved", valid.slice(0, -3), `${valid}\n\`\`\`orbyt-review-json\n{invalid`,
-    `${valid}\n${valid}`, `${valid}\n${tilde}`, `${tilde}\n${spaced}`, `${valid}\n~~~ orbyt-review-json\n{invalid`,
+  for (const invalid of ["approved", valid.slice(0, -3), `${valid}\n\`\`\`enoia-review-json\n{invalid`,
+    `${valid}\n${valid}`, `${valid}\n${tilde}`, `${tilde}\n${spaced}`, `${valid}\n~~~ enoia-review-json\n{invalid`,
     valid.replace('"verdict":', '"verdic\\u0074":"request_changes","verdict":'),
-    fenced("orbyt-review-json", { ...review, extra: true }), fenced("orbyt-review-json", { ...review, p0: [finding] }),
-    fenced("orbyt-review-json", { ...review, verdict: "request_changes" })]) assert.equal(parseStructuredReviewOutput(invalid).verdict, "parse_failed");
+    fenced("enoia-review-json", { ...review, extra: true }), fenced("enoia-review-json", { ...review, p0: [finding] }),
+    fenced("enoia-review-json", { ...review, verdict: "request_changes" })]) assert.equal(parseStructuredReviewOutput(invalid).verdict, "parse_failed");
 });
 
 test("QA pass requires a positive and two distinct passing negative checks", () => {
   const check = (name: string) => ({ name, passed: true, detail: "Observed" });
   const report = { verdict: "pass", summary: "Verified", evidence: ["Assertions"],
     positiveChecks: [check("valid")], negativeChecks: [check("missing"), check("wrong")] };
-  const parse = (value: unknown) => parseStructuredQaOutput(fenced("orbyt-qa-json", value));
+  const parse = (value: unknown) => parseStructuredQaOutput(fenced("enoia-qa-json", value));
   assert.equal(parse(report).verdict, "pass");
   assert.equal(parse({ ...report, negativeChecks: [check("wrong"), check("wrong")] }).verdict, "parse_failed");
   assert.equal(parse({ ...report, negativeChecks: [check(" wrong "), check("WRONG")] }).verdict, "parse_failed");
@@ -49,7 +49,7 @@ test("dispatch respects stage and prefers a different available agent", () => {
 });
 
 test("only a validated isolated review can advance; the third P0 trips the breaker", () => {
-  const result = parseStructuredReviewOutput(fenced("orbyt-review-json", { ...review, verdict: "request_changes", p0: [finding] }));
+  const result = parseStructuredReviewOutput(fenced("enoia-review-json", { ...review, verdict: "request_changes", p0: [finding] }));
   const evaluate = (autoReviewRejectCount: number, sessionIsolated = true, output = result, autoQaAfterReview = false, hasHumanAcceptance = true) =>
     evaluateAutoReviewOutcome({ review: output, autoReviewRejectCount, sessionIsolated, config: { autoReworkOnReject: true, autoQaAfterReview }, hasHumanAcceptance });
   assert.equal(evaluate(0).stage, "ready");
@@ -57,7 +57,7 @@ test("only a validated isolated review can advance; the third P0 trips the break
   assert.deepEqual(evaluate(2), { stage: "blocked", reason: "AUTO_REVIEW_P0_LIMIT_EXCEEDED", count: 3 });
   assert.deepEqual(evaluate(0, false), { stage: "blocked", reason: "REVIEW_SESSION_NOT_ISOLATED", count: 0 });
   assert.deepEqual(evaluate(0, true, { verdict: "parse_failed" }), { stage: "blocked", reason: "REVIEW_PARSE_FAILED", count: 0 });
-  const approve = parseStructuredReviewOutput(fenced("orbyt-review-json", review));
+  const approve = parseStructuredReviewOutput(fenced("enoia-review-json", review));
   assert.equal(evaluate(0, true, approve).stage, "human_acceptance");
   assert.equal(evaluate(0, true, approve, false, false).stage, "in_review");
   assert.deepEqual(evaluate(0, true, approve, true), { stage: "in_review", nextRole: "qa", count: 0 });

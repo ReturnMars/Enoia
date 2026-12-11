@@ -10,7 +10,7 @@ export async function getProjectWorkflow(
     return { workflow: null, columns: null };
   }
 
-  const response = await client.orbyt.workspaces[":workspaceId"].projects[
+  const response = await client.enoia.v1.workspaces[":workspaceId"].projects[
     ":projectId"
   ].workflow.$get({
     param: { workspaceId, projectId },

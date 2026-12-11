@@ -1,4 +1,4 @@
-import { assertLegacyTaskWritersTx } from "../../../orbyt/v2-project-writer";
+import { assertLegacyTaskWritersTx } from "../../../enoia/v2-project-writer";
 import type { InferSelectModel } from "drizzle-orm";
 import { and, eq } from "drizzle-orm";
 import db from "../../../database";
@@ -12,7 +12,7 @@ import { extractTaskLinks } from "../utils/task-references";
 
 import type { IntegrationDatabase } from "./integration-task-scope";
 import { activeIntegrationCondition } from "../../active-integration-condition";
-import { workflowAllowsAutomation } from "../../../orbyt/guards";
+import { workflowAllowsAutomation } from "../../../enoia/guards";
 
 export type TaskRow = InferSelectModel<typeof taskTable>;
 

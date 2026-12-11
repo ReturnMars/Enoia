@@ -1,7 +1,7 @@
 import { HTTPException } from "hono/http-exception";
 import { publishEvent } from "../../events";
 import type { z } from "../../openapi";
-import { isMcpDispatch, isNonInteractiveSession } from "../../orbyt/workflow-actor";
+import { isMcpDispatch, isNonInteractiveSession } from "../../enoia/workflow-actor";
 import { getUserSession } from "../../utils/get-user-session";
 import { classifyAuthorizationHeader } from "../../utils/interactive-auth";
 import {

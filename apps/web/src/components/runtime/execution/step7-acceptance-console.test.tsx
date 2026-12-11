@@ -33,7 +33,7 @@ import type {
   ApproveAcceptanceResponse,
   CandidateReview,
   GetRunDetailResponse,
-  ProjectOrbytBinding,
+  ProjectEnoiaBinding,
   RejectAcceptanceResponse,
   RuntimeNodeSummary,
   TaskAcceptanceResponse,
@@ -225,11 +225,11 @@ vi.mock("@/fetchers/runtime/stream-run-events", () => ({
   default: (...args: unknown[]) => mocks.streamRunEvents(...args),
 }));
 
-const BASE_BINDING: ProjectOrbytBinding = {
+const BASE_BINDING: ProjectEnoiaBinding = {
   projectId: "proj-1",
   workspaceId: "ws-1",
-  repoId: "orbyt-core",
-  repoUrl: "https://github.com/acme/orbyt",
+  repoId: "enoia-core",
+  repoUrl: "https://github.com/acme/enoia",
   baseBranch: "main",
   backlogColumnId: "col-backlog",
   readyColumnId: "col-ready",
@@ -259,7 +259,7 @@ const NODE_A: RuntimeNodeSummary = {
   platformOs: "linux",
   platformArch: "x64",
   agents: ["claude-code", "codex"],
-  repoIds: ["orbyt-core"],
+  repoIds: ["enoia-core"],
   maxConcurrency: 2,
   activeRunCount: 0,
   sessionEpoch: 2,
@@ -372,7 +372,7 @@ function makeDecision(
     toColumnId: "col-ready",
     triggeredRework: true,
     prNumber: 41,
-    prUrl: "https://github.com/acme/orbyt/pull/41",
+    prUrl: "https://github.com/acme/enoia/pull/41",
     createdAt: "2026-12-07T10:30:00.000Z",
     ...overrides,
   };
@@ -388,10 +388,10 @@ function makeCandidate(
     sourceRole: "developer",
     sourceAgent: "codex",
     sourceSessionId: "dev-sess-2",
-    repoId: "orbyt-core",
+    repoId: "enoia-core",
     baseCommit: "1111111111111111111111111111111111111111",
     headCommit: "abcdef1234567890abcdef1234567890abcdef12",
-    branchName: "orbyt/orb-9-cand2",
+    branchName: "enoia/orb-9-cand2",
     deliveryId: "del-2",
     status: "ready_for_acceptance",
     isCurrent: true,
@@ -401,7 +401,7 @@ function makeCandidate(
     diffSummary: {
       baseCommit: "1111111111111111111111111111111111111111",
       headCommit: "abcdef1234567890abcdef1234567890abcdef12",
-      branchName: "orbyt/orb-9-cand2",
+      branchName: "enoia/orb-9-cand2",
       files: [
         {
           path: "apps/web/src/acceptance.tsx",
@@ -446,14 +446,14 @@ function makeCandidate(
       fence: 4,
       provider: "github",
       repoOwner: "acme",
-      repoName: "orbyt",
+      repoName: "enoia",
       baseBranch: "main",
-      headBranch: "orbyt/orb-9-cand2",
+      headBranch: "enoia/orb-9-cand2",
       baseCommit: "1111111111111111111111111111111111111111",
       headCommit: "abcdef1234567890abcdef1234567890abcdef12",
       status: "pr_created",
       prNumber: 42,
-      prUrl: "https://github.com/acme/orbyt/pull/42",
+      prUrl: "https://github.com/acme/enoia/pull/42",
       pushedAt: "2026-12-07T11:01:00.000Z",
       errorCode: null,
       createdAt: "2026-12-07T11:00:00.000Z",
@@ -474,7 +474,7 @@ function makeAcceptanceResponse(
     sourceRunId: "run-dev-1",
     sourceFence: 1,
     headCommit: "9999888877776666555544443333222211110000",
-    branchName: "orbyt/orb-9-cand1",
+    branchName: "enoia/orb-9-cand1",
     status: "superseded",
     isCurrent: false,
     createdAt: "2026-12-07T09:00:00.000Z",
@@ -502,14 +502,14 @@ function makeAcceptanceResponse(
       fence: 1,
       provider: "github",
       repoOwner: "acme",
-      repoName: "orbyt",
+      repoName: "enoia",
       baseBranch: "main",
-      headBranch: "orbyt/orb-9-cand1",
+      headBranch: "enoia/orb-9-cand1",
       baseCommit: "1111111111111111111111111111111111111111",
       headCommit: "9999888877776666555544443333222211110000",
       status: "pr_created",
       prNumber: 41,
-      prUrl: "https://github.com/acme/orbyt/pull/41",
+      prUrl: "https://github.com/acme/enoia/pull/41",
       pushedAt: "2026-12-07T09:05:00.000Z",
       errorCode: null,
       createdAt: "2026-12-07T09:04:00.000Z",
@@ -538,8 +538,8 @@ function makeAcceptanceResponse(
       overrides.binding !== undefined
         ? overrides.binding
         : {
-            repoId: "orbyt-core",
-            repoUrl: "https://github.com/acme/orbyt",
+            repoId: "enoia-core",
+            repoUrl: "https://github.com/acme/enoia",
             baseBranch: "main",
             backlogColumnId: "col-backlog",
             readyColumnId: "col-ready",
@@ -662,7 +662,7 @@ function makeSourceRun(overrides: Partial<TaskRun> = {}): TaskRun {
       taskId: "task-1",
       projectId: "proj-1",
       role: "developer",
-      repoId: "orbyt-core",
+      repoId: "enoia-core",
       baseCommit: "1111111111111111111111111111111111111111",
       timeoutSec: 1200,
       allowedPathsHint: [],
@@ -675,13 +675,13 @@ function makeSourceRun(overrides: Partial<TaskRun> = {}): TaskRun {
     },
     resultSummary: {
       outcome: "succeeded",
-      branchName: "orbyt/orb-9-cand2",
+      branchName: "enoia/orb-9-cand2",
       headCommit: "abcdef1234567890abcdef1234567890abcdef12",
       hasCommits: true,
       diffSummary: {
         baseCommit: "1111111111111111111111111111111111111111",
         headCommit: "abcdef1234567890abcdef1234567890abcdef12",
-        branchName: "orbyt/orb-9-cand2",
+        branchName: "enoia/orb-9-cand2",
         files: [
           {
             path: "apps/web/src/acceptance.tsx",
@@ -810,7 +810,7 @@ describe("Step 7 Unified Structured Delivery Acceptance Console", () => {
     const prBtn = screen.getByTestId("acceptance-open-pr-button");
     expect(prBtn).toHaveAttribute(
       "href",
-      "https://github.com/acme/orbyt/pull/42",
+      "https://github.com/acme/enoia/pull/42",
     );
     expect(prBtn).toHaveTextContent("Open PR #42");
 
@@ -963,7 +963,7 @@ describe("Step 7 Unified Structured Delivery Acceptance Console", () => {
         comment: "Verified diff and QA evidence",
         statusRevision: 8,
         prNumber: 42,
-        prUrl: "https://github.com/acme/orbyt/pull/42",
+        prUrl: "https://github.com/acme/enoia/pull/42",
         triggeredRework: false,
       }),
       task: {
@@ -975,7 +975,7 @@ describe("Step 7 Unified Structured Delivery Acceptance Console", () => {
       candidate: makeCandidate({ status: "accepted" }),
       prMergeHint: {
         prNumber: 42,
-        prUrl: "https://github.com/acme/orbyt/pull/42",
+        prUrl: "https://github.com/acme/enoia/pull/42",
         manualMergeRequired: true,
       },
     });
@@ -986,7 +986,7 @@ describe("Step 7 Unified Structured Delivery Acceptance Console", () => {
     const mergeCta = within(banner).getByTestId("acceptance-approved-open-pr");
     expect(mergeCta).toHaveAttribute(
       "href",
-      "https://github.com/acme/orbyt/pull/42",
+      "https://github.com/acme/enoia/pull/42",
     );
     expect(mergeCta).toHaveTextContent("Open PR #42 on GitHub to Merge");
 
@@ -1672,10 +1672,10 @@ describe("Step 7 Unified Structured Delivery Acceptance Console", () => {
           sourceRole: "developer",
           sourceAgent: "codex",
           sourceSessionId: "dev-sess-2",
-          repoId: "orbyt-core",
+          repoId: "enoia-core",
           baseCommit: "1111111111111111111111111111111111111111",
           headCommit: "abcdef1234567890abcdef1234567890abcdef12",
-          branchName: "orbyt/orb-9-cand2",
+          branchName: "enoia/orb-9-cand2",
           bundleSha256: null,
           bundleBytes: null,
           deliveryId: null,
@@ -1889,7 +1889,7 @@ describe("Step 7 Unified Structured Delivery Acceptance Console", () => {
           repoId: "legacy-repo",
           baseCommit: "1111111111111111111111111111111111111111",
           headCommit: "abcdef1234567890abcdef1234567890abcdef12",
-          branchName: "orbyt/orb-9-cand2",
+          branchName: "enoia/orb-9-cand2",
           bundleSha256: null,
           bundleBytes: null,
           deliveryId: null,
@@ -1961,10 +1961,10 @@ describe("Step 7 Unified Structured Delivery Acceptance Console", () => {
           sourceRole: "developer",
           sourceAgent: "codex",
           sourceSessionId: "dev-sess-2",
-          repoId: "orbyt-core",
+          repoId: "enoia-core",
           baseCommit: "1111111111111111111111111111111111111111",
           headCommit: "abcdef1234567890abcdef1234567890abcdef12",
-          branchName: "orbyt/orb-9-cand2",
+          branchName: "enoia/orb-9-cand2",
           bundleSha256: null,
           bundleBytes: null,
           deliveryId: null,

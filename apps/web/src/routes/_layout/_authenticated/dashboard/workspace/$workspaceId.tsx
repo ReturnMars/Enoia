@@ -1,5 +1,5 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router";
-import { OrbytChatDock } from "@/components/chat/orbyt-chat-dock";
+import { EnoiaChatDock } from "@/components/chat/enoia-chat-dock";
 import Layout from "@/components/common/layout";
 import WorkspaceArchived from "@/components/common/workspace-archived";
 import useWorkspaceArchived from "@/hooks/queries/workspace/use-workspace-archived";
@@ -17,7 +17,7 @@ function RouteComponent() {
   if (isArchived) return <WorkspaceArchived />;
 
   return (
-    <Layout rightPanel={<OrbytChatDock workspaceId={workspaceId} />}>
+    <Layout rightPanel={<EnoiaChatDock workspaceId={workspaceId} />}>
       <Outlet />
     </Layout>
   );

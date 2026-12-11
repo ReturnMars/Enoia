@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { readClientIp } from "./utils/client-ip";
-import { deviceSessionPrefix } from "./orbyt/workflow-actor";
+import { deviceSessionPrefix } from "./enoia/workflow-actor";
 import { classifyAuthorizationHeader, deniesInteractiveAuth, humanSessionRequired, isolateBearerCredential } from "./utils/interactive-auth";
 import { deleteNativeWorkspace } from "./workspace/lifecycle/delete-native-workspace";
 import {

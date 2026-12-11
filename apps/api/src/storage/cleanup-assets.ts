@@ -7,8 +7,8 @@ import {
   projectTable,
   taskTable,
 } from "../database/schema";
-import { readDeliveryModeTx } from "../orbyt/v2-project-writer";
-import type { OrbytTransaction } from "../orbyt/guards";
+import { readDeliveryModeTx } from "../enoia/v2-project-writer";
+import type { EnoiaTransaction } from "../enoia/guards";
 import { queueStorageCleanup } from "./cleanup-queue";
 import { deleteS3Object } from "./s3";
 
@@ -48,7 +48,7 @@ export interface AssetCleanupScope {
  * the same task (description, comments, or activity comments).
  */
 async function isAssetReferencedElsewhere(
-  tx: OrbytTransaction,
+  tx: EnoiaTransaction,
   assetId: string,
   taskId: string,
 ): Promise<boolean> {

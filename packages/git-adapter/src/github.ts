@@ -57,7 +57,7 @@ export class GitHubAdapter implements ControlledGitAdapter {
     } } });
     try {
       const init: RequestInit = { dispatcher, signal, redirect: "manual", method: body ? "POST" : "GET", headers: {
-        accept: "application/vnd.github+json", authorization: `Bearer ${token}`, "user-agent": "Orbyt-Controlled-Git",
+        accept: "application/vnd.github+json", authorization: `Bearer ${token}`, "user-agent": "Enoia-Controlled-Git",
         ...(body ? { "content-type": "application/json" } : {}),
       } };
       if (body) init.body = JSON.stringify(body);

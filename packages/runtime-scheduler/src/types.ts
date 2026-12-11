@@ -1,4 +1,4 @@
-import type { ResumeRun, RunEvent, RunSnapshot, RuntimeMessage, TerminalOutcome } from "@orbyt/protocol";
+import type { ResumeRun, RunEvent, RunSnapshot, RuntimeMessage, TerminalOutcome } from "@enoia/protocol";
 
 export interface RuntimeNodeRecord {
   nodeId: string;

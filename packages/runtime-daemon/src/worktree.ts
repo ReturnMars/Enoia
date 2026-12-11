@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { chmod, lstat, mkdir, mkdtemp, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { RunSnapshot } from "@orbyt/protocol";
+import type { RunSnapshot } from "@enoia/protocol";
 import { fullCommit, isolatedGit, type RunWorkspace } from "./git-artifacts.ts";
 
 export const MAX_CANDIDATE_BUNDLE_BYTES = 16 * 1024 * 1024;
@@ -9,7 +9,7 @@ export class CandidateCommitUnavailable extends Error {}
 
 export function runBranchName(snapshot: Pick<RunSnapshot, "taskKey" | "runId" | "fence">) {
   const taskKey = snapshot.taskKey?.toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 52).replace(/^-+|-+$/g, "");
-  return `orbyt/${taskKey ? `${taskKey}-` : ""}${createHash("sha256").update(snapshot.runId).digest("hex").slice(0, 24)}-${snapshot.fence}`;
+  return `enoia/${taskKey ? `${taskKey}-` : ""}${createHash("sha256").update(snapshot.runId).digest("hex").slice(0, 24)}-${snapshot.fence}`;
 }
 
 export async function prepareRunWorktree(root: string, worktreeDirectory: string, snapshot: RunSnapshot, path: string,

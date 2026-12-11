@@ -2,8 +2,8 @@ import { and, eq } from "drizzle-orm";
 import { HTTPException } from "hono/http-exception";
 import type db from "../../database";
 import { columnTable, taskTable } from "../../database/schema";
-import type { WorkflowActor } from "@orbyt/workflow-engine";
-import { assertWorkflowTransition } from "../../orbyt/guards";
+import type { WorkflowActor } from "@enoia/workflow-engine";
+import { assertWorkflowTransition } from "../../enoia/guards";
 import {
   getValidTaskStatuses,
   VIRTUAL_STATUSES,

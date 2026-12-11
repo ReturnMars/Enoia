@@ -10,7 +10,7 @@ export async function cancelTaskRun(
   runId: string,
   body: CancelTaskRunRequest = {},
 ): Promise<CancelTaskRunResponse> {
-  const response = await client.orbyt.workspaces[":workspaceId"].runs[
+  const response = await client.enoia.v1.workspaces[":workspaceId"].runs[
     ":runId"
   ].cancel.$post({
     param: { workspaceId, runId },

@@ -1,10 +1,10 @@
 ---
-verified: 2026-12-09
+verified: 2026-12-11
 ---
 
 # Run 执行与交付接口
 
-浏览器接口的前缀为 `/api/orbyt/workspaces/:workspaceId`，使用 Better Auth 会话（Cookie 或 Bearer）。写入仅接受交互会话，不接受 API Key、MCP 或设备流会话（`403 HUMAN_SESSION_REQUIRED`）。Run/绑定读取均检查工作空间成员资格与项目可见性；创建 Run 还需 `task:update` 与目标节点使用权；修改/测试绑定需管理者或 `project:update`；重试交付需管理者，或仍有 `task:update` 的 Run 发起人。REST 路由纳入 API 的 `AppType`；SSE 的数据结构按下文解析，节点上传不属于浏览器 RPC。
+浏览器接口的前缀为 `/api/enoia/v1/workspaces/:workspaceId`，使用 Better Auth 会话（Cookie 或 Bearer）。写入仅接受交互会话，不接受 API Key、MCP 或设备流会话（`403 HUMAN_SESSION_REQUIRED`）。Run/绑定读取均检查工作空间成员资格与项目可见性；创建 Run 还需 `task:update` 与目标节点使用权；修改/测试绑定需管理者或 `project:update`；重试交付需管理者，或仍有 `task:update` 的 Run 发起人。REST 路由纳入 API 的 `AppType`；SSE 的数据结构按下文解析，节点上传不属于浏览器 RPC。
 
 不存在的工作空间返回 `404 NOT_FOUND`。已归档工作空间拒绝成员访问前缀下的所有接口；已归档项目拒绝派发 Run、修改或测试绑定、重试交付和订阅 Run SSE。归档拦截在解密凭据及发起 GitHub 请求之前执行。
 
@@ -39,7 +39,7 @@ verified: 2026-12-09
 
 ## 节点产物上传与错误处理
 
-`POST /api/runtime/v1/runs/:runId/bundle`：HTTPS（允许回环 HTTP），节点 `Authorization: Bearer …`，`Content-Type: application/octet-stream`、`Content-Length`、`X-Orbyt-Session-Epoch`、`X-Orbyt-Run-Fence`、`X-Orbyt-Head-Branch`、`X-Orbyt-Head-Commit`、`X-Orbyt-Bundle-Sha256` 必填；请求体为 ≤16 MiB 的原始 Git bundle。校验节点、当前会话、`running` Run、fence、规范分支、流长度和 SHA-256；返回 `201 {ok:true,bundleSha256,bundleBytes}`。只允许同一内容幂等重传。默认使用控制面进程私有目录，可通过 `ORBYT_BUNDLE_DIRECTORY` 配置；多实例应提供一致、持久且按该进程用户隔离的暂存目录。
+`POST /api/runtime/v1/runs/:runId/bundle`：HTTPS（允许回环 HTTP），节点 `Authorization: Bearer …`，`Content-Type: application/octet-stream`、`Content-Length`、`X-Enoia-Session-Epoch`、`X-Enoia-Run-Fence`、`X-Enoia-Head-Branch`、`X-Enoia-Head-Commit`、`X-Enoia-Bundle-Sha256` 必填；请求体为 ≤16 MiB 的原始 Git bundle。校验节点、当前会话、`running` Run、fence、规范分支、流长度和 SHA-256；返回 `201 {ok:true,bundleSha256,bundleBytes}`。只允许同一内容幂等重传。默认使用控制面进程私有目录，可通过 `ENOIA_BUNDLE_DIRECTORY` 配置；多实例应提供一致、持久且按该进程用户隔离的暂存目录。
 
 - `400`：请求参数非法，或 `REVIEWER_TEST_COMMAND_FORBIDDEN`、`INVALID_CURSOR`、`INVALID_BUNDLE_HEADERS`、`INVALID_HEAD_BRANCH`、`BUNDLE_LENGTH_MISMATCH`、`BUNDLE_DIGEST_MISMATCH`、`BINDING_COLUMNS_DUPLICATE`、`BINDING_COLUMNS_INVALID`、`GIT_REPOSITORY_REQUIRED`、`GIT_CREDENTIAL_REQUIRED`、`GIT_CREDENTIAL_REQUIRED_ON_REPO_CHANGE`、`GIT_CREDENTIAL_REQUIRED_ON_AUTH_MODE_CHANGE`、Git URL/分支/认证模式不受支持。
 - `401` 未认证/节点身份无效；`403` 权限不足、节点不匹配、`WORKSPACE_ARCHIVED`、`PROJECT_ARCHIVED`、`HTTPS_REQUIRED` 或 `GIT_ACCESS_DENIED`；`404 NOT_FOUND` 资源不存在或不在请求工作空间。
@@ -48,16 +48,16 @@ verified: 2026-12-09
 
 ## 执行、交付与移列守卫
 
-Runtime 的写角色使用独立工作树和 `orbyt/<taskKey>-<runShortId>` 分支（短 ID 包含 run 哈希与 fence），确认 Agent/Codeg 整组退出后才采集。受控派单为 `reviewer`、`qa` 分配 `reads` 和独立的只读分离工作树，不补建候选提交或启用交付；`architect`、`developer` 使用 `allow`。`reviewer` 传入 `testCommand` 返回 `400 REVIEWER_TEST_COMMAND_FORBIDDEN`；有固定候选的只读运行不接收或执行该命令。可执行的测试命令在隔离环境中最多运行 120 秒且不超过 Run 配置的时长；退出码记录在事件里，不改写 Agent 的执行结论。配置可指定 `agentPath`、`controlPlaneHttpUrl`、`passEnvironment`；后者只透传语言、时区、终端和 CI 等安全辅助环境。Codeg 自己生成的 `CODEG_CLI`、`CODEG_CLI_CALLER` 是本地 CLI 路径与归因标识，不是宿主继承的凭据。工作树和净化环境不是隔离恶意代码的操作系统沙箱；节点与任务测试命令必须来自受信任的操作者。
+Runtime 的写角色使用独立工作树和 `enoia/<taskKey>-<runShortId>` 分支（短 ID 包含 run 哈希与 fence），确认 Agent/Codeg 整组退出后才采集。受控派单为 `reviewer`、`qa` 分配 `reads` 和独立的只读分离工作树，不补建候选提交或启用交付；`architect`、`developer` 使用 `allow`。`reviewer` 传入 `testCommand` 返回 `400 REVIEWER_TEST_COMMAND_FORBIDDEN`；有固定候选的只读运行不接收或执行该命令。可执行的测试命令在隔离环境中最多运行 120 秒且不超过 Run 配置的时长；退出码记录在事件里，不改写 Agent 的执行结论。配置可指定 `agentPath`、`controlPlaneHttpUrl`、`passEnvironment`；后者只透传语言、时区、终端和 CI 等安全辅助环境。Codeg 自己生成的 `CODEG_CLI`、`CODEG_CLI_CALLER` 是本地 CLI 路径与归因标识，不是宿主继承的凭据。工作树和净化环境不是隔离恶意代码的操作系统沙箱；节点与任务测试命令必须来自受信任的操作者。
 
 允许交付且有有效新提交时，必须先上传再发终态。控制面只向绑定仓库推同一目标分支，不强推、不推基准或保护分支、不合并；同 SHA 幂等，异 SHA 拒绝。单进程内同一交付合并并发调用，短事务核对权限与绑定，Git/GitHub 请求均在事务外执行。推送成功立即持久化 `pushedAt`；此后即使 GitHub 创建 PR 失败且暂存 bundle 已丢失，重试也直接查找或创建 PR，不查 bundle、不再推送。推送前失败则仍须保留有效暂存；交付未完成时，仓库标识、URL 或基准分支漂移会拒绝重试。已创建 PR 的交付通过权限校验后原样返回，不受后续绑定变化影响。
 
-PR 成功后在短事务内关联原生外链、写 Run 摘要并移动仍处在执行中列的任务，提交后清理上传暂存并通知订阅者。交付失败按同一列守卫尝试移至阻塞列；移列在事务内重查并锁定当前项目绑定与目标列。推送或 PR 失败后重试成功，干净成功的写角色仍会登记有新提交的候选，但已在阻塞列的任务不会自动移列或派发审阅；人工移到其他列的任务不受影响。只读运行期间留在审阅列。超时、取消、失败不触发工作流自动派发；对账及持锁规则独立。原生 push 和 PR Webhook 不对 Orbyt 管理的 `orbyt/` 分支自动移列，仍记录分支链接及同步 PR 外链元数据。工作流状态及结构化报告见 [Step 6 契约](workflow-and-orchestration.md#5-step-6-候选审阅验收与自动派发)。
+PR 成功后在短事务内关联原生外链、写 Run 摘要并移动仍处在执行中列的任务，提交后清理上传暂存并通知订阅者。交付失败按同一列守卫尝试移至阻塞列；移列在事务内重查并锁定当前项目绑定与目标列。推送或 PR 失败后重试成功，干净成功的写角色仍会登记有新提交的候选，但已在阻塞列的任务不会自动移列或派发审阅；人工移到其他列的任务不受影响。只读运行期间留在审阅列。超时、取消、失败不触发工作流自动派发；对账及持锁规则独立。原生 push 和 PR Webhook 不对 Enoia 管理的 `enoia/` 分支自动移列，仍记录分支链接及同步 PR 外链元数据。工作流状态及结构化报告见 [Step 6 契约](workflow-and-orchestration.md#5-step-6-候选审阅验收与自动派发)。
 
 ### 节点读取候选 Bundle
 
-- `GET /api/runtime/v1/runs/:runId/candidate-bundle` 只接受 HTTPS 或回环 HTTP。请求带节点 `Authorization: Bearer …`、`X-Orbyt-Session-Epoch`、`X-Orbyt-Run-Fence`（正整数）和 `X-Orbyt-Bundle-Sha256`（64 位十六进制）。当前 WSS 会话、库中 epoch、目标节点、Run fence、未释放的 `offered/running`、`reviewer/qa` 角色、当前候选及快照摘要必须全部匹配。不合规请求返回 `400`（头格式）、`401`（无效鉴权）、`403`（运输、目标节点或角色）、`409`（状态、epoch、fence、摘要或候选不可用）。
-- 成功返回 `200 application/octet-stream`、`Cache-Control: no-store` 与 `X-Orbyt-Bundle-Sha256`。项目或工作空间归档时拒绝下载。活跃候选 Bundle 副本存于 `ORBYT_BUNDLE_DIRECTORY/candidates`，最大 16 MiB；候选替换时清理，验收、拒收或删除后由清理任务回收。副本在最终登记事务前保存；推送完成后重试 PR 若暂存 Bundle 已丢失，仍可登记 `pr_created`，候选的 `bundleSha256`、`bundleBytes` 均为 `null`，节点需要已持有该提交。任务仍在阻塞列时可登记候选，但不移列或自动派发。GitHub PAT 只在控制面 GitHub 交付中使用，不进入 Bundle 请求或 Runtime 快照。
+- `GET /api/runtime/v1/runs/:runId/candidate-bundle` 只接受 HTTPS 或回环 HTTP。请求带节点 `Authorization: Bearer …`、`X-Enoia-Session-Epoch`、`X-Enoia-Run-Fence`（正整数）和 `X-Enoia-Bundle-Sha256`（64 位十六进制）。当前 WSS 会话、库中 epoch、目标节点、Run fence、未释放的 `offered/running`、`reviewer/qa` 角色、当前候选及快照摘要必须全部匹配。不合规请求返回 `400`（头格式）、`401`（无效鉴权）、`403`（运输、目标节点或角色）、`409`（状态、epoch、fence、摘要或候选不可用）。
+- 成功返回 `200 application/octet-stream`、`Cache-Control: no-store` 与 `X-Enoia-Bundle-Sha256`。项目或工作空间归档时拒绝下载。活跃候选 Bundle 副本存于 `ENOIA_BUNDLE_DIRECTORY/candidates`，最大 16 MiB；候选替换时清理，验收、拒收或删除后由清理任务回收。副本在最终登记事务前保存；推送完成后重试 PR 若暂存 Bundle 已丢失，仍可登记 `pr_created`，候选的 `bundleSha256`、`bundleBytes` 均为 `null`，节点需要已持有该提交。任务仍在阻塞列时可登记候选，但不移列或自动派发。GitHub PAT 只在控制面 GitHub 交付中使用，不进入 Bundle 请求或 Runtime 快照。
 - 节点协议 `RunSnapshot` 的可选字段为 `candidateId`、40 位十六进制 `candidateCommit`、64 位十六进制 `candidateBundleSha256`、`sourceRunId` 和 `heterogeneousFallback`。旧派发请求不接受这五个字段；创建 Run 时只允许绑定项目的只读角色使用服务端生成的候选引用。Runtime 校验本地基准和候选，必要时下载并校验大小、SHA-256、Bundle 声明和提交祖先关系，分离式检出后核对 `HEAD^{commit}`。候选与基准不能是同一 SHA；工作树目录和可执行文件权限为 `0500`，普通文件为 `0400`。不创建交付分支；候选不可用时 Codeg 不启动，发带退出证明的 `failed / COMMIT_NOT_AVAILABLE` 终态。
 - `RUN_START` 中 `untrustedTaskData.candidate` 的紧凑 JSON 最多 24 KiB；`handoffTruncated`、`diffSummary.filesTruncated`、`diffSummary.patchTruncated`、`testSummary.outputTruncated` 标明摘要截断。只读快照不携带测试命令；完整差异在检出的工作树中通过 `git diff baseCommit..candidateCommit` 查看，其中两端替换为固定提交 SHA。
 - 节点终态可携带真实 `acpSessionId` 与 `finalOutput`（最多 48 KiB、脱敏）。优先 Codeg 原生最终文本，无最终文本才合并 `message_delta`；超限不截出可误判为通过的报告。每次新建 Codeg 会话，不传旧 `sessionId` 或 `conversationId`。
@@ -68,7 +68,7 @@ PR 成功后在短事务内关联原生外链、写 Run 摘要并移动仍处在
 
 | 目录 | 新增 | 修改 |
 | --- | --- | --- |
-| `apps/api/src` | `orbyt/delivery-service.ts`, `orbyt/github-delivery-webhook.ts`, `orbyt/project-binding.ts`, `orbyt/run-dispatch.ts` | `index.ts`, `orbyt/access.ts`, `orbyt/chat-proposals.ts`, `orbyt/chat-routes.ts`, `orbyt/commands.ts`, `orbyt/pg-store.ts`, `orbyt/realtime-bus.ts`, `orbyt/routes.ts`, `orbyt/run-snapshot.ts`, `orbyt/service.ts`, `plugins/github/webhooks/pull-request-opened.ts`, `plugins/github/webhooks/pull-request-closed.ts`, `plugins/github/webhooks/push.ts` |
+| `apps/api/src` | `enoia/delivery-service.ts`, `enoia/github-delivery-webhook.ts`, `enoia/project-binding.ts`, `enoia/run-dispatch.ts` | `index.ts`, `enoia/access.ts`, `enoia/chat-proposals.ts`, `enoia/chat-routes.ts`, `enoia/commands.ts`, `enoia/pg-store.ts`, `enoia/realtime-bus.ts`, `enoia/routes.ts`, `enoia/run-snapshot.ts`, `enoia/service.ts`, `plugins/github/webhooks/pull-request-opened.ts`, `plugins/github/webhooks/pull-request-closed.ts`, `plugins/github/webhooks/push.ts` |
 | `packages/runtime-daemon/src` | `git-artifacts.ts` | `cli.ts`, `codeg-adapter.ts`, `codeg-guardian.ts`, `daemon-client.ts`, `event-buffer.ts`, `index.ts`, `worktree.ts` |
 | 其他工作区包 | — | `packages/git-adapter/src/bundle.ts`, `packages/git-adapter/src/contracts.ts`, `packages/git-adapter/src/github.ts`, `packages/protocol/src/step4-events.ts`, `packages/runtime-scheduler/src/memory-store.ts`, `packages/runtime-scheduler/src/types.ts` |
 | 验证与命令 | `scripts/fixtures/step4-execution-acp.mjs`, `scripts/verify-step4-execution.mjs` | `package.json`, `apps/api/scripts/verify-step2-db.mjs`, `scripts/local-db-target.mjs`, `scripts/verify-step2-runtime.mjs`, `scripts/verify-step3-chat.mjs` |
@@ -76,7 +76,7 @@ PR 成功后在短事务内关联原生外链、写 Run 摘要并移动仍处在
 
 ## Phase B 无仓交付接口（R-14 后端）
 
-以下路径以 `/api/orbyt/v2/workspaces/:workspaceId` 为前缀。
+以下路径以 `/api/enoia/v2/workspaces/:workspaceId` 为前缀。
 
 | 接口或对象 | 前端契约 |
 | --- | --- |
@@ -96,6 +96,6 @@ ACP 收到 `ATTEMPT_ACCEPT` 后复核授权、绑定、强制规范和每份修�
 
 无仓 PRD 按原始 UTF-8 正文校验端口、字节数和 SHA-256。命中凭据模式以 `ARTIFACT_SECRET_DETECTED` 拒绝交付。日志和事件继续脱敏。
 
-Direct API 的 `local_only` 仅允许管理员配置的工作区后端。除 `endpointPolicy.localOnly: true` 外，目标须为 `ORBYT_MODEL_SSRF_ALLOWLIST` 允许的私网或回环字面 IP，且规范化的 `<origin>|<model>` 须命中服务端 `ORBYT_LOCAL_ONLY_MODEL_ENDPOINTS`（逗号分隔）。清单默认为空，创建及派发均返回 `DATA_BOUNDARY_DENIED`。端点漂移要求重新绑定。ACP 当前拒绝 `local_only`。
+Direct API 的 `local_only` 仅允许管理员配置的工作区后端。除 `endpointPolicy.localOnly: true` 外，目标须为 `ENOIA_MODEL_SSRF_ALLOWLIST` 允许的私网或回环字面 IP，且规范化的 `<origin>|<model>` 须命中服务端 `ENOIA_LOCAL_ONLY_MODEL_ENDPOINTS`（逗号分隔）。清单默认为空，创建及派发均返回 `DATA_BOUNDARY_DENIED`。端点漂移要求重新绑定。ACP 当前拒绝 `local_only`。
 
 > **注（2026-12-10 检查点）**：当前普通（非换后端）ACP 派发在 `ATTEMPT_ACCEPT` 后复核既有 manifest 修订集合，第 3 轮 GPT 独立只读复审余留的 6 项后端 P0 边界项（含无工具调用全局会话 `contextScopes`、交付 `ASK` 命令 `task:read`、自定义角色 `FOR SHARE` 锁、`OFFER` 阶段 `executionRef IS NOT NULL` 拦截、PRD 输出端口必填与服务端凭据检测）与待手测项均统一登记在 [backlog `R-14`](../backlog.md#待办已确认方向待进入实施)。

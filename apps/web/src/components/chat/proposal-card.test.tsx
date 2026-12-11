@@ -265,7 +265,7 @@ describe("ProposalCard", () => {
         projectId: PROJECT_ID,
         taskId: "task-parent-9",
       },
-      seedProjects: [{ id: PROJECT_ID, name: "Orbyt Platform" }],
+      seedProjects: [{ id: PROJECT_ID, name: "Enoia Platform" }],
       seedInfiniteMessages: seededInfinite,
     });
 
@@ -275,7 +275,7 @@ describe("ProposalCard", () => {
     const targetProject = within(card).getByTestId(
       "proposal-target-project-prop-1",
     );
-    expect(targetProject).toHaveTextContent("Orbyt Platform");
+    expect(targetProject).toHaveTextContent("Enoia Platform");
     expect(targetProject).toHaveTextContent(PROJECT_ID);
 
     // P0-3: Task-scope auto-subtask disclosure
@@ -980,7 +980,7 @@ describe("ProposalCard", () => {
         <ProposalCard
           workspaceId={WORKSPACE_ID}
           proposal={workflowProposal}
-          projectName="Orbyt Platform"
+          projectName="Enoia Platform"
         />
       </QueryClientProvider>,
     );
@@ -991,7 +991,7 @@ describe("ProposalCard", () => {
     ).toBeInTheDocument();
     expect(
       within(card).getByTestId("proposal-target-project-prop-wf-1"),
-    ).toHaveTextContent("Orbyt Platform");
+    ).toHaveTextContent("Enoia Platform");
     expect(
       within(card).getByTestId("proposal-workflow-rules-prop-wf-1"),
     ).toHaveTextContent(/Max rejections: 3/i);
@@ -1079,7 +1079,7 @@ describe("ProposalCard", () => {
         <ProposalCard
           workspaceId={WORKSPACE_ID}
           proposal={workflowProposal}
-          projectName="Orbyt Platform"
+          projectName="Enoia Platform"
         />
       </QueryClientProvider>,
     );
@@ -1157,7 +1157,7 @@ describe("ProposalCard", () => {
       ),
     ).toHaveAttribute(
       "href",
-      `/dashboard/settings/projects/${PROJECT_ID}/orbyt-workflow`,
+      `/dashboard/settings/projects/${PROJECT_ID}/enoia-workflow`,
     );
 
     expect(invalidateSpy).toHaveBeenCalledWith({
@@ -1223,7 +1223,7 @@ describe("ProposalCard", () => {
         <ProposalCard
           workspaceId={WORKSPACE_ID}
           proposal={roleOnlyProposal}
-          projectName="Orbyt Platform"
+          projectName="Enoia Platform"
         />
       </QueryClientProvider>,
     );

@@ -4,7 +4,7 @@ import { renameSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 
 const controlKeys = ["CODEG_TOKEN", "CODEG_PORT", "CODEG_DATA_DIR", "CODEG_HOST", "CODEG_AUTH", "CODEG_BRIDGE_PORTS",
-  "CODEG_BRIDGE_HOST_PATTERN", "CODEG_BRIDGE_PUBLIC_HOST", "CODEG_SUPERVISED", "CODEG_ORBYT_MANAGED",
+  "CODEG_BRIDGE_HOST_PATTERN", "CODEG_BRIDGE_PUBLIC_HOST", "CODEG_SUPERVISED", "CODEG_ENOIA_MANAGED",
   "CODEG_PROXY_AUTH_HEADER", "CODEG_PROXY_AUTH_JWKS_URL", "CODEG_PROXY_AUTH_ISSUER", "CODEG_PROXY_AUTH_AUDIENCE"];
 const leakedControlKeys = controlKeys.filter(key => Object.hasOwn(process.env, key));
 const inheritedDiscovery = Object.hasOwn(process.env, "CODEG_CLI_ENDPOINT_FILE");
@@ -35,7 +35,7 @@ if (process.argv[2] === "--descendant") {
     }
     if (id === undefined) continue;
     const result = method === "initialize" ? { protocolVersion: 1, agentCapabilities: {} }
-      : method === "session/new" ? { sessionId: "orbyt-probe-session" }
+      : method === "session/new" ? { sessionId: "enoia-probe-session" }
       : undefined;
     process.stdout.write(`${JSON.stringify(result === undefined
       ? { jsonrpc: "2.0", id, error: { code: -32601, message: "Unsupported mock method" } }

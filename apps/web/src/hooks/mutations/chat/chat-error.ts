@@ -119,7 +119,7 @@ export function resolveChatErrorCodeMessage(
       }
       return t("workspace:chat.errors.modelOutputTruncated", {
         defaultValue:
-          "The reply reached Orbyt's output size limit and stopped. Break the request into smaller parts or ask for a more concise response.",
+          "The reply reached Enoia's output size limit and stopped. Break the request into smaller parts or ask for a more concise response.",
       });
     case "MODEL_AUTH_FAILED":
       return t("workspace:chat.errors.modelAuthFailed", {
@@ -161,7 +161,7 @@ export function resolveChatErrorCodeMessage(
     case "CHAT_KEY_UNAVAILABLE":
       return t("workspace:chat.errors.chatKeyUnavailable", {
         defaultValue:
-          "Model encryption key is unavailable on the server. Ask an administrator to configure ORBYT_CHAT_MASTER_KEY.",
+          "Model encryption key is unavailable on the server. Ask an administrator to configure ENOIA_CHAT_MASTER_KEY.",
       });
     case "CHAT_KEY_DECRYPT_FAILED":
       return t("workspace:chat.errors.chatKeyDecryptFailed", {

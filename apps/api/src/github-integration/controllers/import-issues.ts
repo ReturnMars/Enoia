@@ -1,4 +1,4 @@
-import { assertLegacyWriterAllowedByProjectIdTx } from "../../orbyt/v2-project-writer";
+import { assertLegacyWriterAllowedByProjectIdTx } from "../../enoia/v2-project-writer";
 import {
   ProviderImportRateLimitError,
   readProviderPage,
@@ -723,4 +723,4 @@ async function linkPull(
   });
   return task.id;
 }
-import { workflowAllowsAutomation } from "../../orbyt/guards";
+import { workflowAllowsAutomation } from "../../enoia/guards";

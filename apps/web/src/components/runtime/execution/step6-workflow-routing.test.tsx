@@ -23,7 +23,7 @@ import { taskWorkflowStateQueryKey } from "@/hooks/queries/runtime/run-cache";
 import { useGetTaskWorkflowState } from "@/hooks/queries/runtime/use-get-task-workflow-state";
 import type {
   CandidateReview,
-  ProjectOrbytBinding,
+  ProjectEnoiaBinding,
   RunStatePayload,
   RuntimeNodeSummary,
   TaskCandidate,
@@ -198,11 +198,11 @@ vi.mock("@/fetchers/runtime/stream-run-events", () => ({
   default: (...args: unknown[]) => mocks.streamRunEvents(...args),
 }));
 
-const BASE_BINDING: ProjectOrbytBinding = {
+const BASE_BINDING: ProjectEnoiaBinding = {
   projectId: "proj-1",
   workspaceId: "ws-1",
-  repoId: "orbyt-core",
-  repoUrl: "https://github.com/acme/orbyt",
+  repoId: "enoia-core",
+  repoUrl: "https://github.com/acme/enoia",
   baseBranch: "main",
   backlogColumnId: "col-backlog",
   readyColumnId: "col-ready",
@@ -232,7 +232,7 @@ const NODE_HETEROGENEOUS: RuntimeNodeSummary = {
   platformOs: "linux",
   platformArch: "x64",
   agents: ["claude-code", "codex"],
-  repoIds: ["orbyt-core"],
+  repoIds: ["enoia-core"],
   maxConcurrency: 2,
   activeRunCount: 0,
   sessionEpoch: 2,
@@ -262,10 +262,10 @@ function makeCandidate(overrides: Partial<TaskCandidate> = {}): TaskCandidate {
     sourceRole: "developer",
     sourceAgent: "codex",
     sourceSessionId: "dev-session-alpha-9999",
-    repoId: "orbyt-core",
+    repoId: "enoia-core",
     baseCommit: "1111111111111111111111111111111111111111",
     headCommit: "abcdef1234567890abcdef1234567890abcdef12",
-    branchName: "orbyt/orb-10-cand2",
+    branchName: "enoia/orb-10-cand2",
     bundleSha256: "f".repeat(64),
     bundleBytes: 4096,
     deliveryId: "del-2",
@@ -354,7 +354,7 @@ function makeReview(overrides: Partial<CandidateReview> = {}): CandidateReview {
       summary: "Found a critical race condition in lock release.",
       p0: [
         {
-          location: "apps/api/src/orbyt/workflow-router.ts:188",
+          location: "apps/api/src/enoia/workflow-router.ts:188",
           scenario:
             "Concurrent terminal frame replay <img src=x onerror=alert(1)>",
           impact: "Duplicate review row increments rejection counter twice",
@@ -412,7 +412,7 @@ function makeRun(overrides: Partial<TaskRun> = {}): TaskRun {
       taskId: "task-1",
       projectId: "proj-1",
       role: "reviewer",
-      repoId: "orbyt-core",
+      repoId: "enoia-core",
       baseCommit: "1111111111111111111111111111111111111111",
       candidateId: "cand-2",
       candidateCommit: "abcdef1234567890abcdef1234567890abcdef12",
@@ -566,7 +566,7 @@ describe("Step 6 DispatchRunDialog multi-stage routing", () => {
     ).toHaveTextContent("11111111");
     expect(
       within(candidateBox).getByTestId("dispatch-candidate-branch"),
-    ).toHaveTextContent("orbyt/orb-10-cand2");
+    ).toHaveTextContent("enoia/orb-10-cand2");
 
     // Heterogeneous node/agent is prioritized first even though NODE_SAME_AGENT was first in getRuntimes()
     await waitFor(() => {
@@ -844,7 +844,7 @@ describe("Step 6 TaskExecutionPanel & CandidateReviewsSection", () => {
       p2Count: 0,
       findings: {
         verdict: "parse_failed",
-        parseError: "Missing orbyt-review-json fenced block",
+        parseError: "Missing enoia-review-json fenced block",
       },
       createdAt: "2026-12-07T09:10:00.000Z",
     });
@@ -876,7 +876,7 @@ describe("Step 6 TaskExecutionPanel & CandidateReviewsSection", () => {
             summary: "Fix idempotent review upsert before re-submitting.",
             p0: [
               {
-                location: "apps/api/src/orbyt/workflow-router.ts:188",
+                location: "apps/api/src/enoia/workflow-router.ts:188",
                 scenario: "Concurrent replay",
                 impact: "Double P0 count",
                 evidence: "Test trace #42",
@@ -925,7 +925,7 @@ describe("Step 6 TaskExecutionPanel & CandidateReviewsSection", () => {
       /Fix idempotent review upsert before re-submitting/i,
     );
     expect(reworkCard).toHaveTextContent(
-      "apps/api/src/orbyt/workflow-router.ts:188",
+      "apps/api/src/enoia/workflow-router.ts:188",
     );
 
     // 4. Run provenance badges (resolvedAgent, acpSessionId with tooltip, candidateCommit, Same-Agent Fallback)
@@ -1009,7 +1009,7 @@ describe("Step 6 TaskExecutionPanel & CandidateReviewsSection", () => {
     expect(parseFailedAlert).toHaveTextContent(/halted instead of advancing/i);
     expect(
       within(parseFailedAlert).getByTestId("review-parse-error-detail"),
-    ).toHaveTextContent("Missing orbyt-review-json fenced block");
+    ).toHaveTextContent("Missing enoia-review-json fenced block");
   });
 
   it("renders informative waiting status banner for workflow waitingReason when circuit breaker is not tripped", async () => {

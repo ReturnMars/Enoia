@@ -333,7 +333,7 @@ export function V2StartDeliveryModal({
           <DialogDescription>
             {t("workspace:v2.startDelivery.description", {
               defaultValue:
-                "Define the goal and acceptance criteria. Orbyt generates a bounded delivery plan for your confirmation before dispatching.",
+                "Define the goal and acceptance criteria. Enoia generates a bounded delivery plan for your confirmation before dispatching.",
             })}
           </DialogDescription>
         </DialogHeader>

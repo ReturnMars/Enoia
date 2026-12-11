@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { setTimeout as wait } from "node:timers/promises";
 
-const forbidden = /^(?:ORBYT_|KANEO_|DATABASE_URL$|GITHUB_TOKEN$|GH_TOKEN$|GIT_ASKPASS$|SSH_AUTH_SOCK$|CODEG_)/;
+const forbidden = /^(?:ENOIA_|KANEO_|DATABASE_URL$|GITHUB_TOKEN$|GH_TOKEN$|GIT_ASKPASS$|SSH_AUTH_SOCK$|CODEG_)/;
 const inherited = () => [...Object.keys(process.env).filter(key => forbidden.test(key) && !["CODEG_CLI", "CODEG_CLI_CALLER"].includes(key)),
   ...(Object.values(process.env).some(value => value.includes("ghp_step4_fixture_")) ? ["fixture-secret"] : [])];
 if (process.argv[2] === "test-env") {
@@ -33,7 +33,7 @@ if (process.argv[2] === "test-env") {
       const text = params.prompt.find(block => block.type === "text").text;
       const { systemRoleContract, repositoryContext, untrustedTaskData } = JSON.parse(text);
       if (systemRoleContract.role === "reviewer") {
-        update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: '```orbyt-review-json\n{"verdict":"approve","summary":"Fixture approval","p0":[],"p1":[],"p2":[]}\n```' } });
+        update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: '```enoia-review-json\n{"verdict":"approve","summary":"Fixture approval","p0":[],"p1":[],"p2":[]}\n```' } });
         send({ id, result: { stopReason: "end_turn" } });
         continue;
       }
@@ -56,7 +56,7 @@ if (process.argv[2] === "test-env") {
       }
       update({ sessionUpdate: "plan", entries: [{ content: `edit ${target}`, priority: "medium", status: "in_progress" }] });
       update({ sessionUpdate: "tool_call", toolCallId: `tool-${target}`, title: "Fixture tool", kind: "edit", status: "in_progress" });
-      update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: `Fixture ${target} /private/orbyt-host-path ghp_step4_fixture_log_example` } });
+      update({ sessionUpdate: "agent_message_chunk", content: { type: "text", text: `Fixture ${target} /private/enoia-host-path ghp_step4_fixture_log_example` } });
       if (target !== "review") writeFileSync(join(cwd, target, "check.txt"), `step4-${target}\n`);
       update({ sessionUpdate: "tool_call_update", toolCallId: `tool-${target}`, status: "completed" });
       if (target === "hold" || target === "cancel") continue;

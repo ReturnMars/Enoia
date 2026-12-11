@@ -309,19 +309,19 @@ importers:
       '@octokit/webhooks':
         specifier: ^14.2.0
         version: 14.2.0
-      '@orbyt/chat-orchestrator':
+      '@enoia/chat-orchestrator':
         specifier: workspace:*
         version: link:../../packages/chat-orchestrator
-      '@orbyt/git-adapter':
+      '@enoia/git-adapter':
         specifier: workspace:*
         version: link:../../packages/git-adapter
-      '@orbyt/protocol':
+      '@enoia/protocol':
         specifier: workspace:*
         version: link:../../packages/protocol
-      '@orbyt/runtime-scheduler':
+      '@enoia/runtime-scheduler':
         specifier: workspace:*
         version: link:../../packages/runtime-scheduler
-      '@orbyt/workflow-engine':
+      '@enoia/workflow-engine':
         specifier: workspace:*
         version: link:../../packages/workflow-engine
       '@oslojs/encoding':
@@ -757,7 +757,7 @@ importers:
 
   packages/chat-orchestrator:
     dependencies:
-      '@orbyt/workflow-engine':
+      '@enoia/workflow-engine':
         specifier: workspace:*
         version: link:../workflow-engine
       zod:
@@ -861,7 +861,7 @@ importers:
 
   packages/git-adapter:
     dependencies:
-      '@orbyt/chat-orchestrator':
+      '@enoia/chat-orchestrator':
         specifier: workspace:*
         version: link:../chat-orchestrator
       undici:
@@ -1048,7 +1048,7 @@ importers:
 
   packages/runtime-daemon:
     dependencies:
-      '@orbyt/protocol':
+      '@enoia/protocol':
         specifier: workspace:*
         version: link:../protocol
       ws:
@@ -1061,7 +1061,7 @@ importers:
 
   packages/runtime-scheduler:
     dependencies:
-      '@orbyt/protocol':
+      '@enoia/protocol':
         specifier: workspace:*
         version: link:../protocol
 

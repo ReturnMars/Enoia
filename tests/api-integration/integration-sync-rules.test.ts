@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { deliveryProjectsTable } from "../../apps/api/src/database/orbyt-v2-schema";
+import { deliveryProjectsTable } from "../../apps/api/src/database/enoia-v2-schema";
 import { and, eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import * as events from "../../apps/api/src/events";

@@ -2885,9 +2885,9 @@
 				"pageTitle": "AI 模型",
 				"subtitle": "为工作空间 {{name}} 配置团队默认 AI 模型。",
 				"sectionTitle": "工作空间默认模型",
-				"sectionDescription": "当成员未启用个人覆盖模型时，Orbyt 对话将使用此处的共享配置。",
+				"sectionDescription": "当成员未启用个人覆盖模型时，一念对话将使用此处的共享配置。",
 				"emptyTitle": "尚未配置工作空间 AI 模型",
-				"emptyDescription": "添加 OpenAI 兼容或 Anthropic 原生模型，供工作空间成员使用 Orbyt 对话。"
+				"emptyDescription": "添加 OpenAI 兼容或 Anthropic 原生模型，供工作空间成员使用一念对话。"
 			},
 			"personal": {
 				"title": "我的 AI 模型",
@@ -2976,7 +2976,7 @@
 			},
 			"errors": {
 				"masterKeyTitle": "服务端模型主密钥未就绪",
-				"masterKeyDescription": "服务端尚未配置 ORBYT_CHAT_MASTER_KEY，暂时无法加解密 API Key，请联系管理员配置。",
+				"masterKeyDescription": "服务端尚未配置 ENOIA_CHAT_MASTER_KEY，暂时无法加解密 API Key，请联系管理员配置。",
 				"loadFailed": "加载 AI 模型配置失败。",
 				"workspaceLoadTitle": "加载当前工作空间失败",
 				"workspaceLoadDescription": "无法获取工作空间上下文，请重试后再配置 AI 模型。",
@@ -3008,7 +3008,7 @@
 			},
 			"fields": {
 				"repoIdLabel": "逻辑仓库标识（repoId）",
-				"repoIdPlaceholder": "例如：orbyt-core",
+				"repoIdPlaceholder": "例如：enoia-core",
 				"repoIdHint": "必须与 Runtime 节点本地白名单映射中的逻辑 repoId 一致，请勿填写宿主机绝对路径。",
 				"repoUrlLabel": "GitHub 仓库地址",
 				"baseBranchLabel": "基准分支"
@@ -3040,9 +3040,9 @@
 			},
 			"gitSection": {
 				"title": "GitHub 受控交付凭据",
-				"description": "仅由 Orbyt 控制面独占加密保管，用于推送受控分支并创建 Pull Request。",
+				"description": "仅由一念控制面独占加密保管，用于推送受控分支并创建 Pull Request。",
 				"isolationTitle": "控制面独占隔离与受控推送护栏",
-				"isolationBody": "凭据仅在控制面使用 AES-256-GCM 静态加密存储，绝不会暴露给 Runtime 节点或编码 Agent。控制面仅允许推送独立的 orbyt/* 分支，严禁强推、推送至基准/保护分支或自动合并 PR。",
+				"isolationBody": "凭据仅在控制面使用 AES-256-GCM 静态加密存储，绝不会暴露给 Runtime 节点或编码 Agent。控制面仅允许推送独立的 enoia/* 分支，严禁强推、推送至基准/保护分支或自动合并 PR。",
 				"authModeLabel": "认证方式",
 				"modePat": "GitHub PAT",
 				"modePatHint": "细粒度单仓访问令牌",
@@ -3058,7 +3058,7 @@
 				"patScopeHint": "请使用仅授权当前单个仓库的 Fine-grained PAT，权限仅需 Contents（读写）与 Pull requests（读写）。",
 				"clearCredentialLabel": "保存时清除已保存的 GitHub 凭据",
 				"draftPrLabel": "默认创建为 Draft PR",
-				"draftPrHint": "开启后，Orbyt 创建的 Pull Request 默认为草稿状态，便于人工初审后再正式触发评审。",
+				"draftPrHint": "开启后，一念创建的 Pull Request 默认为草稿状态，便于人工初审后再正式触发评审。",
 				"testButton": "测试 GitHub 连通性",
 				"testSuccess": "已验证仓库推送权限及基准分支「{{branch}}」。"
 			},
@@ -3068,7 +3068,7 @@
 			},
 			"validation": {
 				"repoIdRequired": "请输入逻辑仓库标识（repoId）。",
-				"repoIdNoAbsolutePath": "请填写逻辑白名单标识（如 orbyt-web），禁止填写宿主机绝对路径。",
+				"repoIdNoAbsolutePath": "请填写逻辑白名单标识（如 enoia-web），禁止填写宿主机绝对路径。",
 				"repoUrlInvalid": "请输入合法的 GitHub 仓库地址。",
 				"baseBranchRequired": "请输入基准分支名（如 main）。",
 				"columnsRequired": "请为全部 5 个必填工作流阶段选择对应的列。",
@@ -3089,7 +3089,7 @@
 				"forbidden": "需要项目更新权限或工作空间管理权限才可修改 Runtime 绑定。",
 				"loadTitle": "无法加载 Runtime 绑定配置",
 				"loadFailed": "加载该项目的 Runtime 绑定或工作流列列表失败。",
-				"humanSessionRequired": "修改 Orbyt 设置需要交互式人类登录会话。"
+				"humanSessionRequired": "修改一念设置需要交互式人类登录会话。"
 			},
 			"toasts": {
 				"saved": "项目 Runtime 绑定已保存。",
@@ -3097,13 +3097,13 @@
 				"testFailed": "GitHub 连通性测试失败。"
 			}
 		},
-		"orbytWorkflow": {
-			"navTitle": "Orbyt 工作流",
-			"pageTitle": "Orbyt 工作流与角色模板",
-			"title": "Orbyt 工作流与角色模板",
+		"enoiaWorkflow": {
+			"navTitle": "一念工作流",
+			"pageTitle": "一念工作流与角色模板",
+			"title": "一念工作流与角色模板",
 			"subtitle": "为当前项目配置双轨工作流预设、人工审批门控、前置依赖锁以及角色模板覆盖。",
 			"subtitleWithProject": "为 {{name}} 配置双轨工作流预设、人工审批门控、前置依赖锁以及角色模板覆盖。",
-			"readOnlyNote": "你当前仅对本项目的 Orbyt 工作流与角色模板拥有只读权限，请联系工作空间所有者、管理员或项目管理员修改。",
+			"readOnlyNote": "你当前仅对本项目的一念工作流与角色模板拥有只读权限，请联系工作空间所有者、管理员或项目管理员修改。",
 			"tabs": {
 				"workflow": "工作流与审批门控",
 				"templates": "角色模板"
@@ -3204,7 +3204,7 @@
 			},
 			"errors": {
 				"loadTitle": "无法加载工作流配置",
-				"loadFailed": "加载该项目的 Orbyt 工作流配置失败。",
+				"loadFailed": "加载该项目的一念工作流配置失败。",
 				"versionConflict": "该工作流已被其他会话更新，请先重新加载最新版本后再保存。",
 				"approverNotMember": "所选审批人中包含非当前工作空间成员。",
 				"projectArchived": "该项目已归档，无法修改其工作流或角色模板。",
@@ -3259,7 +3259,7 @@
 			},
 			"constraints": {
 				"title": "强制工具级安全边界（不可覆盖）",
-				"notice": "由 Orbyt 控制面与 Runtime 强制执行。角色模板 Markdown 无法覆盖、放宽或绕过以下安全规则。",
+				"notice": "由一念控制面与 Runtime 强制执行。角色模板 Markdown 无法覆盖、放宽或绕过以下安全规则。",
 				"readOnlyYes": "工作区权限：严格只读",
 				"readOnlyNo": "工作区权限：受控读写",
 				"testAllowed": "测试命令：允许",
@@ -4322,7 +4322,7 @@
 			"durationHoursMinutes": "{{hours, number}}小时 {{minutes, number}}分"
 		},
 		"execution": {
-			"title": "Orbyt 执行与交付",
+			"title": "一念执行与交付",
 			"empty": "暂无执行记录。可将此任务派发至在线 Runtime 节点启动编码或审阅。",
 			"selectRunLabel": "选择执行 Run",
 			"lockNotice": "当前任务存在尚未释放的 Run 锁。请等待运行结束或先完成安全释放后再派发新 Run。",
@@ -4728,7 +4728,7 @@
 				},
 				"approvedBanner": {
 					"title": "已验收通过 — 任务已流转至 Done（请手动合并 PR）",
-					"body": "Orbyt 不会自动合并 Pull Request。确认无误后，请前往 GitHub 手动完成合并。",
+					"body": "一念不会自动合并 Pull Request。确认无误后，请前往 GitHub 手动完成合并。",
 					"openPrWithNumber": "前往 GitHub 合并 PR #{{number}}",
 					"openPr": "前往 GitHub 合并 PR"
 				},
@@ -5070,7 +5070,7 @@
 				"done": "完成",
 				"tlsNotice": "runtime-daemon 强制要求使用 TLS 加密的 wss:// 端点；如当前环境通过 HTTP 访问，请先配置反向代理或本地 TLS 证书。",
 				"httpsRequiredTitle": "跨主机签发令牌需要 HTTPS",
-				"httpsRequiredBody": "跨主机签发明文运行时令牌必须使用 HTTPS。请通过 HTTPS 访问 Orbyt（本地开发允许使用本机回环地址 localhost / 127.0.0.1）。",
+				"httpsRequiredBody": "跨主机签发明文运行时令牌必须使用 HTTPS。请通过 HTTPS 访问一念（本地开发允许使用本机回环地址 localhost / 127.0.0.1）。",
 				"shellHistoryNotice": "请避免在终端命令历史中留存令牌：建议写入权限为 600 的私有环境文件，或在启动守护进程后清理 Shell 历史记录。"
 			},
 			"revokeDialog": {
@@ -5095,10 +5095,10 @@
 			}
 		},
 		"chat": {
-			"title": "Orbyt 对话",
+			"title": "一念对话",
 			"dock": {
-				"openAria": "打开 Orbyt 对话面板",
-				"regionLabel": "Orbyt 对话面板"
+				"openAria": "打开一念对话面板",
+				"regionLabel": "一念对话面板"
 			},
 			"scope": {
 				"global": "工作空间",
@@ -5124,7 +5124,7 @@
 				"deleteAria": "删除会话"
 			},
 			"empty": {
-				"title": "Orbyt · {{scope}}",
+				"title": "一念 · {{scope}}",
 				"globalHint": "跨项目查询进展、检查 Runtime 节点实时容量，或起草结构化任务提案。",
 				"projectHint": "拆解带依赖关系的任务、排查阻塞项，或查看当前项目的 Runtime 可用状态。",
 				"taskHint": "拆分子任务、分析阻塞原因、流转任务状态，或为该任务发起 Runtime 执行提案。"
@@ -5136,8 +5136,8 @@
 				"teamCta": "配置工作空间模型"
 			},
 			"composer": {
-				"ariaLabel": "向 Orbyt 发送消息",
-				"placeholder": "让 Orbyt 查询任务、检查 Runtime 状态或生成变更提案...",
+				"ariaLabel": "向一念发送消息",
+				"placeholder": "让一念查询任务、检查 Runtime 状态或生成变更提案...",
 				"unconfiguredPlaceholder": "请先在设置中配置 AI 模型...",
 				"proposalSafetyHint": "所有写入与派发均需你显式确认提案。",
 				"shortcutHint": "Enter 发送 · Shift+Enter 换行"
@@ -5149,7 +5149,7 @@
 				"reconnectReplay": "重连并回放",
 				"loadMore": "加载更多消息",
 				"modelSettings": "模型设置",
-				"closePanel": "收起 Orbyt 对话面板",
+				"closePanel": "收起一念对话面板",
 				"continueOutput": "继续生成"
 			},
 			"streaming": {
@@ -5179,11 +5179,11 @@
 				"noDiffSummary": "该次运行尚未记录代码差异摘要。",
 				"projectWorkflowTitle": "项目工作流配置",
 				"workflowUnconfigured": "未配置",
-				"workflowNotSavedHint": "该项目尚未保存 Orbyt 工作流规则。"
+				"workflowNotSavedHint": "该项目尚未保存一念工作流规则。"
 			},
 			"personalError": {
 				"title": "个人模型调用失败，未回退团队额度",
-				"noFallbackBody": "你启用的个人 AI 模型调用失败，Orbyt 严格遵循隔离规则，未静默回退至工作空间团队额度。",
+				"noFallbackBody": "你启用的个人 AI 模型调用失败，一念严格遵循隔离规则，未静默回退至工作空间团队额度。",
 				"manageLink": "检查或禁用个人模型"
 			},
 			"proposal": {
@@ -5244,7 +5244,7 @@
 					"openRuntimes": "查看 Runtimes",
 					"queuedBadge": "已入队",
 					"workflowVersion": "工作流 v{{version}}",
-					"openWorkflowSettings": "前往 Orbyt 工作流设置"
+					"openWorkflowSettings": "前往一念工作流设置"
 				},
 				"confirmFailed": "确认执行提案失败。",
 				"cancelFailed": "取消提案失败。",
@@ -5299,7 +5299,7 @@
 				"modelDestinationForbidden": "模型接口地址被出站安全策略拦截（禁止访问内网/私网地址或非法重定向）。",
 				"modelProviderError": "模型服务返回错误，请检查 Base URL、模型名称或服务商状态。",
 				"modelTimeout": "等待模型响应或流式输出超时，请重试，或缩小单次请求范围。",
-				"chatKeyUnavailable": "服务端模型主密钥未就绪，请联系管理员配置 ORBYT_CHAT_MASTER_KEY。",
+				"chatKeyUnavailable": "服务端模型主密钥未就绪，请联系管理员配置 ENOIA_CHAT_MASTER_KEY。",
 				"personalModelError": "个人模型调用失败，且未静默回退团队额度。",
 				"chatAborted": "已停止本次回复生成。",
 				"chatContextBudget": "对话超出模型上下文预算，请新建会话或精简输入。",
@@ -5324,7 +5324,7 @@
 				"projectArchived": "该项目已归档，当前处于只读状态。",
 				"workflowVersionConflict": "该提案等待确认期间项目工作流已发生变化，请让助手重新生成提案。",
 				"workflowApproverNotMember": "提案中指定的部分审批人不是当前工作空间成员。",
-				"modelOutputTruncated": "回复内容已达到 Orbyt 单次输出大小上限并已终止。请将请求拆分为更小的部分，或要求更精简的回复后重试。",
+				"modelOutputTruncated": "回复内容已达到一念单次输出大小上限并已终止。请将请求拆分为更小的部分，或要求更精简的回复后重试。",
 				"modelOutputTruncatedToolCall": "模型在生成提案或工具参数时达到输出上限，未完成的整批提案已安全丢弃，未写入任何变更。建议将大批量请求拆分为更小批次（例如每次 3–5 条任务）或精简描述后重试。",
 				"modelAuthFailed": "模型鉴权或权限校验失败，请检查 API Key 是否有效、是否具备该模型访问权限，以及服务商账号状态。",
 				"modelRateLimited": "模型服务触发限流或配额已用尽，请稍后重试，或检查服务商配额与速率限制。",
@@ -5696,7 +5696,7 @@
 			},
 			"startDelivery": {
 				"title": "发起无仓 PRD 交付",
-				"description": "填写目标与验收条款，Orbyt 会生成有界交付计划供你确认后再派发执行。",
+				"description": "填写目标与验收条款，一念会生成有界交付计划供你确认后再派发执行。",
 				"projectLabel": "目标 v2 项目",
 				"projectPlaceholder": "选择项目",
 				"titleLabel": "交付标题",
@@ -5991,7 +5991,7 @@
 				"personalRuntimeNodeLabel": "个人运行环境节点",
 				"personalRuntimePlaceholder": "请选择您名下的个人节点",
 				"personalManagedPoolDisabled": "个人付费的 ACP 配置必须绑定到本人名下的个人 Runtime 节点；托管节点池仅支持团队付费配置。",
-				"localOnlyEnvHint": "仅本地 Direct API 配置必须勾选此项，并确保服务端已配置 ORBYT_LOCAL_ONLY_MODEL_ENDPOINTS 白名单。"
+				"localOnlyEnvHint": "仅本地 Direct API 配置必须勾选此项，并确保服务端已配置 ENOIA_LOCAL_ONLY_MODEL_ENDPOINTS 白名单。"
 			},
 			"bindings": {
 				"title": "项目角色与三库绑定",

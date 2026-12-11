@@ -7,7 +7,7 @@ mount_scope: shared-profile
 
 # 公司四大技术栈工程附表（Tech Stack Profiles）
 
-> **现行规范声明（2026-12-11 生效 · [ADR 0015](../../decisions/0015-确立五份独立公司级技术架构规范与四大技术栈附表体系.md)）**：本文件为 [S2-03 工程包目录与脚手架设计规范](S2-03-ta-scaffold-spec.md) 与 [S2-04 技术栈、中间件与部署架构规范](S2-04-ta-deploy-nfr-spec.md) **共用**的四主力技术栈标准附表，覆盖 **TS/React、Java、Go、Vue 3**，按项目的 `stack_lock` 自动装配进 Orbyt `ProjectWorkspace` 与 `TaskBrief`。
+> **现行规范声明（2026-12-11 生效 · [ADR 0015](../../decisions/0015-确立五份独立公司级技术架构规范与四大技术栈附表体系.md)）**：本文件为 [S2-03 工程包目录与脚手架设计规范](S2-03-ta-scaffold-spec.md) 与 [S2-04 技术栈、中间件与部署架构规范](S2-04-ta-deploy-nfr-spec.md) **共用**的四主力技术栈标准附表，覆盖 **TS/React、Java、Go、Vue 3**，按项目的 `stack_lock` 自动装配进 Enoia `ProjectWorkspace` 与 `TaskBrief`。
 
 ---
 
@@ -257,9 +257,9 @@ verify_commands:
 
 ---
 
-## 7. Orbyt `ProjectWorkspace` 校验命令标准配置示例
+## 7. Enoia `ProjectWorkspace` 校验命令标准配置示例
 
-> T3 项目在 P0 脚手架初始化完毕后，须将下述结构化配置写入 Orbyt `ProjectWorkspace.verify_commands`；后续每一条 P1 业务任务的 `TaskBrief` 将自动继承对应仓库的确定性校验命令，确保端侧研发 Agent 交卷前自动全量自检：
+> T3 项目在 P0 脚手架初始化完毕后，须将下述结构化配置写入 Enoia `ProjectWorkspace.verify_commands`；后续每一条 P1 业务任务的 `TaskBrief` 将自动继承对应仓库的确定性校验命令，确保端侧研发 Agent 交卷前自动全量自检：
 
 ```yaml
 project_workspace_verify_example:

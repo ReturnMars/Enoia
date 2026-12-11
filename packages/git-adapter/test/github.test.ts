@@ -11,8 +11,8 @@ import { DEFAULT_MAX_BUNDLE_BYTES, GitHubAdapter, assertDeliveryBranch, decryptG
   encryptGitCredential, maskGitCredential, parseGitHubRepoUrl, resolveGitMasterKey } from "../src/index.ts";
 
 const token = "ghp_synthetic_git_test_value";
-const target = { repoUrl: "Orbyt/Probe", baseBranch: "main", credential: { mode: "pat", token } } as const;
-const headBranch = "orbyt/probe-42";
+const target = { repoUrl: "Enoia/Probe", baseBranch: "main", credential: { mode: "pat", token } } as const;
+const headBranch = "enoia/probe-42";
 const headRef = `refs/heads/${headBranch}`;
 const env = { PATH: process.env.PATH, GIT_CONFIG_NOSYSTEM: "1", GIT_CONFIG_GLOBAL: "/dev/null", LC_ALL: "C" };
 const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "core.hooksPath=/dev/null", "-c", "user.name=Probe",
@@ -21,16 +21,16 @@ const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "core
 test("Git credential envelope uses random IVs, domain-bound AAD and fail-closed key precedence", () => {
   const key = randomBytes(32);
   const fallback = randomBytes(32);
-  const binding = { workspaceId: "workspace-a", projectId: "project-a", normalizedRepoUrl: "https://github.com/orbyt/probe" };
+  const binding = { workspaceId: "workspace-a", projectId: "project-a", normalizedRepoUrl: "https://github.com/enoia/probe" };
   const sealed = encryptGitCredential(token, binding, key);
   assert.equal(sealed.keyId, "v1");
   assert.equal(Buffer.from(sealed.nonce, "base64").length, 12);
   assert.equal(Buffer.from(sealed.tag, "base64").length, 16);
   assert.notEqual(encryptGitCredential(token, binding, key).nonce, sealed.nonce);
-  assert.equal(decryptGitCredential(sealed, { ...binding, normalizedRepoUrl: "Orbyt/Probe.git" }, key), token);
+  assert.equal(decryptGitCredential(sealed, { ...binding, normalizedRepoUrl: "Enoia/Probe.git" }, key), token);
   assert.equal(sealed.mask, maskGitCredential(token));
   assert.equal(JSON.stringify(sealed).includes(token), false);
-  for (const change of [{ workspaceId: "workspace-b" }, { projectId: "project-b" }, { normalizedRepoUrl: "orbyt/other" }]) {
+  for (const change of [{ workspaceId: "workspace-b" }, { projectId: "project-b" }, { normalizedRepoUrl: "enoia/other" }]) {
     assert.throws(() => decryptGitCredential(sealed, { ...binding, ...change }, key), { code: "GIT_CREDENTIAL_DECRYPT_FAILED" });
   }
   for (const field of ["ciphertext", "nonce", "tag"] as const) {
@@ -38,19 +38,19 @@ test("Git credential envelope uses random IVs, domain-bound AAD and fail-closed 
     bytes[0] = bytes[0]! ^ 1;
     assert.throws(() => decryptGitCredential({ ...sealed, [field]: bytes.toString("base64") }, binding, key), { code: "GIT_CREDENTIAL_DECRYPT_FAILED" });
   }
-  assert.deepEqual(resolveGitMasterKey({ ORBYT_GIT_MASTER_KEY: key.toString("hex"), ORBYT_CHAT_MASTER_KEY: fallback.toString("hex") }), key);
-  assert.deepEqual(resolveGitMasterKey({ ORBYT_CHAT_MASTER_KEY: fallback.toString("base64url") }), fallback);
-  assert.throws(() => resolveGitMasterKey({ ORBYT_GIT_MASTER_KEY: "", ORBYT_CHAT_MASTER_KEY: fallback.toString("hex") }), { code: "GIT_KEY_UNAVAILABLE" });
+  assert.deepEqual(resolveGitMasterKey({ ENOIA_GIT_MASTER_KEY: key.toString("hex"), ENOIA_CHAT_MASTER_KEY: fallback.toString("hex") }), key);
+  assert.deepEqual(resolveGitMasterKey({ ENOIA_CHAT_MASTER_KEY: fallback.toString("base64url") }), fallback);
+  assert.throws(() => resolveGitMasterKey({ ENOIA_GIT_MASTER_KEY: "", ENOIA_CHAT_MASTER_KEY: fallback.toString("hex") }), { code: "GIT_KEY_UNAVAILABLE" });
   assert.throws(() => resolveGitMasterKey({}), { code: "GIT_KEY_UNAVAILABLE" });
 });
 
 test("rejects malformed repos, protected or unsafe branches, forced refspecs and oversized bundles before networking", async () => {
-  assert.deepEqual(parseGitHubRepoUrl("https://github.com/Orbyt/Probe.git"), { owner: "orbyt", name: "probe", normalizedRepoUrl: "https://github.com/orbyt/probe" });
-  for (const invalid of ["http://github.com/orbyt/probe", "https://github.com.evil/orbyt/probe", "https://user@github.com/orbyt/probe", "orbyt/..", "orbyt/probe?query"]) {
+  assert.deepEqual(parseGitHubRepoUrl("https://github.com/Enoia/Probe.git"), { owner: "enoia", name: "probe", normalizedRepoUrl: "https://github.com/enoia/probe" });
+  for (const invalid of ["http://github.com/enoia/probe", "https://github.com.evil/enoia/probe", "https://user@github.com/enoia/probe", "enoia/..", "enoia/probe?query"]) {
     assert.throws(() => parseGitHubRepoUrl(invalid), { code: "INVALID_REPO_URL" });
   }
-  for (const branch of ["main", "master", "HEAD", "+orbyt/probe", "orbyt/probe..more", "orbyt/probe@{", "orbyt/probe.lock",
-    "orbyt/probe/", "orbyt/probe.", "orbyt/probe\n", "orbyt/probe/.hidden", "orbyt/probe.lock/x"]) {
+  for (const branch of ["main", "master", "HEAD", "+enoia/probe", "enoia/probe..more", "enoia/probe@{", "enoia/probe.lock",
+    "enoia/probe/", "enoia/probe.", "enoia/probe\n", "enoia/probe/.hidden", "enoia/probe.lock/x"]) {
     assert.throws(() => assertDeliveryBranch(branch, "main"), { code: "INVALID_HEAD_BRANCH" });
   }
   assert.throws(() => assertDeliveryBranch(headBranch, headBranch), { code: "INVALID_HEAD_BRANCH" });
@@ -88,7 +88,7 @@ async function gitCgi(directory: string, request: IncomingMessage, response: Ser
 }
 
 test("verified thin bundle to real Git, no overwrites (including a racing branch), idempotent push and draft PR", async () => {
-  const directory = await mkdtemp(join(tmpdir(), "orbyt-git-integration-"));
+  const directory = await mkdtemp(join(tmpdir(), "enoia-git-integration-"));
   const remote = join(directory, "remote.git");
   const work = join(directory, "work");
   let race = false;
@@ -101,7 +101,7 @@ test("verified thin bundle to real Git, no overwrites (including a racing branch
   let authorized = true;
   let baseCommit = "";
   let verifyPrQuery = false;
-  const pr = { number: 42, html_url: "https://github.com/orbyt/probe/pull/42" };
+  const pr = { number: 42, html_url: "https://github.com/enoia/probe/pull/42" };
   const server = createServer((request, response) => {
     void (async () => {
       const url = new URL(request.url ?? "", "http://127.0.0.1");
@@ -131,7 +131,7 @@ test("verified thin bundle to real Git, no overwrites (including a racing branch
           posts++;
           response.writeHead(201).end(JSON.stringify(pr));
         } else {
-          verifyPrQuery = url.searchParams.get("state") === "open" && url.searchParams.get("head") === `orbyt:${headBranch}` && url.searchParams.get("base") === "main";
+          verifyPrQuery = url.searchParams.get("state") === "open" && url.searchParams.get("head") === `enoia:${headBranch}` && url.searchParams.get("base") === "main";
           response.end(JSON.stringify(posts ? [pr] : []));
         }
         return;

@@ -1,6 +1,10 @@
-# 一念（Enia）AI 协作与仓库指引（AGENTS.md）
+---
+verified: 2026-12-11
+---
 
-本仓库用于构建 **一念（Enia）**——Slogan「**心念起，万物成**」（主仓 `ReturnMars/Enia` 与 M1 起新建工程底座统一启用 `Enia` 标识：`apps/api/src/enia-modules/`、`@enia/contracts`、`@enia/workspace-adapter`、`0089_enia_v3_*.sql`、`/api/enia/v2`；既有冻结兼容区暂沿用 `Orbyt`/`@orbyt/*`，见 [ADR 0019](docs/decisions/0019-确定产品品牌名称为一念Enia及品牌标语心念起万物成.md) 与 [ADR 0020](docs/decisions/0020-将仓库更名为Enia且M1起新工程底座全面启用Enia标识.md)）——融合 **Kaneo 控制面（MIT）** 与 **Codeg 无头 AI Runtime（Apache-2.0）** 的 AI 团队协作与研发交付平台。当前已完成 **Phase 1 Step 1–4（`R-01`–`R-06`）、Phase 2 Step 5–7（`R-07`–`R-09`）与 AI-Native Phase A（`R-13`：`0085`–`0088` 22 张增量表、`WorkflowGraphV2` 纯图校验与归约、统一命令与四级策略网关 `/api/orbyt/v2`、`actorChain`、项目单写主切主原语与全写入口守卫）全量实现、自动化隔离实库 + 真实无头 Codeg 安全回归与双端独立只读异构复审（全部 P0 清零并关闭）**；**AI-Native Phase B（`R-14`，Slice 1：无仓 PRD 交付闭环）**已完成 B1–B4 全栈实现（0 新迁移，复用 `0085`–`0088` 与 `apps/runtime-core` 零改动）、两轮独立复审修复及全量自动化回归（`verify:phase-b` 覆盖 Direct LLM API 与真实无头 Codeg ACP 无仓 `.task` 双闭环、`verify:phase-a*` 及 Step 2–7 均退出 `0`，Web 全量 `2,335` 项单测与 21 份 `i18n` 新增 624 键全通），第 3 轮独立只读复审已达 **Gemini `P0=0`** 与 **GPT 前端界面本身 `P0=0`**，待关闭的 6 项剩余后端 `P0` 边界项与真实浏览器手测（含 `V-06`）已登记在 [docs/backlog.md](docs/backlog.md) 的 `R-14`（同时保留 `V-04` 与 `V-05` 待验证项）。涵盖 37 张 Drizzle 增量表（`0079`–`0084` 共 15 张 v1 表 + `0085`–`0088` 共 22 张 v2 底座表）、`@orbyt/protocol`（冻结 v1 + 独立 v2 协商帧）、`@orbyt/workflow-engine`、`@orbyt/runtime-scheduler`、`@orbyt/runtime-daemon`（`git worktree`、跨节点 SHA-256 只读候选检出、无仓私有 `.task` 与 `reads` 模式 `orbyt-artifact-json` 交付、ACP `session_id` 隔离采集、30 秒硬超时进程组清理与受控 Bundle / 端口产物上传）、`@orbyt/git-adapter`、`@orbyt/chat-orchestrator`（含 `propose_update_workflow`、Direct completion 与按项目写主注入工具）、全量 `apps/api/src/orbyt/` v1/v2 REST/SSE/WSS 与不可变人工验收闭环，以及 `apps/web`「待我决定 / 我的交付」工作台、三库与角色/后端治理页、服务端强填「交付报告 / 验收台」、手动换后端弹窗、右侧可折叠对话面板（支持 legacy 提案与 v2 `pending_actions` 卡片）及既有 legacy 项目视图（全量 21 份 i18n）；后续待办包括 Phase 3（`R-10`–`R-11`）、独立产品化专题 `R-12`、尚未编码实现的 AI-Native Phase C–D（`ADR 0008`–`0014`，对应 `R-15`–`R-16`，见 [2026-12-09 实施方案](docs/proposals/2026-12-09-Orbyt-AI-Native演进架构与分阶段实施方案.md)），以及 **2026-12-11 总审定稿的公司级通用技术架构 5 份规范（`S2-01`–`S2-04`、`G1-01` + 四大技术栈附表，见 [docs/engineering/standards/](docs/engineering/standards/README.md)）与 Enia v3 M1–M3 演进实施（`ADR 0015`–`0020`，对应 `R-17`，见 [M1 实战任务池包](docs/proposals/2026-12-11-Orbyt-M1实战任务池与简报样例.md)）**（`kaneo/` 与 `nocobase/` 仍为独立本地评估与参考容器配置）。
+# 一念（Enoia）AI 协作与仓库指引（AGENTS.md）
+
+本仓库用于构建 **一念（Enoia）**——Slogan「**心念起，万物成**」（主仓 `ReturnMars/Enoia`，工程代号已全量统一为 `Enoia`，见 [ADR 0021](docs/decisions/0021-英文名与全仓工程代号统一更名为Enoia并取代0020及0019英文名条款.md)）——融合 **Kaneo 控制面（MIT）** 与 **Codeg 无头 AI Runtime（Apache-2.0）** 的 AI 团队协作与研发交付平台。当前已完成 **Phase 1 Step 1–4（`R-01`–`R-06`）、Phase 2 Step 5–7（`R-07`–`R-09`）与 AI-Native Phase A（`R-13`：`0085`–`0088` 22 张增量表、`WorkflowGraphV2` 纯图校验与归约、统一命令与四级策略网关 `/api/enoia/v2`、`actorChain`、项目单写主切主原语与全写入口守卫）全量实现、自动化隔离实库 + 真实无头 Codeg 安全回归与双端独立只读异构复审（全部 P0 清零并关闭）**；**AI-Native Phase B（`R-14`，Slice 1：无仓 PRD 交付闭环）**已完成 B1–B4 全栈实现（0 新迁移，复用 `0085`–`0088` 与 `apps/runtime-core` 零改动）、两轮独立复审修复及全量自动化回归（`verify:phase-b` 覆盖 Direct LLM API 与真实无头 Codeg ACP 无仓 `.task` 双闭环、`verify:phase-a*` 及 Step 2–7 均退出 `0`，Web 全量 `2,335` 项单测与 21 份 `i18n` 新增 624 键全通），第 3 轮独立只读复审已达 **Gemini `P0=0`** 与 **GPT 前端界面本身 `P0=0`**，待关闭的 6 项剩余后端 `P0` 边界项与真实浏览器手测（含 `V-06`）已登记在 [docs/backlog.md](docs/backlog.md) 的 `R-14`（同时保留 `V-04` 与 `V-05` 待验证项）。涵盖 37 张 Drizzle 增量表（`0079`–`0084` 共 15 张 v1 表 + `0085`–`0088` 共 22 张 v2 底座表）、`@enoia/protocol`（冻结 v1 + 独立 v2 协商帧）、`@enoia/workflow-engine`、`@enoia/runtime-scheduler`、`@enoia/runtime-daemon`（`git worktree`、跨节点 SHA-256 只读候选检出、无仓私有 `.task` 与 `reads` 模式 `enoia-artifact-json` 交付、ACP `session_id` 隔离采集、30 秒硬超时进程组清理与受控 Bundle / 端口产物上传）、`@enoia/git-adapter`、`@enoia/chat-orchestrator`（含 `propose_update_workflow`、Direct completion 与按项目写主注入工具）、全量 `apps/api/src/enoia/` v1/v2 REST/SSE/WSS 与不可变人工验收闭环，以及 `apps/web`「待我决定 / 我的交付」工作台、三库与角色/后端治理页、服务端强填「交付报告 / 验收台」、手动换后端弹窗、右侧可折叠对话面板（支持 legacy 提案与 v2 `pending_actions` 卡片）及既有 legacy 项目视图（全量 21 份 i18n）；后续待办包括 Phase 3（`R-10`–`R-11`）、独立产品化专题 `R-12`、尚未编码实现的 AI-Native Phase C–D（`ADR 0008`–`0014`，对应 `R-15`–`R-16`，见 [2026-12-09 实施方案](docs/proposals/2026-12-09-Orbyt-AI-Native演进架构与分阶段实施方案.md)），以及 **2026-12-11 总审定稿的公司级通用技术架构 5 份规范（`S2-01`–`S2-04`、`G1-01` + 四大技术栈附表，见 [docs/engineering/standards/](docs/engineering/standards/README.md)）与 Enoia v3 M1–M3 演进实施（`ADR 0015`–`0018`，对应 `R-17`，见 [M1 实战任务池包](docs/proposals/2026-12-11-Orbyt-M1实战任务池与简报样例.md)）**（`kaneo/` 与 `nocobase/` 仍为独立本地评估与参考容器配置）。
 
 ---
 
@@ -48,7 +52,7 @@
 
 ## 三、技术边界与安全底线
 
-- **上游防侵入**：Orbyt 增量业务沉淀在独立 `packages/`，避免大改 Kaneo 原生 CRUD 与 Codeg 内部 `acp/` 协议实现；完整保留上游 `LICENSE` / `NOTICE`，任何最小补丁须同步登记至 [UPSTREAM.md](UPSTREAM.md)。
+- **上游防侵入**：Enoia 增量业务沉淀在独立 `packages/`，避免大改 Kaneo 原生 CRUD 与 Codeg 内部 `acp/` 协议实现；完整保留上游 `LICENSE` / `NOTICE`，任何最小补丁须同步登记至 [UPSTREAM.md](UPSTREAM.md)。
 - **绝不泄露凭据**：严禁读取、复制或提交 `.env`、`config.yml`、`frpc.toml`、私钥、证书或任何明文 API Key / Token。
 - **变更必同步文档**：改代码、接口、表结构、权限、配置或协作规则时，在同一批次更新对应现行文档与 `docs/backlog.md`。
 
@@ -61,7 +65,7 @@
 python3 docs/_tools/check_docs.py --self-test
 python3 docs/_tools/check_docs.py
 
-# 纯 TS 控制面与 Orbyt 增量包校验（不依赖 Rust 工具链）
+# 纯 TS 控制面与 Enoia 增量包校验（不依赖 Rust 工具链）
 pnpm run typecheck:ts && pnpm run build:ts && pnpm run test:ts
 
 # 无头 Rust 内核校验与测试

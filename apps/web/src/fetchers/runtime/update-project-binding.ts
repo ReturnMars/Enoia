@@ -10,7 +10,7 @@ export async function updateProjectBinding(
   projectId: string,
   body: UpdateProjectBindingRequest,
 ): Promise<UpdateProjectBindingResponse> {
-  const response = await client.orbyt.workspaces[":workspaceId"].projects[
+  const response = await client.enoia.v1.workspaces[":workspaceId"].projects[
     ":projectId"
   ].binding.$put({
     param: { workspaceId, projectId },

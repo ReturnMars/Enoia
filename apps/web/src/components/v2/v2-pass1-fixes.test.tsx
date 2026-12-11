@@ -17,7 +17,7 @@ import {
   it,
   vi,
 } from "vite-plus/test";
-import { extractV2ActionsFromToolResults } from "@/components/chat/orbyt-chat-panel";
+import { extractV2ActionsFromToolResults } from "@/components/chat/enoia-chat-panel";
 import { ToolResultCard } from "@/components/chat/tool-result-card";
 import { AuthContext } from "@/components/providers/auth-provider";
 import { clearPendingIdempotencyKey, invokeV2Command } from "@/fetchers/v2";
@@ -1327,7 +1327,7 @@ describe("Fix Pass 1 — P1 & P2 regressions", () => {
     await waitFor(() => {
       expect(
         fetchMock.mock.calls.some((c) =>
-          String(c[0]).includes("/api/orbyt/v2/workspaces/ws-1/projects"),
+          String(c[0]).includes("/api/enoia/v2/workspaces/ws-1/projects"),
         ),
       ).toBe(true);
     });

@@ -61,8 +61,8 @@ function parseBlock<Schema extends z.ZodType>(input: string, language: string, s
   } catch { return failed; }
 }
 
-export const parseStructuredReviewOutput = (input: string) => parseBlock(input, "orbyt-review-json", review);
-export const parseStructuredQaOutput = (input: string) => parseBlock(input, "orbyt-qa-json", qa);
+export const parseStructuredReviewOutput = (input: string) => parseBlock(input, "enoia-review-json", review);
+export const parseStructuredQaOutput = (input: string) => parseBlock(input, "enoia-qa-json", qa);
 export type HumanReworkContext = { source: "human_rejection"; candidateId: string; summary: string; reason: string;
   decisionId: string; rejectedBy: string; p0: [] };
 export type ReworkContext = { source?: "auto_review"; candidateId: string; summary: string; p0: z.infer<typeof p0>[] } | HumanReworkContext;

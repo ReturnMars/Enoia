@@ -7,11 +7,13 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@kaneo/libs", () => ({
   client: {
-    orbyt: {
-      workspaces: {
-        ":workspaceId": {
-          runtimes: {
-            $get: (...args: unknown[]) => mocks.getRuntimesRpc(...args),
+    enoia: {
+      v1: {
+        workspaces: {
+          ":workspaceId": {
+            runtimes: {
+              $get: (...args: unknown[]) => mocks.getRuntimesRpc(...args),
+            },
           },
         },
       },

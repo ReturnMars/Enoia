@@ -1204,7 +1204,7 @@ describe("Pass 2B regressions", () => {
       .fn()
       .mockImplementation(async (input: RequestInfo | URL) => {
         const url = String(input);
-        if (url.endsWith("/api/orbyt/v2/workspaces/ws-1/projects")) {
+        if (url.endsWith("/api/enoia/v2/workspaces/ws-1/projects")) {
           return makeJsonResponse({
             projects: [
               {
@@ -1341,7 +1341,7 @@ describe("Pass 2B regressions", () => {
     expect(budgetEl).toHaveTextContent(/2,000/);
   });
 
-  it("#13a & #13c: filters allowed dataBoundary per (kind, billingKind), shows ORBYT_LOCAL_ONLY_MODEL_ENDPOINTS hint for local_only, and requires QueryClientProvider in V2TaskDeliverySection", async () => {
+  it("#13a & #13c: filters allowed dataBoundary per (kind, billingKind), shows ENOIA_LOCAL_ONLY_MODEL_ENDPOINTS hint for local_only, and requires QueryClientProvider in V2TaskDeliverySection", async () => {
     expect(getAllowedDataBoundaries("direct_llm_api", "personal")).toEqual([
       "personal_cloud",
     ]);
@@ -1375,7 +1375,7 @@ describe("Pass 2B regressions", () => {
       screen.getByTestId("v2-backend-local-only-checkbox"),
     ).toBeInTheDocument();
     expect(
-      screen.getByText(/ORBYT_LOCAL_ONLY_MODEL_ENDPOINTS/),
+      screen.getByText(/ENOIA_LOCAL_ONLY_MODEL_ENDPOINTS/),
     ).toBeInTheDocument();
     cleanup();
 

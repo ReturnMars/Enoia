@@ -70,7 +70,7 @@ Orbyt/
 ## 2. 控制面模块化单体内部目录规范（`apps/api`）
 
 ### 2.1 新旧隔离：绞杀者模式（Strangler Fig）
-- **【已确认事实】** 现有 [apps/api/src/orbyt/](../../../apps/api/src/orbyt) 已平铺 58 个 `.ts` 文件，承载 Phase 1–2 / Phase A / Phase B 历史代码与既有回归套件。
+- **【已确认事实】** 现有 [apps/api/src/orbyt/](../../../apps/api/src/enoia) 已平铺 58 个 `.ts` 文件，承载 Phase 1–2 / Phase A / Phase B 历史代码与既有回归套件。
 - **【已确认目标】** **绝不往旧 `apps/api/src/orbyt/` 继续堆新代码，也不在 M1 第一天暴力重构 58 个老文件**。
   - 原 `apps/api/src/orbyt/` 冻结为兼容与底座复用区；
   - 新建干净的 **`apps/api/src/orbyt-modules/`**，通过 `platform/` 有边界地封装复用已有鉴权、策略网关、WSS 基础设施与加密工具；

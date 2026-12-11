@@ -1,7 +1,7 @@
-export const ORBYT_OPEN_CHAT_EVENT = "orbyt:open-chat";
+export const ENOIA_OPEN_CHAT_EVENT = "enoia:open-chat";
 
-export function openOrbytChatDock(): void {
+export function openEnoiaChatDock(): void {
   if (typeof window !== "undefined") {
-    window.dispatchEvent(new CustomEvent(ORBYT_OPEN_CHAT_EVENT));
+    window.dispatchEvent(new CustomEvent(ENOIA_OPEN_CHAT_EVENT));
   }
 }

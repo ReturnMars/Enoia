@@ -6,21 +6,21 @@ import { fileURLToPath } from "node:url";
 import { isPid, present, waitFor } from "../local-processes.mjs";
 
 export const binary = fileURLToPath(new URL("../../apps/runtime-core/target/debug/codeg-server", import.meta.url));
-export const agent = "custom:orbyt-step1-probe";
+export const agent = "custom:enoia-step1-probe";
 
 export async function setupProbe(directory) {
   const bin = join(directory, "bin");
   const home = join(directory, "home");
   const worktree = join(directory, "worktree");
   await Promise.all([mkdir(bin, { recursive: true }), mkdir(home), mkdir(worktree)]);
-  await symlink(process.execPath, join(bin, "orbyt-step1-node"));
+  await symlink(process.execPath, join(bin, "enoia-step1-node"));
   return { directory, home, worktree, path: `${bin}${delimiter}/usr/bin${delimiter}/bin` };
 }
 
 export async function registerMock(post, marker) {
   await post("acp_save_custom_agent", { params: {
-    registryId: agent.split(":")[1], name: "Orbyt Step 1 fixture", distributionKind: "npx",
-    spec: { npx: { package: "orbyt-step1-probe", cmd: "orbyt-step1-node", args: [
+    registryId: agent.split(":")[1], name: "Enoia Step 1 fixture", distributionKind: "npx",
+    spec: { npx: { package: "enoia-step1-probe", cmd: "enoia-step1-node", args: [
       fileURLToPath(new URL("mock-acp-agent.mjs", import.meta.url)), marker,
     ] } }, supportsMcp: false,
   } });

@@ -1,4 +1,4 @@
-import { assertLegacyWriterMode, readDeliveryModeTx } from "../../../orbyt/v2-project-writer";
+import { assertLegacyWriterMode, readDeliveryModeTx } from "../../../enoia/v2-project-writer";
 import { and, eq, sql } from "drizzle-orm";
 import db from "../../../database";
 import {

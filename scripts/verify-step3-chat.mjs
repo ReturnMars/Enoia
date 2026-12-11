@@ -260,7 +260,7 @@ await runSafely(async (signal) => {
     );
 
     stage = "API boot and Better Auth sessions";
-    directory = await mkdtemp(join(tmpdir(), "orbyt-step3-"));
+    directory = await mkdtemp(join(tmpdir(), "enoia-step3-"));
     process.chdir(directory);
     const server = createServer();
     listeners.push(server);
@@ -270,10 +270,10 @@ await runSafely(async (signal) => {
     process.env.KANEO_API_URL = origin;
     process.env.KANEO_CLIENT_URL = origin;
     process.env.CORS_ORIGINS = origin;
-    process.env.ORBYT_MODEL_SSRF_ALLOWLIST = "";
-    delete process.env.ORBYT_CHAT_MASTER_KEY;
-    delete process.env.ORBYT_CHAT_REPO_ID;
-    delete process.env.ORBYT_CHAT_REPO_ROOT;
+    process.env.ENOIA_MODEL_SSRF_ALLOWLIST = "";
+    delete process.env.ENOIA_CHAT_MASTER_KEY;
+    delete process.env.ENOIA_CHAT_REPO_ID;
+    delete process.env.ENOIA_CHAT_REPO_ROOT;
     const { createApp } = await import("../apps/api/src/index.ts");
     const { getDatabasePool } =
       await import("../apps/api/src/database/index.ts");
@@ -368,7 +368,7 @@ await runSafely(async (signal) => {
         [randomUUID(), workspaceId, account.user.id, role],
       );
 
-    const base = `/api/orbyt/workspaces/${workspaceId}`;
+    const base = `/api/enoia/v1/workspaces/${workspaceId}`;
     const chat = (path, options) => http(`${base}/chat${path}`, options);
     const configs = "/model-configs";
     check(
@@ -385,10 +385,10 @@ await runSafely(async (signal) => {
         "FORBIDDEN",
       "Nonmember accessed chat",
     );
-    process.env.ORBYT_CHAT_MASTER_KEY = master;
+    process.env.ENOIA_CHAT_MASTER_KEY = master;
     const issuedKey = await http("/api/auth/api-key/create", {
       user: owner,
-      body: { name: "Orbyt review fixture" },
+      body: { name: "Enoia review fixture" },
     });
     check(typeof issuedKey.key === "string", "Failed to issue fixture API key");
     secrets.push(issuedKey.key);
@@ -499,7 +499,7 @@ await runSafely(async (signal) => {
     const [teamUrl, personalUrl, anthropicUrl] = await Promise.all(
       [team, personal, anthropic].map(({ server }) => listen(server)),
     );
-    process.env.ORBYT_MODEL_SSRF_ALLOWLIST = "127.0.0.1/32";
+    process.env.ENOIA_MODEL_SSRF_ALLOWLIST = "127.0.0.1/32";
     const savedTeam = await createModel(teamInput(teamUrl));
     const teamId = savedTeam.configId;
     const sinkBefore = personal.requests.length;
@@ -881,7 +881,7 @@ await runSafely(async (signal) => {
     await git("init", "--quiet", "--initial-branch=fixture/base");
     await git(
       "-c",
-      "user.name=Orbyt Fixture",
+      "user.name=Enoia Fixture",
       "-c",
       "user.email=fixture@example.test",
       "-c",
@@ -901,8 +901,8 @@ await runSafely(async (signal) => {
         "refs/heads/fixture/base",
       )
     ).stdout.trim();
-    process.env.ORBYT_CHAT_REPO_ID = repoId;
-    process.env.ORBYT_CHAT_REPO_ROOT = await realpath(directory);
+    process.env.ENOIA_CHAT_REPO_ID = repoId;
+    process.env.ENOIA_CHAT_REPO_ROOT = await realpath(directory);
     const bindingUrl = `${base}/projects/${projectA.id}/binding`;
     const fiveColumnBinding = {
       repoId,
@@ -1643,11 +1643,11 @@ await runSafely(async (signal) => {
     );
 
     stage = "unassigned queued runs release their execution locks";
-    const { createOrbytService } =
-      await import("../apps/api/src/orbyt/service.ts");
+    const { createEnoiaService } =
+      await import("../apps/api/src/enoia/service.ts");
     const { offerQueuedRun } =
-      await import("../apps/api/src/orbyt/commands.ts");
-    const service = createOrbytService();
+      await import("../apps/api/src/enoia/commands.ts");
+    const service = createEnoiaService();
     for (const release of ["offer lookup", "cancellation"]) {
       const target = await task(projectA, `Unassigned run ${release}`);
       const runId = randomUUID();
@@ -1764,7 +1764,7 @@ await runSafely(async (signal) => {
       },
     };
     await query(
-      "update project_orbyt_bindings set base_branch=$2 where project_id=$1",
+      "update project_enoia_bindings set base_branch=$2 where project_id=$1",
       [projectA.id, "fixture/base~0"],
     );
     const invalidRevision = await action(team, runSession, dispatchAction);
@@ -1778,7 +1778,7 @@ await runSafely(async (signal) => {
       "A Git revision expression was accepted or queued a run",
     );
     await query(
-      "update project_orbyt_bindings set base_branch=$2 where project_id=$1",
+      "update project_enoia_bindings set base_branch=$2 where project_id=$1",
       [projectA.id, "fixture/base"],
     );
     const dispatch = await action(team, runSession, dispatchAction);
@@ -1877,7 +1877,7 @@ await runSafely(async (signal) => {
     await query("update workspace set archived_at=null where id=$1", [
       workspaceId,
     ]);
-    delete process.env.ORBYT_CHAT_MASTER_KEY;
+    delete process.env.ENOIA_CHAT_MASTER_KEY;
     check(
       (await chat(configs, { user: owner, status: 503 })).code ===
         "CHAT_KEY_UNAVAILABLE",
@@ -1913,7 +1913,7 @@ await runSafely(async (signal) => {
       }
     };
     if (socket) socket.terminate();
-    if (api) await clean(() => api.stopOrbyt());
+    if (api) await clean(() => api.stopEnoia());
     if (shutdownRealtime) await clean(shutdownRealtime);
     for (const listener of listeners.filter((item) => item.listening)) {
       listener.closeAllConnections();
@@ -1932,7 +1932,7 @@ await runSafely(async (signal) => {
           await connection.query("begin");
           if (workspaceId)
             await connection.query(
-              "delete from project_orbyt_bindings where workspace_id=$1",
+              "delete from project_enoia_bindings where workspace_id=$1",
               [workspaceId],
             );
           await connection.query("delete from workspace where slug=$1", [

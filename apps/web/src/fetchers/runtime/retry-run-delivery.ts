@@ -6,7 +6,7 @@ export async function retryRunDelivery(
   workspaceId: string,
   runId: string,
 ): Promise<RetryRunDeliveryResponse> {
-  const response = await client.orbyt.workspaces[":workspaceId"].runs[":runId"][
+  const response = await client.enoia.v1.workspaces[":workspaceId"].runs[":runId"][
     "retry-delivery"
   ].$post({
     param: { workspaceId, runId },

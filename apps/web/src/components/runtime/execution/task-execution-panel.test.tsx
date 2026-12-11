@@ -26,7 +26,7 @@ import {
 } from "@/hooks/queries/runtime/run-cache";
 import type {
   GetRunDetailResponse,
-  ProjectOrbytBinding,
+  ProjectEnoiaBinding,
   RunDelivery,
   RunStatePayload,
   RuntimeNodeSummary,
@@ -199,11 +199,11 @@ vi.mock("@/fetchers/runtime/stream-run-events", () => ({
   default: (...args: unknown[]) => mocks.streamRunEvents(...args),
 }));
 
-const BASE_BINDING: ProjectOrbytBinding = {
+const BASE_BINDING: ProjectEnoiaBinding = {
   projectId: "proj-1",
   workspaceId: "ws-1",
-  repoId: "orbyt-core",
-  repoUrl: "https://github.com/acme/orbyt",
+  repoId: "enoia-core",
+  repoUrl: "https://github.com/acme/enoia",
   baseBranch: "main",
   readyColumnId: "col-ready",
   inProgressColumnId: "col-progress",
@@ -231,7 +231,7 @@ const ONLINE_NODE: RuntimeNodeSummary = {
   platformOs: "darwin",
   platformArch: "arm64",
   agents: ["claude-code", "codex"],
-  repoIds: ["orbyt-core"],
+  repoIds: ["enoia-core"],
   maxConcurrency: 2,
   activeRunCount: 0,
   sessionEpoch: 3,
@@ -258,15 +258,15 @@ function makeDelivery(overrides: Partial<RunDelivery> = {}): RunDelivery {
     taskId: "task-1",
     provider: "github",
     repoOwner: "acme",
-    repoName: "orbyt",
+    repoName: "enoia",
     baseBranch: "main",
-    headBranch: "orbyt/orb-1-abcd1234-1",
+    headBranch: "enoia/orb-1-abcd1234-1",
     baseCommit: "a".repeat(40),
     headCommit: "b".repeat(40),
     status: "pr_created",
     pushedAt: "2026-12-06T12:05:00.000Z",
     prNumber: 42,
-    prUrl: "https://github.com/acme/orbyt/pull/42",
+    prUrl: "https://github.com/acme/enoia/pull/42",
     externalLinkId: "link-1",
     errorCode: null,
     errorMessage: null,
@@ -304,7 +304,7 @@ function makeRun(overrides: Partial<TaskRun> = {}): TaskRun {
       taskId: "task-1",
       projectId: "proj-1",
       role: "developer",
-      repoId: "orbyt-core",
+      repoId: "enoia-core",
       baseCommit: "a".repeat(40),
       timeoutSec: 1200,
       allowedPathsHint: [],
@@ -312,13 +312,13 @@ function makeRun(overrides: Partial<TaskRun> = {}): TaskRun {
     },
     resultSummary: {
       outcome: "succeeded",
-      branchName: "orbyt/orb-1-abcd1234-1",
+      branchName: "enoia/orb-1-abcd1234-1",
       headCommit: "b".repeat(40),
       hasCommits: true,
       diffSummary: {
         baseCommit: "a".repeat(40),
         headCommit: "b".repeat(40),
-        branchName: "orbyt/orb-1-abcd1234-1",
+        branchName: "enoia/orb-1-abcd1234-1",
         files: [
           {
             path: "apps/web/src/app.tsx",
@@ -516,10 +516,10 @@ describe("TaskExecutionPanel", () => {
         sourceRole: "developer",
         sourceAgent: "codex",
         sourceSessionId: "sess-dev-1",
-        repoId: "orbyt-core",
+        repoId: "enoia-core",
         baseCommit: "a".repeat(40),
         headCommit: "b".repeat(40),
-        branchName: "orbyt/orb-1-abcd1234-1",
+        branchName: "enoia/orb-1-abcd1234-1",
         bundleSha256: null,
         bundleBytes: null,
         deliveryId: null,
@@ -641,7 +641,7 @@ describe("TaskExecutionPanel", () => {
     });
     expect(prLink).toHaveAttribute(
       "href",
-      "https://github.com/acme/orbyt/pull/42",
+      "https://github.com/acme/enoia/pull/42",
     );
     expect(prLink).toHaveAttribute("target", "_blank");
     expect(prLink).toHaveAttribute("rel", "noopener noreferrer");
@@ -1505,7 +1505,7 @@ describe("TaskExecutionPanel", () => {
       new RuntimeApiError(503, "Binding backend down"),
     );
     await queryClient.invalidateQueries({
-      queryKey: ["orbyt-project-binding", "ws-1", "proj-1"],
+      queryKey: ["enoia-project-binding", "ws-1", "proj-1"],
     });
 
     expect(
@@ -1550,7 +1550,7 @@ describe("TaskExecutionPanel", () => {
       new RuntimeApiError(503, "Runs backend temporarily unavailable"),
     );
     await queryClient.invalidateQueries({
-      queryKey: ["orbyt-task-runs", "ws-1", "task-1"],
+      queryKey: ["enoia-task-runs", "ws-1", "task-1"],
     });
 
     const refreshErr = await screen.findByTestId("task-runs-refresh-error");
@@ -1680,7 +1680,7 @@ describe("TaskExecutionPanel", () => {
         taskId: "task-1",
         projectId: "proj-1",
         role: "reviewer",
-        repoId: "orbyt-core",
+        repoId: "enoia-core",
         baseCommit: "1111111111111111111111111111111111111111",
         timeoutSec: 1800,
         allowedPathsHint: [],
