@@ -1,5 +1,5 @@
 ---
-verified: 2026-12-10
+verified: 2026-12-11
 ---
 
 # 未关闭事项（Backlog）
@@ -17,6 +17,7 @@ verified: 2026-12-10
 | D-04 | 品牌命名与正式域名确认 | 当前暂用 `Orbyt`，验证环境使用 `kaneo.sneezio.com` 与 `orbyt.sneezio.com`；对外产品化前需拍板最终品牌名与域名 | 不阻塞内部开发 | [2026-12-04 首次讨论纪要](records/2026-12-04-Orbyt首次讨论纪要.md) |
 | D-05 | 生产部署目标拓扑（本机 + 公网穿透仅限内测，正式版部署在独立云主机还是内网机房） | 现有 2C 2G 公网中转云机仅作反向入口，另一台 2C 8G 云机混跑其他生产业务；纯控制面基准需 2C 4G，含数据库与托管节点的正式部署建议独立 4C 8G 干净节点 | 不阻塞 Phase 1 本地开发 | [开发与环境](development.md#四已知环境约束) |
 | D-06 | Kaneo 公网验证实例在完成管理员注册后是否开启 `DISABLE_REGISTRATION=true` | 团队初期体验后建议及时关闭公开注册（防止未授权账号注册） | 安全项，不阻塞开发 | [kaneo/README.md](../kaneo/README.md) |
+| D-07 | 公司级通用技术架构 5 份规范（`S2-01`–`S2-04`、`G1-01`）与 Orbyt 双轨架构/工程实施文档总审拍板与转正发布 | **Step 1–5 全部 11 份草案已于 2026-12-11 齐套落盘 `docs/proposals/`**：公司通用侧含 [S2-01](proposals/standards-draft/S2-01-ia-data-model-spec.md)、[S2-02](proposals/standards-draft/S2-02-aa-api-contract-spec.md)、[S2-03](proposals/standards-draft/S2-03-ta-scaffold-spec.md)、[S2-04](proposals/standards-draft/S2-04-ta-deploy-nfr-spec.md)、[G1-01](proposals/standards-draft/G1-01-task-split-brief-spec.md) 与共用 [四大技术栈附表](proposals/standards-draft/tech-stack-profiles.md)；Orbyt 样板侧含 [总体架构 v3](proposals/2026-12-11-Orbyt目标总体技术架构设计方案-v3.md)、[工程实施规范 v2](proposals/2026-12-11-Orbyt架构工程与实施规范-v2.md)、[`0089+` DDL 与状态机](proposals/2026-12-11-Orbyt-0089增量物理数据模型与状态机设计.md)、[v2 接口与事件契约](proposals/2026-12-11-Orbyt-v2全量接口与事件契约设计.md) 与 [M1 任务池与简报样例](proposals/2026-12-11-Orbyt-M1实战任务池与简报样例.md)。当前保持 `status: discussing` 供团队总审；拍板后一次性转正至 `docs/engineering/standards/` 与 `docs/architecture/`/`docs/engineering/`、补写 `ADR 0015`–`0018` 并关闭本项 | 待团队总审后拍板转正发布 | [2026-12-11 规范体系方案](proposals/2026-12-11-公司级通用技术架构设计规范体系方案.md) · [2026-12-11 对齐纪要](records/2026-12-11-通用技术架构规范框架对齐与输入解构纪要.md) |
 
 ---
 

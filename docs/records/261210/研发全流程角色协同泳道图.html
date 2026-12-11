@@ -1,0 +1,1340 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>研发全流程角色协同与产出规范全景图</title>
+  <style>
+    :root {
+      --bg-page: #f4f7fb;
+      --bg-card: #ffffff;
+      --bg-lane-alt: #f8fafc;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --border-light: #e2e8f0;
+      --border-mid: #cbd5e1;
+      --blue: #2563eb;
+      --blue-bg: #eff6ff;
+      --blue-border: #93c5fd;
+      --amber: #d97706;
+      --amber-bg: #fffbeb;
+      --amber-border: #fcd34d;
+      --green: #059669;
+      --green-bg: #ecfdf5;
+      --green-border: #6ee7b7;
+      --slate-bg: #f1f5f9;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-page);
+      color: var(--text-main);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
+      font-size: 13px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .page {
+      max-width: 1720px;
+      margin: 0 auto;
+      padding: 20px 24px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    /* 顶部标题栏 */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .title-group {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .title-accent {
+      width: 5px;
+      height: 30px;
+      border-radius: 99px;
+      background: linear-gradient(180deg, #2563eb, #1d4ed8);
+    }
+
+    .title-group h1 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .title-group p {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 12px;
+    }
+
+    .legend-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 11px;
+      border-radius: 8px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-light);
+      color: var(--text-muted);
+    }
+
+    .swatch-ext {
+      width: 15px;
+      height: 12px;
+      border-radius: 3px;
+      background: var(--slate-bg);
+      border: 1.5px dashed #94a3b8;
+    }
+
+    .swatch-action {
+      width: 16px;
+      height: 12px;
+      border-radius: 4px;
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+    }
+
+    .swatch-doc {
+      width: 14px;
+      height: 16px;
+      background: #ffffff;
+      border: 1.5px solid #d97706;
+      clip-path: polygon(0 0, 62% 0, 100% 34%, 100% 100%, 0 100%);
+    }
+
+    .swatch-gate {
+      width: 16px;
+      height: 12px;
+      border-radius: 4px;
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+    }
+
+    /* 主画布外框：左外部输入 + 中内部管理流程 + 右外部交付 */
+    .canvas-shell {
+      background: var(--bg-card);
+      border: 1px solid var(--border-light);
+      border-radius: 14px;
+      box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+      overflow-x: auto;
+    }
+
+    .diagram-root {
+      position: relative;
+      min-width: 1600px;
+      padding: 20px;
+      display: grid;
+      grid-template-columns: 146px 1fr 148px;
+      column-gap: 30px;
+      align-items: stretch;
+    }
+
+    #arrow-layer {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 20;
+    }
+
+    /* 左右外部端点柱（不纳入内部管理流程） */
+    .ext-column {
+      display: flex;
+      flex-direction: column;
+      border: 1.5px dashed var(--border-mid);
+      border-radius: 12px;
+      background: #f8fafc;
+      padding: 12px 10px;
+      position: relative;
+      z-index: 5;
+    }
+
+    .ext-column.out {
+      border-color: var(--green-border);
+      background: rgba(236, 253, 245, 0.45);
+    }
+
+    .ext-header {
+      text-align: center;
+      padding-bottom: 10px;
+      margin-bottom: 10px;
+      border-bottom: 1px dashed var(--border-mid);
+    }
+
+    .ext-column.out .ext-header {
+      border-bottom-color: var(--green-border);
+    }
+
+    .ext-tag {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 700;
+      background: #e2e8f0;
+      color: #475569;
+      margin-bottom: 4px;
+    }
+
+    .ext-column.out .ext-tag {
+      background: #d1fae5;
+      color: #065f46;
+    }
+
+    .ext-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .ext-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .ext-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      padding-top: 96px;
+      gap: 12px;
+    }
+
+    .ext-column.out .ext-body {
+      justify-content: flex-end;
+      padding-top: 0;
+      padding-bottom: 36px;
+    }
+
+    /* 中间内部管理流程区 */
+    .internal-box {
+      border: 1.5px solid var(--blue-border);
+      border-radius: 12px;
+      background: #ffffff;
+      padding: 14px;
+      position: relative;
+      z-index: 5;
+    }
+
+    .internal-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-light);
+    }
+
+    .internal-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--blue);
+    }
+
+    .internal-label span.pill {
+      padding: 2px 8px;
+      border-radius: 99px;
+      background: var(--blue-bg);
+      border: 1px solid var(--blue-border);
+      font-size: 11px;
+    }
+
+    .internal-hint {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    /* 内部 6 阶段严格单向网格：角色列 + 4个执行阶段 + 2个核心质量门禁 */
+    .grid-cols {
+      display: grid;
+      grid-template-columns:
+        136px   /* 内部角色泳道 */
+        192px   /* Stage 1: BA 与产品设计 */
+        205px   /* Stage 2: IA+AA 与 TA */
+        146px   /* Gate 1: 4A 架构评审 */
+        192px   /* Stage 3: 前后端各自编码与自测闭环 */
+        152px   /* Gate 2: 前后端联调与 CR 提测准入 */
+        198px;  /* Stage 4: 测试验证与部署发布 */
+      column-gap: 28px;
+    }
+
+    .stage-head-row {
+      margin-bottom: 10px;
+      align-items: stretch;
+    }
+
+    .corner-head {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #f1f5f9;
+      border: 1px solid var(--border-light);
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-muted);
+      padding: 8px;
+    }
+
+    .stage-pill {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 8px 6px;
+      border-radius: 8px;
+      background: #f1f5f9;
+      border: 1px solid var(--border-light);
+      text-align: center;
+    }
+
+    .stage-pill.gate-amber {
+      background: var(--amber-bg);
+      border-color: var(--amber-border);
+    }
+
+    .stage-num {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--blue);
+      letter-spacing: 0.03em;
+    }
+
+    .stage-pill.gate-amber .stage-num { color: var(--amber); }
+
+    .stage-title {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-top: 1px;
+    }
+
+    /* 内部 5 条泳道 */
+    .swimlanes-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .lane {
+      align-items: stretch;
+      padding: 10px 0;
+      border-radius: 10px;
+      border: 1px solid var(--border-light);
+      background: #ffffff;
+    }
+
+    .lane:nth-of-type(even) {
+      background: var(--bg-lane-alt);
+    }
+
+    .role-cell {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 8px 10px;
+      margin-left: 8px;
+      border-radius: 8px;
+      background: #ffffff;
+      border: 1px solid var(--border-light);
+      border-left: 4px solid #94a3b8;
+    }
+
+    .role-cell.merged {
+      border-left-color: var(--blue);
+      background: var(--blue-bg);
+    }
+
+    .role-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .role-desc {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .stage-cell {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 14px;
+      min-height: 72px;
+      position: relative;
+      z-index: 25;
+    }
+
+    .stage-cell.gate-col-amber {
+      background: rgba(254, 243, 199, 0.35);
+      border-radius: 8px;
+      padding: 6px;
+    }
+
+    /* 图形 A：流程动作节点（实心渐变深蓝块，代表执行动作） */
+    .node-action {
+      width: 100%;
+      text-align: left;
+      padding: 10px 11px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #2563eb 0%, #1d4ed8 100%);
+      border: none;
+      color: #ffffff;
+      box-shadow: 0 3px 10px rgba(37, 99, 235, 0.22);
+      cursor: pointer;
+      font-family: inherit;
+      position: relative;
+      z-index: 25;
+      transition: transform 0.14s ease, box-shadow 0.14s ease;
+    }
+
+    .node-action:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 7px 18px rgba(37, 99, 235, 0.34);
+    }
+
+    .node-action.gate-amber {
+      background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+      box-shadow: 0 3px 10px rgba(217, 119, 6, 0.25);
+    }
+
+    .node-action.gate-amber:hover {
+      box-shadow: 0 7px 18px rgba(217, 119, 6, 0.36);
+    }
+
+    .node-action.ext-out {
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      box-shadow: 0 3px 10px rgba(5, 150, 105, 0.24);
+    }
+
+    .node-step-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      margin-bottom: 5px;
+    }
+
+    .node-step {
+      display: inline-block;
+      padding: 1px 7px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.22);
+      color: #ffffff;
+    }
+
+    .node-cond {
+      font-size: 10px;
+      font-weight: 600;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(15, 23, 42, 0.26);
+      color: #e0f2fe;
+      white-space: nowrap;
+    }
+
+    .node-title {
+      font-size: 12px;
+      font-weight: 600;
+      color: #ffffff;
+      line-height: 1.4;
+    }
+
+    /* 图形 B：独立产出物文档图形（纯白立体大折角纸张造型） */
+    .node-doc {
+      width: 92%;
+      margin: 0 auto;
+      text-align: left;
+      padding: 9px 18px 9px 11px;
+      border-radius: 4px 0 6px 6px;
+      background: #ffffff;
+      border: 1.5px solid #f59e0b;
+      border-left: 4px solid #f59e0b;
+      clip-path: polygon(0 0, calc(100% - 18px) 0, 100% 18px, 100% 100%, 0 100%);
+      filter: drop-shadow(0 2px 5px rgba(15, 23, 42, 0.08));
+      cursor: pointer;
+      font-family: inherit;
+      position: relative;
+      z-index: 25;
+      transition: transform 0.14s ease, filter 0.14s ease, background 0.14s ease;
+    }
+
+    .node-doc::after {
+      content: "";
+      position: absolute;
+      top: 0;
+      right: 0;
+      width: 18px;
+      height: 18px;
+      background: linear-gradient(225deg, #fde68a 49%, #f59e0b 50%);
+      box-shadow: -2px 2px 4px rgba(15, 23, 42, 0.1);
+    }
+
+    .node-doc:hover {
+      transform: translateY(-2px);
+      background: #fffdf5;
+      filter: drop-shadow(0 6px 12px rgba(217, 119, 6, 0.22));
+    }
+
+    .node-doc.ext-input {
+      width: 100%;
+      background: #ffffff;
+      border-color: #64748b;
+      border-left-color: #475569;
+    }
+
+    .node-doc.ext-input::after {
+      background: linear-gradient(225deg, #e2e8f0 49%, #64748b 50%);
+    }
+
+    .node-doc.final {
+      width: 100%;
+      background: #ffffff;
+      border-color: #10b981;
+      border-left-color: #059669;
+    }
+
+    .node-doc.final::after {
+      background: linear-gradient(225deg, #a7f3d0 49%, #059669 50%);
+    }
+
+    .doc-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: #b45309;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-right: 4px;
+    }
+
+    .doc-label span:last-child {
+      font-weight: 600;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      opacity: 0.85;
+    }
+
+    .node-doc.ext-input .doc-label { color: #475569; }
+    .node-doc.final .doc-label { color: #047857; }
+
+    .doc-name {
+      font-size: 12px;
+      font-weight: 700;
+      color: #1e293b;
+      margin-top: 3px;
+      line-height: 1.35;
+    }
+
+    .active-card {
+      outline: 2.5px solid #0f172a;
+      outline-offset: 2px;
+    }
+
+    /* 底部提示条 */
+    .footer-note {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+      padding: 0 4px;
+    }
+
+    /* 弹窗 Modal */
+    .modal-mask {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+
+    .modal-mask.open { display: flex; }
+
+    .modal-box {
+      width: 100%;
+      max-width: 560px;
+      background: #ffffff;
+      border-radius: 14px;
+      padding: 20px;
+      box-shadow: 0 20px 44px rgba(15, 23, 42, 0.22);
+      animation: fadeUp 0.14s ease-out;
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .modal-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border-light);
+    }
+
+    .modal-badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 700;
+      background: var(--blue-bg);
+      color: var(--blue);
+      margin-bottom: 6px;
+    }
+
+    .modal-badge.doc {
+      background: var(--amber-bg);
+      color: var(--amber);
+    }
+
+    .modal-close {
+      width: 28px;
+      height: 28px;
+      border-radius: 6px;
+      border: 1px solid var(--border-light);
+      background: #f8fafc;
+      color: var(--text-muted);
+      cursor: pointer;
+      font-size: 16px;
+      line-height: 1;
+    }
+
+    .modal-body {
+      padding-top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .m-section {
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: #f8fafc;
+      border: 1px solid var(--border-light);
+    }
+
+    .m-section.todo {
+      background: var(--blue-bg);
+      border: 1.5px dashed var(--blue);
+    }
+
+    .m-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+
+    .m-section.todo .m-label { color: var(--blue); }
+
+    .m-section ul {
+      margin: 0;
+      padding-left: 18px;
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header class="topbar">
+      <div class="title-group">
+        <div class="title-accent"></div>
+        <div>
+          <h1>研发全流程角色协同与产出规范全景图</h1>
+        </div>
+      </div>
+      <div class="legend">
+        <span class="legend-chip"><span class="swatch-ext"></span> 外部输入 / 交付</span>
+        <span class="legend-chip"><span class="swatch-action"></span> 流程动作节点</span>
+        <span class="legend-chip"><span class="swatch-doc"></span> 产出物规范（点击查看）</span>
+        <span class="legend-chip"><span class="swatch-gate"></span> 质量门禁 (Gate 1 / Gate 2)</span>
+      </div>
+    </header>
+
+    <div class="canvas-shell">
+      <div class="diagram-root" id="diagram-root">
+        <!-- 全局 SVG 精准箭头层 -->
+        <svg id="arrow-layer">
+          <defs>
+            <marker id="arr-gray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#64748b" />
+            </marker>
+            <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#2563eb" />
+            </marker>
+            <marker id="arr-amber" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#d97706" />
+            </marker>
+            <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+              <path d="M 0 1.5 L 9 5 L 0 8.5 z" fill="#059669" />
+            </marker>
+          </defs>
+        </svg>
+
+        <!-- 左侧：外部需求输入方 -->
+        <aside class="ext-column">
+          <div class="ext-header">
+            <span class="ext-tag">外部输入</span>
+            <div class="ext-title">业务需求方</div>
+            <div class="ext-sub">不纳入内部管理流程</div>
+          </div>
+          <div class="ext-body">
+            <button type="button" class="node-doc ext-input" id="d-ext-in" data-id="d-ext-in">
+              <div class="doc-label"><span>📥 需求输入</span><span>查看</span></div>
+              <div class="doc-name">业务痛点 / 诉求清单</div>
+            </button>
+          </div>
+        </aside>
+
+        <!-- 中间：内部研发管理流程区 -->
+        <main class="internal-box">
+          <div class="internal-banner">
+            <div class="internal-label">
+              <span>内部研发管理全流程</span>
+              <span class="pill">5 条内部泳道 · 4 大执行阶段 + 2 道质量门禁</span>
+            </div>
+            <span class="internal-hint">实心节点：流程动作与门禁 ｜ 折角文档：阶段产出物与规范（点击查看）</span>
+          </div>
+
+          <!-- 内部 6 列表头 -->
+          <div class="grid-cols stage-head-row">
+            <div class="corner-head">内部角色 \ 阶段</div>
+            <div class="stage-pill">
+              <span class="stage-num">STAGE 1 · BA</span>
+              <span class="stage-title">业务架构与产品设计</span>
+            </div>
+            <div class="stage-pill">
+              <span class="stage-num">STAGE 2 · IA/AA/TA</span>
+              <span class="stage-title">技术架构设计</span>
+            </div>
+            <div class="stage-pill gate-amber">
+              <span class="stage-num">GATE 1 · 4A 治理</span>
+              <span class="stage-title">架构评审门禁</span>
+            </div>
+            <div class="stage-pill">
+              <span class="stage-num">STAGE 3 · DEV</span>
+              <span class="stage-title">闭环编码与自测</span>
+            </div>
+            <div class="stage-pill gate-amber">
+              <span class="stage-num">GATE 2 · 提测准入</span>
+              <span class="stage-title">联调与代码审查</span>
+            </div>
+            <div class="stage-pill">
+              <span class="stage-num">STAGE 4 · QA &amp; OPS</span>
+              <span class="stage-title">测试验证与部署发布</span>
+            </div>
+          </div>
+
+          <!-- 内部 5 条泳道 -->
+          <div class="swimlanes-wrap">
+            <!-- 泳道 1：产品（兼业务架构） -->
+            <div class="grid-cols lane">
+              <div class="role-cell merged" id="role-pm">
+                <div class="role-name">1. 产品（兼业务架构）</div>
+                <div class="role-desc">BA + PRD + 原型</div>
+              </div>
+              <!-- Stage 1 -->
+              <div class="stage-cell">
+                <button type="button" class="node-action" id="n-pm-1" data-id="n-pm-1">
+                  <div class="node-step-row"><span class="node-step">1.1 BA 业务架构</span></div>
+                  <div class="node-title">梳理 L1-L5 业务流程与应用架构清单表</div>
+                </button>
+                <button type="button" class="node-action" id="n-pm-2" data-id="n-pm-2">
+                  <div class="node-step-row"><span class="node-step">1.2 产品设计</span></div>
+                  <div class="node-title">编写 PRD 文档与交互原型</div>
+                </button>
+                <button type="button" class="node-doc" id="d-pm-1" data-id="d-pm-1">
+                  <div class="doc-label"><span>📄 产出物</span><span>查看规范</span></div>
+                  <div class="doc-name">L1-L5 应用架构清单表 / PRD / 原型</div>
+                </button>
+              </div>
+              <div class="stage-cell"></div>
+              <div class="stage-cell gate-col-amber"></div>
+              <div class="stage-cell"></div>
+              <div class="stage-cell gate-col-amber"></div>
+              <div class="stage-cell"></div>
+            </div>
+
+            <!-- 泳道 2：技术架构（IA + AA + TA） -->
+            <div class="grid-cols lane">
+              <div class="role-cell">
+                <div class="role-name">2. 技术架构</div>
+                <div class="role-desc">承接 IA + AA + TA</div>
+              </div>
+              <div class="stage-cell"></div>
+              <!-- Stage 2 -->
+              <div class="stage-cell">
+                <button type="button" class="node-action" id="n-ta-1" data-id="n-ta-1">
+                  <div class="node-step-row">
+                    <span class="node-step">2.1 IA + AA</span>
+                    <span class="node-cond">必经节点</span>
+                  </div>
+                  <div class="node-title">数据模型与服务接口设计</div>
+                </button>
+                <button type="button" class="node-doc" id="d-ta-1" data-id="d-ta-1">
+                  <div class="doc-label"><span>📄 IA/AA 产出</span><span>查看规范</span></div>
+                  <div class="doc-name">数据字典模型 / 应用与API规范</div>
+                </button>
+                <button type="button" class="node-action" id="n-ta-2" data-id="n-ta-2">
+                  <div class="node-step-row">
+                    <span class="node-step">2.2 TA 技术架构</span>
+                    <span class="node-cond">按需编排</span>
+                  </div>
+                  <div class="node-title">技术栈、部署方案与工程基座</div>
+                </button>
+                <button type="button" class="node-doc" id="d-ta-2" data-id="d-ta-2">
+                  <div class="doc-label"><span>📄 TA 产出</span><span>查看规范</span></div>
+                  <div class="doc-name">技术栈规范 / 部署架构 / 基座</div>
+                </button>
+              </div>
+              <!-- Gate 1 -->
+              <div class="stage-cell gate-col-amber">
+                <button type="button" class="node-action gate-amber" id="n-gate-1" data-id="n-gate-1">
+                  <div class="node-step-row"><span class="node-step">Gate 1 门禁</span></div>
+                  <div class="node-title">4A 架构一致性评审 (Arch Review)</div>
+                </button>
+                <button type="button" class="node-doc" id="d-gate-1" data-id="d-gate-1">
+                  <div class="doc-label"><span>📄 门禁产出</span><span>查看规范</span></div>
+                  <div class="doc-name">架构评审纪要 / 定稿文档基线</div>
+                </button>
+              </div>
+              <div class="stage-cell"></div>
+              <div class="stage-cell gate-col-amber"></div>
+              <div class="stage-cell"></div>
+            </div>
+
+            <!-- 泳道 3：前端开发（编码与自测闭环合一） -->
+            <div class="grid-cols lane">
+              <div class="role-cell">
+                <div class="role-name">3. 前端开发</div>
+                <div class="role-desc">UI还原 · 编码自测</div>
+              </div>
+              <div class="stage-cell"></div>
+              <div class="stage-cell"></div>
+              <div class="stage-cell gate-col-amber"></div>
+              <!-- Stage 3 -->
+              <div class="stage-cell">
+                <button type="button" class="node-action" id="n-fe-1" data-id="n-fe-1">
+                  <div class="node-step-row"><span class="node-step">3.1 前端闭环开发</span></div>
+                  <div class="node-title">UI 还原、交互编码与 Mock 自测</div>
+                </button>
+                <button type="button" class="node-doc" id="d-fe-1" data-id="d-fe-1">
+                  <div class="doc-label"><span>📦 前端产出</span><span>查看规范</span></div>
+                  <div class="doc-name">前端 PR 与交付自测记录</div>
+                </button>
+              </div>
+              <div class="stage-cell gate-col-amber"></div>
+              <div class="stage-cell"></div>
+            </div>
+
+            <!-- 泳道 4：后端开发（编码与单测闭环合一） + Gate 2 联调与CR汇合 -->
+            <div class="grid-cols lane">
+              <div class="role-cell">
+                <div class="role-name">4. 后端开发</div>
+                <div class="role-desc">库表逻辑 · 单元测试</div>
+              </div>
+              <div class="stage-cell"></div>
+              <div class="stage-cell"></div>
+              <div class="stage-cell gate-col-amber"></div>
+              <!-- Stage 3 -->
+              <div class="stage-cell">
+                <button type="button" class="node-action" id="n-be-1" data-id="n-be-1">
+                  <div class="node-step-row"><span class="node-step">4.1 后端闭环开发</span></div>
+                  <div class="node-title">库表落地、业务编码与单元测试</div>
+                </button>
+                <button type="button" class="node-doc" id="d-be-1" data-id="d-be-1">
+                  <div class="doc-label"><span>📦 后端产出</span><span>查看规范</span></div>
+                  <div class="doc-name">后端 PR 与单元测试报告</div>
+                </button>
+              </div>
+              <!-- Gate 2: 前后端联调 & CR -->
+              <div class="stage-cell gate-col-amber">
+                <button type="button" class="node-action gate-amber" id="n-gate-2" data-id="n-gate-2">
+                  <div class="node-step-row"><span class="node-step">Gate 2 门禁</span></div>
+                  <div class="node-title">前后端联调与代码审查 (CR)</div>
+                </button>
+                <button type="button" class="node-doc" id="d-gate-2" data-id="d-gate-2">
+                  <div class="doc-label"><span>📦 提测产出</span><span>查看规范</span></div>
+                  <div class="doc-name">联调提测包 / CR 确认记录</div>
+                </button>
+              </div>
+              <div class="stage-cell"></div>
+            </div>
+
+            <!-- 泳道 5：测试与上线发布 -->
+            <div class="grid-cols lane">
+              <div class="role-cell">
+                <div class="role-name">5. 测试与上线发布</div>
+                <div class="role-desc">测试验证 · 打包部署</div>
+              </div>
+              <div class="stage-cell"></div>
+              <div class="stage-cell"></div>
+              <div class="stage-cell gate-col-amber"></div>
+              <div class="stage-cell"></div>
+              <div class="stage-cell gate-col-amber"></div>
+              <!-- Stage 4 -->
+              <div class="stage-cell">
+                <button type="button" class="node-action" id="n-qa-1" data-id="n-qa-1">
+                  <div class="node-step-row"><span class="node-step">5.1 测试验证</span></div>
+                  <div class="node-title">用例设计与全功能测试（缺陷闭环）</div>
+                </button>
+                <button type="button" class="node-doc" id="d-qa-1" data-id="d-qa-1">
+                  <div class="doc-label"><span>📄 测试产出</span><span>查看规范</span></div>
+                  <div class="doc-name">测试报告与上线准出评估</div>
+                </button>
+                <button type="button" class="node-action" id="n-qa-2" data-id="n-qa-2">
+                  <div class="node-step-row"><span class="node-step">5.2 部署发布</span></div>
+                  <div class="node-title">构建打包、分环境发布与回滚预案</div>
+                </button>
+                <button type="button" class="node-doc" id="d-qa-2" data-id="d-qa-2">
+                  <div class="doc-label"><span>📦 发布产出</span><span>查看规范</span></div>
+                  <div class="doc-name">分环境发布镜像与部署记录</div>
+                </button>
+              </div>
+            </div>
+          </div>
+        </main>
+
+        <!-- 右侧：外部交付与验收 -->
+        <aside class="ext-column out">
+          <div class="ext-header">
+            <span class="ext-tag">外部交付</span>
+            <div class="ext-title">上线与业务验收</div>
+            <div class="ext-sub">交付给业务方使用</div>
+          </div>
+          <div class="ext-body">
+            <button type="button" class="node-action ext-out" id="n-ext-out" data-id="n-ext-out">
+              <div class="node-step-row"><span class="node-step">业务验收</span></div>
+              <div class="node-title">UAT 确认与正式上线</div>
+            </button>
+            <button type="button" class="node-doc final" id="d-ext-out" data-id="d-ext-out">
+              <div class="doc-label"><span>✅ 最终交付</span><span>查看规范</span></div>
+              <div class="doc-name">线上稳定运行版本</div>
+            </button>
+          </div>
+        </aside>
+      </div>
+    </div>
+
+    <div class="footer-note">
+      <span>流程闭环：业务架构与产品设计 → 技术架构设计 → Gate 1 架构评审 → 前后端并行编码与自测 → Gate 2 联调与代码审查 → 测试验证与分环境发布。</span>
+      <span>点击任意流程节点或折角文档，可查看准入条件、内容说明与规范占位。</span>
+    </div>
+  </div>
+
+  <!-- 规范详情弹窗 -->
+  <div class="modal-mask" id="modal">
+    <div class="modal-box" role="dialog" aria-modal="true">
+      <div class="modal-top">
+        <div>
+          <span id="m-badge" class="modal-badge">节点</span>
+          <h2 id="m-title" style="margin:0;font-size:16px;">标题</h2>
+          <div id="m-sub" style="font-size:12px;color:var(--text-muted);margin-top:3px;">副标题</div>
+        </div>
+        <button type="button" class="modal-close" id="m-close" aria-label="关闭">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="m-section">
+          <div class="m-label">准入条件 / 触发前置</div>
+          <div id="m-entry">—</div>
+        </div>
+        <div class="m-section">
+          <div class="m-label">具体包含内容</div>
+          <ul id="m-items"><li>—</li></ul>
+        </div>
+        <div class="m-section todo">
+          <div class="m-label">对应工作规范与模板（TODO 待补充）</div>
+          <div id="m-spec">—</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const catalog = {
+      'd-ext-in': {
+        isDoc: true, badge: '外部输入 · 需求来源',
+        title: '业务痛点 / 《业务诉求清单》',
+        sub: '来源：外部业务需求方（不纳入内部流程管理） ｜ 接收方：产品（兼业务架构）',
+        entry: '业务方提出明确需求或痛点后，由产品经理承接进入内部流程。',
+        items: ['业务背景与核心诉求', '痛点描述与期望目标', '期望交付优先级'],
+        spec: '【接入规范待补充】后续可在此明确：产品承接外部需求时的最低信息准入要求。'
+      },
+      'n-pm-1': {
+        isDoc: false, badge: '流程节点 · 1.1（BA 业务架构）',
+        title: '梳理 L1-L5 业务流程与应用架构清单表',
+        sub: 'STAGE 1 ｜ 负责角色：产品（兼业务架构）',
+        entry: '承接外部业务需求，指派产品（兼业务架构）负责人启动设计。',
+        items: ['梳理 L1-L5 业务流程与功能层级', '编制 L1-L5 应用架构清单表及统一模块编号'],
+        spec: '【规范待补充】后续可在此明确：L1-L5 拆分颗粒度标准、应用架构清单表命名与编号规范。'
+      },
+      'n-pm-2': {
+        isDoc: false, badge: '流程节点 · 1.2（产品设计）',
+        title: '编写 PRD 文档与交互原型',
+        sub: 'STAGE 1 ｜ 负责角色：产品（兼业务架构）',
+        entry: '已完成 L1-L5 应用架构清单表拆分，PRD 章节与清单表模块编号一一映射。',
+        items: ['编写结构化 PRD（页面字段、查询条件、校验与业务规则）', '绘制交互原型图 (UX)'],
+        spec: '【规范待补充】后续可在此明确：PRD 文档模板、与 L1-L5 应用架构清单表编号映射规则、原型交付标准。'
+      },
+      'd-pm-1': {
+        isDoc: true, badge: '产出物 · BA与产品设计包',
+        title: '《L1-L5 应用架构清单表》《PRD 文档》《交互原型》',
+        sub: '产出角色：产品（兼业务架构） ｜ 下游消费：技术架构、架构评审、研发、测试',
+        entry: '完成 1.1 - 1.2 后汇总产出，流转至技术架构设计（数据建模由技术架构承接）。',
+        items: ['L1-L5 业务流程图与 L1-L5 应用架构清单表', '结构化 PRD 需求文档', '交互原型图'],
+        spec: '【产出物规范待补充】后续可在此明确每份产物的命名规则、版本管理与强制校验字段。'
+      },
+      'n-ta-1': {
+        isDoc: false, badge: '流程节点 · 2.1（IA 信息架构 + AA 应用架构）',
+        title: '数据模型与服务接口设计（必经节点）',
+        sub: 'STAGE 2 ｜ 负责角色：技术架构',
+        entry: '强制校验：L1-L5 应用架构清单表与 PRD 链接非空。',
+        items: [
+          'IA（数据架构）：识别业务对象、制定数据标准、构建主题域与 L4 逻辑数据模型',
+          'AA（应用架构）：划分应用/微服务边界、设计服务与集成接口清单、规划应用路标'
+        ],
+        spec: '【规范待补充】后续可在此明确：数据建模规范、微服务拆分原则、API 契约设计规范（OpenAPI/Swagger）。'
+      },
+      'd-ta-1': {
+        isDoc: true, badge: '产出物 · IA + AA 设计包',
+        title: '《数据字典与逻辑模型》《应用架构与 API 规范》',
+        sub: '产出角色：技术架构 ｜ 下游消费：TA 技术方案、Gate 1 评审、前后端研发',
+        entry: '完成 2.1 数据与应用架构设计后产出。',
+        items: ['主题域划分、数据资产目录与 L4 数据模型', '应用架构图与集成接口清单（入参/出参/错误码）'],
+        spec: '【产出物规范待补充】后续可在此明确数据模型评审标准、接口契约模板与命名规范。'
+      },
+      'n-ta-2': {
+        isDoc: false, badge: '流程节点 · 2.2（TA 技术架构）',
+        title: '技术栈、部署方案与工程基座（按需编排）',
+        sub: 'STAGE 2 ｜ 负责角色：技术架构',
+        entry: '涉及新建工程、技术栈调整或部署架构变更时启用此节点；常规需求迭代可按需跳过。',
+        items: [
+          '制定技术栈选型标准与工程目录结构',
+          '设计云化部署架构与高可用/安全/性能等非功能性方案',
+          '初始化项目工程基座代码仓库'
+        ],
+        spec: '【规范待补充】后续可在此明确：工程脚手架规范、部署架构标准与非功能指标要求。'
+      },
+      'd-ta-2': {
+        isDoc: true, badge: '产出物 · TA 技术与基座包',
+        title: '《技术栈规范》《部署架构图》《工程基座》',
+        sub: '产出角色：技术架构 ｜ 下游消费：Gate 1 评审、研发开发、运维部署',
+        entry: '完成 2.2 技术架构设计后提交评审。',
+        items: ['技术栈与工程目录规范', '云化部署架构图与非功能性需求方案', '可拉取的初始化工程基座'],
+        spec: '【产出物规范待补充】后续可在此明确架构文档模板及工程基座验收标准。'
+      },
+      'n-gate-1': {
+        isDoc: false, badge: '门禁评审 · Gate 1（4A 架构治理）',
+        title: '4A 架构一致性评审（Arch Review）',
+        sub: 'GATE 1 ｜ 参与角色：产品（兼业务架构）+ 技术架构 + 研发代表 / 架构委员会',
+        entry: 'BA 产品设计包、IA+AA 设计包及按需启用的 TA 技术方案均已就绪；评审通过后按 L1-L5 应用架构清单表模块直接拆解进入研发阶段。',
+        items: ['端到端 4A（BA/IA/AA/TA）一致性校验', '核对接口契约与数据模型无遗漏，防范架构腐化', '评审放行，归档定稿基线并启动前后端并行开发'],
+        spec: '【门禁规范待补充】后续可在此明确：4A 架构评审 Checklist 检查项与准出签字标准。'
+      },
+      'd-gate-1': {
+        isDoc: true, badge: '门禁产出物 · 评审纪要与基线',
+        title: '《架构评审纪要》与《定稿文档基线》',
+        sub: '产出角色：评审组 ｜ 下游消费：前端开发、后端开发、测试场景准备',
+        entry: 'Gate 1 评审通过后输出并归档。',
+        items: ['4A 一致性评审结论与风险备忘', '归档冻结的 PRD、原型与接口契约基线', '拆解后的前后端研发任务与测试场景初稿依据'],
+        spec: '【产出物规范待补充】后续可在此明确评审纪要模板、文档基线变更管理与遗留问题跟踪机制。'
+      },
+      'n-fe-1': {
+        isDoc: false, badge: '流程节点 · 3.1（前端闭环开发）',
+        title: 'UI 还原、交互编码与 Mock 自测',
+        sub: 'STAGE 3 闭环编码与自测 ｜ 负责角色：前端开发',
+        entry: 'Gate 1 评审通过，获取 L1-L5 应用架构清单表、交互原型与 API 契约。',
+        items: [
+          '按交互原型高保真还原页面与公共组件',
+          '实现前端状态管理、校验与业务交互逻辑',
+          '基于 API 契约完成 Mock 自测与本地自检（编码与自测在同一闭环内完成）'
+        ],
+        spec: '【规范待补充】后续可在此明确：前端编码规范、组件复用规范、UI 走查与本地自测标准。'
+      },
+      'd-fe-1': {
+        isDoc: true, badge: '产出物 · 前端代码 PR 与自测记录',
+        title: '前端代码 PR 与交付自测记录',
+        sub: '产出角色：前端开发 ｜ 下游消费：Gate 2 联调与代码审查',
+        entry: '前端编码与本地 Mock 自测通过后提交 PR，经审查确认后合入联调分支。',
+        items: ['符合编码规范的前端功能代码 PR', '本地 Mock 自测与静态检查验证记录'],
+        spec: '【产出物规范待补充】后续可在此明确 Git 分支提交规范、PR 审查清单与静态代码检查标准。'
+      },
+      'n-be-1': {
+        isDoc: false, badge: '流程节点 · 4.1（后端闭环开发）',
+        title: '库表落地、业务编码与单元测试',
+        sub: 'STAGE 3 闭环编码与自测 ｜ 负责角色：后端开发',
+        entry: 'Gate 1 评审通过，基于 IA 数据模型、AA 接口契约与 TA 工程基座启动开发。',
+        items: [
+          '落地数据库物理表结构（DDL）与数据访问层',
+          '完成微服务核心业务逻辑与 API 接口实现',
+          '编写并通过单元测试（编码与单测在同一闭环内完成）'
+        ],
+        spec: '【规范待补充】后续可在此明确：数据库变更/SQL 规范、后端分层编码规范与单测覆盖率红线。'
+      },
+      'd-be-1': {
+        isDoc: true, badge: '产出物 · 后端代码 PR 与单测报告',
+        title: '服务端代码 PR 与《单元测试报告》',
+        sub: '产出角色：后端开发 ｜ 下游消费：Gate 2 联调与代码审查',
+        entry: '后端编码完成且单元测试全部通过后提交 PR，经审查确认后合入联调分支。',
+        items: ['服务端业务代码 PR 与数据库变更/回滚脚本', '单元测试执行报告与自检记录'],
+        spec: '【产出物规范待补充】后续可在此明确数据库脚本回滚规范、PR 审查清单与单测报告标准。'
+      },
+      'n-gate-2': {
+        isDoc: false, badge: '门禁评审 · Gate 2（提测准入关口）',
+        title: '前后端联调与代码审查（CR）',
+        sub: 'GATE 2 ｜ 参与角色：前端开发 + 后端开发 + 技术负责人',
+        entry: '前后端各自完成闭环编码与自测/单测并合入 PR 后，在此汇合执行跨角色联调与代码审查。',
+        items: [
+          '前后端真实接口全链路联调与冒烟打通',
+          '执行 Code Review（代码质量、安全、接口一致性审查）',
+          '合入提测分支并触发持续集成构建，正式放行提测'
+        ],
+        spec: '【门禁规范待补充】后续可在此明确：Code Review 审查清单、联调冒烟用例与提测准入标准。'
+      },
+      'd-gate-2': {
+        isDoc: true, badge: '门禁产出物 · 提测交付包',
+        title: '联调提测包 / CR 确认记录',
+        sub: '产出角色：研发团队 ｜ 下游消费：测试验证与发布',
+        entry: 'Gate 2 联调打通且 CR 评审通过后输出。',
+        items: ['可提测持续集成构建包（前后端联调版本）', 'Code Review 审批通过记录与提测单'],
+        spec: '【产出物规范待补充】后续可在此明确提测单模板与集成构建产物标准。'
+      },
+      'n-qa-1': {
+        isDoc: false, badge: '流程节点 · 5.1（测试验证）',
+        title: '用例设计与全功能测试（缺陷闭环）',
+        sub: 'STAGE 4 测试与发布 ｜ 负责角色：测试与上线发布',
+        entry: '测试场景可在 Gate 1 定稿后提前准备；Gate 2 提测通过后启动集成测试与全功能回归验证。',
+        items: ['基于定稿基线与 L1-L5 应用架构清单表编写并完善功能及接口测试用例', '执行冒烟、集成与全功能测试，失败项转缺陷任务流转研发修复并回归复测'],
+        spec: '【规范待补充】后续可在此明确：测试用例评审标准、提测退回规则与缺陷分级清零标准。'
+      },
+      'd-qa-1': {
+        isDoc: true, badge: '产出物 · 测试与准出报告',
+        title: '《测试报告》与《上线准出评估》',
+        sub: '产出角色：测试与上线发布 ｜ 下游消费：分环境部署发布',
+        entry: '测试全量通过，缺陷达到上线准出标准后产出。',
+        items: ['功能/接口测试用例与完整测试执行报告', '上线准出评估结论'],
+        spec: '【产出物规范待补充】后续可在此明确上线准出红线指标与测试报告模板。'
+      },
+      'n-qa-2': {
+        isDoc: false, badge: '流程节点 · 5.2（部署发布）',
+        title: '构建打包、分环境发布与回滚预案',
+        sub: 'STAGE 4 测试与发布 ｜ 负责角色：测试与上线发布',
+        entry: '测试环境校验 Gate 2 通过；预发与生产环境校验质量验证 100% 通过且回滚预案就绪。',
+        items: ['按发布范围执行 CI/CD 打包构建与 Docker 镜像归档', '按 Test → Staging → Prod 分环境逐级发布并验证启动健康度', '保留历史版本基线，生产异常时支持一键回滚'],
+        spec: '【规范待补充】后续可在此明确：版本命名规范、分环境门禁校验规则与一键回滚预案。'
+      },
+      'd-qa-2': {
+        isDoc: true, badge: '产出物 · 分环境部署交付包',
+        title: '分环境发布包 / Docker 镜像与部署记录',
+        sub: '产出角色：测试与上线发布 ｜ 下游消费：外部业务 UAT 验收与正式上线',
+        entry: '分环境部署完成且冒烟验证通过后产出。',
+        items: ['带版本号的 Docker 镜像与分环境（Test/Staging/Prod）部署记录', '可回滚版本基线与环境访问地址'],
+        spec: '【产出物规范待补充】后续可在此明确发布单审批模板与版本归档规范。'
+      },
+      'n-ext-out': {
+        isDoc: false, badge: '外部交付 · 业务验收',
+        title: 'UAT 确认与正式上线',
+        sub: '外部业务方验收确认（非内部管理环节）',
+        entry: '内部部署发布就绪，交付业务方开展 UAT 确认。',
+        items: ['业务方对核心场景进行 UAT 验收确认', '签字放行并正式面向用户上线'],
+        spec: '【交付规范待补充】后续可在此明确对外验收确认单与上线公告模板。'
+      },
+      'd-ext-out': {
+        isDoc: true, badge: '最终交付 · Done',
+        title: '线上稳定运行版本',
+        sub: '端到端交付闭环完成',
+        entry: 'UAT 验收通过并正式发布上线。',
+        items: ['线上可访问产品版本', '上线监控观察与复盘归档'],
+        spec: '【交付规范待补充】后续可在此明确上线后监控观察周期与项目复盘规范。'
+      }
+    };
+
+    // 严格单向、走专用空白通道的连线定义
+    const links = [
+      // 外部输入 -> 产品（兼业务架构）角色入口 -> 1.1
+      { from: 'd-ext-in', to: 'role-pm', type: 'ext-step', color: 'gray' },
+      { from: 'role-pm', to: 'n-pm-1', type: 'step', color: 'blue' },
+
+      // Stage 1 内部
+      { from: 'n-pm-1', to: 'n-pm-2', type: 'v', color: 'blue' },
+      { from: 'n-pm-2', to: 'd-pm-1', type: 'v', color: 'gray' },
+      // Stage 1 -> Stage 2
+      { from: 'd-pm-1', to: 'n-ta-1', type: 'step', color: 'blue' },
+
+      // Stage 2 内部
+      { from: 'n-ta-1', to: 'd-ta-1', type: 'v', color: 'gray' },
+      { from: 'd-ta-1', to: 'n-ta-2', type: 'v', color: 'blue' },
+      { from: 'n-ta-2', to: 'd-ta-2', type: 'v', color: 'gray' },
+      // Stage 2 -> Gate 1（IA+AA 与 TA 共同汇入架构评审）
+      { from: 'd-ta-1', to: 'n-gate-1', type: 'step', color: 'amber' },
+      { from: 'd-ta-2', to: 'n-gate-1', type: 'step', color: 'amber' },
+
+      // Gate 1 内部
+      { from: 'n-gate-1', to: 'd-gate-1', type: 'v', color: 'amber' },
+      // Gate 1 -> Stage 3（并行分发给前端、后端各自闭环开发）
+      { from: 'd-gate-1', to: 'n-fe-1', type: 'step', color: 'blue' },
+      { from: 'd-gate-1', to: 'n-be-1', type: 'step', color: 'blue' },
+
+      // Stage 3 内部（前后端各 1 个闭环节点 -> 各自产出物）
+      { from: 'n-fe-1', to: 'd-fe-1', type: 'v', color: 'gray' },
+      { from: 'n-be-1', to: 'd-be-1', type: 'v', color: 'gray' },
+
+      // Stage 3 -> Gate 2（前后端汇合进入联调与代码审查 CR）
+      { from: 'd-fe-1', to: 'n-gate-2', type: 'step', color: 'amber' },
+      { from: 'd-be-1', to: 'n-gate-2', type: 'step', color: 'amber' },
+
+      // Gate 2 内部 -> Stage 4（提测进入测试验证）
+      { from: 'n-gate-2', to: 'd-gate-2', type: 'v', color: 'amber' },
+      { from: 'd-gate-2', to: 'n-qa-1', type: 'step', color: 'blue' },
+
+      // Stage 4 内部
+      { from: 'n-qa-1', to: 'd-qa-1', type: 'v', color: 'gray' },
+      { from: 'd-qa-1', to: 'n-qa-2', type: 'v', color: 'blue' },
+      { from: 'n-qa-2', to: 'd-qa-2', type: 'v', color: 'gray' },
+
+      // Stage 4 -> 右侧外部交付
+      { from: 'd-qa-2', to: 'n-ext-out', type: 'ext-step', color: 'green' },
+      { from: 'n-ext-out', to: 'd-ext-out', type: 'v', color: 'green' }
+    ];
+
+    const strokeMap = {
+      gray: { stroke: '#94a3b8', marker: 'url(#arr-gray)' },
+      blue: { stroke: '#2563eb', marker: 'url(#arr-blue)' },
+      amber: { stroke: '#d97706', marker: 'url(#arr-amber)' },
+      green: { stroke: '#059669', marker: 'url(#arr-green)' }
+    };
+
+    function drawArrows() {
+      const root = document.getElementById('diagram-root');
+      const svg = document.getElementById('arrow-layer');
+      if (!root || !svg) return;
+
+      const defs = svg.querySelector('defs').outerHTML;
+      svg.innerHTML = defs;
+
+      const wRect = root.getBoundingClientRect();
+      svg.setAttribute('viewBox', `0 0 ${wRect.width} ${wRect.height}`);
+
+      links.forEach(({ from, to, type, color }) => {
+        const a = document.getElementById(from);
+        const b = document.getElementById(to);
+        if (!a || !b) return;
+
+        const r1 = a.getBoundingClientRect();
+        const r2 = b.getBoundingClientRect();
+
+        let d = '';
+        if (type === 'v') {
+          const x = r1.left + r1.width / 2 - wRect.left;
+          const y1 = r1.bottom - wRect.top;
+          const y2 = r2.top - wRect.top - 2;
+          d = `M ${x} ${y1} L ${x} ${y2}`;
+        } else {
+          const x1 = r1.right - wRect.left;
+          const y1 = r1.top + r1.height / 2 - wRect.top;
+          const x2 = r2.left - wRect.left - 2;
+          const y2 = r2.top + r2.height / 2 - wRect.top;
+          const midX = (x1 + x2) / 2;
+          d = `M ${x1} ${y1} L ${midX} ${y1} L ${midX} ${y2} L ${x2} ${y2}`;
+        }
+
+        const style = strokeMap[color] || strokeMap.gray;
+        const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        path.setAttribute('d', d);
+        path.setAttribute('fill', 'none');
+        path.setAttribute('stroke', style.stroke);
+        path.setAttribute('stroke-width', type === 'v' ? '1.6' : '1.8');
+        path.setAttribute('stroke-linejoin', 'round');
+        if (type === 'ext-step') {
+          path.setAttribute('stroke-dasharray', '5 4');
+        } else if (type === 'v' && to.startsWith('d-')) {
+          path.setAttribute('stroke-dasharray', '3 3');
+        }
+        path.setAttribute('marker-end', style.marker);
+        svg.appendChild(path);
+      });
+    }
+
+    function openModal(id) {
+      const info = catalog[id];
+      if (!info) return;
+
+      document.querySelectorAll('[data-id]').forEach((el) => {
+        el.classList.toggle('active-card', el.dataset.id === id);
+      });
+
+      const badge = document.getElementById('m-badge');
+      badge.textContent = info.badge;
+      badge.className = 'modal-badge' + (info.isDoc ? ' doc' : '');
+
+      document.getElementById('m-title').textContent = info.title;
+      document.getElementById('m-sub').textContent = info.sub;
+      document.getElementById('m-entry').textContent = info.entry;
+      document.getElementById('m-items').innerHTML = info.items.map((x) => `<li>${x}</li>`).join('');
+      document.getElementById('m-spec').textContent = info.spec;
+
+      document.getElementById('modal').classList.add('open');
+    }
+
+    function closeModal() {
+      document.getElementById('modal').classList.remove('open');
+    }
+
+    document.querySelectorAll('[data-id]').forEach((el) => {
+      el.addEventListener('click', () => openModal(el.dataset.id));
+    });
+
+    document.getElementById('m-close').addEventListener('click', closeModal);
+    document.getElementById('modal').addEventListener('click', (e) => {
+      if (e.target.id === 'modal') closeModal();
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeModal();
+    });
+
+    window.addEventListener('load', () => requestAnimationFrame(drawArrows));
+    window.addEventListener('resize', drawArrows);
+  </script>
+</body>
+</html>

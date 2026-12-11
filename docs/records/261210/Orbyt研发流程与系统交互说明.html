@@ -1,0 +1,685 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Orbyt 研发流程与系统交互说明</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --surface: #ffffff;
+      --subtle: #f8fafc;
+      --border: #e5e7eb;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-sec: #334155;
+      --text-muted: #64748b;
+      --blue: #2563eb;
+      --blue-bg: #eff6ff;
+      --blue-bd: #bfdbfe;
+      --purple: #7c3aed;
+      --purple-bg: #f5f3ff;
+      --purple-bd: #ddd6fe;
+      --amber: #b45309;
+      --amber-bg: #fffbeb;
+      --amber-bd: #fde68a;
+      --green: #047857;
+      --green-bg: #ecfdf5;
+      --green-bd: #a7f3d0;
+      --red: #dc2626;
+      --red-bg: #fef2f2;
+      --red-bd: #fecaca;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* 吸顶顶栏 */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-mark {
+      width: 30px; height: 30px; border-radius: 8px; background: #111827; color: #fff;
+      display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .brand h1 { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+    .brand p { font-size: 12px; color: var(--text-muted); }
+
+    .filters { display: flex; gap: 4px; background: #f1f5f9; padding: 3px; border-radius: 8px; flex-wrap: wrap; }
+    .f-btn {
+      border: none; background: transparent; color: var(--text-sec);
+      padding: 5px 11px; border-radius: 6px; font-size: 12px; font-weight: 500; cursor: pointer;
+    }
+    .f-btn:hover { color: var(--text); }
+    .f-btn.active { background: #fff; color: var(--blue); font-weight: 600; box-shadow: 0 1px 2px rgba(15,23,42,0.08); }
+
+    /* 主容器 */
+    .wrap {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 18px 24px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+
+    /* 列头说明条（固定对齐下方蓝图 4 列） */
+    .col-heads {
+      display: grid;
+      grid-template-columns: 200px 235px 1fr 1fr;
+      gap: 14px;
+      padding: 0 16px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+    .col-head-pill { display: inline-flex; align-items: center; gap: 6px; }
+    .dot { width: 8px; height: 8px; border-radius: 99px; display: inline-block; flex-shrink: 0; }
+
+    /* 纵向流程连接箭头 */
+    .connector {
+      display: flex;
+      align-items: center;
+      padding-left: 98px;
+      height: 22px;
+      position: relative;
+    }
+    .connector-line {
+      width: 2px;
+      height: 100%;
+      background: #cbd5e1;
+      position: relative;
+    }
+    .connector-line::after {
+      content: "";
+      position: absolute;
+      bottom: -1px;
+      left: -4px;
+      border-left: 5px solid transparent;
+      border-right: 5px solid transparent;
+      border-top: 6px solid #94a3b8;
+    }
+    .connector-note {
+      margin-left: 14px;
+      font-size: 11.5px;
+      color: var(--text-muted);
+    }
+
+    /* 单个流程阶段行 */
+    .stage-row {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      display: grid;
+      grid-template-columns: 200px 235px 1fr 1fr;
+      gap: 14px;
+      align-items: start;
+      transition: opacity 0.16s, border-color 0.16s, box-shadow 0.16s;
+    }
+    .stage-row:hover { border-color: var(--border-strong); box-shadow: 0 2px 10px rgba(15,23,42,0.04); }
+    .stage-row.dim { opacity: 0.24; }
+    .stage-row.gate {
+      background: linear-gradient(90deg, #fffbeb 0%, #ffffff 34%);
+      border-color: var(--amber-bd);
+    }
+    .stage-row.parallel-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: #f8fafc;
+      border: 1px dashed var(--border-strong);
+      padding: 12px;
+    }
+    .parallel-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-sec);
+      padding: 0 4px;
+    }
+    .parallel-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+    .sub-card {
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 13px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      transition: opacity 0.16s;
+    }
+    .sub-card.dim { opacity: 0.24; }
+    .sub-card.cond { border-style: dashed; background: #fbfdff; }
+    .sub-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .sub-cols {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      padding-top: 8px;
+      border-top: 1px solid #f1f5f9;
+    }
+
+    /* 第 1 列：节点与角色 */
+    .st-id {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .st-head { display: flex; align-items: center; gap: 8px; }
+    .st-num {
+      width: 22px; height: 22px; border-radius: 6px;
+      background: #0f172a; color: #fff;
+      font-size: 11.5px; font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .stage-row.gate .st-num { background: #d97706; width: auto; padding: 0 7px; }
+    .st-title { font-size: 14px; font-weight: 700; color: var(--text); }
+    .role-tags { display: flex; flex-wrap: wrap; gap: 5px; }
+    .r-tag {
+      font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 99px;
+      background: #f1f5f9; color: var(--text-sec);
+    }
+    .r-tag.pm { background: #eff6ff; color: #1d4ed8; }
+    .r-tag.arch { background: #ecfeff; color: #0e7490; }
+    .r-tag.fe { background: #fdf2f8; color: #be185d; }
+    .r-tag.be { background: #ecfdf5; color: #047857; }
+    .r-tag.qa { background: #f5f3ff; color: #6d28d9; }
+
+    /* 第 2 列：系统界面操作路径（模仿真实 UI 按钮胶囊） */
+    .ui-path {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .path-line {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+    .ui-chip {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      border-radius: 5px;
+      border: 1px solid var(--border-strong);
+      background: #fff;
+      color: var(--text);
+      font-size: 11.5px;
+      font-weight: 600;
+      line-height: 1.35;
+    }
+    .ui-chip.pri { background: var(--blue); border-color: var(--blue); color: #fff; }
+    .ui-chip.soft { background: var(--blue-bg); border-color: var(--blue-bd); color: var(--blue); }
+    .ui-chip.amb { background: var(--amber-bg); border-color: var(--amber-bd); color: var(--amber); }
+
+    /* 第 3 & 4 列：人做什么 / Agent 与系统做什么 */
+    .act-box {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      font-size: 12.5px;
+      color: var(--text-sec);
+    }
+    .act-box.human { border-left: 2.5px solid var(--blue-bd); padding-left: 10px; }
+    .act-box.agent { border-left: 2.5px solid var(--purple-bd); padding-left: 10px; }
+    .act-lbl { font-size: 11px; font-weight: 700; margin-bottom: 1px; }
+    .act-box.human .act-lbl { color: var(--blue); }
+    .act-box.agent .act-lbl { color: var(--purple); }
+    .act-list { list-style: none; display: flex; flex-direction: column; gap: 4px; }
+    .act-list li { position: relative; padding-left: 11px; }
+    .act-list li::before {
+      content: "•"; position: absolute; left: 0; color: var(--text-muted);
+    }
+
+    /* 闭环/打回微型提示条（嵌在对应阶段底部，一眼看懂异常路径） */
+    .loop-strip {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      padding: 7px 10px;
+      border-radius: 7px;
+      font-size: 12px;
+      margin-top: 2px;
+    }
+    .loop-strip.ret { background: var(--red-bg); border: 1px solid var(--red-bd); color: #991b1b; }
+    .loop-strip.ok { background: var(--green-bg); border: 1px solid var(--green-bd); color: #065f46; }
+    .loop-strip.mix { background: var(--subtle); border: 1px solid var(--border); color: var(--text-sec); }
+
+    /* 环境推进小轨 */
+    .env-rail {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+    .env-pill {
+      font-size: 11.5px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--subtle);
+      color: var(--text);
+      font-weight: 600;
+    }
+    .env-pill small { font-weight: 400; color: var(--text-muted); margin-left: 4px; }
+
+    /* 底部常驻规则（3 张极简小条，交代贯穿全局的 3 个入口） */
+    .global-bar {
+      margin-top: 18px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 12px;
+    }
+    .g-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .g-card strong { font-size: 12.5px; color: var(--text); display: flex; align-items: center; gap: 6px; }
+    .g-card p { font-size: 12px; color: var(--text-muted); }
+
+    @media (max-width: 960px) {
+      .col-heads { display: none; }
+      .stage-row, .parallel-grid, .sub-cols, .global-bar { grid-template-columns: 1fr; }
+      .connector { padding-left: 24px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-mark">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="5"/>
+            <ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-28 12 12)"/>
+            <circle cx="19.2" cy="8.2" r="1.8" fill="#60a5fa" stroke="none"/>
+          </svg>
+        </span>
+        <h1>Orbyt 研发流程与系统交互说明</h1>
+      </div>
+
+      <div class="filters" id="filters">
+        <button type="button" class="f-btn active" data-r="all">全部角色</button>
+        <button type="button" class="f-btn" data-r="pm">产品（兼业务架构）</button>
+        <button type="button" class="f-btn" data-r="arch">技术架构</button>
+        <button type="button" class="f-btn" data-r="fe">前端开发</button>
+        <button type="button" class="f-btn" data-r="be">后端开发</button>
+        <button type="button" class="f-btn" data-r="qa">测试与发布</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- 四列对齐表头 -->
+    <div class="col-heads">
+      <span>流程节点与角色</span>
+      <span>系统操作路径</span>
+      <span class="col-head-pill"><span class="dot" style="background:var(--blue);"></span>人工职责（决策 / 审查 / 验收）</span>
+      <span class="col-head-pill"><span class="dot" style="background:var(--purple);"></span>Agent 与系统自动化</span>
+    </div>
+
+    <!-- 步骤 1：立项与目录树 -->
+    <section class="stage-row" data-roles="pm arch">
+      <div class="st-id">
+        <div class="st-head"><span class="st-num">1</span><span class="st-title">立项与搭建目录树</span></div>
+        <div class="role-tags"><span class="r-tag pm">产品 / 项目负责人</span></div>
+      </div>
+      <div class="ui-path">
+        <div class="path-line"><span class="ui-chip">项目</span> → <span class="ui-chip pri">+ 新建项目</span></div>
+        <div class="path-line"><span class="ui-chip">应用目录 +</span> → <span class="ui-chip soft">导入 L1-L5 应用架构清单表</span></div>
+      </div>
+      <div class="act-box human">
+        <ul class="act-list">
+          <li>创建项目并选择或新建自定义工作流</li>
+          <li>上传或粘贴 L1-L5 应用架构清单表，一键生成项目业务目录树</li>
+        </ul>
+      </div>
+      <div class="act-box agent">
+        <ul class="act-list">
+          <li>按当前工作流自动加载各节点负责人、Agent 与三层生效技能</li>
+          <li>工作流节点增删、调序与自动动作配置实时生效</li>
+        </ul>
+      </div>
+    </section>
+
+    <div class="connector"><div class="connector-line"></div><span class="connector-note">目录树就绪，可针对任意模块随时发起任务</span></div>
+
+    <!-- 步骤 2：建任务与上传 PRD/原型 -->
+    <section class="stage-row" data-roles="pm fe be qa">
+      <div class="st-id">
+        <div class="st-head"><span class="st-num">2</span><span class="st-title">发起任务 / 上传 PRD 与原型</span></div>
+        <div class="role-tags">
+          <span class="r-tag pm">产品（业务需求）</span>
+          <span class="r-tag fe">研发/测试（技术/缺陷）</span>
+        </div>
+      </div>
+      <div class="ui-path">
+        <div class="path-line"><span class="ui-chip pri">+ 新建任务</span> → 右侧对话窗</div>
+        <div class="path-line">选择项目 · 📎 上传 PRD/原型 · 或 <span class="ui-chip">手动填写</span></div>
+      </div>
+      <div class="act-box human">
+        <ul class="act-list">
+          <li>描述需求目标或上传本地 PRD/原型，核对解析卡片后确认创建</li>
+          <li>业务需求完善后点击 <strong>「提交至技术架构」</strong>；研发/测试可直接创建技术或缺陷任务</li>
+        </ul>
+      </div>
+      <div class="act-box agent">
+        <ul class="act-list">
+          <li>自动识别任务类型与归属目录模块，依据 PRD 规范校验缺失项</li>
+          <li>业务需求自动建立独立需求链路（避免需求混淆）；技术/缺陷任务直派研发 Agent</li>
+        </ul>
+      </div>
+    </section>
+
+    <div class="connector"><div class="connector-line"></div><span class="connector-note">产品提交后，自动激活技术架构任务（进入架构师「我的任务」）</span></div>
+
+    <!-- 步骤 3：架构设计（双轨并行） -->
+    <section class="stage-row parallel-wrap" data-roles="arch">
+      <div class="parallel-head">
+        <div class="st-head"><span class="st-num">3</span><span class="st-title">技术架构设计（双轨并行）</span></div>
+        <span class="r-tag arch">技术架构师</span>
+      </div>
+      <div class="parallel-grid">
+        <div class="sub-card" data-roles="arch">
+          <div class="sub-top">
+            <strong style="font-size:13.5px;">3A. 数据模型与接口契约（必经节点）</strong>
+            <div class="path-line"><span class="ui-chip">我的任务</span> → <span class="ui-chip soft">说明</span></div>
+          </div>
+          <div class="sub-cols">
+            <div class="act-box human">
+              <div class="act-lbl">人工职责</div>
+              <ul class="act-list">
+                <li>同屏查阅产品 PRD 与原型，定稿库表结构与 API 契约</li>
+                <li>点击 <strong>「提交并进入评审」</strong> 以激活 Gate 1</li>
+              </ul>
+            </div>
+            <div class="act-box agent">
+              <div class="act-lbl">Agent 与系统执行</div>
+              <ul class="act-list">
+                <li>读取 PRD 自动起草表结构 DDL 与接口契约初稿</li>
+                <li>依据接口规范核对字段命名、错误码与幂等键</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="sub-card cond" data-roles="arch">
+          <div class="sub-top">
+            <strong style="font-size:13.5px;">3B. TA 工程基座（按需编排节点）</strong>
+            <div class="path-line"><span class="ui-chip">知识库</span> → <span class="ui-chip soft">工程目录规范.md</span></div>
+          </div>
+          <div class="sub-cols">
+            <div class="act-box human">
+              <div class="act-lbl">人工职责</div>
+              <ul class="act-list">
+                <li>在需要搭建基础工程的流程中启用，验收脚手架与部署清单</li>
+              </ul>
+            </div>
+            <div class="act-box agent">
+              <div class="act-lbl">Agent 与系统执行</div>
+              <ul class="act-list">
+                <li>依据节点专属规范初始化代码骨架，归档工程目录文档至知识库</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <div class="connector"><div class="connector-line"></div><span class="connector-note">产品与架构方案均已提交 → 自动唤醒 Gate 1（高亮进入「等你处理」）</span></div>
+
+    <!-- 门禁 1：Gate 1 架构评审 -->
+    <section class="stage-row gate" data-roles="pm arch fe be">
+      <div class="st-id">
+        <div class="st-head"><span class="st-num">Gate 1</span><span class="st-title">架构评审与定稿</span></div>
+        <div class="role-tags">
+          <span class="r-tag pm">产品</span>
+          <span class="r-tag arch">架构</span>
+          <span class="r-tag be">研发代表</span>
+        </div>
+      </div>
+      <div class="ui-path">
+        <div class="path-line"><span class="ui-chip">我的任务</span> → <span class="ui-chip amb">Gate 1 详情</span></div>
+        <div class="path-line"><span class="ui-chip pri">通过并归档拆单</span> / <span class="ui-chip">退回修改</span></div>
+      </div>
+      <div class="act-box human">
+        <ul class="act-list">
+          <li>同屏核对聚合后的 PRD、原型与 API 契约，消除业务及字段歧义</li>
+          <li>确认无误后点击 <strong>「通过并归档拆单」</strong>；存在异议则指定上游节点退回</li>
+        </ul>
+      </div>
+      <div class="act-box agent">
+        <ul class="act-list">
+          <li>评审通过后按工作流自动执行：① 定稿归档至 <strong>知识库</strong> ② 拆解前后端、Gate 2 及测试任务 ③ 装配任务简报 ④ 于 <strong>质量模块自动生成测试场景初稿</strong></li>
+        </ul>
+      </div>
+      <div class="loop-strip ret">
+        <span><strong>↩ 退回路径：</strong>评审未通过时点击「退回修改」并指定产品或架构节点，上游任务重新进入「进行中」</span>
+        <span><strong>知识库变更：</strong>研发途中需求变更统一通过「知识库 → 发起变更」确认升版，系统自动同步至在研任务与 Agent</span>
+      </div>
+    </section>
+
+    <div class="connector"><div class="connector-line"></div><span class="connector-note">Gate 1 通过 → 前后端研发任务同时进入「Agent 执行中」</span></div>
+
+    <!-- 步骤 4：前后端并行研发与 PR 验收 -->
+    <section class="stage-row parallel-wrap" data-roles="fe be">
+      <div class="parallel-head">
+        <div class="st-head"><span class="st-num">4</span><span class="st-title">前后端并行研发（Agent 编码提交 PR · 研发审查验收）</span></div>
+        <div class="role-tags"><span class="r-tag fe">前端开发</span><span class="r-tag be">后端开发</span></div>
+      </div>
+      <div class="parallel-grid">
+        <div class="sub-card" data-roles="fe">
+          <div class="sub-top">
+            <strong style="font-size:13.5px;">4A. 前端开发与自测</strong>
+            <div class="path-line"><span class="ui-chip">我的任务</span> → <span class="ui-chip soft">代码与 PR</span> · <span class="ui-chip">子任务</span> · <span class="ui-chip">运行记录</span></div>
+          </div>
+          <div class="sub-cols">
+            <div class="act-box agent">
+              <div class="act-lbl">前端 Agent 自动执行</div>
+              <ul class="act-list">
+                <li>读取知识库原型与工程目录规范，完成页面编码与 Mock 自测</li>
+                <li>通过 CI 检查后提交 PR，任务状态自动流转为 <strong>「等你处理」</strong></li>
+              </ul>
+            </div>
+            <div class="act-box human">
+              <div class="act-lbl">前端研发审查验收</div>
+              <ul class="act-list">
+                <li>审查代码变更、CI 结果及运行记录，存在疑问可点击「问 Agent」</li>
+                <li>确认所有子任务闭环后点击 <strong>「验收合并」</strong>，未达标则退回修改</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="sub-card" data-roles="be">
+          <div class="sub-top">
+            <strong style="font-size:13.5px;">4B. 后端开发与单测（兼承接缺陷修复）</strong>
+            <div class="path-line"><span class="ui-chip">我的任务</span> → <span class="ui-chip soft">代码与 PR</span> · <span class="ui-chip">子任务</span> · <span class="ui-chip">运行记录</span></div>
+          </div>
+          <div class="sub-cols">
+            <div class="act-box agent">
+              <div class="act-lbl">后端 Agent 自动执行</div>
+              <ul class="act-list">
+                <li>读取数据模型与 API 契约，完成服务端逻辑编码与单元测试</li>
+                <li>通过 CI 检查后提交 PR，并自动完结由 Agent 负责的子任务</li>
+              </ul>
+            </div>
+            <div class="act-box human">
+              <div class="act-lbl">后端研发审查验收</div>
+              <ul class="act-list">
+                <li>审查核心事务、代码变更与单测报告，按需拆分细粒度子任务</li>
+                <li>全部子任务完成后点击 <strong>「验收合并」</strong>（存在未完成项时系统自动拦截）</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="loop-strip mix">
+        <span><strong>子任务闭环：</strong>任务列表支持展开父/子任务层级；父任务存在未完成子任务时，系统自动拦截「验收合并 / 合并 PR」。</span>
+        <span style="color:var(--red);"><strong>↩ 退回修订：</strong>审查未通过时点击「退回修改」，任务自动切回「Agent 执行中」并按评审意见重新修订。</span>
+      </div>
+    </section>
+
+    <div class="connector"><div class="connector-line"></div><span class="connector-note">同需求前后端 PR 均验收合并 → 自动汇聚激活 Gate 2</span></div>
+
+    <!-- 门禁 2：Gate 2 联调与代码审查 -->
+    <section class="stage-row gate" data-roles="arch fe be">
+      <div class="st-id">
+        <div class="st-head"><span class="st-num">Gate 2</span><span class="st-title">联调与代码审查</span></div>
+        <div class="role-tags"><span class="r-tag arch">技术负责人</span><span class="r-tag fe">前端</span><span class="r-tag be">后端</span></div>
+      </div>
+      <div class="ui-path">
+        <div class="path-line"><span class="ui-chip">我的任务</span> → <span class="ui-chip amb">Gate 2 详情</span></div>
+        <div class="path-line"><span class="ui-chip pri">通过并提测</span> / <span class="ui-chip">退回修改</span></div>
+      </div>
+      <div class="act-box human">
+        <ul class="act-list">
+          <li>确认前后端真实接口联调冒烟通过、代码质量无阻塞项</li>
+          <li>点击 <strong>「通过并提测」</strong>，或指定具体前端/后端任务退回修订</li>
+        </ul>
+      </div>
+      <div class="act-box agent">
+        <ul class="act-list">
+          <li>自动比对前后端调用与接口契约是否偏移，输出 CR 摘要</li>
+          <li>通过后自动激活测试任务，并解锁该模块的 <strong>测试环境 (Test)</strong> 发版</li>
+        </ul>
+      </div>
+    </section>
+
+    <div class="connector"><div class="connector-line"></div><span class="connector-note">提测激活 → 进入质量验证与缺陷闭环</span></div>
+
+    <!-- 步骤 5：质量验证与缺陷闭环 -->
+    <section class="stage-row" data-roles="qa be fe">
+      <div class="st-id">
+        <div class="st-head"><span class="st-num">5</span><span class="st-title">质量验证与缺陷闭环</span></div>
+        <div class="role-tags"><span class="r-tag qa">测试人员</span><span class="r-tag be">缺陷回流开发</span></div>
+      </div>
+      <div class="ui-path">
+        <div class="path-line"><span class="ui-chip">质量</span> → 选择目录模块 → <span class="ui-chip pri">运行测试</span></div>
+        <div class="path-line">失败项 → <span class="ui-chip">转缺陷任务</span> → 修复后置为待复测</div>
+      </div>
+      <div class="act-box human">
+        <ul class="act-list">
+          <li>审核并补充 Agent 在 Gate 1 自动生成的测试场景初稿，执行验证</li>
+          <li>针对失败项点击 <strong>「转缺陷任务」</strong>；待缺陷任务验收关闭后执行回归复测</li>
+        </ul>
+      </div>
+      <div class="act-box agent">
+        <ul class="act-list">
+          <li>一键生成高优先级缺陷任务交由研发 Agent 修复，对应场景行同步标识「修复中 BUG-xxx」</li>
+          <li>缺陷 PR 验收合并后，系统自动将原失败场景状态更新为 <strong>「待复测」</strong></li>
+        </ul>
+      </div>
+    </section>
+
+    <div class="connector"><div class="connector-line"></div><span class="connector-note">核心场景通过 → 进入分环境发布与外部 UAT</span></div>
+
+    <!-- 步骤 6：分环境发布与 UAT -->
+    <section class="stage-row" data-roles="qa pm">
+      <div class="st-id">
+        <div class="st-head"><span class="st-num">6</span><span class="st-title">分环境发布与外部 UAT</span></div>
+        <div class="role-tags"><span class="r-tag qa">发布负责人</span><span class="r-tag pm">产品（UAT）</span></div>
+      </div>
+      <div class="ui-path">
+        <div class="path-line"><span class="ui-chip">发布</span> → 勾选「本次发布模块」</div>
+        <div class="path-line"><span class="ui-chip pri">构建并发布</span> · <span class="ui-chip">回滚</span> · <span class="ui-chip soft">登记 UAT 通过</span></div>
+      </div>
+      <div class="act-box human">
+        <ul class="act-list">
+          <li>勾选本次发布涉及的模块，按 Test → Staging → Prod 顺序依次构建镜像并发布</li>
+          <li>生产异常可在版本历史中一键回滚；业务方确认验收后点击 <strong>「登记 UAT 通过」</strong></li>
+        </ul>
+      </div>
+      <div class="act-box agent">
+        <ul class="act-list">
+          <li><strong>精准门禁：</strong>仅校验已勾选模块（无关在研模块不阻塞）</li>
+        </ul>
+        <div class="env-rail">
+          <span class="env-pill">Test<small>校验 Gate 2</small></span>
+          <span style="color:#94a3b8;">→</span>
+          <span class="env-pill">Staging<small>校验质量 100%</small></span>
+          <span style="color:#94a3b8;">→</span>
+          <span class="env-pill">Prod<small>校验质量 + UAT</small></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- 底部 3 个全局贯穿能力（精简 1 句话交代） -->
+    <div class="global-bar">
+      <div class="g-card">
+        <strong>左侧 · 我的任务 / 我的会话</strong>
+        <p>「我的任务」默认聚合「等你处理」待办；任意页面点击「问 Agent」均可唤起右侧停靠会话，并自动关联当前模块或任务上下文。</p>
+      </div>
+      <div class="g-card">
+        <strong>左侧 · 规范与技能 &amp; Agent 管理</strong>
+        <p>所有规范原文统一在「规范与技能」集中维护并反查挂载位置；Agent 由「模型 + 系统提示词 + 岗位技能」组合定义。</p>
+      </div>
+      <div class="g-card">
+        <strong>项目 · 工作流程 &amp; 项目常驻技能</strong>
+        <p>支持自由新建、复制、编排多套工作流与节点专属规范；底部配置「项目常驻技能」，任务执行自动叠加「岗位 + 节点 + 项目」三层技能。</p>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    document.querySelectorAll('[data-r]').forEach((btn) => {
+      btn.onclick = () => {
+        const role = btn.dataset.r;
+        document.querySelectorAll('[data-r]').forEach((x) => x.classList.toggle('active', x === btn));
+        document.querySelectorAll('[data-roles]').forEach((el) => {
+          const roles = el.dataset.roles.split(' ');
+          el.classList.toggle('dim', role !== 'all' && !roles.includes(role));
+        });
+      };
+    });
+  </script>
+</body>
+</html>
