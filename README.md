@@ -1,6 +1,6 @@
 # 一念（Enia）
 
-> **心念起，万物成** ｜ 仓库工程代号：`Orbyt`（[决定 0019](docs/decisions/0019-确定产品品牌名称为一念Enia及品牌标语心念起万物成.md)）
+> **心念起，万物成** ｜ 仓库与新底座工程代号：`Enia`（[决定 0019](docs/decisions/0019-确定产品品牌名称为一念Enia及品牌标语心念起万物成.md) · [决定 0020](docs/decisions/0020-将仓库更名为Enia且M1起新工程底座全面启用Enia标识.md)）
 
 **面向企业 4A 研发全流程的可验证 AI-Native 交付与人机透明协同平台**（支持个人负责人与多角色企业研发团队带领多职能 AI Agent 集群与真人开发者协同，从 0→1 架构搭架到 1→100 持续迭代与分环境发布）。
 
@@ -10,7 +10,7 @@
 
 ## 当前状态（2026-12-07 实况）
 
-- **代码阶段（已确认事实）**：已初始化 Git 主仓（`main`，`https://github.com/ReturnMars/Orbyt.git`），完成 **Phase 1 Step 1–4（`R-01`–`R-06`）与 Phase 2 Step 5–7（`R-07`–`R-09`）全量全栈实现、自动化隔离实库 + 真实无头 Codeg 安全回归与双端独立只读异构复审（全部 P0 清零）**：
+- **代码阶段（已确认事实）**：Git 主仓已更名为 `https://github.com/ReturnMars/Enia.git`（`main`；M1 起新建模块与包启用 `Enia` 标识，既有冻结兼容包暂沿用 `@orbyt/*`），已完成 **Phase 1 Step 1–4（`R-01`–`R-06`）与 Phase 2 Step 5–7（`R-07`–`R-09`）全量全栈实现、自动化隔离实库 + 真实无头 Codeg 安全回归与双端独立只读异构复审（全部 P0 清零）**：
   - 数据库：**15 张 Drizzle 增量表**（`0079`–`0084`），涵盖 Runtime 节点/执行锁/事件/受控交付记录（`run_deliveries`）、5–7 列项目绑定与静态加密 GitHub 凭据、双层加密模型配置（`chat_model_configs`）、对话会话/消息/提案幂等回执（`chat_sessions`/`chat_messages`/`chat_proposals`）、项目工作流配置（`project_workflows`）、不可变三层角色模板修订（`role_template_revisions`）、一等候选交付与结构化审阅/QA 记录（`task_candidates`/`candidate_reviews`/`task_workflow_states`）及不可变人工验收决定账本（`candidate_acceptance_decisions`）；
   - 控制面、工作流、执行面与适配器：`@orbyt/protocol` v1 帧与候选/ACP 会话扩展、`@orbyt/workflow-engine`（`Standard` 0→1 / `Fast` 1→100 / 自定义工作流、全写入口审批门控与依赖锁、三层模板解析、Fail-Closed 审阅/QA JSON 解析、异构路由与 2 轮自动 P0 熔断）、`@orbyt/runtime-scheduler`、`@orbyt/runtime-daemon`（出站 WSS 反连、真实 `git worktree`、跨节点 SHA-256 只读候选检出、真实 ACP `session_id` 采集与进程组监督）、`@orbyt/git-adapter`（AES-256-GCM + AAD 凭据隔离、禁 `force push`/禁推主分支/禁自动合入与 SSRF 防护）、`@orbyt/chat-orchestrator`（含 `get_project_workflow` 与 `propose_update_workflow`），以及 `apps/api/src/orbyt/` 全量 REST/SSE/WSS 与不可变人工验收服务；
   - 统一 Web 界面：`apps/web`「Runtimes」工作区视图、右侧可折叠「Orbyt 对话面板」与全量披露提案确认卡片、双层「AI 模型设置页」、工作空间与项目「角色模板」版本管理页、项目「Runtime 执行」5–7 列绑定页与「Orbyt 工作流与审批门控」配置页、以及共用「任务执行与结构化交付验收台」（覆盖独立任务页与看板 `?taskId=` 抽屉，聚合 Diff/自测报告/P0-P1-P2 审阅单与 QA 证据/会话隔离与同构降级标识/PR 入口/锁目标一键通过与填写原因打回/全链路时间线，全量 21 份 i18n 同步），以及 [deploy/](deploy/README.md) 公网穿透试跑模板与 `pnpm run dev:public`。溯源与最小补丁见 [UPSTREAM.md](UPSTREAM.md)，许可原文见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

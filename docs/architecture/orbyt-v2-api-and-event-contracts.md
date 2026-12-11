@@ -6,7 +6,7 @@ verified: 2026-12-11
 
 > **文档性质与口径声明（2026-12-11 总审定稿 · [ADR 0017](../decisions/0017-取消独立人工Gate2收口为确定性门禁加代码审查自动合并与测试左移.md) · [ADR 0018](../decisions/0018-冻结0000至0088迁移并以0089起增量表与绞杀者模块承载v3底座.md)）**
 > - 本文为 **Orbyt 已确认目标 v2 全量 REST / SSE / Outbox / WSS 接口与事件契约规范**，严格遵循 [S2-02 应用边界与 API 契约规范（AA）](../engineering/standards/S2-02-aa-api-contract-spec.md) 编写，与 [Orbyt 目标总体技术架构设计方案（v3）](orbyt-target-architecture-v3.md)、[Orbyt 架构工程与实施规范（v2）](../engineering/orbyt-engineering-implementation-v2.md) 及 [Orbyt `0089+` 物理数据模型与状态机](orbyt-0089-data-model-and-fsm.md) 1:1 闭合。
-> - **【已确认事实】** 既有 Phase A/B 端点统一挂载于 `/api/orbyt/v2/workspaces/:workspaceId/...` 并经过统一四级策略网关（见 [run-execution-api.md](run-execution-api.md)），端侧通信复用 `@orbyt/protocol` 主动出站 WSS 与「先落库再启动 / 离线不等于停机」安全原则（见 [runtime-and-protocol.md](runtime-and-protocol.md)）。本文所有新增契约将随 M1–M3 沉淀为 **`packages/contracts/`（`@orbyt/contracts`）** 的唯一 Zod 真相源。
+> - **【已确认事实与新老划断】** 既有 Phase A/B 兼容端点挂载于 `/api/orbyt/v2/workspaces/:workspaceId/...` 并经过统一四级策略网关（见 [run-execution-api.md](run-execution-api.md)），端侧通信复用 `@orbyt/protocol` 主动出站 WSS（见 [runtime-and-protocol.md](runtime-and-protocol.md)）。按 [ADR 0020](../decisions/0020-将仓库更名为Enia且M1起新工程底座全面启用Enia标识.md)，**M1 起新建的 v3 控制面接口统一启用 `/api/enia/v2/workspaces/{workspaceId}/...` 前缀**，所有新增契约沉淀为 **`packages/contracts/`（`@enia/contracts`）** 的唯一 Zod 真相源（旧 `/api/orbyt/v2` 在冻结兼容区保持可用，零破坏既有回归）。
 
 ---
 
@@ -16,12 +16,12 @@ verified: 2026-12-11
 
 ```yaml
 api_contract_lock:
-  version_prefix: "/api/orbyt/v2/workspaces/{workspaceId}"
+  version_prefix: "/api/enia/v2/workspaces/{workspaceId}" # M1 新端点前缀（旧兼容区沿用 /api/orbyt/v2）
   action_style: "colon_verb"            # 全面采用 Google AIP 复数资源 + :verb
   pagination_default: "cursor"          # 全列表统一游标分页 (pageSize 默认 20，硬上限 100)
   idempotency_header: "Idempotency-Key" # 落 0088 command_receipts
   trace_header: "X-Trace-Id"            # UUIDv7，全链路 7 跳透传
-  contract_source_of_truth: "packages/contracts"
+  contract_source_of_truth: "packages/contracts (@enia/contracts)"
 ```
 
 ### 1.2 统一响应信封与 Orbyt 核心业务错误码
@@ -31,7 +31,7 @@ api_contract_lock:
 
 | HTTP | 错误码（`error.code`） | 触发条件（对应 `0089+` 硬约束与 `FSM-01`–`FSM-03`） | `retryable` |
 | --- | --- | --- | --- |
-| `400` | `VALIDATION_ERROR` | `@orbyt/contracts` Zod 校验不通过 | `false` |
+| `400` | `VALIDATION_ERROR` | `@enia/contracts` Zod 校验不通过 | `false` |
 | `401` | `UNAUTHENTICATED` | 未登录或会话/节点 Token 无效 | `false` |
 | `403` | `FORBIDDEN` | 非本项目成员、越工作区访问或无对应角色权限 | `false` |
 | `403` | `HUMAN_ONLY_REQUIRED` | 非真人交互浏览器会话（如 Agent / API Key / 委托票据）调用 Gate 1、高风险 L5、Staging/Prod 发布或回滚 | `false` |
@@ -47,7 +47,7 @@ api_contract_lock:
 
 ---
 
-## 2. M1 核心域 REST 接口契约（以下路径均省略前缀 `/api/orbyt/v2/workspaces/{workspaceId}`）
+## 2. M1 核心域 REST 接口契约（以下路径均省略前缀 `/api/enia/v2/workspaces/{workspaceId}`）
 
 ### 2.1 目录矩阵与工程工作区（归属：`catalog`）
 

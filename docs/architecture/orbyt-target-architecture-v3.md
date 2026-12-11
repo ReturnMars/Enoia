@@ -311,7 +311,7 @@ flowchart LR
 | **直接复用（通信与执行内核）** | Better Auth 与项目 RBAC、`apps/runtime-core`（无头 Rust Codeg）、`@orbyt/runtime-daemon`、`@orbyt/protocol` | 承接鉴权与端侧反连；微补 `STOP`/`STOP_ACK` 回执与 30s 心跳宽限期对齐 |
 | **直接复用（注册、调度与账本）** | `runtime_nodes`（→ `AgentRegistry`）、`ticket_runs`/`node_attempts`（→ 演进承接 `TaskDispatch`）、`run_events`（→ 按月分区 `TaskDispatchEvent`）、`@orbyt/runtime-scheduler`、`command_receipts`、`command_outbox`、`/api/orbyt/v2` 四级策略网关与 `actorChain`、`@orbyt/chat-orchestrator` | 承接注册槽位、独占锁、`fence`、Outbox、安全网关与对话编排；在 `0089+` 增量补齐 `role_capabilities`、`dispatch_mode`、`TaskAlert` 与 `command_outbox_dlq` |
 | **直接复用（版本与审查证据）** | `roles`/`role_revisions`/`backend_profiles`、`artifacts`/`artifact_revisions`、`library_documents`/`library_publications`、`review_evidence`（→ `CodeReviewRecord`）、`acceptance_decisions`、`workflow_revisions`、`pending_actions` | 承接不可变版本、自动 CR 证据与真人签批；保护 `0000`–`0088` 不动，新表与增量列统一走 `0089+` |
-| **改造 / 做减法** | ① `apps/web` 新极简壳（Feature-First 与老目录断耦）；② 代码交付适配（新增 `@orbyt/workspace-adapter` 统一本地 `git worktree` 与 GitHub）；③ `@orbyt/workflow-engine`（支持 `P0_ARCH`→`P1_BIZ` 解锁与快捷通道） | 隐藏底层工程术语，界面与产品新全景图 5 列心智 1:1 对齐 |
+| **改造 / 做减法** | ① `apps/web` 新极简壳（Feature-First 与老目录断耦，启用一念 / Enia 品牌）；② 代码交付适配（新增 `@enia/workspace-adapter` 统一本地 `git worktree` 与 GitHub）；③ `@orbyt/workflow-engine`（支持 `P0_ARCH`→`P1_BIZ` 解锁与快捷通道） | 隐藏底层工程术语，界面与产品新全景图 5 列心智 1:1 对齐 |
 | **薄增量新建（`0089+`）** | ① `CatalogNode`（L1–L5 矩阵 + `requires_human_check`）；② `ProjectWorkspace`（大工程分包/前端路径）与 `TaskBrief` 装配器；③ 自建 MinIO + `.md/.docx/.pdf` `DocChunk` 拆章；④ `SpecSkill`（16 份规范治理）；⑤ `TaskSubitem`、`TaskAlert`、`waiting_for_human` 槽位释放；⑥ 轻量测试左移（`S4-01`）与分环境发布台账（`S4-05`） | 详设在 Step 2（工程实施规范 v2）、Step 3（`0089+` 物理表 DDL）与 Step 4（v2 全量 API/事件契约）逐一落盘 |
 
 ---
@@ -320,7 +320,7 @@ flowchart LR
 
 - **M0｜架构、工程规范与详设定稿（当前 · 0 业务代码）**：完成 Step 1–5 双轨定稿（本总体方案 v3 + 工程实施规范 v2 + `0089+` 物理 DDL + v2 全量契约 + M1 任务包，同步产出公司通用 5 份规范 `S2-01`–`S2-04` & `G1-01`），评审通过后落仓现行文档与 `ADR 0015`–`0018`。
 - **M1｜极简壳 + 能力矩阵 + MinIO 分块 + Gate 1 双驱动拆单**：收口既有 `R-14` 剩余 6 项后端边界 P0 修复；上线极简壳、L1–L5 能力矩阵、`ProjectWorkspace`、自建 MinIO 拆章、16 份规范库骨架、Gate 1 人工评审、P0/P1/快捷分层任务池入池与 `gate1.approved` 事件契约。
-- **M2｜本地 `worktree` 执行 + 调度监控与预警 + 代码审查 Agent 自动合并**：落地 `@orbyt/workspace-adapter`、`AgentRegistry` 能力路由与人工接管、30s 心跳 / 2m 超时 / `STOP` 三层防冲突、确定性校验前置 + 独立只读代码审查 Agent（`S3-03`）自动合并与子任务门禁、`TaskAlert` 异常预警与 `waiting_for_human` 槽位释放。
+- **M2｜本地 `worktree` 执行 + 调度监控与预警 + 代码审查 Agent 自动合并**：落地 `@enia/workspace-adapter`、`AgentRegistry` 能力路由与人工接管、30s 心跳 / 2m 超时 / `STOP` 三层防冲突、确定性校验前置 + 独立只读代码审查 Agent（`S3-03`）自动合并与子任务门禁、`TaskAlert` 异常预警与 `waiting_for_human` 槽位释放。
 - **M3｜测试左移自动化回归 + 分环境发布闭环 + 弹性增强**：全面启用 Gate 1 并行 `S4-01` 用例初稿、合并后自动化回归与人工页面走查（`S4-02`–`S4-04`）、`Test → Staging → Prod` 精准发布与回滚台账（`S4-05`）、按需接入托管 Docker Worker 池（`R-12`）、可扩展 Agent 槽位（安全/压测/文档）与独立 4C 8G+ 生产节点迁移（`D-05`）。
 
 ---

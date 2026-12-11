@@ -4,9 +4,9 @@ verified: 2026-12-11
 
 # Orbyt 架构工程与实施规范（v2 · C4 L3 编码防跑偏硬契约）
 
-> **文档性质与口径声明（2026-12-11 总审定稿 · [ADR 0016](../decisions/0016-采用P0前置架构任务锁定P1业务任务及快捷直入通道分层调度.md) · [ADR 0018](../decisions/0018-冻结0000至0088迁移并以0089起增量表与绞杀者模块承载v3底座.md)）**
-> - 本文为 **Orbyt 现行 C4 L3 架构工程与实施规范（v2）**，在 [2026-12-10 L3 工程规范（draft-v1）](../records/261210/Orbyt-架构工程与实施规范.md) 之上，完整对齐 [Orbyt 目标总体技术架构设计方案（v3）](../architecture/orbyt-target-architecture-v3.md) 与 [Orbyt研发全流程与任务池全景图.html](../records/261211/Orbyt研发全流程与任务池全景图.html)。
-> - 本文同时作为公司现行通用规范 [S2-03 工程包目录与脚手架设计规范](standards/S2-03-ta-scaffold-spec.md) 与 [四大技术栈附表（Profile A：TS/React）](standards/tech-stack-profiles.md) 的**一号实战样板**，作为 M1–M3 编码阶段 `.dependency-cruiser.cjs` 门禁与派发契约卡的现行强制依据。
+> **文档性质与口径声明（2026-12-11 总审定稿 · [ADR 0016](../decisions/0016-采用P0前置架构任务锁定P1业务任务及快捷直入通道分层调度.md) · [ADR 0018](../decisions/0018-冻结0000至0088迁移并以0089起增量表与绞杀者模块承载v3底座.md) · [ADR 0020](../decisions/0020-将仓库更名为Enia且M1起新工程底座全面启用Enia标识.md)）**
+> - 本文为 **一念（Enia）现行 C4 L3 架构工程与实施规范（v2）**，在 [2026-12-10 L3 工程规范（draft-v1）](../records/261210/Orbyt-架构工程与实施规范.md) 之上，完整对齐 [目标总体技术架构设计方案（v3）](../architecture/orbyt-target-architecture-v3.md) 与 [Orbyt研发全流程与任务池全景图.html](../records/261211/Orbyt研发全流程与任务池全景图.html)。
+> - 按 [ADR 0020](../decisions/0020-将仓库更名为Enia且M1起新工程底座全面启用Enia标识.md) 实行“新老划断”：**M1 起新建共享包（`@enia/contracts`、`@enia/workspace-adapter`）、控制面新模块根目录（`apps/api/src/enia-modules/`）与 `0089+` 新迁移统一启用 `Enia` 标识**；既有冻结兼容区（`apps/api/src/orbyt/` 与既有 7 个 `@orbyt/*` 复用底座包）暂保持原名零破坏。本文同时作为公司现行通用规范 [S2-03 工程包目录与脚手架设计规范](standards/S2-03-ta-scaffold-spec.md) 与 [四大技术栈附表（Profile A：TS/React）](standards/tech-stack-profiles.md) 的**一号实战样板**。
 
 ---
 
@@ -16,7 +16,7 @@ verified: 2026-12-11
 | --- | --- | --- | --- |
 | `E2-01` | `tasks` 无显式 P0/P1 分层与子任务门禁表 | 新增 **`task_tier`**（`P0_ARCH / P1_BIZ / SHORTCUT / GATE`）、`task_dependencies`（P0 锁 P1）与 `task_subitems`（子任务闭环）；`TaskBrief` 装配器支持 P0 底座简报与 P1 L5 简报 | `task-flow/repo.ts` + `task-flow/internal/brief-builder.ts` |
 | `E2-02` | Gate 1 后仅单路拆研发任务 | **Gate 1 双驱动（测试左移）**：`review` 写 `gate1.approved` Outbox 瘦事件，由 `task-flow`（拆 P0/P1）与 `quality-release`（触发 `S4-01` 用例初稿）双消费者幂等消费，零反向依赖 | `review` → Outbox `gate1.approved` → `task-flow` & `quality-release` |
-| `E2-03` | 保留独立人工 Gate 2 关口 | **按新图收口**：取消独立人工 Gate 2；`review` 对齐 **代码审查 Agent（`S3-03`）** 自动核验规范/安全/子任务闭环 → 全绿自动合并 → 发 `task.merged` 解锁 `Test` 环境（高风险 L5 保留 `requires_human_check=true`） | `review/service.ts` + `@orbyt/workspace-adapter` |
+| `E2-03` | 保留独立人工 Gate 2 关口 | **按新图收口**：取消独立人工 Gate 2；`review` 对齐 **代码审查 Agent（`S3-03`）** 自动核验规范/安全/子任务闭环 → 全绿自动合并 → 发 `task.merged` 解锁 `Test` 环境（高风险 L5 保留 `requires_human_check=true`） | `review/service.ts` + `@enia/workspace-adapter` |
 | `E2-04` | 仅有自动派发与 `Failed` | 补齐 **AI 自动路由 + 人工指派/接管**（`dispatch_mode`）与 **`task_alerts`（`TaskAlert`）**；将 `task_alerts` 写主设在 L1 `task-flow`，L2 `dispatch` 与 `review` 均单向往下调用，**严格保持 0 环** | `task-flow/index.ts` (`raiseTaskAlert`) + `dispatch/service.ts` |
 | `E2-05` | 技能表无 16 份标准编码，执行端无扩展岗位标签 | `knowledge` 结构化 **`spec_skills`**（`spec_code` / `skill_id` / `mount_scope`）；`dispatch` 在 `runtime_nodes` 扩展 `role_capabilities[]` 支持 `dev/cr/qa/ops` 及未来安全/压测/文档 Agent | `knowledge/repo.ts` + `dispatch/repo.ts` |
 | `E2-06` | 缺机读 `workspace_layout`、L5 格子表与 P0 清单 | 按 `S2-03` 标准补全 Orbyt 自身机读工程布局、M1–M3 工程格子映射表、P0 脚手架任务清单（`SCAF-01`/`SCAF-02`）并将核心不变量回归红线从 6 条扩至 **8 条** | 本文 §3、§5、§7 |
@@ -27,12 +27,12 @@ verified: 2026-12-11
 
 ### 1.1 两条拆包铁律（Google YAGNI + 单版本演进）
 1. **`apps/` 只放独立运行进程（运行体）**，**严禁 `apps/*` 之间互相直接 `import` 源码**。
-2. **`packages/` 只放满足「跨进程共享 / 独立端侧分发 / 跨端复用外部适配槽」之一的零部件**。仅被控制面单一业务域使用的纯逻辑（如大文档 `.md/.docx/.pdf` 拆章解析），放在 `orbyt-modules/knowledge/internal/chunker/`（保持零 DB 依赖），不提前支付额外拆包税。
+2. **`packages/` 只放满足「跨进程共享 / 独立端侧分发 / 跨端复用外部适配槽」之一的零部件**。仅被控制面单一业务域使用的纯逻辑（如大文档 `.md/.docx/.pdf` 拆章解析），放在 `enia-modules/knowledge/internal/chunker/`（保持零 DB 依赖），不提前支付额外拆包税。
 
 ### 1.2 仓库完整包清单与职责边界（结合 [pnpm-workspace.yaml](../../pnpm-workspace.yaml)）
 
 ```text
-Orbyt/
+Enia/
 ├── apps/                                # 【L4：3 个独立运行体，互不直接 import】
 │   ├── web/                             # 浏览器前端 (React + TanStack Router/Query + shadcn)
 │   ├── api/                             # 公网控制面模块化单体 (Hono + Better Auth + Drizzle)
@@ -41,42 +41,42 @@ Orbyt/
 ├── packages/                            # 【L1–L3：可复用零部件】
 │   ├── (Kaneo 原生 9 包 — 冻结不动)      # editor / email / importers / libs / mcp / permissions / plugin-loader / plugin-sdk / typescript-config
 │   │
-│   ├── contracts/        【v2 新增】    # 【L1 契约底座】唯一真相源：Zod Schema / DTO / task_tier / spec_code / AIP 错误码 / Outbox 瘦事件
-│   ├── protocol/         【既有复用】    # 【L1 协议底座】控制面↔端侧 WSS 版本化帧 (REGISTER/HEARTBEAT/START/STOP/STOP_ACK/EVENT/RESULT)
+│   ├── contracts/        【v3 新增 · @enia/contracts】          # 【L1 契约底座】唯一真相源：Zod Schema / DTO / task_tier / spec_code / AIP 错误码 / Outbox 瘦事件
+│   ├── protocol/         【既有复用 · @orbyt/protocol】          # 【L1 协议底座】控制面↔端侧 WSS 版本化帧 (REGISTER/HEARTBEAT/START/STOP/STOP_ACK/EVENT/RESULT)
 │   │
-│   ├── workflow-engine/  【既有复用】    # 【L2 纯图内核】零 DB 依赖的工作流图校验、P0→P1 依赖解锁与状态归约纯函数
-│   ├── workspace-adapter/【v2 新增】    # 【L2 交付适配槽】统一 LocalGitWorktreeAdapter (本地 git init + worktree + 自动合并) 与 GitHubAdapter
-│   ├── git-adapter/      【既有复用】    # 【L2 远程 Git】现有 GitHub 适配与 Bundle 能力，由 workspace-adapter 统一收敛调用
+│   ├── workflow-engine/  【既有复用 · @orbyt/workflow-engine】   # 【L2 纯图内核】零 DB 依赖的工作流图校验、P0→P1 依赖解锁与状态归约纯函数
+│   ├── workspace-adapter/【v3 新增 · @enia/workspace-adapter】  # 【L2 交付适配槽】统一 LocalGitWorktreeAdapter (本地 git init + worktree + 自动合并) 与 GitHubAdapter
+│   ├── git-adapter/      【既有复用 · @orbyt/git-adapter】       # 【L2 远程 Git】现有 GitHub 适配与 Bundle 能力，由 @enia/workspace-adapter 统一收敛调用
 │   │
-│   ├── runtime-scheduler/【既有复用】    # 【L3 调度内核】P0>SHORTCUT>P1 优先级公平队列、能力标签匹配、租约/fence 校验纯逻辑
-│   ├── runtime-daemon/   【既有复用】    # 【L3 端侧守护】出站 WSS、30s 心跳、指数退避重连、STOP 强杀进程组、确定性校验执行与受控上传 MinIO
-│   └── chat-orchestrator/【既有复用】    # 【L3 对话编排】双层模型路由、SSRF 防护、流式输出与 ASK 提案编排
+│   ├── runtime-scheduler/【既有复用 · @orbyt/runtime-scheduler】 # 【L3 调度内核】P0>SHORTCUT>P1 优先级公平队列、能力标签匹配、租约/fence 校验纯逻辑
+│   ├── runtime-daemon/   【既有复用 · @orbyt/runtime-daemon】    # 【L3 端侧守护】出站 WSS、30s 心跳、指数退避重连、STOP 强杀进程组、确定性校验执行与受控上传 MinIO
+│   └── chat-orchestrator/【既有复用 · @orbyt/chat-orchestrator】 # 【L3 对话编排】双层模型路由、SSRF 防护、流式输出与 ASK 提案编排
 │
 └── .dependency-cruiser.cjs 【M1 P0 落地】# 自动化架构依赖门禁规则 (pnpm run check:arch)
 ```
 
-### 1.3 Orbyt 机读 `workspace_layout` 声明（`S2-03` §3.3 示范）
+### 1.3 Enia 机读 `workspace_layout` 声明（`S2-03` §3.3 示范）
 
 ```yaml
 workspace_layout:
-  project_code: "ORBYT"
+  project_code: "ENIA"
   repo_mode: "monorepo"
   repos:
-    - repo_id: "ORBYT-API"
+    - repo_id: "ENIA-API"
       role: "backend"
       stack_profile: "ts-node"
       root_path: "apps/api"
       arch_gate_tool: "dependency-cruiser"
-      module_root: "src/orbyt-modules"
+      module_root: "src/enia-modules"
       frozen_legacy_paths: ["src/orbyt"]
-    - repo_id: "ORBYT-WEB"
+    - repo_id: "ENIA-WEB"
       role: "frontend"
       stack_profile: "ts-react"
       root_path: "apps/web"
       arch_gate_tool: "dependency-cruiser"
       feature_root: "src/features"
       frozen_legacy_paths: ["src/components/kanban-board", "src/components/v2"]
-    - repo_id: "ORBYT-PACKAGES"
+    - repo_id: "ENIA-PACKAGES"
       role: "shared"
       stack_profile: "ts-node"
       root_path: "packages"
@@ -97,13 +97,13 @@ workspace_layout:
 - **【已确认事实】** 现有 [apps/api/src/orbyt/](../../apps/api/src/orbyt) 已平铺 58 个 `.ts` 文件，承载 Phase 1–2 / Phase A / Phase B 历史代码与既有回归套件。
 - **【已确认目标】** 严禁继续往旧 `apps/api/src/orbyt/` 堆新业务，也不在 M1 第一天暴力重写老文件：
   - 原 `apps/api/src/orbyt/` 冻结为兼容与基础设施复用区；
-  - 新建干净的 **`apps/api/src/orbyt-modules/`**，仅经 `platform/` 有边界地封装复用已有 Better Auth、四级策略网关、WSS 连接管理与加解密底座；
+  - 新建干净的 **`apps/api/src/enia-modules/`**，仅经 `platform/` 有边界地封装复用已有 Better Auth、四级策略网关、WSS 连接管理与加解密底座；
   - **按 M1–M3 按需建目录**，严禁提前创建僵尸空壳目录。
 
 ### 2.2 控制面 8 模块蓝图与内部 6 单元骨架
 
 ```text
-apps/api/src/orbyt-modules/
+apps/api/src/enia-modules/
 ├── platform/        [M1]  # L0 横切底座：RBAC、四级策略网关、actorChain、事务、MinIO 客户端、Outbox + DLQ、trace_id 脱敏日志、Zod 环境校验
 ├── catalog/         [M1]  # L0.5 目录与工程：L1-L5 能力矩阵 (catalog_nodes)、CSV 导入、requires_human_check、ProjectWorkspace 分包/前端路径
 ├── knowledge/       [M1]  # L0.5 知识与规范：Doc/DocVersion/DocChunk、internal/chunker/ (.md/.docx/.pdf 纯拆章)、16 份 SpecSkill 三层挂载
@@ -115,7 +115,7 @@ apps/api/src/orbyt-modules/
 └── read-models/     [M1]  # 【专用只读聚合】跨表分页 SELECT JOIN（我的任务 / 分层任务池监控 / 预警看板），严禁任何写库语句！
 ```
 
-每个业务域内部遵循 Profile A 标准 6 单元：`index.ts`（唯一对外出口）、`routes.ts`（Hono + `@orbyt/contracts` 校验 + 策略网关 + `trace_id`）、`service.ts`（业务规则 + 状态机 + 事务协调 + Outbox 写入）、`repo.ts`（唯一写表归属，支持透传 `tx`）、`internal/`（按需拆分私有纯算法，对外不可见）、`__tests__/`（就近测试）。
+每个业务域内部遵循 Profile A 标准 6 单元：`index.ts`（唯一对外出口）、`routes.ts`（Hono + `@enia/contracts` 校验 + 策略网关 + `trace_id`）、`service.ts`（业务规则 + 状态机 + 事务协调 + Outbox 写入）、`repo.ts`（唯一写表归属，支持透传 `tx`）、`internal/`（按需拆分私有纯算法，对外不可见）、`__tests__/`（就近测试）。
 
 ### 2.3 核心数据库表唯一写入归属总表（1 表仅 1 主人）
 
@@ -186,32 +186,32 @@ apps/web/src/
 ```
 
 ### 4.2 切片内部分层（天然适配 [AGENTS.md](../../AGENTS.md) 三方串行协作）
-- `api.ts` + `hooks.ts`：**Codex CLI 负责**（严格使用 `@orbyt/contracts` + TanStack Query + SSE invalidate）。
+- `api.ts` + `hooks.ts`：**Codex CLI 负责**（严格使用 `@enia/contracts` + TanStack Query + SSE invalidate）。
 - `components/` + `<Page>.tsx`：**UI 子代理负责**（纯展示与交互，严禁直接调用 `fetch` 或引入 `shared/api-client`，严禁抄录服务端列表数据进全局 UI Store）。
 
 ---
 
-## 5. Orbyt 自身工程格子映射与 P0 脚手架清单（`S2-03` §5–§6 实战示范）
+## 5. Enia 自身工程格子映射与 P0 脚手架清单（`S2-03` §5–§6 实战示范）
 
 ### 5.1 核心模块工程格子落点表（M1–M3 分期）
 
 | 语义 ID | 对应阶段与能力项 | 后端落点（路径白名单） | 前端落点（路由与切片） | 写表归属域 | 依赖 P0 |
 | --- | --- | --- | --- | --- | --- |
-| `SLOT-01` | `[M1]` 能力矩阵与工程分包配置 | `apps/api/src/orbyt-modules/catalog/**`, `packages/contracts/**` | `/projects/:id/catalog` (`features/catalog-matrix/`) | `catalog` | `SCAF-01`, `SCAF-02` |
-| `SLOT-02` | `[M1]` 知识库 MinIO 拆章与 16 份规范管理 | `apps/api/src/orbyt-modules/knowledge/**`, `packages/contracts/**` | `/projects/:id/knowledge` (`features/knowledge-docs/`) | `knowledge` | `SCAF-01`, `SCAF-02`, `INFRA-02` |
-| `SLOT-03` | `[M1]` Gate 1 评审、分层任务池（P0/P1/快捷）与 `TaskBrief` | `apps/api/src/orbyt-modules/task-flow/**`, `read-models/**` | `/projects/:id/tasks`, `/my-tasks` (`features/task-delivery/`, `features/my-tasks/`) | `task-flow` | `SCAF-01`, `SCAF-02`, `INFRA-03` |
-| `SLOT-04` | `[M1]` 右侧停靠「问 Agent」与 `ASK` 提案 | `apps/api/src/orbyt-modules/chat/**`, `packages/chat-orchestrator/**` | 右侧折叠抽屉 (`features/agent-chat/`) | `chat` | `SCAF-01`, `SCAF-02` |
-| `SLOT-05` | `[M2]` `AgentRegistry` 能力调度、人工接管与本地 `worktree` | `apps/api/src/orbyt-modules/dispatch/**`, `packages/workspace-adapter/**`, `packages/runtime-daemon/**` | `/projects/:id/agents` (`features/runtime-agents/`) | `dispatch` | `SCAF-01`, `SLOT-03` |
-| `SLOT-06` | `[M2]` 确定性校验前置、代码审查 Agent（`S3-03`）自动合并与预警 | `apps/api/src/orbyt-modules/review/**`, `packages/workspace-adapter/**` | 任务详情审查证据面板 (`features/task-delivery/`) | `review` | `SLOT-03`, `SLOT-05` |
-| `SLOT-07` | `[M3]` 测试左移（`S4-01`）、缺陷回流与三环境发布台账 | `apps/api/src/orbyt-modules/quality-release/**` | `/projects/:id/quality`, `/projects/:id/releases` (`features/quality-release/`) | `quality-release` | `SLOT-03`, `SLOT-06` |
+| `SLOT-01` | `[M1]` 能力矩阵与工程分包配置 | `apps/api/src/enia-modules/catalog/**`, `packages/contracts/**` | `/projects/:id/catalog` (`features/catalog-matrix/`) | `catalog` | `SCAF-01`, `SCAF-02` |
+| `SLOT-02` | `[M1]` 知识库 MinIO 拆章与 16 份规范管理 | `apps/api/src/enia-modules/knowledge/**`, `packages/contracts/**` | `/projects/:id/knowledge` (`features/knowledge-docs/`) | `knowledge` | `SCAF-01`, `SCAF-02`, `INFRA-02` |
+| `SLOT-03` | `[M1]` Gate 1 评审、分层任务池（P0/P1/快捷）与 `TaskBrief` | `apps/api/src/enia-modules/task-flow/**`, `read-models/**` | `/projects/:id/tasks`, `/my-tasks` (`features/task-delivery/`, `features/my-tasks/`) | `task-flow` | `SCAF-01`, `SCAF-02`, `INFRA-03` |
+| `SLOT-04` | `[M1]` 右侧停靠「问 Agent」与 `ASK` 提案 | `apps/api/src/enia-modules/chat/**`, `packages/chat-orchestrator/**` | 右侧折叠抽屉 (`features/agent-chat/`) | `chat` | `SCAF-01`, `SCAF-02` |
+| `SLOT-05` | `[M2]` `AgentRegistry` 能力调度、人工接管与本地 `worktree` | `apps/api/src/enia-modules/dispatch/**`, `packages/workspace-adapter/**`, `packages/runtime-daemon/**` | `/projects/:id/agents` (`features/runtime-agents/`) | `dispatch` | `SCAF-01`, `SLOT-03` |
+| `SLOT-06` | `[M2]` 确定性校验前置、代码审查 Agent（`S3-03`）自动合并与预警 | `apps/api/src/enia-modules/review/**`, `packages/workspace-adapter/**` | 任务详情审查证据面板 (`features/task-delivery/`) | `review` | `SLOT-03`, `SLOT-05` |
+| `SLOT-07` | `[M3]` 测试左移（`S4-01`）、缺陷回流与三环境发布台账 | `apps/api/src/enia-modules/quality-release/**` | `/projects/:id/quality`, `/projects/:id/releases` (`features/quality-release/`) | `quality-release` | `SLOT-03`, `SLOT-06` |
 
 ### 5.2 M1 启动 P0 脚手架与基础设施准备任务（未全部 `Done` 禁止开工业务切片）
 
 | 语义 ID | P0 任务名称 | 核心产出 | 确定性解锁验收命令 | 阻塞项 |
 | --- | --- | --- | --- | --- |
-| `SCAF-01` | 控制面模块化骨架、`@orbyt/contracts` 与架构门禁初始化 | 建 `packages/contracts/`、`apps/api/src/orbyt-modules/platform/`、`.dependency-cruiser.cjs`、`pnpm run check:arch`、Zod 启动校验与 `/healthz` + 脱敏 `trace_id` 日志 | `pnpm run check:arch && pnpm run typecheck:ts && pnpm run test:ts` 全绿 | 全部后端 `SLOT-*` |
-| `SCAF-02` | 前端极简壳骨架、共享 API/SSE 客户端与前端门禁初始化 | 建 `apps/web/src/shared/{api-client,sse-client,shell-layout}`、扩展 `.dependency-cruiser.cjs` 覆盖前端切片隔离与禁裸 `fetch` | `pnpm run check:arch && pnpm --filter @orbyt/web typecheck && pnpm --filter @orbyt/web test` 全绿 | 全部前端 `SLOT-*` |
-| `INFRA-01` | `0089+` 增量迁移框架与 PG 冷备脚本准备 | 落实 `0089+` 迁移基线（冻结 `0000`–`0088`）、`pg_dump --format=custom` 定时冷备与演练脚本 | 隔离库执行全量迁移退出 `0`，备份与恢复演练通过 | 全部落库 `SLOT-*` |
+| `SCAF-01` | 控制面模块化骨架、`@enia/contracts` 与架构门禁初始化 | 建 `packages/contracts/`、`apps/api/src/enia-modules/platform/`、`.dependency-cruiser.cjs`、`pnpm run check:arch`、Zod 启动校验与 `/healthz` + 脱敏 `trace_id` 日志 | `pnpm run check:arch && pnpm run typecheck:ts && pnpm run test:ts` 全绿 | 全部后端 `SLOT-*` |
+| `SCAF-02` | 前端极简壳骨架、共享 API/SSE 客户端与前端门禁初始化 | 建 `apps/web/src/shared/{api-client,sse-client,shell-layout}`、扩展 `.dependency-cruiser.cjs` 覆盖前端切片隔离与禁裸 `fetch` | `pnpm run check:arch && pnpm --filter @kaneo/web typecheck && pnpm --filter @kaneo/web test` 全绿 | 全部前端 `SLOT-*` |
+| `INFRA-01` | `0089+` 增量迁移框架与 PG 冷备脚本准备 | 落实 `0089_enia_v3_*` 迁移基线（冻结 `0000`–`0088`）、`pg_dump --format=custom` 定时冷备与演练脚本 | 隔离库执行全量迁移退出 `0`，备份与恢复演练通过 | 全部落库 `SLOT-*` |
 | `INFRA-02` | 自建 MinIO 接入与 `ObjectStore` 内存 Fake 封装 | `platform/object-store.ts`（S3 客户端 + `InMemoryObjectStore` + SHA-256 校验）+ `mc mirror` 冷备脚本 | 上传/校验/分块读写集成测试全绿 | `SLOT-02`, `SLOT-05` |
 | `INFRA-03` | 事务 Outbox Worker 与 DLQ 机制封装 | 扩展 `command_outbox` + `command_outbox_dlq`、指数退避带抖动重试、按 `event_id` 幂等消费模板 | 故障注入重试 5 次必入 DLQ 且不阻塞健康事件 | `SLOT-03`, `SLOT-06`, `SLOT-07` |
 
@@ -233,10 +233,10 @@ apps/web/src/
 
 | 规则 ID | 机器强制拦截内容（对应 [tech-stack-profiles.md](standards/tech-stack-profiles.md) Profile A） |
 | --- | --- |
-| `no-circular` | 全仓 `packages/`、`orbyt-modules/`、`apps/web/src/features/` 零循环依赖 |
+| `no-circular` | 全仓 `packages/`、`enia-modules/`、`apps/web/src/features/` 零循环依赖 |
 | `apps-no-cross-import` | `apps/web` 与 `apps/api` 严禁互相直接 `import` 源码 |
 | `pure-packages-no-infra` | `contracts` / `protocol` / `workflow-engine` / `workspace-adapter` 严禁引入 `drizzle-orm`、`pg`、`hono`、`react` |
-| `module-facade-only` | `orbyt-modules/<A>` 严禁引入 `orbyt-modules/<B>/(routes\|service\|repo\|internal)/*`，仅可经 `index.ts` |
+| `module-facade-only` | `enia-modules/<A>` 严禁引入 `enia-modules/<B>/(routes\|service\|repo\|internal)/*`，仅可经 `index.ts` |
 | `module-layer-direction` | 严禁下层引入上层及平级互引（`dispatch ↔ review`、`chat ↔ quality-release` 等） |
 | `read-models-readonly` | 写域严禁反向依赖 `read-models/`；`read-models/` 仅允许被 `routes.ts` / `chat` 只读消费 |
 | `web-feature-isolation` | `features/<A>` 严禁引入冻结老目录（`components/kanban-board`、`components/v2`），严禁跨入 `features/<B>` 内部文件 |
@@ -257,8 +257,8 @@ apps/web/src/
 
 ```markdown
 ### 任务派发契约卡（Task Dispatch Card）
-1. **任务分层与路径白名单**：`task_tier=<P0_ARCH|P1_BIZ|SHORTCUT>`；仅允许修改 `<如 packages/contracts/**, apps/api/src/orbyt-modules/catalog/**>`
-2. **先定契约（`@orbyt/contracts`）**：新增/变更的 Zod Schema、AIP 路径（复数资源 / `:verb`）、状态枚举与错误码
+1. **任务分层与路径白名单**：`task_tier=<P0_ARCH|P1_BIZ|SHORTCUT>`；仅允许修改 `<如 packages/contracts/**, apps/api/src/enia-modules/catalog/**>`
+2. **先定契约（`@enia/contracts`）**：新增/变更的 Zod Schema、AIP 路径（复数资源 / `:verb`）、状态枚举与错误码
 3. **数据归属与事件**：仅写本域归属表 `<table_name>`；同事务发布 Outbox 瘦事件 `<domain.action>`；新增只读聚合（若有）
 4. **串行协作顺序**：① Codex CLI 落契约 → 后端域模块 → 前端 `api.ts + hooks.ts` → 过后端与架构门禁；② UI 子代理落 `components/ + <Page>.tsx`（严禁改 `api.ts/hooks.ts`）
 5. **必过确定性验收命令**：`pnpm run check:arch && pnpm run typecheck:ts && pnpm run test:ts && python3 docs/_tools/check_docs.py`

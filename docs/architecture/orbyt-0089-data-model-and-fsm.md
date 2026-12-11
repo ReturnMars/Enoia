@@ -17,14 +17,14 @@ verified: 2026-12-11
 
 | 语义 ID | 迁移批次文件规划 | 所属里程碑 | 核心变更范围 | 向前兼容与回滚评估 |
 | --- | --- | --- | --- | --- |
-| **`MIG-01`** | `0089_orbyt_v3_catalog_workspaces_chunks_specs.sql` | **M1** | 新建 `project_workspaces`、`catalog_nodes`、`doc_chunks`；向既有 `library_documents` 增量加列承载 16 份 `SpecSkill` 元数据 | **100% 向前兼容**：仅建新表 + 加可空/带默认值新列，旧版 API 零报错可随时一键回滚 |
-| **`MIG-02`** | `0090_orbyt_v3_tiered_tasks_alerts_dispatch_review.sql` | **M1–M2** | 新建 `delivery_batches`、`task_delivery_profiles`（不侵入 Kaneo 原生 `task` 表）、`task_subitems`、`task_alerts`、`task_dispatches`、`task_dispatch_events`（按月分区）、`command_outbox_dlq`；向既有 `dependency_contracts`、`runtime_nodes`、`command_outbox`、`review_evidence`、`acceptance_decisions` 增量加列 | **100% 向前兼容**：零改名/零删列；旧 `0083` 遗留表保持冻结不动，与新架构绞杀者隔离 |
-| **`MIG-03`** | `0091_orbyt_v3_quality_leftshift_and_releases.sql` | **M3** | 新建 `test_cases`、`test_runs`（Append-Only）、`release_records`（Append-Only） | **100% 向前兼容**：纯新建表，零影响 M1–M2 在途逻辑 |
+| **`MIG-01`** | `0089_enia_v3_catalog_workspaces_chunks_specs.sql` | **M1** | 新建 `project_workspaces`、`catalog_nodes`、`doc_chunks`；向既有 `library_documents` 增量加列承载 16 份 `SpecSkill` 元数据 | **100% 向前兼容**：仅建新表 + 加可空/带默认值新列，旧版 API 零报错可随时一键回滚 |
+| **`MIG-02`** | `0090_enia_v3_tiered_tasks_alerts_dispatch_review.sql` | **M1–M2** | 新建 `delivery_batches`、`task_delivery_profiles`（不侵入 Kaneo 原生 `task` 表）、`task_subitems`、`task_alerts`、`task_dispatches`、`task_dispatch_events`（按月分区）、`command_outbox_dlq`；向既有 `dependency_contracts`、`runtime_nodes`、`command_outbox`、`review_evidence`、`acceptance_decisions` 增量加列 | **100% 向前兼容**：零改名/零删列；旧 `0083` 遗留表保持冻结不动，与新架构绞杀者隔离 |
+| **`MIG-03`** | `0091_enia_v3_quality_leftshift_and_releases.sql` | **M3** | 新建 `test_cases`、`test_runs`（Append-Only）、`release_records`（Append-Only） | **100% 向前兼容**：纯新建表，零影响 M1–M2 在途逻辑 |
 | *(预留衔接)* | `0092+`（原 `R-15` 委托票据 / `R-16` 远仓合并取证独立扩展） | **M2–M3 协同** | `runtime_nodes` 遥测与 `review_evidence` 自动合并提交已直接整合进 `0090`；剩余 `delegations`/`delegation_nonces`/`steward_session_leases` 与 `project_repo_connections` 顺延至 `0092+` | 避免与既有 [backlog.md](../backlog.md) `R-15`/`R-16` 编号打架 |
 
 ### 1.2 表写入归属权与复用方式速查（对齐 `S2-03` 单表唯一写主）
 
-| 语义 ID | 物理表名 | 策略（新建 / 复用加列） | 唯一写主（`orbyt-modules/`） | 不可变 / 删除策略 |
+| 语义 ID | 物理表名 | 策略（新建 / 复用加列） | 唯一写主（`enia-modules/`） | 不可变 / 删除策略 |
 | --- | --- | --- | --- | --- |
 | `TBL-01` | `project_workspaces` | 新建（`0089`） | `catalog/repo.ts` | 逻辑删 `deleted_at` + 乐观锁 `version` |
 | `TBL-02` | `catalog_nodes` | 新建（`0089`） | `catalog/repo.ts` | 逻辑删 `deleted_at` + 乐观锁 `version` |
@@ -50,7 +50,7 @@ verified: 2026-12-11
 
 ```sql
 -- ============================================================================
--- 0089_orbyt_v3_catalog_workspaces_chunks_specs.sql
+-- 0089_enia_v3_catalog_workspaces_chunks_specs.sql
 -- 目标：建立 L1-L5 能力矩阵、ProjectWorkspace 分包配置、MinIO H2 章节分块与 16 份规范元数据
 -- ============================================================================
 
@@ -59,13 +59,13 @@ CREATE TABLE "project_workspaces" (
   "id" text PRIMARY KEY NOT NULL,
   "workspace_id" text NOT NULL,
   "project_id" text NOT NULL,
-  "repo_key" text NOT NULL,                             -- 如 ORBYT-API / REPO-BE / REPO-FE
+  "repo_key" text NOT NULL,                             -- 如 ENIA-API / REPO-BE / REPO-FE
   "repo_role" text NOT NULL,                            -- backend | frontend | monorepo | shared | docs_only
   "stack_profile" text NOT NULL,                        -- ts-node | ts-react | java-spring-boot | go-service | vue3-ts | none
   "local_root_path" text,                               -- 本地授权目录（仅登记相对标识或白名单映射，禁存敏感凭据）
   "remote_repo_url" text,
   "default_branch" text DEFAULT 'main' NOT NULL,
-  "module_root" text,                                   -- 如 src/orbyt-modules 或 src/features
+  "module_root" text,                                   -- 如 src/enia-modules 或 src/features
   "frozen_legacy_paths" jsonb DEFAULT '[]'::jsonb NOT NULL,
   "verify_commands" jsonb DEFAULT '[]'::jsonb NOT NULL, -- [{name, cmd, timeoutSec}]，直灌 TaskBrief
   "local_git_required" boolean DEFAULT true NOT NULL,   -- 代码类任务强制本地 git init + worktree
@@ -179,7 +179,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS "uq_library_docs_spec_code"
 
 ```sql
 -- ============================================================================
--- 0090_orbyt_v3_tiered_tasks_alerts_dispatch_review.sql
+-- 0090_enia_v3_tiered_tasks_alerts_dispatch_review.sql
 -- 目标：P0/P1/SHORTCUT 分层任务池、子任务门禁、TaskAlert、1:N 派发互斥锁、分区事件流、Outbox DLQ 与 S3-03 自动合并取证
 -- ============================================================================
 
@@ -439,7 +439,7 @@ ALTER TABLE "acceptance_decisions"
 
 ```sql
 -- ============================================================================
--- 0091_orbyt_v3_quality_leftshift_and_releases.sql
+-- 0091_enia_v3_quality_leftshift_and_releases.sql
 -- 目标：Gate 1 左移测试场景库、自动化回归与人工走查留痕、缺陷回流、Test→Staging→Prod 发布与一键回滚台账
 -- ============================================================================
 
