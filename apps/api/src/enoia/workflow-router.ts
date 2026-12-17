@@ -5,7 +5,7 @@ import { and, desc, eq, gt, inArray, isNull, ne, or, sql } from "drizzle-orm";
 import { processExitTimestampSchema, runSnapshotSchema, type TerminalData } from "@enoia/protocol";
 import { SchedulerError, type DispatchRequest, type DispatchResult } from "@enoia/runtime-scheduler";
 import { dispatchStage, eligibleReviewTargets, evaluateAutoReviewOutcome, parseStructuredQaOutput, parseStructuredReviewOutput,
-  preset, roleSchema, roleToolConstraints, selectReviewTarget, type WorkflowRole, type WorkflowStage } from "@enoia/workflow-engine";
+  roleSchema, roleToolConstraints, selectReviewTarget, type ReviewNode, type WorkflowConfig, type WorkflowRole, type WorkflowStage } from "@enoia/workflow-engine";
 import db from "../database";
 import { candidateReviewsTable as reviews, projectEnoiaBindingsTable as bindings, runtimeNodesTable as nodes,
   taskCandidatesTable as candidates, taskWorkflowStatesTable as states, ticketRunsTable as runs,
@@ -14,11 +14,10 @@ import { columnTable as columns, projectTable as projects, taskTable as tasks, w
 import { assertExecutionScope, assertProjectVisible, ExecutionError } from "./access";
 import type { DeliveryService } from "./delivery-service";
 import { workflowAllowsAutomation, type EnoiaTransaction } from "./guards";
-import { buildDispatchSnapshot } from "./run-dispatch";
-import { readProjectWorkflow } from "./workflow-settings";
+import { buildDispatchSnapshot, currentCandidate, reviewable, reviewFallback, type Candidate } from "./run-dispatch";
+import { defaultRouting, routingConfig } from "./workflow-settings";
 import { truncateUtf8 } from "./bounded-text";
 
-export type Candidate = typeof candidates.$inferSelect;
 type State = typeof states.$inferSelect;
 type Reader = Pick<EnoiaTransaction, "select">;
 type TaskStage = Pick<typeof tasks.$inferSelect, "id" | "columnId" | "projectId">;
@@ -26,12 +25,9 @@ type TaskScope = Pick<TicketRun, "taskId" | "workspaceId" | "projectId">;
 const pending = { reviewer: "AUTO_REVIEW_PENDING", qa: "AUTO_QA_PENDING", developer: "AUTO_REWORK_PENDING" } as const;
 const waiting = [...Object.values(pending), "NO_ELIGIBLE_REVIEWER_NODE", "HETEROGENEOUS_NODE_REQUIRED", "NO_ELIGIBLE_DEVELOPER_NODE"];
 const automaticKey = (candidateId: string, role: WorkflowRole) => `${candidateId}:${role}`;
+const sweepSize = 100;
 export const humanReworkKey = (decisionId: string) => `human-rejection:${decisionId}`;
 export const humanReworkPending = "HUMAN_REWORK_PENDING";
-const defaults = { ...preset("fast"), autoReviewOnInReview: false, autoReworkOnReject: false };
-
-export const routingConfig = async (database: Reader, binding: Pick<ProjectEnoiaBinding, "workspaceId" | "projectId">) =>
-  (await readProjectWorkflow(database, binding.workspaceId, binding.projectId))?.config ?? defaults;
 
 export function stageOf(binding: ProjectEnoiaBinding, columnId: string | null): WorkflowStage | null {
   if (columnId === null) return null;
@@ -45,36 +41,26 @@ export function stageOf(binding: ProjectEnoiaBinding, columnId: string | null): 
   return null;
 }
 
-export async function currentCandidate(database: Reader, task: TaskStage, workspaceId: string) {
-  const [candidate] = await database.select().from(candidates).where(and(eq(candidates.workspaceId, workspaceId),
-    eq(candidates.projectId, task.projectId), eq(candidates.taskId, task.id), eq(candidates.isCurrent, true)));
-  return candidate ?? null;
-}
-
-export function reviewable(candidate: Candidate | null): candidate is Candidate {
-  return candidate !== null && !["accepted", "human_rejected", "superseded", "changes_requested", "blocked"].includes(candidate.status);
-}
-
 const stateScope = (scope: TaskScope) => and(eq(states.workspaceId, scope.workspaceId), eq(states.projectId, scope.projectId), eq(states.taskId, scope.taskId));
 const activeCandidateScope = (scope: TaskScope, candidateId: string) => and(eq(candidates.candidateId, candidateId),
   eq(candidates.workspaceId, scope.workspaceId), eq(candidates.projectId, scope.projectId), eq(candidates.taskId, scope.taskId), eq(candidates.isCurrent, true));
 
 export async function assertCandidateDispatch(tx: EnoiaTransaction, binding: ProjectEnoiaBinding | null | undefined, task: TaskStage,
-  request: DispatchRequest, node: { agents: readonly string[]; repoIds: readonly string[] }) {
+  request: DispatchRequest, node: { agents: readonly string[]; repoIds: readonly string[] }, candidate: Candidate | null) {
   const { snapshot } = request;
   const readOnly = roleToolConstraints(snapshot.role).readOnly;
+  if (!binding && (request.autoDispatch || request.humanRework))
+    throw new SchedulerError("INVALID_STATE", "Automatic dispatch requires a project binding");
   if ((!binding || !readOnly) && [snapshot.candidateId, snapshot.candidateCommit, snapshot.candidateBundleSha256,
     snapshot.sourceRunId, snapshot.heterogeneousFallback].some(value => value !== undefined))
     throw new SchedulerError("INVALID_STATE", "Candidate fields require a bound review run");
   if (!binding) return;
-  const candidate = readOnly ? await currentCandidate(tx, task, binding.workspaceId) : null;
   if (!dispatchStage(snapshot.role, stageOf(binding, task.columnId), reviewable(candidate)))
     throw new SchedulerError("INVALID_STATE", readOnly ? "A current candidate in In Review is required" : "Task is not ready");
   if (!candidate) return;
   if (!snapshot.agent || !node.agents.includes(snapshot.agent) || !node.repoIds.includes(candidate.repoId))
     throw new SchedulerError("INVALID_STATE", "Node does not support the review agent or candidate repository");
-  const fallback = !candidate.sourceAgent || snapshot.agent === candidate.sourceAgent;
-  if (fallback && (await routingConfig(tx, binding)).requireHeterogeneousReview) throw new ExecutionError(409, "HETEROGENEOUS_NODE_REQUIRED");
+  const fallback = await reviewFallback(tx, binding, candidate, snapshot.agent);
   if (snapshot.candidateId !== candidate.candidateId || snapshot.candidateCommit !== candidate.headCommit || snapshot.baseCommit !== candidate.baseCommit ||
     snapshot.sourceRunId !== candidate.sourceRunId || snapshot.repoId !== candidate.repoId || (snapshot.candidateBundleSha256 ?? null) !== candidate.bundleSha256 ||
     snapshot.heterogeneousFallback !== fallback || snapshot.permissionMode !== "reads" || snapshot.deliveryEnabled || snapshot.testCommand) {
@@ -250,30 +236,44 @@ function pendingRole(state: State, candidate: Candidate) {
   return null;
 }
 
-export async function claimAutomaticDispatch(tx: EnoiaTransaction, request: DispatchRequest, workspaceId: string) {
-  const { autoDispatch, humanRework, snapshot } = request;
-  if (humanRework) {
-    const scope = { workspaceId, projectId: snapshot.projectId, taskId: snapshot.taskId };
-    const [state] = await tx.select().from(states).where(stateScope(scope)).for("update");
-    if (snapshot.role !== "developer" || state?.currentCandidateId !== humanRework.candidateId ||
-      state.pendingReworkContext?.source !== "human_rejection" || state.pendingReworkContext.decisionId !== humanRework.decisionId ||
-      state.pendingReworkContext.rejectedBy !== request.actorUserId || state.waitingReason !== humanReworkPending)
-      throw new SchedulerError("INVALID_STATE", "Human rework dispatch is no longer pending");
-    await tx.update(states).set({ lastAutoDispatchKey: humanReworkKey(humanRework.decisionId), waitingReason: null }).where(stateScope(scope));
-    return;
+function automaticDispatchEnabled(role: keyof typeof pending, config: WorkflowConfig) {
+  switch (role) {
+    case "reviewer": return config.autoReviewOnInReview;
+    case "qa": return config.autoQaAfterReview;
+    case "developer": return config.autoReworkOnReject;
   }
-  if (!autoDispatch) return;
+}
+
+function validOrigin(role: keyof typeof pending, candidate: Candidate, run: TicketRun) {
+  return cleanRouteEvidence(run) && (role === "reviewer"
+    ? run.runId === candidate.sourceRunId
+    : run.role === "reviewer" && run.candidateId === candidate.candidateId);
+}
+
+export async function claimAutomaticDispatch(tx: EnoiaTransaction, request: DispatchRequest, workspaceId: string) {
+  const { snapshot } = request;
+  const claim = request.humanRework ?? request.autoDispatch;
+  if (!claim) return;
   const scope = { workspaceId, projectId: snapshot.projectId, taskId: snapshot.taskId };
   const [state] = await tx.select().from(states).where(stateScope(scope)).for("update");
-  const [candidate] = await tx.select().from(candidates).where(activeCandidateScope(scope, autoDispatch.candidateId));
+  const [candidate] = await tx.select().from(candidates).where(activeCandidateScope(scope, claim.candidateId));
+  if (!candidate || candidate.repoId !== snapshot.repoId || candidate.baseCommit !== snapshot.baseCommit)
+    throw new SchedulerError("INVALID_STATE", "Candidate repository or base changed before dispatch");
+  if ("decisionId" in claim) {
+    if (snapshot.role !== "developer" || state?.currentCandidateId !== claim.candidateId ||
+      state.pendingReworkContext?.source !== "human_rejection" || state.pendingReworkContext.decisionId !== claim.decisionId ||
+      state.pendingReworkContext.rejectedBy !== request.actorUserId || state.waitingReason !== humanReworkPending)
+      throw new SchedulerError("INVALID_STATE", "Human rework dispatch is no longer pending");
+    await tx.update(states).set({ lastAutoDispatchKey: humanReworkKey(claim.decisionId), waitingReason: null }).where(stateScope(scope));
+    return;
+  }
   const [latest] = await tx.select().from(runs).where(eq(runs.taskId, snapshot.taskId)).orderBy(desc(runs.createdAt), desc(runs.runId)).limit(1);
-  if (!state || !candidate || state.currentCandidateId !== candidate.candidateId || state.lastAutoDispatchKey === autoDispatch.key ||
-    autoDispatch.key !== automaticKey(candidate.candidateId, snapshot.role) || pendingRole(state, candidate) !== snapshot.role ||
-    !latest || latest.runId !== autoDispatch.originRunId || !cleanRouteEvidence(latest)) throw new SchedulerError("INVALID_STATE", "Automatic dispatch is no longer pending");
+  if (!state || state.currentCandidateId !== candidate.candidateId || state.lastAutoDispatchKey === claim.key ||
+    claim.key !== automaticKey(candidate.candidateId, snapshot.role) || pendingRole(state, candidate) !== snapshot.role ||
+    !latest || latest.runId !== claim.originRunId || !validOrigin(snapshot.role, candidate, latest)) throw new SchedulerError("INVALID_STATE", "Automatic dispatch is no longer pending");
   const config = await routingConfig(tx, state);
-  if ((snapshot.role === "reviewer" && !config.autoReviewOnInReview) || (snapshot.role === "qa" && !config.autoQaAfterReview) ||
-    (snapshot.role === "developer" && !config.autoReworkOnReject)) throw new SchedulerError("INVALID_STATE", "Automatic dispatch is disabled");
-  await tx.update(states).set({ lastAutoDispatchKey: autoDispatch.key, waitingReason: null }).where(stateScope(scope));
+  if (!automaticDispatchEnabled(snapshot.role, config)) throw new SchedulerError("INVALID_STATE", "Automatic dispatch is disabled");
+  await tx.update(states).set({ lastAutoDispatchKey: claim.key, waitingReason: null }).where(stateScope(scope));
 }
 
 export async function recordCandidateStart(tx: EnoiaTransaction, run: TicketRun) {
@@ -295,13 +295,18 @@ async function workspaceNodes(database: Reader, workspaceId: string, userId: str
     or(ne(nodes.visibility, "personal"), eq(nodes.ownerUserId, userId))));
 }
 
+function reworkTarget(nodes: ReviewNode[], repoId: string, sourceAgent: string | null) {
+  const eligible = eligibleReviewTargets(nodes, repoId, null);
+  return eligible.find(node => node.agent === sourceAgent) ?? eligible[0];
+}
+
 export function emptyWorkflowState(scope: TaskScope) {
   return { ...scope, currentCandidateId: null, autoReviewRejectCount: 0, humanRejectCount: 0, circuitBreakerTripped: false,
     circuitBreakerReason: null, pendingReworkContext: null, lastAutoDispatchKey: null, waitingReason: null, updatedAt: null };
 }
 
 export async function readDispatchOptions(database: Reader, scope: TaskScope, userId: string, task: TaskStage & { status: string },
-  binding: ProjectEnoiaBinding | null, candidate: Candidate | null, hasActiveRuns: boolean, config = defaults) {
+  binding: ProjectEnoiaBinding | null, candidate: Candidate | null, hasActiveRuns: boolean, config = defaultRouting) {
   const stage = binding ? stageOf(binding, task.columnId) : null;
   const repoMismatch = Boolean(binding && candidate && candidate.repoId !== binding.repoId);
   const canReview = !repoMismatch && reviewable(candidate);
@@ -329,7 +334,7 @@ export async function readTaskWorkflow(workspaceId: string, taskId: string, user
       eq(reviews.projectId, task.projectId))).orderBy(desc(reviews.createdAt), desc(reviews.reviewId));
     const candidate = history.find(item => item.isCurrent) ?? null;
     const [lock] = await tx.select({ id: runs.runId }).from(runs).where(and(eq(runs.taskId, taskId), isNull(runs.releasedAt))).limit(1);
-    const config = binding ? await routingConfig(tx, binding) : defaults;
+    const config = binding ? await routingConfig(tx, binding) : defaultRouting;
     const options = await readDispatchOptions(tx, scope, userId, task, binding ?? null, candidate, Boolean(lock), config);
     return { workflowState: state ?? emptyWorkflowState(scope), currentCandidate: candidate && { ...candidate, repoMismatch: options.repoMismatch },
       candidates: history, reviews: findings, ...options };
@@ -345,22 +350,23 @@ function updateLegacyRouting<T>(projectId: string, update: (tx: EnoiaTransaction
 
 export class WorkflowRouter {
   readonly #active = new Map<string, Promise<void>>();
+  #sweepAfter: string | undefined;
 
   constructor(private readonly dispatch: (request: DispatchRequest) => Promise<DispatchResult>, private readonly delivery: DeliveryService,
     private readonly notify: (workspaceId: string) => void) {}
 
   async dispatchHumanRework(input: { scope: TaskScope; task: typeof tasks.$inferSelect; binding: ProjectEnoiaBinding;
-    candidate: Candidate; actorUserId: string; decisionId: string; resolveBase: () => Promise<string> }) {
-    const { scope, task, binding, candidate, actorUserId, decisionId, resolveBase } = input;
-    const nodes = await workspaceNodes(db, scope.workspaceId, actorUserId);
-    const target = eligibleReviewTargets(nodes, binding.repoId, null)
-      .sort((left, right) => Number(right.agent === candidate.sourceAgent) - Number(left.agent === candidate.sourceAgent))[0];
-    let waitingReason = "NO_ELIGIBLE_REWORK_NODE";
+    candidate: Candidate; actorUserId: string; decisionId: string }) {
+    const { scope, task, binding, candidate, actorUserId, decisionId } = input;
+    const mismatch = candidate.repoId !== binding.repoId;
+    const target = mismatch ? undefined :
+      reworkTarget(await workspaceNodes(db, scope.workspaceId, actorUserId), binding.repoId, candidate.sourceAgent);
+    let waitingReason = mismatch ? "REPO_MISMATCH" : "NO_ELIGIBLE_REWORK_NODE";
     if (target) {
       const runId = randomUUID();
       try {
         const snapshot = await buildDispatchSnapshot(db, binding, task, { role: "developer", runId, agent: target.agent,
-          baseCommit: candidate.repoId === binding.repoId ? candidate.baseCommit : await resolveBase(), testCommand: undefined });
+          baseCommit: candidate.baseCommit, testCommand: undefined });
         const { run } = await this.dispatch({ snapshot, actorUserId, nodeId: target.nodeId, bindingRevision: binding.updatedAt.getTime(),
           humanRework: { candidateId: candidate.candidateId, decisionId } });
         return { status: "dispatched" as const, runId: run.runId, waitingReason: null };
@@ -394,13 +400,17 @@ export class WorkflowRouter {
   }
 
   async sweep() {
+    // A stable cursor advances even when every task on a page is still waiting.
     const work = await db.select({ taskId: states.taskId }).from(states)
       .innerJoin(tasks, and(eq(tasks.id, states.taskId), eq(tasks.projectId, states.projectId)))
       .innerJoin(projects, and(eq(projects.id, states.projectId), eq(projects.workspaceId, states.workspaceId)))
       .innerJoin(workspaces, eq(workspaces.id, states.workspaceId))
       .where(and(eq(states.circuitBreakerTripped, false), isNull(projects.archivedAt), isNull(workspaces.archivedAt),
-        ne(tasks.status, "archived"), inArray(states.waitingReason, waiting), sql`coalesce(${legacyWriterModeSql(states.projectId)}, 'legacy') = 'legacy'`)).orderBy(states.updatedAt).limit(100);
-    for (const { taskId } of work) if (!this.#active.has(taskId)) this.trigger(taskId);
+        ne(tasks.status, "archived"), inArray(states.waitingReason, waiting), sql`coalesce(${legacyWriterModeSql(states.projectId)}, 'legacy') = 'legacy'`,
+        this.#sweepAfter ? gt(states.taskId, this.#sweepAfter) : undefined))
+      .orderBy(states.taskId).limit(sweepSize + 1);
+    this.#sweepAfter = work.length > sweepSize ? work[sweepSize - 1]!.taskId : undefined;
+    for (const { taskId } of work.slice(0, sweepSize)) if (!this.#active.has(taskId)) this.trigger(taskId);
     await this.delivery.cleanupCandidateBundles();
   }
 
@@ -415,18 +425,17 @@ export class WorkflowRouter {
         ne(tasks.status, "archived"), isNull(projects.archivedAt), isNull(workspaces.archivedAt), sql`coalesce(${legacyWriterModeSql(states.projectId)}, 'legacy') = 'legacy'`));
     if (!row) return;
     const { state, candidate, task, binding } = row;
+    if (candidate.repoId !== binding.repoId) return;
     const role = pendingRole(state, candidate);
     if (!role || !dispatchStage(role, stageOf(binding, task.columnId), true)) return;
     const key = automaticKey(candidate.candidateId, role);
     if (key === state.lastAutoDispatchKey) return;
     const [origin] = await db.select().from(runs).where(eq(runs.taskId, taskId)).orderBy(desc(runs.createdAt), desc(runs.runId)).limit(1);
-    if (!origin || !cleanRouteEvidence(origin) || (role === "reviewer" ? origin.runId !== candidate.sourceRunId :
-      origin.role !== "reviewer" || origin.candidateId !== candidate.candidateId)) return;
+    if (!origin || !validOrigin(role, candidate, origin)) return;
     const config = await routingConfig(db, binding);
-    if (!(role === "reviewer" ? config.autoReviewOnInReview : role === "qa" ? config.autoQaAfterReview : config.autoReworkOnReject)) return;
+    if (!automaticDispatchEnabled(role, config)) return;
     const availableNodes = await workspaceNodes(db, state.workspaceId, origin.initiatedBy);
-    const target = role === "developer" ? eligibleReviewTargets(availableNodes, candidate.repoId, null)
-      .sort((left, right) => Number(right.agent === candidate.sourceAgent) - Number(left.agent === candidate.sourceAgent))[0] :
+    const target = role === "developer" ? reworkTarget(availableNodes, candidate.repoId, candidate.sourceAgent) :
       selectReviewTarget({ availableNodes, repoId: candidate.repoId, candidateSourceAgent: candidate.sourceAgent,
         requireHeterogeneousReview: config.requireHeterogeneousReview });
     const wait = async (reason: string) => {

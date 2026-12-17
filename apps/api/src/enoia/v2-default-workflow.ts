@@ -1,5 +1,16 @@
-import type { WorkflowGraphV2 } from "@enoia/workflow-engine";
+import type { Capability, WorkflowGraphV2 } from "@enoia/workflow-engine";
 export const defaultWorkflowKey = "non_repo_prd_v1";
+const required = {
+  produce: ["doc_read", "doc_write_draft"],
+  review: ["doc_read", "review_structured"],
+} as const satisfies Record<"produce" | "review", readonly Capability[]>;
+
+export function hasPrdCapabilities(kind: keyof typeof required, granted: readonly string[]) {
+  const minimum: readonly string[] = required[kind];
+  return minimum.every((cap) => granted.includes(cap)) &&
+    (kind !== "review" || granted.every((cap) => minimum.includes(cap)));
+}
+
 export function defaultPrdWorkflow(producer: string, reviewer: string): WorkflowGraphV2 {
   const prd = {
     key: "prd",
@@ -26,7 +37,7 @@ export function defaultPrdWorkflow(producer: string, reviewer: string): Workflow
         key: "produce_prd",
         kind: "produce",
         owner: { roleRevisionId: producer },
-        requiredCapabilities: ["doc_read", "doc_write_draft"],
+        requiredCapabilities: [...required.produce],
         inputs: [],
         outputs: [prd],
         entryGates: [],
@@ -38,7 +49,7 @@ export function defaultPrdWorkflow(producer: string, reviewer: string): Workflow
         key: "review_prd",
         kind: "review",
         owner: { roleRevisionId: reviewer },
-        requiredCapabilities: ["doc_read", "review_structured"],
+        requiredCapabilities: [...required.review],
         inputs: [prd],
         outputs: [report],
         entryGates: [],

@@ -147,7 +147,7 @@ export async function authorizePhaseB(
       if (permissions && !satisfies(permissions, permission)) throw bad(403, "FORBIDDEN");
       break;
   }
-  if (Object.keys(permission).length) await checkRolePermission(tx, s.workspaceId, s.memberRole, permission);
+  if (Object.keys(permission).length) await checkRolePermission(tx, s.workspaceId, s.memberRole, permission, true);
 }
 async function currentWorkflow(tx: Tx, workspaceId: string, key: string) {
   const [workflow] = await tx

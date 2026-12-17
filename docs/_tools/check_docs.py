@@ -24,6 +24,17 @@ STATUSES = {
     "docs/proposals/": {"discussing", "accepted", "rejected"},
 }
 UNMANAGED = ("docs/_tools/", "docs/external/", "docs/records/")
+ROOT_ENTRIES = {"README.md", "AGENTS.md"}
+
+
+def valid_date(value: str) -> bool:
+    if not DATE.fullmatch(value):
+        return False
+    try:
+        date.fromisoformat(value)
+    except ValueError:
+        return False
+    return True
 
 
 def front_matter(text: str) -> dict[str, str] | None:
@@ -53,8 +64,10 @@ def metadata_issues(name: str, text: str, today: date) -> tuple[list[str], list[
                 errors.append("文件名不符合规则")
             if meta is None or meta.get("status") not in allowed:
                 errors.append(f"文件头缺少 status（{' / '.join(sorted(allowed))}）")
-            if meta is None or not DATE.match(meta.get("date", "")):
-                errors.append("文件头缺少 date（YYYY-MM-DD）")
+            if meta is None or not valid_date(meta.get("date", "")):
+                errors.append("文件头缺少有效 date（YYYY-MM-DD）")
+            elif prefix == "docs/proposals/" and not file_name.startswith(meta["date"] + "-"):
+                errors.append("方案日期与文件名不符")
             if meta and meta.get("status") == "superseded" and not meta.get("superseded_by"):
                 errors.append("已取代的决定缺少 superseded_by")
             return errors, warnings
@@ -68,11 +81,82 @@ def metadata_issues(name: str, text: str, today: date) -> tuple[list[str], list[
     if name.startswith(UNMANAGED) and not (is_index and not name.startswith("docs/_tools/")):
         return errors, warnings
     verified = (meta or {}).get("verified", "")
-    if not DATE.match(verified):
-        errors.append("现行文档缺少 verified 文件头（YYYY-MM-DD）")
+    if not valid_date(verified):
+        errors.append("现行文档缺少有效 verified 文件头（YYYY-MM-DD）")
     elif (today - date.fromisoformat(verified)).days > STALE_DAYS:
         warnings.append(f"超过 {STALE_DAYS} 天未核验（verified {verified}）")
     return errors, warnings
+
+
+def index_issues(folder: str, index: str, entries: dict[str, dict[str, str]]) -> list[str]:
+    """Compare each ADR or proposal's table row to its own file, not to other prose links."""
+    errors = []
+    decisions = folder == "docs/decisions/"
+    ids = Counter(name[:4] for name in entries)
+    status_by_id = {name[:4]: meta.get("status") for name, meta in entries.items()}
+    if decisions:
+        for number, count in ids.items():
+            if count > 1:
+                errors.append(f"决定编号重复 {number}")
+    found = Counter()
+    for line in prose(index).splitlines():
+        row = re.match(r"^\|\s*\[([^]]+)\]\(([^)]+\.md)\)\s*\|(.*)", line)
+        if not row:
+            continue
+        label, name, rest = row.groups()
+        name = unquote(name).removeprefix("./")
+        if name not in entries:
+            errors.append(f"索引条目未对应本目录文件 {name}")
+            continue
+        found[name] += 1
+        cells = [cell.strip() for cell in rest.split("|")]
+        if decisions:
+            if label != name[:4]:
+                errors.append(f"索引编号 {label} 与文件名不符 {name}")
+            cells = cells[1:]
+        meta = entries[name]
+        status = meta.get("status", "")
+        if len(cells) < 2 or not cells[0].startswith(f"`{status}`") or cells[1] != meta.get("date"):
+            errors.append(f"索引状态或日期与文件头不符 {name}")
+        successor = meta.get("superseded_by")
+        if decisions and successor:
+            if (status != "superseded" or successor <= name[:4]
+                    or status_by_id.get(successor) not in {"accepted", "superseded"}):
+                errors.append(f"无效的后继决定 {name} → {successor}")
+            elif not cells or successor not in re.findall(r"(?<!\d)\d{4}(?!\d)", cells[0]):
+                errors.append(f"索引未标明后继决定 {name} → {successor}")
+    for name in entries:
+        if found[name] != 1:
+            errors.append(f"应有一条索引记录，实际 {found[name]} 条 {name}")
+    return errors
+
+
+def adr_reference_issues(text: str, source: Path | None = None) -> list[str]:
+    """Check single-decision links, including named references and descriptive labels."""
+    errors = []
+    for number, label, target in labeled_links(text):
+        label = label.strip()
+        match = re.match(r"^(?:ADR|决定)\s*(\d{4})(?!\d)", label, re.I)
+        if match and not re.match(r"\s*(?:[–—~至到-]|、)\s*(?:ADR\s*)?\d{4}", label[match.end():]):
+            expected = match[1]
+        elif re.fullmatch(r"\d{4}", label) and (
+            "/decisions/" in "/" + target or source and source.parent == ROOT / "docs/decisions"
+        ):
+            expected = label
+        else:
+            continue
+        parsed = urlsplit(target)
+        if parsed.scheme or parsed.netloc:
+            continue
+        path = unquote(parsed.path)
+        dest = Path(path)
+        if source:
+            dest = (ROOT / path.lstrip("/") if path.startswith("/") else
+                    source.parent / path if path else source).resolve()
+        if not (dest.name.startswith(expected + "-") and dest.suffix == ".md"
+                and (not source or dest.parent == ROOT / "docs/decisions")):
+            errors.append(f"第 {number} 行引用 ADR {expected} 却链接至 {target}")
+    return errors
 
 
 def prose(text: str) -> str:
@@ -135,7 +219,7 @@ def destination(value: str) -> str:
     return re.split(r'\s+["\']', value, maxsplit=1)[0].strip()
 
 
-def links(text: str):
+def labeled_links(text: str):
     text = prose(text)
     definitions = {}
     for number, line in enumerate(text.splitlines(), 1):
@@ -147,7 +231,7 @@ def links(text: str):
         if re.match(r"^\s{0,3}\[[^]]+\]:", line):
             match = re.match(r"^\s{0,3}\[[^]]+\]:\s*(.+)$", line)
             if match:
-                yield number, destination(match[1])
+                yield number, "", destination(match[1])
             continue
         for match in re.finditer(r"\]\(", line):
             start = match.end()
@@ -159,10 +243,17 @@ def links(text: str):
                     depth += (char == "(") - (char == ")")
                 end += 1
             if depth == 0:
-                yield number, destination(line[start:end - 1])
+                label_start = line.rfind("[", 0, match.start())
+                label = line[label_start + 1:match.start()] if label_start >= 0 else ""
+                yield number, label, destination(line[start:end - 1])
         for match in re.finditer(r"\[([^]\n]+)\]\[([^]\n]*)\]", line):
             key = (match[2] or match[1]).strip().lower()
-            yield number, definitions.get(key, "missing-reference:" + key)
+            yield number, match[1], definitions.get(key, "missing-reference:" + key)
+
+
+def links(text: str):
+    for number, _, target in labeled_links(text):
+        yield number, target
 
 
 def problem(source: Path, target: str, anchor_cache: dict) -> str | None:
@@ -211,7 +302,7 @@ def discover_markdown_files() -> list[Path]:
         for n in names
         if n.endswith(".md")
         and (not n.startswith(EXCLUDED) or n in INCLUDED_EXTERNAL)
-        and (n in {"README.md", "AGENTS.md", "CHANGELOG.md", "kaneo/README.md", "nocobase/README.md"} or n.startswith("docs/"))
+        and (n in ROOT_ENTRIES or n in {"UPSTREAM.md", "CHANGELOG.md", "kaneo/README.md", "nocobase/README.md"} or n.startswith("docs/"))
         and (ROOT / n).is_file()
     ]
 
@@ -249,7 +340,34 @@ def self_test() -> None:
     assert metadata_issues("docs/records/2026-12-04-x.md", "> 时间点记录：冻结。\n# x\n", today) == ([], [])
     assert metadata_issues("docs/records/2026-12-04-x.md", "# x\n", today)[0]
     assert metadata_issues("docs/records/x.md", "> 时间点记录：冻结。\n# x\n", today)[0]
-    print("Self-test passed: paths, local-abs-paths, anchors, duplicates, references, code fences, doc metadata.")
+    assert metadata_issues("README.md", living.replace("12-05", "02-30"), today)[0]
+    proposal = "docs/proposals/2026-12-05-x.md"
+    assert metadata_issues(proposal, decision.replace("12-05", "12-06"), today)[0]
+    assert not adr_reference_issues("[ADR 0002](0002-x.md)\n`[决定 0001](0002-x.md)`")
+    assert adr_reference_issues("[ADR 0001](../decisions/0002-x.md)")
+    source = ROOT / "docs/decisions/README.md"
+    assert adr_reference_issues("[ADR 0001](README.md)", source)
+    assert adr_reference_issues("[0001](0002-x.md)", source)
+    assert adr_reference_issues("[ADR 0001 — 对话记录](0002-x.md#背景)", source)
+    assert adr_reference_issues("[决定 0001][ref]\n[ref]: 0002-x.md", source)
+    assert adr_reference_issues("[ADR 0001](../records/0001-x.md)", source)
+    assert not adr_reference_issues("[ADR 0001–0002](README.md) [0001](0001-x.md)", source)
+    assert not adr_reference_issues("[ADR 0001][ref]\n[ref]: 0001-x.md", source)
+    entries = {"0001-x.md": {"status": "superseded", "date": "2026-12-04", "superseded_by": "0002"},
+               "0002-y.md": {"status": "accepted", "date": "2026-12-05"}}
+    index = "| [0001](0001-x.md) | X | `superseded`（0002） | 2026-12-04 |\n| [0002](0002-y.md) | Y | `accepted` | 2026-12-05 |"
+    assert not index_issues("docs/decisions/", index, entries)
+    for broken in ("", index + "\n" + index, index.replace("[0001]", "[0002]"),
+                   index.replace("accepted", "rejected"), index.replace("12-04", "12-05"),
+                   index.replace("（0002）", "")):
+        assert index_issues("docs/decisions/", broken, entries)
+    rejected = {**entries, "0002-y.md": {**entries["0002-y.md"], "status": "rejected"}}
+    assert index_issues("docs/decisions/", index.replace("accepted", "rejected"), rejected)
+    assert index_issues("docs/decisions/", index, {**entries, "0002-z.md": entries["0002-y.md"]})
+    assert index_issues("docs/decisions/", index.splitlines()[0], {"0001-x.md": entries["0001-x.md"]})
+    assert not index_issues("docs/proposals/", "| [X](2026-12-05-x.md) | `accepted` | 2026-12-05 | Z |",
+                            {"2026-12-05-x.md": entries["0002-y.md"]})
+    print("Self-test passed: paths, anchors, references, metadata, ADR and proposal indexes.")
 
 
 def main() -> int:
@@ -265,6 +383,8 @@ def main() -> int:
     cache = {}
     checked = 0
     today = date.today()
+    entries = {folder: {} for folder in STATUSES}
+    indexes = {}
     for p in files:
         text = p.read_text(encoding="utf-8")
         name = p.relative_to(ROOT).as_posix()
@@ -276,10 +396,19 @@ def main() -> int:
         if not name.startswith("docs/records/"):
             for line, hit in local_path_issues(text):
                 errors.append(f"{name}:{line}: 正文或代码块包含本机绝对路径，请改为相对路径或 ~/: {hit}")
-        if name.startswith("docs/"):
+        if name.startswith("docs/") or name in ROOT_ENTRIES:
             meta_errors, meta_warnings = metadata_issues(name, text, today)
             errors += [f"{name}: {issue}" for issue in meta_errors]
             warnings += [f"{name}: {issue}" for issue in meta_warnings]
+        errors += [f"{name}: {issue}" for issue in adr_reference_issues(text, p)]
+        folder = name.removesuffix(p.name)
+        if folder in entries:
+            if p.name == "README.md":
+                indexes[folder] = text
+            else:
+                entries[folder][p.name] = front_matter(text) or {}
+    for folder, members in entries.items():
+        errors += [f"{folder}README.md: {issue}" for issue in index_issues(folder, indexes.get(folder, ""), members)]
     for error in errors:
         print(error)
     for warning in warnings:

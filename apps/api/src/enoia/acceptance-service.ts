@@ -15,9 +15,9 @@ import { publishEvent } from "../events";
 import { splitRoles } from "../utils/split-roles";
 import { assertExecutionScope, assertProjectVisible, ExecutionError } from "./access";
 import { blockingTaskIdsFor, WorkflowTransitionError, type EnoiaTransaction } from "./guards";
-import { resolveDispatchBase } from "./run-dispatch";
+import { currentCandidate, type Candidate } from "./run-dispatch";
 import type { EnoiaService } from "./service";
-import { currentCandidate, humanReworkPending, saveState, type Candidate } from "./workflow-router";
+import { humanReworkPending, saveState } from "./workflow-router";
 import { readProjectWorkflow } from "./workflow-settings";
 
 const revision = z.int().min(0).max(2147483647);
@@ -164,7 +164,7 @@ export async function rejectAcceptance(service: EnoiaService, actor: Actor, inpu
   const committed = await commitAcceptance(service, actor, { kind: "rejected", input });
   const { task, candidate, decision, scope, binding, receipt } = committed;
   const reworkDispatch = committed.requested ? await service.workflow.dispatchHumanRework({ scope, task, binding, candidate,
-    actorUserId: actor.userId, decisionId: decision.decisionId, resolveBase: () => resolveDispatchBase(service, binding) }) :
+    actorUserId: actor.userId, decisionId: decision.decisionId }) :
     { status: "skipped" as const, runId: null, waitingReason: null };
   const [currentState] = committed.requested ? await db.select().from(states)
     .where(and(eq(states.workspaceId, scope.workspaceId), eq(states.projectId, scope.projectId), eq(states.taskId, scope.taskId))) : [];

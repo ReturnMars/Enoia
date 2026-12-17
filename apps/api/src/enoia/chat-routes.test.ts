@@ -292,6 +292,119 @@ it.each([
   expect(saved()).toMatchObject({ ...body, ...encrypted });
 });
 
+async function runFixtureTurn(
+  chunks: string[],
+  projects: { id: string; name: string }[] = [],
+  repository: Awaited<ReturnType<typeof chatContext.loadRepositoryIndex>> = { entries: [] },
+) {
+  const createdAt = new Date();
+  const sessionId = "session-test";
+  const messageId = "assistant-test";
+  const findEnabledTeam = vi.fn(async () => null);
+  const chosen = {
+    configId: "personal-test",
+    source: "personal",
+    provider: "openai_compatible",
+    baseUrl: "https://model.invalid/v1",
+    model: "fixture-model",
+  } as const;
+  vi.spyOn(chatMessages, "reserveTurn").mockResolvedValue({
+    kind: "turn",
+    session: {
+      sessionId,
+      workspaceId: member.workspace.id,
+      createdBy: "user-test",
+      scopeKind: "global",
+      projectId: null,
+      taskId: null,
+      title: null,
+      createdAt,
+      updatedAt: createdAt,
+    },
+    assistant: {
+      messageId,
+      sessionId,
+      seq: 2,
+      role: "assistant",
+      clientMessageId: null,
+      content: "",
+      status: "streaming",
+      createdAt,
+      toolResults: null,
+      contextTruncation: null,
+      errorCode: null,
+      errorMessage: null,
+    },
+    history: [],
+    historyScopes: [],
+    selectedModel: {
+      chosen,
+      modelStore: {
+        findEnabledPersonal: async () => chosen,
+        findEnabledTeam,
+      },
+      getApiKey: () => "abcdefghi",
+    },
+  });
+  vi.spyOn(chatContext, "loadControlPlane").mockResolvedValue({
+    workspace: member.workspace,
+    projects,
+    columns: [],
+    tasks: [],
+    relations: [],
+    projectBindings: [],
+    recentTaskComments: [],
+  });
+  vi.spyOn(chatContext, "loadExecutionPlane").mockResolvedValue({
+    nodes: [],
+    runs: [],
+  });
+  vi.spyOn(chatContext, "loadRepositoryIndex").mockResolvedValue(repository);
+  vi.spyOn(OpenAICompatibleAdapter.prototype, "stream").mockImplementation(
+    async function* () {
+      for (const text of chunks) yield { type: "delta", text };
+    },
+  );
+  const save = vi.fn((_values: { content: string }) => ({
+    where: () => ({ returning: async () => [{ id: messageId }] }),
+  }));
+  update.mockReturnValue({ set: save });
+  const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+  const response = await request(
+    `/sessions/${sessionId}/messages`,
+    "session",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ clientMessageId: "client-test", text: "Hello" }),
+    },
+  );
+  expect(response.status).toBe(200);
+  expect(response.headers.get("Content-Type")).toContain("text/event-stream");
+  const body = await response.text();
+  return { body, save, findEnabledTeam, warnings, sessionId, chosen };
+}
+
+it("tracks a repository source outside the first 100 visible projects", async () => {
+  const projects = Array.from({ length: 100 }, (_, i) => ({ id: `project-${i}`, name: `p${i}` }));
+  const { save } = await runFixtureTurn(["reply"], projects, {
+    sourceProjectId: "project-100",
+    entries: [{
+      kind: "agents", repoId: "repo", commit: "a".repeat(40),
+      path: "AGENTS.md", summary: "repository rules",
+    }],
+  });
+  expect(save).toHaveBeenCalledWith(expect.objectContaining({
+    status: "completed",
+    toolResults: expect.objectContaining({
+      contextScopes: expect.arrayContaining([
+        { workspaceId: member.workspace.id, projectId: "project-100", requiresTaskRead: false },
+      ]),
+    }),
+  }));
+});
+
 it.each([
   {
     stage: "raw provider output",
@@ -311,93 +424,7 @@ it.each([
 ])(
   "reports a personal model error when $stage exceeds 128 KiB",
   async ({ chunks, savedBytes }) => {
-    const createdAt = new Date();
-    const sessionId = "session-test";
-    const messageId = "assistant-test";
-    const findEnabledTeam = vi.fn(async () => null);
-    const chosen = {
-      configId: "personal-test",
-      source: "personal",
-      provider: "openai_compatible",
-      baseUrl: "https://model.invalid/v1",
-      model: "fixture-model",
-    } as const;
-    vi.spyOn(chatMessages, "reserveTurn").mockResolvedValue({
-      kind: "turn",
-      session: {
-        sessionId,
-        workspaceId: member.workspace.id,
-        createdBy: "user-test",
-        scopeKind: "global",
-        projectId: null,
-        taskId: null,
-        title: null,
-        createdAt,
-        updatedAt: createdAt,
-      },
-      assistant: {
-        messageId,
-        sessionId,
-        seq: 2,
-        role: "assistant",
-        clientMessageId: null,
-        content: "",
-        status: "streaming",
-        createdAt,
-        toolResults: null,
-        contextTruncation: null,
-        errorCode: null,
-        errorMessage: null,
-      },
-      history: [],
-      selectedModel: {
-        chosen,
-        modelStore: {
-          findEnabledPersonal: async () => chosen,
-          findEnabledTeam,
-        },
-        getApiKey: () => "abcdefghi",
-      },
-    });
-    vi.spyOn(chatContext, "loadControlPlane").mockResolvedValue({
-      workspace: member.workspace,
-      projects: [],
-      columns: [],
-      tasks: [],
-      relations: [],
-      projectBindings: [],
-      recentTaskComments: [],
-    });
-    vi.spyOn(chatContext, "loadExecutionPlane").mockResolvedValue({
-      nodes: [],
-      runs: [],
-    });
-    vi.spyOn(chatContext, "loadRepositoryIndex").mockResolvedValue({
-      entries: [],
-    });
-    vi.spyOn(OpenAICompatibleAdapter.prototype, "stream").mockImplementation(
-      async function* () {
-        for (const text of chunks) yield { type: "delta", text };
-      },
-    );
-    const save = vi.fn((_values: { content: string }) => ({
-      where: () => ({ returning: async () => [{ id: messageId }] }),
-    }));
-    update.mockReturnValue({ set: save });
-    const warnings = vi.spyOn(console, "warn").mockImplementation(() => {});
-
-    const response = await request(
-      `/sessions/${sessionId}/messages`,
-      "session",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ clientMessageId: "client-test", text: "Hello" }),
-      },
-    );
-    expect(response.status).toBe(200);
-    expect(response.headers.get("Content-Type")).toContain("text/event-stream");
-    const body = await response.text();
+    const { body, save, findEnabledTeam, warnings, sessionId, chosen } = await runFixtureTurn(chunks);
     expect(body.trimEnd().split("\n\n").at(-1)).toBe(
       `event: error\ndata: ${JSON.stringify({
         type: "error",

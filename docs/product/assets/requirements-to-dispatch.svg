@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="914" viewBox="0 0 920 914" role="img" aria-labelledby="title desc" lang="zh-CN">
+  <title id="title">一念需求接入与研发任务派发流程</title>
+  <desc id="desc">前期接收需求方已评审的外部成果，也为在一念内从想法开始调研预留入口。两条路径都形成 BRD 和应用架构表。产品与技术并行设计，人工联合评审通过后任务入池。需求变化返回需求方，设计问题退回修订。P1 仅等待其依赖的 P0。</desc>
+  <defs>
+    <marker id="arrow" markerWidth="9" markerHeight="9" refX="7.6" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 9 4.5 0 9Z" fill="#375573"/></marker>
+    <marker id="return" markerWidth="9" markerHeight="9" refX="7.6" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 9 4.5 0 9Z" fill="#a64a1c"/></marker>
+    <style>
+      text{font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;font-size:19px;text-anchor:middle;fill:#263f57}
+      .title{font-size:23px;font-weight:600;fill:#102f49}
+      .label{font-size:18px;font-weight:600;fill:#046b62}
+      .minor{font-size:17px;fill:#425e70}
+      .rev{font-size:18px;font-weight:500;fill:#8d401a}
+      .forward{fill:none;stroke:#375573;stroke-width:2.3;marker-end:url(#arrow)}
+      .rework{fill:none;stroke:#a64a1c;stroke-dasharray:6 5;stroke-width:2.1;marker-end:url(#return)}
+    </style>
+  </defs>
+  <rect width="920" height="914" fill="#fff"/>
+  <g stroke-width="2">
+    <rect x="98" y="5" width="348" height="148" rx="14" fill="#edf8f5" stroke="#298477"/>
+    <rect x="474" y="5" width="348" height="148" rx="14" fill="#f7f9fb" stroke="#768999" stroke-dasharray="7 5"/>
+    <rect x="186" y="198" width="548" height="86" rx="13" fill="#143d5c"/>
+    <rect x="98" y="351" width="348" height="111" rx="12" fill="#edf8f5" stroke="#298477"/>
+    <rect x="474" y="351" width="348" height="111" rx="12" fill="#f0f5fe" stroke="#4a73a3"/>
+    <path d="M209 507H711L756 553 711 599H209L164 553Z" fill="#fff7e8" stroke="#b97c2f"/>
+    <rect x="199" y="652" width="522" height="81" rx="12" fill="#f3f6f8" stroke="#6b879c"/>
+    <rect x="54" y="776" width="335" height="85" rx="12" fill="#f3f6f8" stroke="#6b879c"/>
+    <rect x="531" y="776" width="335" height="85" rx="12" fill="#edf8f5" stroke="#298477"/>
+  </g>
+  <g fill="none" stroke="#375573" stroke-width="2.3">
+    <path d="M272 153v13q0 9 9 9h179"/>
+    <path d="M648 153v13q0 9-9 9H460" stroke-dasharray="6 4"/>
+    <path class="forward" d="M460 175v21"/>
+    <path class="forward" d="M460 284v18H282q-10 0-10 10v37"/>
+    <path class="forward" d="M460 302H638q10 0 10 10v37"/>
+    <path d="M272 462v13q0 9 9 9h358q9 0 9-9v-13"/>
+    <path class="forward" d="M460 484v21"/>
+    <path class="forward" d="M460 599v51"/>
+    <path class="forward" d="M460 733v9q0 10-10 10H231q-10 0-10 10v12"/>
+    <path class="forward" d="M460 733v19h229q10 0 10 10v12"/>
+    <path class="forward" d="M389 818h140"/>
+  </g>
+  <path class="rework" d="M164 553H55q-12 0-12-12V253q0-12 12-12h129"/>
+  <path class="rework" d="M756 553H865q12 0 12-12V314q0-12-12-12H650"/>
+  <rect x="8" y="340" width="70" height="109" fill="#fff"/>
+  <rect x="842" y="392" width="70" height="73" fill="#fff"/>
+  <g>
+    <text class="label" x="272" y="33">前期主线</text>
+    <text class="title" x="272" y="66">从已有成果接入</text>
+    <text x="272" y="102">在一念外调研和规划</text>
+    <text x="272" y="130">需求方评审通过后上传</text>
+    <text class="minor" x="648" y="33">预留路径</text>
+    <text class="title" x="648" y="66">从最初想法接入</text>
+    <text x="648" y="102">AI 引导调研、起草和检查</text>
+    <text x="648" y="130">需求方评审通过后沿用成果</text>
+    <text x="460" y="234" style="fill:#fff;font-size:23px;font-weight:600">业务需求说明书（BRD）＋ L1–L5 应用架构表</text>
+    <text x="460" y="264" style="fill:#e0f3fc">业务交接与模块分工</text>
+    <text class="minor" x="460" y="331">并行设计</text>
+    <text class="label" x="272" y="379">产品经理</text>
+    <text class="title" x="272" y="413">分模块细化产品设计</text>
+    <text x="272" y="443">PRD 与交互原型</text>
+    <text class="label" x="648" y="379" style="fill:#285786">技术架构 Agent</text>
+    <text class="title" x="648" y="413">规划工程与任务</text>
+    <text x="648" y="443">工程分包、L5 归属与公共能力</text>
+    <text class="title" x="460" y="544">人工联合评审（Gate 1）</text>
+    <text x="460" y="576">业务架构负责人参与，核对产品与技术方案</text>
+    <text class="rev" x="43" y="364">需求<tspan x="43" dy="23">变化</tspan><tspan x="43" dy="26">重新</tspan><tspan x="43" dy="23">确认</tspan></text>
+    <text class="rev" x="877" y="423">调整<tspan x="877" dy="24">设计</tspan></text>
+    <text class="minor" x="491" y="631">通过</text>
+    <text class="title" x="460" y="684">研发任务入池</text>
+    <text x="460" y="714">任务调度 Agent 调用平台调度工具</text>
+    <rect x="489" y="738" width="177" height="29" fill="#fff"/>
+    <text class="minor" x="577" y="758">无 P0 依赖</text>
+    <text class="title" x="221" y="810">P0　前置建设</text>
+    <text x="221" y="841">按需搭建工程框架与公共能力</text>
+    <text class="title" x="699" y="810">P1　业务实现</text>
+    <text x="699" y="841">按应用 L5 派发研发任务</text>
+    <text class="minor" x="460" y="807">相关 P0 完成</text>
+    <text class="minor" x="460" y="900">执行资源可选用已注册的 AI Runtime 或模型 API</text>
+  </g>
+</svg>

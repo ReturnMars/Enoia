@@ -78,11 +78,14 @@ test("v2 requires HELLO then reconciliation, rejects pre-negotiation events and 
     },
     async reconcile(s, items) {
       assert.equal(items[0]?.processAlive, false);
-      return items.map(({ attemptId, fence }) => ({
-        attemptId,
-        fence,
-        cleanupWorkspace: false,
-      }));
+      return {
+        resolvedAttempts: items.map(({ attemptId, fence }) => ({
+          attemptId,
+          fence,
+          cleanupWorkspace: false,
+        })),
+        unconfirmedStarts: [],
+      };
     },
     async ingest() {
       throw Error("unexpected event");
@@ -142,12 +145,13 @@ test("v2 requires HELLO then reconciliation, rejects pre-negotiation events and 
   await gateway.close();
 });
 
-for (const late of [false, true])
-  test(
-    late
-      ? "late ACCEPT and REJECT after offer timeout keep the session ready"
-      : "withdraws an accepted reservation when the final fence check rejects start",
-    async (t) => {
+for (const [scenario, title] of [
+  ["late", "late ACCEPT and REJECT after offer timeout keep the session ready"],
+  ["preflight", "withdraws an accepted reservation when the final fence check rejects start"],
+  ["rollback", "a lost START commit isolates the affected fence during replay and keeps the node usable"],
+] as const)
+  test(title, async (t) => {
+      const late = scenario === "late";
       const node = {
         nodeId: "node",
         workspaceId: "w",
@@ -174,8 +178,14 @@ for (const late of [false, true])
       const gateway = new RuntimeV2Scheduler(store, {
         interrupted: async () => {},
         touch: async () => {},
-        reconcile: async () => [],
-        ingest: async () => ({ ackedSeq: 0 }),
+        reconcile: async (_session, local) => ({
+          resolvedAttempts: [],
+          unconfirmedStarts: local.map(({ attemptId, fence }) => ({ attemptId, fence })),
+        }),
+        ingest: async (_session, event) => {
+          assert.equal(event.attemptId, "other");
+          return { ackedSeq: event.seq };
+        },
       });
       const sent: string[] = [];
       const send = (type: string, payload: unknown) =>
@@ -191,7 +201,7 @@ for (const late of [false, true])
             traceId: "t",
           }),
         );
-      const epoch = await gateway.attachConnection("node", {
+      const connect = () => gateway.attachConnection("node", {
         close() {},
         send(raw) {
           const f = parseRuntimeV2Frame(raw);
@@ -206,6 +216,7 @@ for (const late of [false, true])
             );
         },
       });
+      let epoch = await connect();
       await send("HELLO_V2", hello);
       await send("RESUME_V2", { attempts: [] });
       const ref = { attemptId: "a", fence: 1 };
@@ -237,7 +248,8 @@ for (const late of [false, true])
             timeoutSec: 10,
             artifactUploadPath: "/api/runtime/v2/attempts/a/artifacts",
           },
-          async () => {
+          async (sendStart) => {
+            if (scenario === "rollback") await sendStart();
             throw Error("cancelled fence");
           },
         ),
@@ -248,6 +260,29 @@ for (const late of [false, true])
         t.mock.timers.tick(10000);
       }
       await rejected;
+      if (scenario === "rollback") {
+        assert.deepEqual(sent.slice(-2), ["ATTEMPT_START", "ATTEMPT_CANCEL"]);
+        const exitedAt = new Date().toISOString();
+        const terminal = {
+          ...ref, seq: 1, kind: "terminal",
+          data: { status: "failed", exitProof: { processTreeExitedAt: exitedAt }, uploadedArtifacts: [] },
+        };
+        await send("ATTEMPT_EVENT", terminal);
+        epoch = await connect();
+        await send("HELLO_V2", hello);
+        await send("RESUME_V2", { attempts: [{
+          ...ref, lastSeq: 1, processAlive: false, state: "stopped",
+          processTreeExitedAt: exitedAt, localExecId: "lost-start",
+        }] });
+        await send("ATTEMPT_EVENT", terminal);
+        assert.equal(sent.includes("ATTEMPT_EVENT_ACK"), false);
+        assert.equal(gateway.select({ ...node, status: "online", sessionEpoch: epoch }, demand).nodeId, "node");
+        await send("ATTEMPT_EVENT", { ...terminal, attemptId: "other" });
+        assert.equal(sent.at(-1), "ATTEMPT_EVENT_ACK");
+        assert.ok(gateway.isSessionActive("node", epoch));
+        await gateway.close();
+        return;
+      }
       assert.deepEqual(sent.slice(-2), ["ATTEMPT_OFFER", "ATTEMPT_CANCEL"]);
       if (late) {
         await send("ATTEMPT_ACCEPT", ref);

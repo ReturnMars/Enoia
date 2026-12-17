@@ -13,15 +13,19 @@ import {
   workflowRevisionsTable as workflows,
   libraryDocumentsTable as docs,
   workflowInstancesTable as instances,
+  acceptanceDecisionsTable as decisions,
+  dependencyContractsTable as deps,
 } from "../database/enoia-v2-schema";
-import { taskTable as tasks } from "../database/schema";
 import { chatSessionsTable as sessions } from "../database/enoia-schema";
 import type { EnoiaTransaction as Tx } from "./guards";
 import { activeProfile } from "./v2-backend-directory";
 import { bad } from "./v2-command-common";
+import { ApiError } from "../errors/api-error";
+import { hasPrdCapabilities } from "./v2-default-workflow";
 import { loadSource } from "./v2-context-compiler";
 import {
   startInput,
+  startRevisionIds,
   switchInput,
   lockedState,
   liveAttempt,
@@ -34,21 +38,24 @@ export type ActorScope = Scope & { userId: string };
 // Slice 1 executes only the PRD port/gate topology that it can enforce.
 export function assertPrdCapabilities(
   node: Node,
-  granted: readonly string[] = node.requiredCapabilities,
+  granted?: readonly string[],
 ) {
-  const minimum: string[] =
-    node.kind === "produce"
-      ? ["doc_read", "doc_write_draft"]
-      : ["doc_read", "review_structured"];
-  for (const caps of [granted, node.requiredCapabilities]) {
-    if (
-      !minimum.every((c) => caps.includes(c)) ||
-      (node.kind === "review" && caps.some((c) => !minimum.includes(c)))
-    )
-      throw bad(409, "CAPABILITY_MISSING");
-  }
+  if (
+    (node.kind !== "produce" && node.kind !== "review") ||
+    !hasPrdCapabilities(node.kind, node.requiredCapabilities) ||
+    (granted && !hasPrdCapabilities(node.kind, granted))
+  )
+    throw bad(409, "CAPABILITY_MISSING");
 }
 export function prdNodes(graph: WorkflowGraphV2) {
+  const nodes = pinnedPrdNodes(graph);
+  if (!nodes.produce.outputs[0]?.required)
+    throw bad(409, "UNSUPPORTED_DELIVERY_GRAPH");
+  return nodes;
+}
+// Historical instances can have an optional producer port. Acceptance still
+// requires a current candidate and checks its evidence before approval.
+export function pinnedPrdNodes(graph: WorkflowGraphV2) {
   const produce = graph.nodes.find((n) => n.kind === "produce"),
     review = graph.nodes.find((n) => n.kind === "review"),
     gate = graph.nodes.find((n) => n.kind === "human_gate");
@@ -120,6 +127,94 @@ export function prdNodes(graph: WorkflowGraphV2) {
   if (!supported) throw bad(409, "UNSUPPORTED_DELIVERY_GRAPH");
   return { produce, review, gate };
 }
+export function acceptedPrdPorts(graph: WorkflowGraphV2, gate: Node) {
+  return graph.edges
+    .filter((e) =>
+      e.from.node === gate.key &&
+      e.to.node === "$workflow" &&
+      gate.outputs.some((p) => p.key === e.from.port && p.artifactKind === "prd") &&
+      graph.outputs.some((p) => p.key === e.to.port && p.artifactKind === "prd"),
+    )
+    .map((e) => e.to.port);
+}
+
+// Both writers hold the same exclusive project lock as decideAcceptance.
+// Re-read on confirmation, so either this insert or approval satisfies the edge.
+export async function artifactDependency(
+  tx: Tx,
+  s: Scope,
+  d: { upstreamTaskId: string; outputPort: string },
+) {
+  const [row] = await tx
+    .select({
+      stage: instances.stage,
+      currentNodeKey: instances.currentNodeKey,
+      graph: workflows.graph,
+      approvedRevisionId: decisions.candidateRevisionId,
+    })
+    .from(instances)
+    .innerJoin(workflows, eq(workflows.id, instances.workflowRevisionId))
+    .leftJoin(decisions, and(
+      eq(decisions.instanceId, instances.id),
+      eq(decisions.decision, "approved"),
+      eq(decisions.candidateRevisionId, instances.currentCandidateRevisionId),
+    ))
+    .where(and(
+      eq(instances.workspaceId, s.workspaceId),
+      eq(instances.projectId, s.projectId),
+      eq(instances.taskId, d.upstreamTaskId),
+    ))
+    .orderBy(desc(instances.createdAt), desc(instances.id))
+    .limit(1);
+  // Phase A can create a contract between tasks without workflow instances.
+  if (!row) return;
+  const graph = workflowGraphV2Schema.parse(row.graph);
+  const { gate } = pinnedPrdNodes(graph);
+  if (!acceptedPrdPorts(graph, gate).includes(d.outputPort))
+    throw bad(409, "DEPENDENCY_TARGET_INVALID");
+  if (row.stage !== "done") return { satisfiedRevisionId: null };
+  if (row.currentNodeKey !== gate.key || !row.approvedRevisionId)
+    throw bad(409, "DEPENDENCY_TARGET_INVALID");
+  return { satisfiedRevisionId: row.approvedRevisionId };
+}
+
+export function dependencyStatus(satisfiedRevisionId: string | null) {
+  return {
+    satisfiedRevisionId,
+    status: satisfiedRevisionId ? "satisfied" : "active",
+    satisfiedAt: satisfiedRevisionId ? new Date() : null,
+  } as const;
+}
+
+// A contract created by an older release after approval may still be active.
+// Reports only preview the evidence. Writers recheck under the project lock.
+export async function blockedDependency(
+  tx: Tx,
+  taskId: string,
+  preview?: readonly (typeof deps.$inferSelect)[],
+) {
+  const active = preview
+    ? preview.filter((d) => d.downstreamTaskId === taskId && d.status === "active")
+    : await tx.select().from(deps)
+        .where(and(eq(deps.downstreamTaskId, taskId), eq(deps.status, "active")));
+  for (const edge of active) {
+    if (edge.unlockOn !== "artifact_accepted" || edge.legacyRelationId) return true;
+    let evidence;
+    try {
+      evidence = await artifactDependency(tx, edge, edge);
+    } catch (error) {
+      // Older contracts could name a port that was never an accepted PRD output.
+      if (error instanceof ApiError && error.code === "DEPENDENCY_TARGET_INVALID") return true;
+      throw error;
+    }
+    if (!evidence?.satisfiedRevisionId) return true;
+    if (!preview)
+      await tx.update(deps).set(dependencyStatus(evidence.satisfiedRevisionId))
+        .where(and(eq(deps.id, edge.id), eq(deps.status, "active")));
+  }
+  return false;
+}
+
 export async function roleFor(
   tx: Tx,
   s: ActorScope,
@@ -251,12 +346,7 @@ export async function planStart(
   }
   const overrideKeys = new Set<string>();
   const nodes = [],
-    inputRevisionIds = [
-      ...new Set([
-        ...(p.inputRevisionIds ?? []),
-        ...(p.draftRevisionId ? [p.draftRevisionId] : []),
-      ]),
-    ];
+    inputRevisionIds = startRevisionIds(p);
   for (const n of [produce, review]) {
     const { role, revision, binding, profile } = await roleFor(
       tx,
@@ -306,28 +396,9 @@ export async function planStart(
     throw bad(400, "UNKNOWN_ROLE_OVERRIDE");
   const dependencies = [];
   for (const d of p.dependencies ?? []) {
-    const [row] = await tx
-      .select({ instance: instances, graph: workflows.graph })
-      .from(instances)
-      .innerJoin(tasks, eq(tasks.id, instances.taskId))
-      .innerJoin(workflows, eq(workflows.id, instances.workflowRevisionId))
-      .where(
-        and(eq(tasks.id, d.upstreamTaskId), eq(tasks.projectId, s.projectId)),
-      );
-    if (
-      !row ||
-      !workflowGraphV2Schema
-        .parse(row.graph)
-        .outputs.some((o) => o.key === d.outputPort)
-    )
-      throw bad(409, "DEPENDENCY_TARGET_INVALID");
-    dependencies.push({
-      ...d,
-      satisfiedRevisionId:
-        row.instance.stage === "done"
-          ? row.instance.currentCandidateRevisionId
-          : null,
-    });
+    const target = await artifactDependency(tx, s, d);
+    if (!target) throw bad(409, "DEPENDENCY_TARGET_INVALID");
+    dependencies.push({ ...d, ...target });
   }
   if (
     new Set(

@@ -1,10 +1,13 @@
 ---
-verified: 2026-12-11
+verified: 2026-12-17
 ---
 
 # 一念（Enoia）AI 协作与仓库指引（AGENTS.md）
 
-本仓库用于构建 **一念（Enoia）**——Slogan「**心念起，万物成**」（主仓 `ReturnMars/Enoia`，工程代号已全量统一为 `Enoia`，见 [ADR 0021](docs/decisions/0021-英文名与全仓工程代号统一更名为Enoia并取代0020及0019英文名条款.md)）——融合 **Kaneo 控制面（MIT）** 与 **Codeg 无头 AI Runtime（Apache-2.0）** 的 AI 团队协作与研发交付平台。当前已完成 **Phase 1 Step 1–4（`R-01`–`R-06`）、Phase 2 Step 5–7（`R-07`–`R-09`）与 AI-Native Phase A（`R-13`：`0085`–`0088` 22 张增量表、`WorkflowGraphV2` 纯图校验与归约、统一命令与四级策略网关 `/api/enoia/v2`、`actorChain`、项目单写主切主原语与全写入口守卫）全量实现、自动化隔离实库 + 真实无头 Codeg 安全回归与双端独立只读异构复审（全部 P0 清零并关闭）**；**AI-Native Phase B（`R-14`，Slice 1：无仓 PRD 交付闭环）**已完成 B1–B4 全栈实现（0 新迁移，复用 `0085`–`0088` 与 `apps/runtime-core` 零改动）、两轮独立复审修复及全量自动化回归（`verify:phase-b` 覆盖 Direct LLM API 与真实无头 Codeg ACP 无仓 `.task` 双闭环、`verify:phase-a*` 及 Step 2–7 均退出 `0`，Web 全量 `2,335` 项单测与 21 份 `i18n` 新增 624 键全通），第 3 轮独立只读复审已达 **Gemini `P0=0`** 与 **GPT 前端界面本身 `P0=0`**，待关闭的 6 项剩余后端 `P0` 边界项与真实浏览器手测（含 `V-06`）已登记在 [docs/backlog.md](docs/backlog.md) 的 `R-14`（同时保留 `V-04` 与 `V-05` 待验证项）。涵盖 37 张 Drizzle 增量表（`0079`–`0084` 共 15 张 v1 表 + `0085`–`0088` 共 22 张 v2 底座表）、`@enoia/protocol`（冻结 v1 + 独立 v2 协商帧）、`@enoia/workflow-engine`、`@enoia/runtime-scheduler`、`@enoia/runtime-daemon`（`git worktree`、跨节点 SHA-256 只读候选检出、无仓私有 `.task` 与 `reads` 模式 `enoia-artifact-json` 交付、ACP `session_id` 隔离采集、30 秒硬超时进程组清理与受控 Bundle / 端口产物上传）、`@enoia/git-adapter`、`@enoia/chat-orchestrator`（含 `propose_update_workflow`、Direct completion 与按项目写主注入工具）、全量 `apps/api/src/enoia/` v1/v2 REST/SSE/WSS 与不可变人工验收闭环，以及 `apps/web`「待我决定 / 我的交付」工作台、三库与角色/后端治理页、服务端强填「交付报告 / 验收台」、手动换后端弹窗、右侧可折叠对话面板（支持 legacy 提案与 v2 `pending_actions` 卡片）及既有 legacy 项目视图（全量 21 份 i18n）；后续待办包括 Phase 3（`R-10`–`R-11`）、独立产品化专题 `R-12`、尚未编码实现的 AI-Native Phase C–D（`ADR 0008`–`0014`，对应 `R-15`–`R-16`，见 [2026-12-09 实施方案](docs/proposals/2026-12-09-Orbyt-AI-Native演进架构与分阶段实施方案.md)），以及 **2026-12-11 总审定稿的公司级通用技术架构 5 份规范（`S2-01`–`S2-04`、`G1-01` + 四大技术栈附表，见 [docs/engineering/standards/](docs/engineering/standards/README.md)）与 Enoia v3 M1–M3 演进实施（`ADR 0015`–`0018`，对应 `R-17`，见 [M1 实战任务池包](docs/proposals/2026-12-11-Orbyt-M1实战任务池与简报样例.md)）**（`kaneo/` 与 `nocobase/` 仍为独立本地评估与参考容器配置）。
+一念（Enoia）使用 Kaneo 控制面和 Codeg 无头 Runtime。主仓为 `ReturnMars/Enoia`，工程标识依据 [ADR 0021](docs/decisions/0021-英文名与全仓工程代号统一更名为Enoia并取代0020及0019英文名条款.md)。
+
+- **现有实现**包含 v1 有仓工作流和 v2 无仓 PRD 交付。数据库迁移截至 `0088`。核对行为见[架构概览](docs/architecture/README.md)，验证状态与遗留事项统一见 [backlog](docs/backlog.md)。
+- **已确认目标**见[需求接入与研发任务派发规范](docs/product/requirements-to-dispatch.md)及 [ADR 0022](docs/decisions/0022-以需求成果接入并经产品与技术联合评审后调度研发任务.md)。区分需求方评审、Gate 1 联合评审与现有交付验收。v3 模块、`0089+` 迁移和调度能力仍待实施。
 
 ---
 
@@ -16,12 +19,12 @@ verified: 2026-12-11
 2. [docs/backlog.md](docs/backlog.md) — 唯一的未关闭事项总表（待决定、待验证、待办、已知问题）；
 3. 改动对应领域的现行文档：
    - 产品愿景与需求：[docs/product/vision.md](docs/product/vision.md)、[docs/product/prd.md](docs/product/prd.md)
-   - 架构与协议：[docs/architecture/README.md](docs/architecture/README.md)（含 v3 目标架构、`0089+` DDL 与 v2 全量契约）
+   - 架构与协议：[docs/architecture/README.md](docs/architecture/README.md)（区分现行接口与 v3 目标架构、`0089+` DDL 和规划契约）
    - 工程规范与环境：[docs/engineering/README.md](docs/engineering/README.md)、[docs/engineering/standards/README.md](docs/engineering/standards/README.md)（公司级通用技术架构规范）、[docs/development.md](docs/development.md)
 
 ### 五类文档硬规则（详见 [docs/maintenance.md](docs/maintenance.md)）
 - **现行文档**（`docs/product/`、`docs/architecture/`、`docs/engineering/`、`docs/development.md`、`docs/maintenance.md`、`docs/README.md`）：代表现状与已确认目标；与源码/实际配置冲突时以源码为准并同步修文档。文件头必带 `verified: YYYY-MM-DD`。
-- **决定**（`docs/decisions/`）：ADR 只增不改，解释“为什么”。
+- **决定**（`docs/decisions/`）：保留 ADR 正文。取代关系按[维护规则](docs/maintenance.md)登记。
 - **方案**（`docs/proposals/`）：讨论中或待实施计划，**不是现状，也不构成直接编码授权**。
 - **记录**（`docs/records/`）与 **外部材料**（`docs/external/`）：时间点冻结材料或外部出处，**绝不作为当前实现依据**。
 - 严格区分 **已确认事实 / 已确认目标 / 合理推断 / 改进建议 / 待确认事项**，禁止编造未核验的数据、指标或代码行为。
@@ -29,6 +32,8 @@ verified: 2026-12-11
 ---
 
 ## 二、Antigravity Desktop 协作分工规范（强制执行）
+
+仅在用户明确授权时启用子代理。以下分工适用于已获授权的协作任务。
 
 详见 [docs/engineering/collaboration-and-workflow.md](docs/engineering/collaboration-and-workflow.md)：
 

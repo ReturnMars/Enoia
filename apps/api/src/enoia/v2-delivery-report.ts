@@ -32,10 +32,9 @@ import {
   libraryDocumentsTable as docs,
 } from "../database/enoia-v2-schema";
 import { projectAccessCondition } from "../project-access/project-access-condition";
-import { roleHasWorkspacePermission } from "../utils/require-workspace-permission";
 import type { EnoiaTransaction as Tx } from "./guards";
 import { isWorkspaceManager } from "./access";
-import { authorized, bad, decode } from "./v2-command-common";
+import { authorized, bad, decode, deliveryExecutionPermissions, rolePermitted } from "./v2-command-common";
 import {
   confirmationBlockedReason,
   publicAction,
@@ -45,6 +44,7 @@ import {
   type Principal,
 } from "./v2-command-gateway";
 import { personalOwnerDenied } from "./v2-delivery-state";
+import { blockedDependency } from "./v2-delivery-plan";
 
 import { approvalRole, qualify } from "./v2-acceptance";
 import { isHumanInteractiveChain } from "./v2-actor-chain";
@@ -154,11 +154,11 @@ async function actionView(
   const permitted =
     manager ||
     (a.command === "dependency.contract.create" &&
-      (await roleHasWorkspacePermission(
+      (await rolePermitted(
+        tx,
         s.workspaceId,
         s.role,
         { project: ["update"] },
-        tx,
       )));
   const blockedReason = !interactive
     ? "HUMAN_SESSION_REQUIRED"
@@ -335,6 +335,7 @@ export async function deliveryReport(
     .where(
       or(eq(deps.upstreamTaskId, taskId), eq(deps.downstreamTaskId, taskId)),
     );
+  const dependencyBlocked = await blockedDependency(tx, taskId, dependencies);
   const gate = graph.nodes.find((n) => n.kind === "human_gate");
   const common = !isHumanInteractiveChain(s.p.chain)
     ? "HUMAN_SESSION_REQUIRED"
@@ -355,9 +356,7 @@ export async function deliveryReport(
       ? "REVIEW_EVIDENCE_REQUIRED"
       : i.stage !== "waiting_acceptance" || i.disposition !== "normal"
         ? "NOT_WAITING_ACCEPTANCE"
-        : dependencies.some(
-              (d) => d.downstreamTaskId === taskId && d.status === "active",
-            )
+        : dependencyBlocked
           ? "DEPENDENCY_BLOCKED"
           : null);
   const backends = await tx
@@ -493,16 +492,13 @@ export async function deliveryReport(
           ? "ACTIVE_ATTEMPT_UNRECONCILED"
           : !executable
             ? "NODE_NOT_EXECUTABLE"
-            : dependencies.some(
-                  (d) => d.downstreamTaskId === taskId && d.status === "active",
-                )
+            : dependencyBlocked
               ? "DEPENDENCY_BLOCKED"
-              : !isWorkspaceManager(s.role) &&
-                  !(await roleHasWorkspacePermission(
+              : !(await rolePermitted(
+                    tx,
                     s.workspaceId,
                     s.role,
-                    { task: ["update"] },
-                    tx,
+                    deliveryExecutionPermissions,
                   ))
                 ? "FORBIDDEN"
                 : (await personalOwnerDenied(

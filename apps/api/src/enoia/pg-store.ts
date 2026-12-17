@@ -23,6 +23,7 @@ import {
   type RuntimeSchedulerStore,
   type TicketRunRecord,
 } from "@enoia/runtime-scheduler";
+import { roleToolConstraints } from "@enoia/workflow-engine";
 import { z } from "zod";
 import db from "../database";
 import {
@@ -43,7 +44,6 @@ import {
   assertProjectActive,
   assertProjectVisible,
   canUpdateWorkspaceTasks,
-  ExecutionError,
   isWorkspaceManager,
   workspaceRole,
 } from "./access";
@@ -54,7 +54,8 @@ import {
   type EnoiaTransaction,
 } from "./guards";
 import { publicDelivery, type DeliveryService } from "./delivery-service";
-import { assertCandidateDispatch, blockUnresolvedRework, claimAutomaticDispatch, currentCandidate, recordCandidate, recordCandidateStart, recordFailedCandidateRun, reviewTerminal } from "./workflow-router";
+import { currentCandidate } from "./run-dispatch";
+import { assertCandidateDispatch, blockUnresolvedRework, claimAutomaticDispatch, recordCandidate, recordCandidateStart, recordFailedCandidateRun, reviewTerminal } from "./workflow-router";
 
 const queuedSnapshot = runSnapshotSchema.omit({ fence: true });
 const releaseEvidence = z.discriminatedUnion("source", [
@@ -235,10 +236,10 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
     )
       throw new SchedulerError("FORBIDDEN");
     const binding = await this.binding(tx, projectId);
-    if (request.expectedCandidateId !== undefined && (request.snapshot.role === "reviewer" || request.snapshot.role === "qa")) {
-      const candidate = await currentCandidate(tx, task, node.workspaceId);
-      if (candidate?.candidateId !== request.expectedCandidateId) throw new ExecutionError(409, "STALE_CANDIDATE");
-    }
+    const { readOnly } = roleToolConstraints(request.snapshot.role);
+    const candidate = readOnly && (binding || request.expectedCandidateId !== undefined)
+      ? await currentCandidate(tx, task, node.workspaceId, request.expectedCandidateId)
+      : null;
     await assertDispatchDependencies(tx, taskId, projectId, binding != null);
     const [current] =
       !binding && task.columnId
@@ -255,7 +256,7 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
     if (
       task.status === "archived" ||
       current?.isFinal ||
-      (binding && task.columnId !== (request.snapshot.role === "reviewer" || request.snapshot.role === "qa" ? binding.inReviewColumnId : binding.readyColumnId))
+      (binding && task.columnId !== (readOnly ? binding.inReviewColumnId : binding.readyColumnId))
     ) {
       if (lockProject) {
         const [locked] = await tx
@@ -275,7 +276,7 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
     if (request.snapshot.baseBranch && (!binding || request.snapshot.baseBranch !== binding.baseBranch ||
       (request.bindingRevision !== undefined && request.bindingRevision !== binding.updatedAt.getTime())))
       throw new SchedulerError("INVALID_STATE", "Project binding changed while preparing dispatch");
-    await assertCandidateDispatch(tx, binding, task, request, node);
+    await assertCandidateDispatch(tx, binding, task, request, node, candidate);
     return binding;
   }
 
@@ -368,7 +369,7 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
           workspaceId: node.workspaceId,
           initiatedBy: request.actorUserId,
           snapshot: request.snapshot,
-          candidateId: binding && (role === "reviewer" || role === "qa") ? request.snapshot.candidateId : undefined,
+          candidateId: binding && roleToolConstraints(role).readOnly ? request.snapshot.candidateId : undefined,
           resolvedAgent: request.snapshot.agent,
           heterogeneousFallback: request.snapshot.heterogeneousFallback ?? false,
         })
@@ -633,7 +634,7 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
               .set({ localExecId: report.localExecId, reportedLastSeq: report.lastSeq, releaseReason: "runtime_reconciled" })
               .where(eq(runs.runId, run.runId));
             const waitingForTerminal = report.lastSeq > run.lastAckedSeq;
-            const reviewRun = Boolean(run.candidateId && (run.role === "reviewer" || run.role === "qa"));
+            const reviewRun = Boolean(run.candidateId && roleToolConstraints(run.role).readOnly);
             await this.settle(tx, run, "failed", now, {
               source: "daemon_resume",
               processTreeExitedAt: report.processTreeExitedAt,
@@ -750,7 +751,7 @@ export class PgRuntimeSchedulerStore implements RuntimeSchedulerStore {
           automatic ||= writerMode === "legacy" && cleanSuccess && Boolean(result?.automatic);
           discardBundle ||= canApply && !result?.deferMove;
           const moveOutcome = result?.failed || (outcome === "succeeded" && (terminal.errorCode || invalidHead)) ? "failed" : outcome;
-          const reviewRun = Boolean(run.candidateId && (run.role === "reviewer" || run.role === "qa"));
+          const reviewRun = Boolean(run.candidateId && roleToolConstraints(run.role).readOnly);
           if (!released) {
             const stageCandidate = cleanSuccess && !result?.deferMove && !result?.failed;
             await this.settle(

@@ -18,7 +18,7 @@ import {
 } from "../database/enoia-v2-schema";
 import { authorized, bad } from "./v2-command-common";
 import { invokePhaseACommand, type Principal } from "./v2-command-gateway";
-import { draftInput, startInput } from "./v2-delivery-state";
+import { draftInput, stewardStartInput } from "./v2-delivery-state";
 import { deliveryReport } from "./v2-delivery-report";
 import type { EnoiaTransaction as Tx } from "./guards";
 const fields = {
@@ -33,7 +33,7 @@ const schemas = {
   v2_search_libraries: z.strictObject({ q: id.optional() }),
   v2_get_delivery_report: z.strictObject({ taskId: id }),
   v2_draft_delivery_plan: draftInput,
-  v2_propose_start_delivery: startInput.omit({ sessionId: true }),
+  v2_propose_start_delivery: stewardStartInput,
 };
 const specs: {
   name: keyof typeof schemas;

@@ -4,9 +4,10 @@ import {
   type BackendKind,
   type Capability,
   type DataBoundary,
-  type V2_STAGES,
-  type V2_DISPOSITIONS,
-} from "./v2-graph.ts";
+  V2_DIRECT_API_CAPABILITIES,
+  type V2Stage,
+  type V2Disposition,
+} from "./definitions.ts";
 
 type EvidenceKind = "review" | "qa";
 export function evaluateCandidateEvidenceQualification(input: {
@@ -58,8 +59,6 @@ export function hasDependencyCycle(existingEdges: readonly Dependency[], newEdge
   }
   return ready.length !== indegree.size;
 }
-export type V2Stage = (typeof V2_STAGES)[number];
-export type V2Disposition = (typeof V2_DISPOSITIONS)[number];
 export function projectStageToColumn({
   stage,
   disposition,
@@ -115,8 +114,7 @@ export function matchRoleExecutionBackend(i: BackendMatchInput, now = Date.now()
       return deny("CAPABILITY_EXCEEDS_CEILING");
     if (
       !i.backendVerifiedCapabilities.includes(c) ||
-      (i.backendKind === "direct_llm_api" &&
-        ["exec_test", "repo_write_worktree", "repo_read", "platform_cli"].includes(c))
+      (i.backendKind === "direct_llm_api" && !V2_DIRECT_API_CAPABILITIES.includes(c))
     )
       return deny("CAPABILITY_MISSING");
   }

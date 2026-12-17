@@ -1,23 +1,29 @@
 ---
-verified: 2026-12-11
+verified: 2026-12-17
 ---
 
 # Enoia 架构概览
 
-> **现状与目标区分（重要）**：
-> - **当前实况（已确认事实，2026-12-09 核验）**：已完成 **Phase 1 Step 1–4（`R-01`–`R-06`）、Phase 2 Step 5–7（`R-07`–`R-09`）与 AI-Native Phase A（`R-13`）全量落地、自动化隔离实库 + 真实无头 Codeg 回归及双端独立只读异构复审（全部 P0 清零）**——统一 `pnpm` Monorepo 已包含 `apps/api`、`apps/web`、`apps/runtime-core`、`skills/` 四角色默认基线契约、**37 张 Drizzle 增量表**（`0079`–`0084` 共 15 张 v1 表 + `0085`–`0088` 共 22 张 AI-Native v2 底座表，含 `delivery_projects` 单写主、`roles`/`role_revisions`/`backend_profiles`/`project_role_bindings`、`artifacts`/`artifact_revisions`/`library_*`、`workflow_*`/`node_attempts`/`attempt_ports`/`context_*`/`review_evidence`/`acceptance_decisions`、`pending_actions`/`command_receipts`/`command_outbox`/`dependency_contracts`）、`@enoia/protocol` v1 帧与候选/会话扩展、`@enoia/workflow-engine`（v1 双轨模板/审批/熔断 + v2 `WorkflowGraphV2` 严格图校验、确定性归约、证据资格与 Fail-Closed 执行后端匹配器）、`@enoia/runtime-scheduler`、`@enoia/runtime-daemon`（出站 WSS 反连、真实 `git worktree`、跨节点 SHA-256 只读候选检出、ACP `session_id` 采集与进程组监督）、`@enoia/git-adapter`（AES-256-GCM + AAD 凭据隔离与非强推/禁直推/禁合入护栏）、`@enoia/chat-orchestrator`（双层加密模型、三侧 RBAC 上下文与含 `propose_update_workflow` 的提案编排）、`apps/api/src/enoia/` 全量 v1 REST/SSE/WSS 与不可变人工验收闭环以及 **v2 统一命令与四级策略网关（`/api/enoia/v2`）、`actorChain`、单写主切主原语与全写入口守卫**，以及 `apps/web`「Runtimes」视图、右侧可折叠「Enoia 对话面板」、双层「AI 模型设置页」、项目「Runtime 执行 / Enoia 工作流 / 角色模板」设置页与共用「任务执行与结构化交付验收台」（全量 21 份 i18n），详情见 [UPSTREAM.md](../../UPSTREAM.md)；独立本地评估容器（`kaneo/` 与 `nocobase/`）仍保留供参考（详见 [development.md](../development.md)）。
-> - **目标架构（已确认目标 + 建议实施设计）**：真实内部小项目复盘与 Phase 2 公网真实模型/真仓浏览器手测挂入 [backlog `V-04`–`V-06`](../backlog.md#待验证已落地但缺完整验证证据)；**AI-Native Phase B（`R-14`，Slice 1 无仓 PRD 交付闭环）**已于 2026-12-10 完成 B1–B4 全栈实现（0 新迁移，含 Direct LLM API 与 Runtime v2 `/api/runtime/v2/ws` + 无仓私有 `.task` 双后端、三库最小可用与上下文编译器、大管家 v2 工具、「待我决定 / 我的交付」工作台与全量 21 份 i18n 新增 624 键）及两轮复审修复与自动化回归，尚余第 3 轮 GPT 后端复审 6 项边界 `P0` 与真实浏览器手测（含 `V-06`）待闭环，详见 [backlog `R-14`](../backlog.md#待办已确认方向待进入实施)；Phase 3（`R-10`–`R-11`）、产品级 Runtime 一键接入 CLI 与托管镜像（`R-12`），以及 AI-Native Phase C–D（`R-15`–`R-16`）尚未编码上线。
+## 实现边界
+
+| 范围 | 已有实现或目标 | 核对入口 |
+| --- | --- | --- |
+| 有仓项目（Phase 1–2，`legacy` 写主） | 看板、提案、Runtime Run、候选审阅、人工验收。验收通过后仍需人工合入 PR。 | [工作流与对话编排](workflow-and-orchestration.md) · [执行接口](run-execution-api.md) |
+| AI-Native（Phase A/B） | v2 命令网关和固定版本工作流已用于无仓 PRD 交付。可选 Direct API 或 Runtime v2。Web 提供「待我决定 / 我的交付」与交付报告。 | [Phase B 无仓交付接口](run-execution-api.md#phase-b-无仓交付接口r-14-后端) · [R-14 验收状态](../backlog.md) |
+| v3（`R-17`，已确认目标） | [标准研发流程](../product/requirements-to-dispatch.md)的 Gate 1 为人工联合评审。分层任务池、测试左移和受门禁约束的自动合并均属目标。 | [ADR 0022](../decisions/0022-以需求成果接入并经产品与技术联合评审后调度研发任务.md) · [目标架构](enoia-target-architecture-v3.md) |
+
+同一项目按 `delivery_projects` 选择写主，切换守卫见 [v2-project-writer.ts](../../apps/api/src/enoia/v2-project-writer.ts)。保留两条路径是为了兼容存量项目，不能同时写两本账。后续切换与退役见 [ADR 0014](../decisions/0014-以0085起增量迁移收敛单账本单写主并退役旧写分支.md) 和 [R-16](../backlog.md)。
 
 ---
 
-## 一、总体分层架构（目标）
+## 一、总体分层架构（当前实现）
 
 Enoia 采用**「控制面与执行面分离、单一界面统一交互」**的双开源融合架构：
 
 ```mermaid
 flowchart TB
     subgraph UI["Enoia 统一 Web 界面 (基于 Kaneo Web 演进)"]
-        U1["项目看板 / 依赖图 / 交付审阅 / 审批操作"]
+        U1["项目看板 / 待我决定 / 我的交付 / 交付报告"]
         U2["内嵌对话 AI 面板 (全局/项目/任务上下文 + 提案确认卡片)"]
         U3["Runtime 管理视图 (在线节点 / 并发槽位 / 实时日志与 Diff)"]
     end
@@ -26,7 +32,8 @@ flowchart TB
         C1["Kaneo 核心域 (项目 / 任务 / 自定义列与字段 / 依赖 / 权限 / Git 集成 / MCP)"]
         C2["Runtime 调度器 (队列 / 租约与 Fence 防重 / 事件落库 / WSS 网关)"]
         C3["对话编排层 (三侧上下文装配 / 提案幂等锁 / 双层模型加密解析)"]
-        C4["工作流引擎 (Phase 2: 0→1 串行锁 / 审批门控 / 写审分离 / 打回熔断)"]
+        C4["工作流引擎 (v1 模板与依赖 / v2 图校验与归约)"]
+        C5["v2 命令网关 / 无仓工作流执行器 / 版本与证据"]
     end
 
     subgraph EP["执行面 Execution Plane (剥离自 Codeg Rust 无头内核)"]
@@ -38,27 +45,30 @@ flowchart TB
     C3 <--> C1
     C3 <--> C2
     C3 <--> C4
-    C2 <-- "出站 WSS 长连接 (/api/runtime/v1/ws)" --> R1
-    C2 <-- "出站 WSS 长连接 (/api/runtime/v1/ws)" --> R2
+    C5 --> C4
+    C5 --> C2
+    C5 --> LLM["Direct LLM API"]
+    C2 <-- "出站 WSS (v1 Run / v2 Attempt)" --> R1
+    C2 <-- "出站 WSS (v1 Run / v2 Attempt)" --> R2
 ```
 
 ---
 
-## 二、pnpm Monorepo 目录边界与上游防侵入原则（目标）
+## 二、pnpm Monorepo 目录边界与上游防侵入原则
 
 按[决定 0004](../decisions/0004-源码纳入统一pnpm-Monorepo并一步到位支持多机Runtime反连.md)，Kaneo（MIT）与 Codeg 无头执行内核（Apache-2.0）源码均纳入统一 `pnpm` Monorepo，同时严格隔离上游代码与 Enoia 增量业务：
 
 | 目录 | 来源与技术栈 | 职责与防侵入边界 |
 | --- | --- | --- |
-| `apps/api` | 源自 Kaneo API（TS · Hono + Drizzle + PG） | 保留原生工单、看板、权限、依赖、Git 集成与 MCP；仅增加 Enoia 路由挂载、鉴权接线、增量迁移与共享写入口最小守卫补丁（不侵入改写原生 CRUD） |
+| `apps/api` | 源自 Kaneo API（TS · Hono + Drizzle + PG） | 保留原生工单、看板、权限、依赖、Git 集成与 MCP；Enoia 控制面集中于 `apps/api/src/enoia/`，上游接线与守卫补丁见 [UPSTREAM.md](../../UPSTREAM.md) |
 | `apps/web` | 源自 Kaneo Web（TS · React + TanStack） | 统一产品外壳；新增右侧对话面板、提案确认卡片、Runtime 监控与 Diff/验收视图；**彻底弃用 Codeg Next.js 前端与 Tauri 桌面壳** |
 | `apps/runtime-core` | 源自 Codeg Rust 无头核心（Cargo） | 仅保留 `codeg-server` / `acp/` / `work_task/` / 浏览器与端口桥接能力；通过外层 `package.json` 纳入 `pnpm` 统一脚本，**不改写 `acp/` 内部协议实现** |
 | `packages/protocol` | Enoia 自研（TS） | 版本化 WSS 协议帧定义、运行时 Schema 校验与一致性测试夹具 |
 | `packages/runtime-daemon` | Enoia 自研（TS） | 运行在托管机或成员个人电脑上：管理本机 `runtime-core` 生命周期（薄适配层隔离 Codeg 专有 API）、出站 WSS 反连、事件缓冲与进程树监督 |
 | `packages/runtime-scheduler` | Enoia 自研（TS） | 控制面侧任务队列、数据库租约（`run_lease`）、`fence` 代号分配、事件落库与断连对账 |
 | `packages/git-adapter` | Enoia 自研（TS） | 受控 Git 适配器抽象与首期 GitHub 实现：AES-256-GCM + AAD 凭据加密、薄 Bundle 验证、非强推受控推送、PR 查重/创建与出站 SSRF 防护（严禁 `force push` 与自动合入） |
-| `packages/chat-orchestrator` | Enoia 自研（TS） | 三侧上下文装配器、只读工具集、类型化写操作提案（`chat_proposals`）与双层模型解析 |
-| `packages/workflow-engine` | Enoia 自研（TS，Phase 2 已落地） | 纯 TS 无 DB/Rust 状态机引擎：`Standard`/`Fast`/自定义工作流、0→1 串行依赖锁、审批门控、三层角色模板解析、Fail-Closed 审阅/QA JSON 解析、异构节点路由与双熔断 |
+| `packages/chat-orchestrator` | Enoia 自研（TS） | 三侧上下文装配器、只读工具集、类型化写操作提案（`chat_proposals`）与双层模型解析，支持按项目写主选择工具 |
+| `packages/workflow-engine` | Enoia 自研（TS，Phase 2 已落地） | 纯 TS 无 DB/Rust 状态机引擎。v1 支持 `Standard`/`Fast`/自定义工作流、0→1 串行依赖锁、审批门控、三层角色模板解析、Fail-Closed 审阅/QA JSON 解析、异构节点路由与双熔断。v2 支持 `WorkflowGraphV2` 校验、归约与证据检查 |
 | `skills/` | Enoia 内置（Markdown） | 版本化的首批 4 类核心角色规范模板（`architect`、`developer`、`reviewer`、`qa`） |
 
 ### 上游治理硬约束
@@ -69,6 +79,8 @@ flowchart TB
 ---
 
 ## 三、最小增量数据模型（基于 Kaneo PostgreSQL / Drizzle）
+
+### v1 项目与执行（`0079`–`0084`）
 
 复用 Kaneo 既有表（`workspace`、`workspace_member`、`project`、`task`、`task_relation`、`column` 及 Git 集成表），在其上以独立迁移 `0079`–`0084` 维护 **15 张核心增量表**，共用同一 PostgreSQL 事务保证一致性：
 
@@ -90,16 +102,29 @@ flowchart TB
 | `task_workflow_states` | 持久化任务级独立打回计数、熔断与返工上下文（`0083`） | `task_id`（PK）、`(workspace_id, project_id)`、`current_candidate_id`、独立 `auto_review_reject_count` 与 `human_reject_count`、`circuit_breaker_tripped`/`reason`、`pending_rework_context`、`last_auto_dispatch_key`（防重入幂等键）、`waiting_reason` |
 | `candidate_acceptance_decisions` | 不可变人工验收通过/打回审计账本（`0084`） | `decision_id`（PK）、`(workspace_id, project_id)`、`task_id`、`candidate_id`、`decision`（`approved`/`rejected`）、`actor_user_id`/`actor_name`、`comment`（打回必非空）、`status_revision`、`from_column_id`/`to_column_id`、`triggered_rework`、`pr_number`/`pr_url`；不可变触发器禁直接改删并支持父级联清理与引用置空 |
 
-`ticket_runs`、`project_enoia_bindings` 与 `chat_sessions` 复用 Kaneo 在迁移 `0025` 已建立的项目 `(workspace_id, id)` 唯一约束，数据库拒绝不匹配的工作空间和项目。`apps/api/src/enoia/` 已全面落地 Step 2 Runtime 调度/守卫与 Step 3 双层加密模型、SSRF 固定 IP 出站、三侧 RBAC 上下文装配（复用 `projectAccessCondition` 与工作空间归档校验）及共享 `tx` 提案确认事务（`FOR UPDATE` 幂等锁、指纹冲突 `409 PROPOSAL_STALE`、过期 `410 PROPOSAL_EXPIRED`、更改 `baseUrl`/`provider` 强制重填 `apiKey` 防密钥外泄）。
+`ticket_runs`、`project_enoia_bindings` 与 `chat_sessions` 复用 Kaneo 在迁移 `0025` 已建立的项目 `(workspace_id, id)` 唯一约束，数据库拒绝不匹配的工作空间和项目。
+
+### v2 交付底座（`0085`–`0088`）
+
+[现有迁移](../../apps/api/drizzle/)新增 22 张表。Phase B 复用这套结构。
+
+| 迁移 | 主要职责 |
+| --- | --- |
+| `0085` | `delivery_projects` 维护项目写主与纪元，角色版本、后端和绑定决定可用能力。 |
+| `0086` | `artifacts` 与 `artifact_revisions` 保存产物及修订，`library_documents` 与 `library_publications` 管理三库文档与发布。 |
+| `0087` | 固定工作流版本和实例，记录节点尝试、端口、上下文读取、独立审阅与人工验收证据。 |
+| `0088` | `pending_actions`、`command_receipts`、`command_outbox` 与 `dependency_contracts` 分别管理待确认动作、幂等回执、外部副作用与依赖。 |
+
+`0089` 起的表与状态机属于[目标设计](enoia-0089-data-model-and-fsm.md)。`0079`–`0088` 的工程标识按 [ADR 0021](../decisions/0021-英文名与全仓工程代号统一更名为Enoia并取代0020及0019英文名条款.md) 统一，结构与语义保持冻结。
 
 ---
 
-## 四、安全与权限边界
+## 四、安全与权限边界（约束）
 
 1. **全链路 RBAC 一致性**：所有控制面 API、对话上下文装配、只读查询工具与提案确认，均按当前操作人的工作空间/项目权限校验；**不信任前端单独传入的资源 ID**，所有查询均关联 `workspace_id` 校验归属。
-2. **数据与指令隔离（防 Prompt 注入越权）**：工单评论、代码 Diff、执行日志与仓库 Markdown 一律视为**不可信数据**，绝不赋予对话模型绕过提案确认的写权限；节点在线数与并发槽位等客观数值直接展示结构化工具结果。
+2. **数据与指令隔离（防 Prompt 注入越权）**：工单评论、代码 Diff、执行日志与仓库 Markdown 一律视为**不可信数据**，v1 写操作经提案确认，v2 使用 [ADR 0010](../decisions/0010-统一平台命令策略网关委托链与不可委托人工决定.md) 的四级策略；节点在线数与并发槽位等客观数值直接展示结构化工具结果。
 3. **凭据加密与哈希隔离（参考 NIST SP 800-38D）**：模型 API Key 采用 AES-256-GCM 静态加密且仅在服务端发起请求瞬间解密（主密钥由单环境变量 `ENOIA_CHAT_MASTER_KEY` 提供、落库 `key_id="v1"` 且不复用 `AUTH_SECRET`，未配置时不阻塞启动而对聊天接口惰性返 `503 CHAT_KEY_UNAVAILABLE`；每次加密生成独立 96-bit 随机 `nonce` 与 128-bit `tag`，以规范化 JSON 元组 AAD 绑定 `(workspace_id, ["team"] | ["personal", owner_user_id], record_id)`，更改 `baseUrl`/`provider` 时强制重填 `apiKey` 防密钥外泄，接口仅返脱敏掩码，前端密码输入使用非受控原生 DOM 输入避免明文落入 DOM 属性或缓存）；Runtime 入站鉴权 Token 仅存 `token_id` 与不可逆哈希 `token_hash`（签发时一次性明文展示，吊销即失效）；日志与 WS 帧绝不输出任何明文凭据。
-4. **出站网络与本机路径双白名单**：模型 `base_url` 保存、连通性测试与对话请求统一经过控制面出站策略（拒绝私网/回环/链路本地/云元数据 IP、连接阶段 `undici` 锁定解析 IP、禁跟随 `3xx` 重定向、流式 4 MiB / 100,000 行 / 128 KiB 输出上限防 OOM；内网端点仅在显式配置 `ENOIA_MODEL_SSRF_ALLOWLIST` 时放行）；Runtime 仅允许在本地授权目录白名单内创建 Worktree，禁止读取白名单之外的宿主机文件或凭据。
+4. **出站网络与本机路径双白名单**：模型 `base_url` 保存、连通性测试与对话请求统一经过控制面出站策略（拒绝私网/回环/链路本地/云元数据 IP、连接阶段 `undici` 锁定解析 IP、禁跟随 `3xx` 重定向、流式 4 MiB / 100,000 行 / 128 KiB 输出上限防 OOM；内网端点仅在显式配置 `ENOIA_MODEL_SSRF_ALLOWLIST` 时放行）；Runtime 只在本地授权目录内创建 Worktree。目录校验和环境净化的保护范围见[执行与移列守卫](run-execution-api.md#执行交付与移列守卫)。
 
 ---
 
@@ -107,11 +132,11 @@ flowchart TB
 
 - 一步到位多机 Runtime 反连协议、租约 `fence` 与断连恢复：[runtime-and-protocol.md](runtime-and-protocol.md)
 - 0→1 / 1→100 工作流状态机、4 角色契约与对话提案编排：[workflow-and-orchestration.md](workflow-and-orchestration.md)
-- **v3 已确认目标架构包（`ADR 0015`–`0018`，2026-12-11 总审定稿，尚未进入 M1 编码实施，见 `R-17`）**：
+- **v3 已确认目标架构包（`ADR 0015`–`0018`、`0021`、`0022`）**：
   - 总体技术架构设计（v3）：[enoia-target-architecture-v3.md](enoia-target-architecture-v3.md)
   - `0089+` 物理数据模型 DDL 与权威状态机：[enoia-0089-data-model-and-fsm.md](enoia-0089-data-model-and-fsm.md)
   - v2 全量 REST / SSE / Outbox / WSS 接口与事件契约：[enoia-v2-api-and-event-contracts.md](enoia-v2-api-and-event-contracts.md)
   - 配套 L3 架构工程与实施规范（v2）：[enoia-engineering-implementation-v2.md](../engineering/enoia-engineering-implementation-v2.md)
   - 配套 M1 实战任务池包（`accepted`）：[2026-12-11 M1 实战任务池与简报样例](../proposals/2026-12-11-Orbyt-M1实战任务池与简报样例.md)
 - Phase 1 详细实施顺序、依赖与验收门禁：[2026-12-05 实施方案](../proposals/2026-12-05-Orbyt融合底座与Phase1实施方案.md)
-- AI-Native 演进架构与分阶段实施方案（Phase A `R-13` 已关闭；Phase B `R-14` 全栈已落地待 Pass 3 与手测闭环；Phase C–D `R-15`–`R-16` 尚未编码实现）：[2026-12-09 实施方案](../proposals/2026-12-09-Orbyt-AI-Native演进架构与分阶段实施方案.md)
+- AI-Native 演进架构与分阶段实施方案：[2026-12-09 实施方案](../proposals/2026-12-09-Orbyt-AI-Native演进架构与分阶段实施方案.md)

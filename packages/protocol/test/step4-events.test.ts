@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { MAX_EVENT_DATA_BYTES, limitDiffData, limitRunLog, limitTerminalDelivery, limitTestResultData, runEventSchema,
+import { containsArtifactCredential, redactRunEventText, MAX_EVENT_DATA_BYTES, limitDiffData, limitRunLog, limitTerminalDelivery, limitTestResultData, runEventSchema,
   runSnapshotSchema, serializeRuntimeFrame, type DiffData } from "../src/index.ts";
 
 const diff: DiffData = { baseCommit: "a".repeat(40), files: [{ path: "src/example.ts", status: "modified", additions: 3, deletions: 2 }],
@@ -56,4 +56,14 @@ test("redacts sensitive output and budgets escaped UTF-8 inside terminal frames"
     else assert.equal(limited.patchSummary.includes(secret), false);
   }
   assert.ok(limitRunLog("/tmp/diagnostic").text.startsWith("[PATH]"));
+});
+
+test("artifact checks and log redaction detect JSON string credentials without filtering ordinary PRD text", () => {
+  for (const field of ["password", "apiKey", "client_secret", "accessToken", "authorization"]) {
+    const sample = JSON.stringify({ integration: { [field]: 'fixture"only' } }, null, 2);
+    assert.equal(containsArtifactCredential(sample), true, field);
+    assert.doesNotMatch(redactRunEventText(sample), /fixture|only/);
+  }
+  for (const text of ["https://example.invalid/api/team", "/api/orders", '{"field":"password","tokenCount":10}'])
+    assert.equal(containsArtifactCredential(text), false);
 });

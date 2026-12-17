@@ -1,31 +1,8 @@
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { z } from "zod";
+import { V2_CAPABILITIES, V2_UNLOCK_ON, type Capability } from "./definitions.ts";
 
-export const V2_CAPABILITIES = [
-  "doc_read",
-  "doc_write_draft",
-  "repo_read",
-  "repo_write_worktree",
-  "exec_test",
-  "review_structured",
-  "platform_cli",
-] as const;
-export const V2_STAGES = [
-  "backlog",
-  "ready",
-  "in_progress",
-  "in_review",
-  "waiting_acceptance",
-  "done",
-] as const;
-export const V2_DISPOSITIONS = ["normal", "blocked", "cancelled"] as const;
-export const V2_DATA_BOUNDARIES = ["local_only", "org_approved_cloud", "personal_cloud"] as const;
-export const V2_BACKEND_KINDS = ["direct_llm_api", "acp_runtime"] as const;
-export const V2_UNLOCK_ON = ["artifact_accepted", "pr_merged"] as const;
-export type Capability = (typeof V2_CAPABILITIES)[number];
-export type DataBoundary = (typeof V2_DATA_BOUNDARIES)[number];
-export type BackendKind = (typeof V2_BACKEND_KINDS)[number];
 export const workflowEndpoint = "$workflow";
 const key = z
   .string()
@@ -76,7 +53,7 @@ export const v2NodeSchema = z.strictObject({
   owner: z.union([z.strictObject({ roleRevisionId: key }), z.strictObject({ humanPolicyId: key })]),
   inputs: ports,
   outputs: ports,
-  requiredCapabilities: boundedArray(z.enum(V2_CAPABILITIES), 7),
+  requiredCapabilities: boundedArray(z.enum(V2_CAPABILITIES), V2_CAPABILITIES.length),
   entryGates: boundedArray(v2GateSchema, 64),
   exitGates: boundedArray(v2GateSchema, 64),
   timeoutSec: z.int().min(1).max(86400),

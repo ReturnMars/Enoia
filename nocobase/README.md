@@ -1,11 +1,10 @@
-# Orbyt NocoBase 3 Studio CE 参考环境说明
+# Enoia 的 NocoBase 3 Studio CE 参考环境说明
 
-> **重要定位说明**：按[决定 0003](../docs/decisions/0003-放弃NocoBase底座改以Kaneo控制面与Codeg执行面融合.md)，已放弃 NocoBase 作为技术与二开底座。本目录实例**仅保留作 AI Runtime、多机调度与验收交互的参考样板**，不承担 Orbyt 业务开发。
+> **重要定位说明**：按[决定 0003](../docs/decisions/0003-放弃NocoBase底座改以Kaneo控制面与Codeg执行面融合.md)，已放弃 NocoBase 作为技术与二开底座。本目录实例**仅保留作 AI Runtime、多机调度与验收交互的参考样板**，不承担一念业务开发。
 
 ## 架构概览
-- **本机 Docker（`nocobase/`）**：运行 NocoBase 3 Studio 社区版（`registry.cn-shanghai.aliyuncs.com/nocobase/studio-ce:latest`）+ PostgreSQL 16（已关闭 JIT），监听本机 `127.0.0.1:13000`。
-- **已启用 `My Agent`（`STUDIO_MY_AGENT_ENABLED=true`）**：用于观察成员连接个人电脑运行 Claude Code / Codex / OpenCode 的交互体验。
-- **公网穿透（复用中转主机）**：本机 `frpc`（macOS LaunchAgent `com.orbyt.frpc`）经加密 WSS 隧道连至团队中转主机，中转主机 `frps` 仅监听回环控制端口及 `13000`（Studio 参考）、`14000`（Kaneo 验证），再由中转主机 Nginx 443 暴露至 `https://orbyt.sneezio.com/main/`（真实隧道路径与密钥保存在本地忽略的 `frp/frpc.toml` 中）。
+- [本机 Docker 编排](docker-compose.yml)使用 NocoBase 3 Studio 社区版和 PostgreSQL 16。宿主机 `127.0.0.1:15000` 转发至容器的 `13000`，一念网关使用宿主机 `13000`。保留既有容器名称。
+- `STUDIO_MY_AGENT_ENABLED=true` 用于观察个人电脑接入体验。部署时核对[运行环境与验证记录](../docs/development.md#二当前验证环境已部署并实测)及[安全待办](../docs/backlog.md#已知问题与现实约束)。历史参考入口为 `https://nocobase.sneezio.com/main/`。
 
 ## 首次本地准备
 1. 复制 [config.example.yml](config.example.yml) 为 `config.yml`，按需填入本机数据库密码、32 字节随机加密主密钥与初始管理员强密码；
@@ -22,7 +21,10 @@ docker compose down                     # 停止（不删数据）
 docker compose logs -f studio           # 查看 Studio 日志
 ```
 
-### 2. 本机 `frpc` 隧道管理
+### 2. 共享隧道
+
+本机现有 LaunchAgent 的文件名仍是 `com.orbyt.frpc.plist`。它服务多个验证入口。需要维护时先核对其他实例的使用情况。以下命令从仓库根目录运行。
+
 ```bash
 tail -f nocobase/frp/frpc.log
 launchctl unload ~/Library/LaunchAgents/com.orbyt.frpc.plist

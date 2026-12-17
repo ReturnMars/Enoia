@@ -5,10 +5,9 @@ import {
 } from "@enoia/runtime-scheduler";
 import {
   installAcpRuntime,
-  selectRuntime,
   verifyIsolation,
 } from "./v2-backend-acp";
-import type { Profile } from "./v2-backend-registry";
+import { selectRuntime, unavailableReason, type Profile } from "./v2-backend-registry";
 import type { EnoiaTransaction } from "./guards";
 const p: Profile = {
   workspaceId: "w",
@@ -65,8 +64,12 @@ describe("ACP readiness and historical proof", () => {
       }),
     } as unknown as EnoiaTransaction;
     expect((await selectRuntime(tx, p)).reason).toBe("RUNNER_OFFLINE");
+    expect(await unavailableReason(tx, p)).toBe("RUNNER_OFFLINE");
     vi.spyOn(gateway, "select").mockReturnValue({ reason: "QUOTA_PAUSED" });
     expect((await selectRuntime(tx, p)).reason).toBe("QUOTA_PAUSED");
+    expect(await unavailableReason(tx, p)).toBe("QUOTA_PAUSED");
+    expect(await unavailableReason(tx, { ...p, disabledAt: new Date() })).toBe("BACKEND_DISABLED");
+    expect(await unavailableReason(tx, { ...p, kind: "direct_llm_api" })).toBeNull();
   });
   it.each([true, false])(
     "checks all earlier attempts for session reuse (%s)",

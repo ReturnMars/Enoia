@@ -1,13 +1,12 @@
 ---
-verified: 2026-12-11
+verified: 2026-12-17
 ---
 
 # Enoia `0089+` 物理数据模型 DDL 与状态机设计（`S2-01` 一号实战样板）
 
-> **文档性质与口径声明（2026-12-11 总审定稿 · [ADR 0018](../decisions/0018-冻结0000至0088迁移并以0089起增量表与绞杀者模块承载v3底座.md)）**
-> - 本文为 **Enoia 已确认目标物理数据模型与状态机规范（`0089+`）**，严格依据 [S2-01 数据模型设计规范（IA）](../engineering/standards/S2-01-ia-data-model-spec.md) 编写，将 [Enoia 目标总体技术架构设计方案（v3）](enoia-target-architecture-v3.md) 与 [Enoia 架构工程与实施规范（v2）](../engineering/enoia-engineering-implementation-v2.md) 中的逻辑实体全部落到**可直接生成 PostgreSQL / Drizzle 迁移的物理 DDL、索引、按月分区与权威状态机**。
-> - **【已确认事实】** 现有仓库迁移 `apps/api/drizzle/0000`–`0088`（含 `0085`–`0088` 共 22 张 Phase A v2 底座表）已落地并冻结结构语义。`0079`–`0088` 的标识按 [ADR 0021](../decisions/0021-英文名与全仓工程代号统一更名为Enoia并取代0020及0019英文名条款.md) 改名；本文所有表结构均严格遵循 `0085`–`0088` 既有惯例：**`id text PRIMARY KEY`（时间有序 UUIDv7 文本）**、**`timestamp DEFAULT (now() AT TIME ZONE 'utc') NOT NULL`**、**复合唯一键 `UNIQUE(workspace_id, id)` 防跨租户引用**、以及 **Append-Only 不可变约束**。
-> - **实施口径**：`0089`–`0091` 为已确认目标迁移设计（尚未落库编码），按 [Enoia M1 实战任务池包](../proposals/2026-12-11-Orbyt-M1实战任务池与简报样例.md) 与 `R-15`/`R-16` 分期落地。
+本文按 [S2-01](../engineering/standards/S2-01-ia-data-model-spec.md) 描述 [v3 目标设计](enoia-target-architecture-v3.md)，与[工程实施规范](../engineering/enoia-engineering-implementation-v2.md)及[接口与事件契约](enoia-v2-api-and-event-contracts.md)配套。仓库[已实现迁移](../../apps/api/drizzle/)止于 `0088`，冻结范围见 [ADR 0018](../decisions/0018-冻结0000至0088迁移并以0089起增量表与绞杀者模块承载v3底座.md) 和 [ADR 0021](../decisions/0021-英文名与全仓工程代号统一更名为Enoia并取代0020及0019英文名条款.md)。下列 SQL 属于 `R-17` 的设计示例，尚未做迁移验证。实施分期见 [Enoia M1 实战任务池包](../proposals/2026-12-11-Orbyt-M1实战任务池与简报样例.md)和 [backlog](../backlog.md)。
+
+[ADR 0022](../decisions/0022-以需求成果接入并经产品与技术联合评审后调度研发任务.md) 明确了标准流程中 Gate 1 的业务含义。下文沿用原设计中的 `gate1_arch` 等标识，仅表示[人工联合评审](../product/requirements-to-dispatch.md#二并行设计与人工联合评审)的放行关口。单独技术评审或需求方确认均不能令 `gate1_status` 变为 `approved`。交接、回退、签批权限和调度工具的落实见 [D-08、D-09、R-17](../backlog.md)。
 
 ---
 
@@ -17,10 +16,10 @@ verified: 2026-12-11
 
 | 语义 ID | 迁移批次文件规划 | 所属里程碑 | 核心变更范围 | 向前兼容与回滚评估 |
 | --- | --- | --- | --- | --- |
-| **`MIG-01`** | `0089_enoia_v3_catalog_workspaces_chunks_specs.sql` | **M1** | 新建 `project_workspaces`、`catalog_nodes`、`doc_chunks`；向既有 `library_documents` 增量加列承载 16 份 `SpecSkill` 元数据 | **100% 向前兼容**：仅建新表 + 加可空/带默认值新列，旧版 API 零报错可随时一键回滚 |
-| **`MIG-02`** | `0090_enoia_v3_tiered_tasks_alerts_dispatch_review.sql` | **M1–M2** | 新建 `delivery_batches`、`task_delivery_profiles`（不侵入 Kaneo 原生 `task` 表）、`task_subitems`、`task_alerts`、`task_dispatches`、`task_dispatch_events`（按月分区）、`command_outbox_dlq`；向既有 `dependency_contracts`、`runtime_nodes`、`command_outbox`、`review_evidence`、`acceptance_decisions` 增量加列 | **100% 向前兼容**：零改名/零删列；旧 `0083` 遗留表保持冻结不动，与新架构绞杀者隔离 |
-| **`MIG-03`** | `0091_enoia_v3_quality_leftshift_and_releases.sql` | **M3** | 新建 `test_cases`、`test_runs`（Append-Only）、`release_records`（Append-Only） | **100% 向前兼容**：纯新建表，零影响 M1–M2 在途逻辑 |
-| *(预留衔接)* | `0092+`（原 `R-15` 委托票据 / `R-16` 远仓合并取证独立扩展） | **M2–M3 协同** | `runtime_nodes` 遥测与 `review_evidence` 自动合并提交已直接整合进 `0090`；剩余 `delegations`/`delegation_nonces`/`steward_session_leases` 与 `project_repo_connections` 顺延至 `0092+` | 避免与既有 [backlog.md](../backlog.md) `R-15`/`R-16` 编号打架 |
+| **`MIG-01`** | `0089_enoia_v3_catalog_workspaces_chunks_specs.sql` | **M1** | 新建 `project_workspaces`、`catalog_nodes`、`doc_chunks`；向既有 `library_documents` 增量加列承载 16 份 `SpecSkill` 元数据 | **兼容目标**：仅建新表 + 加可空/带默认值新列，旧版 API 零报错可随时一键回滚 |
+| **`MIG-02`** | `0090_enoia_v3_tiered_tasks_alerts_dispatch_review.sql` | **M1–M2** | 新建 `delivery_batches`、`task_delivery_profiles`（不侵入 Kaneo 原生 `task` 表）、`task_subitems`、`task_alerts`、`task_dispatches`、`task_dispatch_events`（按月分区）、`command_outbox_dlq`；向既有 `dependency_contracts`、`runtime_nodes`、`command_outbox`、`review_evidence`、`acceptance_decisions` 增量加列 | **兼容目标**：零改名/零删列；旧 `0083` 遗留表保持冻结不动，与新架构绞杀者隔离 |
+| **`MIG-03`** | `0091_enoia_v3_quality_leftshift_and_releases.sql` | **M3** | 新建 `test_cases`、`test_runs`（Append-Only）、`release_records`（Append-Only） | **兼容目标**：纯新建表，零影响 M1–M2 在途逻辑 |
+| *(预留衔接)* | `0092+`（原 `R-15` 委托票据 / `R-16` 远仓合并取证独立扩展） | **M2–M3 协同** | `runtime_nodes` 遥测与 `review_evidence` 自动合并提交纳入 `0090` 设计；剩余 `delegations`/`delegation_nonces`/`steward_session_leases` 与 `project_repo_connections` 顺延至 `0092+` | 避免与既有 [backlog.md](../backlog.md) `R-15`/`R-16` 编号打架 |
 
 ### 1.2 表写入归属权与复用方式速查（对齐 `S2-03` 单表唯一写主）
 
@@ -32,7 +31,7 @@ verified: 2026-12-11
 | `TBL-04` | `library_documents` | 复用 `0086` 加列（`0089`） | `knowledge/repo.ts` | 既有不可变版本链（挂 `artifact_revisions`） |
 | `TBL-05` | `delivery_batches` | 新建（`0090`） | `task-flow/repo.ts` | 状态终态关闭 + 乐观锁 `version` |
 | `TBL-06` | `task_delivery_profiles` | 新建（`0090`，1:1 扩展 `task`） | `task-flow/repo.ts` | 终态 `done/cancelled` + 乐观锁 `version` |
-| `TBL-07` | `dependency_contracts` | 复用 `0088` 加列（`0090`） | `task-flow/repo.ts` | 状态机流转（`pending → satisfied`） |
+| `TBL-07` | `dependency_contracts` | 复用 `0088` 加列（`0090`） | `task-flow/repo.ts` | 沿用 `active → satisfied / superseded / cancelled` |
 | `TBL-08` | `task_subitems` | 新建（`0090`） | `task-flow/repo.ts` | 软删或归档，CR 合并前强校验全完成 |
 | `TBL-09` | `task_alerts` | 新建（`0090`） | `task-flow/repo.ts` *(L1 解环)* | 仅允许 `open → acknowledged → resolved`，禁删 |
 | `TBL-10` | `runtime_nodes` | 复用 `0079` 加列（`0090`） | `dispatch/repo.ts` | 停用/排空（`draining_at`） |
@@ -176,6 +175,13 @@ CREATE UNIQUE INDEX IF NOT EXISTS "uq_library_docs_spec_code"
 ---
 
 ## 3. `MIG-02`（`0090`）物理 DDL：分层任务池、P0 锁 P1、子任务、预警、调度与 CR 扩展
+
+**签批复用限制**　[`0087`](../../apps/api/drizzle/0087_enoia_phase_a_workflows_and_acceptance.sql) 的 `acceptance_decisions` 记录任务候选产物的人工交付验收。`task_id`、`instance_id`、`candidate_artifact_id` 和 `candidate_revision_id` 均为非空外键。
+
+- **既有交付验收**　存量记录和[无仓 PRD 验收](../../apps/api/src/enoia/v2-acceptance.ts)继续按交付验收解释，兼容未传 `gate_kind` 的现有写入。通过与打回均保留原结论，不能据此认定已完成 Gate 1 或高风险 L5 签批。`high_risk_l5` 仅用于 `requires_human_check=true` 的高风险 L5 签批。
+- **拆单前的 Gate 1**　签批须能追溯到批次、获批范围、冻结版本和真人签批人。`gate1_decision_id` 与 `gate1.approved` 中的 `decisionId` 应指向同一份不可变证据。此时尚无本批次拆出的任务及候选修订，仅加 `gate_kind` 无法满足上述外键，不能伪造占位任务或借用交付验收。批次签批如何存储和关联待定。其他缺少任务及候选修订的签批也受同一限制。
+
+[`0088`](../../apps/api/drizzle/0088_enoia_phase_a_commands_and_dependencies.sql) 还约束了依赖解锁证据和 Outbox 状态，当前没有 `retrying` 状态。下列增量示例没有解决这些映射，不能直接作为可执行迁移。
 
 ```sql
 -- ============================================================================
@@ -425,17 +431,20 @@ ALTER TABLE "review_evidence"
   ADD COLUMN IF NOT EXISTS "subitems_closed_verified" boolean DEFAULT false NOT NULL,
   ADD COLUMN IF NOT EXISTS "auto_merged_commit" text;
 
+-- delivery_acceptance 是兼容既有验收的示例取值。gate1_arch 仅标识门禁类型，批次签批的存储方式待定。
 ALTER TABLE "acceptance_decisions"
-  ADD COLUMN IF NOT EXISTS "gate_kind" text DEFAULT 'high_risk_l5' NOT NULL;
+  ADD COLUMN IF NOT EXISTS "gate_kind" text DEFAULT 'delivery_acceptance' NOT NULL;
 
 ALTER TABLE "acceptance_decisions"
   ADD CONSTRAINT "chk_acceptance_decisions_gate_kind"
-    CHECK ("gate_kind" IN ('gate1_arch', 'high_risk_l5', 'qa_signoff', 'staging_release', 'prod_release', 'rollback'));
+    CHECK ("gate_kind" IN ('delivery_acceptance', 'gate1_arch', 'high_risk_l5', 'qa_signoff', 'staging_release', 'prod_release', 'rollback'));
 ```
 
 ---
 
 ## 4. `MIG-03`（`0091`）物理 DDL：测试左移（`S4-01`）、缺陷回流与三环境发布台账
+
+**失败记录与缺陷关联**　`API-QR-04` 针对已经写入的失败记录建单。`test_runs` 只追加，不能事后回填 `linked_bug_task_id`。建单事务须保留同一工作空间、同一项目内原失败记录与缺陷任务的关联，供修复合并后定位待复测场景和发布前核对缺陷。关联的存储方式待定，以下 DDL 未包含该部分。
 
 ```sql
 -- ============================================================================
@@ -472,7 +481,7 @@ CREATE TABLE "test_cases" (
 CREATE INDEX "idx_test_cases_scope"
   ON "test_cases" ("workspace_id", "project_id", "catalog_node_id", "status");
 
--- TBL-16: 测试执行记录与缺陷回流（Owner: quality-release/repo.ts；Append-Only）
+-- TBL-16: 测试执行记录（Owner: quality-release/repo.ts；Append-Only）
 CREATE TABLE "test_runs" (
   "id" text PRIMARY KEY NOT NULL,
   "workspace_id" text NOT NULL,
@@ -482,7 +491,6 @@ CREATE TABLE "test_runs" (
   "environment" text NOT NULL,                          -- test | staging
   "exec_mode" text NOT NULL,                            -- automation | manual_walkthrough
   "verdict" text NOT NULL,                              -- passed | failed | blocked
-  "linked_bug_task_id" text,                            -- 失败一键生成的 SHORTCUT 缺陷任务 ID
   "evidence_ref" text,                                  -- MinIO 报告/截图对象路径
   "summary" text,
   "actor_user_id" text,                                 -- manual_walkthrough 必为真人
@@ -490,16 +498,11 @@ CREATE TABLE "test_runs" (
   "executed_at" timestamp DEFAULT (now() AT TIME ZONE 'utc') NOT NULL,
   CONSTRAINT "fk_test_runs_case" FOREIGN KEY ("workspace_id", "test_case_id")
     REFERENCES "test_cases" ("workspace_id", "id"),
-  CONSTRAINT "fk_test_runs_bug_task" FOREIGN KEY ("workspace_id", "linked_bug_task_id")
-    REFERENCES "task_delivery_profiles" ("workspace_id", "task_id"),
   CONSTRAINT "chk_test_runs_env" CHECK ("environment" IN ('test', 'staging')),
   CONSTRAINT "chk_test_runs_verdict" CHECK ("verdict" IN ('passed', 'failed', 'blocked'))
 );
 CREATE INDEX "idx_test_runs_case_latest"
   ON "test_runs" ("workspace_id", "test_case_id", "executed_at" DESC);
-CREATE INDEX "idx_test_runs_bug_task"
-  ON "test_runs" ("workspace_id", "linked_bug_task_id")
-  WHERE "linked_bug_task_id" IS NOT NULL;
 
 -- TBL-17: 分环境发布与回滚台账（Owner: quality-release/repo.ts；Append-Only）
 CREATE TABLE "release_records" (
@@ -522,6 +525,7 @@ CREATE TABLE "release_records" (
   CONSTRAINT "uq_release_records_ws_id" UNIQUE ("workspace_id", "id"),
   CONSTRAINT "fk_release_records_rollback" FOREIGN KEY ("workspace_id", "rollback_target_id")
     REFERENCES "release_records" ("workspace_id", "id"),
+  -- 示例仅适用于能满足 0087 任务与候选修订约束的签批，其他签批的引用方式待定。
   CONSTRAINT "fk_release_records_decision" FOREIGN KEY ("workspace_id", "acceptance_decision_id")
     REFERENCES "acceptance_decisions" ("workspace_id", "id"),
   CONSTRAINT "chk_release_records_env" CHECK ("environment" IN ('test', 'staging', 'prod')),
@@ -547,12 +551,14 @@ CREATE INDEX "idx_release_records_env_time"
 
 ### 5.1 `FSM-01`｜任务交付主状态机（`task_delivery_profiles.state`）
 
+按[产品规范第 3 节](../product/requirements-to-dispatch.md#三任务入池与研发派发)，联合评审放行后可同批生成 P0 和 P1。`waiting` 已在池中等待自身前置，`queued` 表示可参与调度。无关联 P0 的 P1 无需等待其他模块的 P0。符合 [G1-01 §3](../engineering/standards/G1-01-task-split-brief-spec.md#3-t1--t2--t3-精确判定门槛与快捷直入通道shortcut红线) 的 `SHORTCUT` 可直接排队，仍受简报和质量门禁约束。
+
 > 终态集合：**`done`、`cancelled`**。任何不在下表的 `(from, to)` 组合均由服务层拦截并返 `409 INVALID_STATE_TRANSITION`。
 
 | 跃迁 ID | 源状态 | 目标状态 | 触发动作 / 事件 | 前置硬守卫（不满足必拦） | 同事务副作用 |
 | --- | --- | --- | --- | --- | --- |
-| `FSM01-01` | `waiting` | `queued` | P0/上游依赖解锁 | 所有指向本任务的 `dependency_contracts`（含 `p0_arch_lock`）均已 `satisfied` | 写 `task.queued` Outbox 瘦事件 |
-| `FSM01-02` | `queued` | `running` | 调度抢锁 / 人工指派 | `AgentRegistry` 存在空闲槽位且能力标签匹配 + 部分唯一索引防双派 + `version` 匹配 | `current_fence += 1`；建 `task_dispatches`；槽位 +1 |
+| `FSM01-01` | `waiting` | `queued` | P0/上游依赖解锁 | 指向本任务的所有有效依赖（含 `p0_arch_lock`）均已 `satisfied` | 写 `task.queued` Outbox 瘦事件 |
+| `FSM01-02` | `queued` | `running` | 调度抢锁 / 人工指派 | 权限与依赖校验通过，端侧派发须有空闲槽位、能力匹配且满足[独立注册的执行单元串行约束](enoia-target-architecture-v3.md#42-关键机制详解v3-完整闭环) + 部分唯一索引防双派 + `version` 匹配 | `current_fence += 1`；建 `task_dispatches`；槽位 +1 |
 | `FSM01-03` | `running` | `paused` | 遇歧义提问 | `fence == current_fence` | 立即释放端侧槽位；写 `task_alerts(ambiguity_blocked)` |
 | `FSM01-04` | `paused` | `queued` | 人工澄清回复 | 关联 `ambiguity_blocked` 预警已置 `resolved` | 写 `task.queued` Outbox 重新入池 |
 | `FSM01-05` | `running` | `need_check` | 2 分钟无心跳超时 | 控制面不在重启宽限期内 + `lease_expires_at < now()` | 标记 `stop_requested_at`；写 `task_alerts(heartbeat_timeout)` |
@@ -564,8 +570,8 @@ CREATE INDEX "idx_release_records_env_time"
 | `FSM01-11` | `deterministic_check` | `code_reviewing` | 确定性校验全绿 | `deterministic_check_passed = true` | 写 `dispatch.completed` Outbox 派发全新只读隔离 `S3-03` CR Agent |
 | `FSM01-12` | `code_reviewing` | `queued` | CR 打回或子项未闭环（可返工） | `rework_count < 2` | 落 `review_evidence`；`rework_count += 1`；写 `task.queued` |
 | `FSM01-13` | `code_reviewing` | `alert_human` | CR 打回超限（第 3 轮仍不过） | `rework_count >= 2` | 落 `review_evidence`；写 `task_alerts(cr_rejected_limit)` 转人工接管 |
-| `FSM01-14` | `code_reviewing` | `done` | **CR 全绿自动合并** | CR `verdict=approved` + **`task_subitems` 100% 完成** + `requires_human_check=false` + 自动合并成功 | 落 `review_evidence(auto_merged_commit)`；写 `task.merged` Outbox；若本任务为 `P0_ARCH` 或缺陷修复，联动解锁下游 `P1_BIZ` / 置 `test_cases=retest_required` |
-| `FSM01-15` | `code_reviewing` | `waiting_human` | CR 全绿需高风险把关 | CR `verdict=approved` + 子项 100% 完成 + **`requires_human_check=true`** | 推送待办至真人「待我处理」工作台 |
+| `FSM01-14` | `code_reviewing` | `done` | **CR 全绿自动合并** | CR `verdict=approve` + **`task_subitems` 100% 完成** + `requires_human_check=false` + 自动合并成功 | 落 `review_evidence(auto_merged_commit)`；写 `task.merged` Outbox；消费者重算相关下游任务的依赖，或将缺陷对应的场景置 `retest_required` |
+| `FSM01-15` | `code_reviewing` | `waiting_human` | CR 全绿需高风险把关 | CR `verdict=approve` + 子项 100% 完成 + **`requires_human_check=true`** | 推送待办至真人「待我处理」工作台 |
 | `FSM01-16` | `waiting_human` | `done` | 真人签批通过（`:approve`） | 强校验 **`HUMAN_ONLY`** 真人会话 + `version` 匹配 | 落不可变 `acceptance_decisions`；执行合并；写 `task.merged` Outbox |
 | `FSM01-17` | `waiting_human` | `queued` | 真人打回（`:reject`） | 强校验 `HUMAN_ONLY` + 非空驳回意见 | 落 `acceptance_decisions(rejected)`；旧评审证据失效；写 `task.queued` |
 | `FSM01-18` | `alert_human` | `queued` | 人工修复/接管后重派 | 关联 `open` 预警已 `resolved` + 可选重置 `rework_count=0` | 写 `task.queued` 或由人工直接提交进入校验 |
@@ -578,10 +584,12 @@ CREATE INDEX "idx_release_records_env_time"
 
 ### 5.3 `FSM-03`｜三环境精准发布门禁状态机（`release_records`）
 
+缺陷修复合并后，原场景进入 `retest_required`，仍计入本次范围的质量检查。复测须追加 `test_runs` 记录，复测通过后才能解除待复测阻塞。修复前的通过记录不能替代复测。
+
 | 目标环境 | 准入校验规则（按本次 `scope_catalog_node_ids` 精确计算） | 权限门禁 |
 | --- | --- | --- |
 | **`test`** | 范围内全部 `P0_ARCH` 与 `P1_BIZ` 任务均为 `done` 且已合并 | `ALLOW` / `AUTO_GATE`（合并自动解锁） |
-| **`staging`** | 范围内全部 `active` `test_cases`（自动化 + 人工走查）最新 `test_runs.verdict = 'passed'` **100%**，且关联缺陷任务（`linked_bug_task_id`）P0/P1 清零 | 强制 **`HUMAN_ONLY`** 签批落 `acceptance_decisions(staging_release)` |
+| **`staging`** | 范围内无 `retest_required` 场景，全部 `active` 场景（自动化和人工走查）的最新 `test_runs.verdict` 均为 `passed`，且关联的 P0/P1 缺陷清零 | 强制 **`HUMAN_ONLY`** 签批落 `acceptance_decisions(staging_release)` |
 | **`prod`** | 已通过 `staging` 校验 + 登记非空外部业务 `uat_confirmation_ref` | 强制 **`HUMAN_ONLY`** 签批落 `acceptance_decisions(prod_release)` |
 | **任意环境 `rollback`** | 指向同环境历史有效 `release_records(id)`（代码回滚天然兼容 `0089+` 向前兼容 DDL） | 强制 **`HUMAN_ONLY`** 签批落 `acceptance_decisions(rollback)` |
 
@@ -597,11 +605,11 @@ CREATE INDEX "idx_release_records_env_time"
 | `MDM-02` | 任务上下文（PRD / 架构 / 工程路径） | 拆单建单时冻结 `TaskBrief` 快照 + 记录 `brief_chunk_refs` | `task_delivery_profiles.task_brief` + `brief_chunk_refs`（上游升版不热改，仅精准标 `is_outdated=true`） |
 | `MDM-03` | 端侧执行模型与算力环境 | 每次派发固化当时快照 | 复用 `node_attempts.actual_backend_snapshot` 与 `runtime_nodes.telemetry_snapshot` |
 
-### 6.2 对齐 `S2-03` 8 条核心不变量的数据库硬守卫映射
+### 6.2 数据库约束与应用层检查的分工
 
-1. **绝不双派** → `uq_task_dispatches_single_active` 部分唯一索引（PG 事务级互斥）。
+1. **单任务互斥**　`uq_task_dispatches_single_active` 只约束同一工作空间、同一任务的活跃派发。派发事务还要按 [ADR 0023](../decisions/0023-按独立注册的执行单元串行派发任务.md) 检查目标执行单元是否已被其他任务占用。节点槽位数和上述索引均无法单独保证执行单元串行。
 2. **过期 `fence` 拒写** → `uq_task_dispatches_fence` + `task_delivery_profiles.current_fence` 条件更新校验。
 3. **P0 锁 P1 不偷跑** → `dependency_contracts(dependency_kind='p0_arch_lock')` + `idx_dependency_contracts_downstream_pending` 门禁检查。
 4. **子项未闭环禁自动合并** → `idx_task_subitems_task_open` + `review_evidence.subitems_closed_verified` 校验。
-5. **Staging / Prod / 回滚强制真人签批** → `chk_release_records_human_gate` 与 `chk_release_records_prod_uat` 数据库 `CHECK` 双保险（即使应用层代码出 Bug，数据库也会直接拒绝无真人签批记录的发布写入）。
+5. **Staging / Prod / 回滚强制真人签批**　`chk_release_records_human_gate` 要求签批引用非空，外键检查工作空间内的记录存在。`chk_release_records_prod_uat` 检查生产部署的 UAT 引用非空。真人身份、签批结论与本次发布范围的匹配仍需应用层校验。
 6. **大流水表不拖垮主库** → `task_dispatch_events` 原生按月 `PARTITION BY RANGE (created_at)` + `DETACH PARTITION` 归档。

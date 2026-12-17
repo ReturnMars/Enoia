@@ -1,4 +1,4 @@
-import { sha256Hex } from "@enoia/workflow-engine";
+import { sha256Hex, V2_DIRECT_API_CAPABILITIES } from "@enoia/workflow-engine";
 import { BlockList, isIP } from "node:net";
 import { and, desc, eq, isNull } from "drizzle-orm";
 import { resolveOutboundDestination } from "@enoia/chat-orchestrator";
@@ -99,12 +99,7 @@ export async function checkBackendLocator(
   if (p.kind === "direct_llm_api") {
     if (!p.chatModelConfigId || p.runtimeNodeId || p.managedPoolKey)
       throw bad(400, "INVALID_BACKEND_LOCATOR");
-    if (
-      p.capabilities.some(
-        (c) =>
-          !["doc_read", "doc_write_draft", "review_structured"].includes(c),
-      )
-    )
+    if (p.capabilities.some((c) => !V2_DIRECT_API_CAPABILITIES.includes(c)))
       throw bad(400, "BACKEND_CAPABILITY_CONFLICT");
     const query = tx
       .select({

@@ -1,44 +1,30 @@
+import type {
+  BackendKind as V2BackendKind,
+  Capability as V2Capability,
+  DataBoundary as V2DataBoundary,
+  V2Disposition,
+  V2Stage,
+  WorkflowGraphV2 as V2WorkflowGraph,
+} from "@enoia/workflow-engine/shared";
+
+export {
+  V2_BACKEND_KINDS,
+  V2_CAPABILITIES,
+  V2_DATA_BOUNDARIES,
+  V2_DIRECT_API_CAPABILITIES,
+  V2_DISPOSITIONS,
+  V2_STAGES,
+} from "@enoia/workflow-engine/shared";
+export type {
+  V2BackendKind,
+  V2Capability,
+  V2DataBoundary,
+  V2Disposition,
+  V2Stage,
+  V2WorkflowGraph,
+};
+
 export type IsoDate = string;
-
-export const V2_CAPABILITIES = [
-  "doc_read",
-  "doc_write_draft",
-  "repo_read",
-  "repo_write_worktree",
-  "exec_test",
-  "review_structured",
-  "platform_cli",
-] as const;
-export type V2Capability = (typeof V2_CAPABILITIES)[number];
-
-export const V2_DIRECT_API_CAPABILITIES: readonly V2Capability[] = [
-  "doc_read",
-  "doc_write_draft",
-  "review_structured",
-];
-
-export const V2_STAGES = [
-  "backlog",
-  "ready",
-  "in_progress",
-  "in_review",
-  "waiting_acceptance",
-  "done",
-] as const;
-export type V2Stage = (typeof V2_STAGES)[number];
-
-export const V2_DISPOSITIONS = ["normal", "blocked", "cancelled"] as const;
-export type V2Disposition = (typeof V2_DISPOSITIONS)[number];
-
-export const V2_DATA_BOUNDARIES = [
-  "local_only",
-  "org_approved_cloud",
-  "personal_cloud",
-] as const;
-export type V2DataBoundary = (typeof V2_DATA_BOUNDARIES)[number];
-
-export const V2_BACKEND_KINDS = ["direct_llm_api", "acp_runtime"] as const;
-export type V2BackendKind = (typeof V2_BACKEND_KINDS)[number];
 
 export const V2_BILLING_KINDS = ["workspace", "personal"] as const;
 export type V2BillingKind = (typeof V2_BILLING_KINDS)[number];
@@ -71,58 +57,10 @@ export type V2ActionStatus = (typeof V2_ACTION_STATUSES)[number];
 
 export type V2WriterMode = "legacy" | "draining" | "v2";
 
-export type V2PortSpec = {
-  key: string;
-  artifactKind: string;
-  schemaId: string;
-  schemaVersion: number | string;
-  cardinality: "one" | "many";
-  required: boolean;
-};
-
-export type V2GateSpec =
-  | { kind: "dependency"; parameters: { unlockOn?: "artifact_accepted" | "pr_merged" } }
-  | { kind: "schema_valid"; parameters: { port: string } }
-  | { kind: "independent_verdict"; parameters: { kind: "review" | "qa" } }
-  | { kind: "human_decision"; parameters: { humanPolicyId: string } }
-  | { kind: "revision_current"; parameters: { port: string } }
-  | {
-      kind: "budget_available";
-      parameters: { costCapMicros: number; currency: string };
-    };
-
-export type V2GraphNode = {
-  key: string;
-  kind: "produce" | "review" | "qa" | "decision" | "human_gate";
-  owner: { roleRevisionId: string } | { humanPolicyId: string };
-  inputs: V2PortSpec[];
-  outputs: V2PortSpec[];
-  requiredCapabilities: V2Capability[];
-  entryGates: V2GateSpec[];
-  exitGates: V2GateSpec[];
-  timeoutSec: number;
-  maxReworkRounds: number;
-  costCapMicros?: number;
-  currency?: string;
-  reworkTarget?: string;
-  allowedChoices?: string[];
-};
-
-export type V2GraphEdge = {
-  key: string;
-  from: { node: string; port: string };
-  to: { node: string; port: string };
-  when?: string;
-};
-
-export type V2WorkflowGraph = {
-  schemaVersion: 2;
-  key: string;
-  inputs: V2PortSpec[];
-  outputs: V2PortSpec[];
-  nodes: V2GraphNode[];
-  edges: V2GraphEdge[];
-};
+export type V2PortSpec = V2WorkflowGraph["inputs"][number];
+export type V2GraphNode = V2WorkflowGraph["nodes"][number];
+export type V2GateSpec = V2GraphNode["entryGates"][number];
+export type V2GraphEdge = V2WorkflowGraph["edges"][number];
 
 export type V2ActualBackendSnapshot = {
   profileId?: string;

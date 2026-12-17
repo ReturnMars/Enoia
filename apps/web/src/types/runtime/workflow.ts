@@ -1,45 +1,23 @@
+import type {
+  WorkflowConfig,
+  WorkflowStage,
+  WorkflowTemplateKey,
+  WorkflowUpdate,
+} from "@enoia/workflow-engine/shared";
 import type { RunRole } from "./execution";
 
-export const WORKFLOW_STAGES = [
-  "backlog",
-  "ready",
-  "in_progress",
-  "in_review",
-  "human_acceptance",
-  "done",
-  "blocked",
-] as const;
+export {
+  APPROVAL_GATE_TRANSITIONS,
+  APPROVER_ROLES,
+  WORKFLOW_ROLES,
+  stages as WORKFLOW_STAGES,
+  preset as getPresetWorkflowConfig,
+} from "@enoia/workflow-engine/shared";
+export type { WorkflowConfig, WorkflowStage, WorkflowTemplateKey };
 
-export type WorkflowStage = (typeof WORKFLOW_STAGES)[number];
-
-export type WorkflowTemplateKey = "standard" | "fast" | "custom";
-
-export const APPROVAL_GATE_TRANSITIONS = [
-  "backlog_to_ready",
-  "human_acceptance_to_done",
-] as const;
-
-export type ApprovalGateTransition = (typeof APPROVAL_GATE_TRANSITIONS)[number];
-
-export const APPROVER_ROLES = ["owner", "admin"] as const;
-
-export type ApproverRole = (typeof APPROVER_ROLES)[number];
-
-export type ApprovalGate = {
-  transition: ApprovalGateTransition;
-  approverRoles: ApproverRole[];
-  approverUserIds: string[];
-};
-
-export type WorkflowConfig = {
-  autoReviewOnInReview: boolean;
-  autoQaAfterReview: boolean;
-  maxAutoReviewRejections: number;
-  requireHeterogeneousReview: boolean;
-  autoReworkOnReject: boolean;
-  approvalGates: ApprovalGate[];
-  enforceDependencyLock: boolean;
-};
+export type ApprovalGate = WorkflowConfig["approvalGates"][number];
+export type ApprovalGateTransition = ApprovalGate["transition"];
+export type ApproverRole = ApprovalGate["approverRoles"][number];
 
 export type WorkflowColumnsMap = Record<WorkflowStage, string | null>;
 
@@ -59,27 +37,11 @@ export type GetProjectWorkflowResponse = {
   columns: WorkflowColumnsMap | null;
 };
 
-export type UpdateProjectWorkflowRequest =
-  | {
-      templateKey: "standard" | "fast";
-      expectedVersion?: number;
-    }
-  | {
-      templateKey: "custom";
-      config: WorkflowConfig;
-      expectedVersion?: number;
-    };
+export type UpdateProjectWorkflowRequest = WorkflowUpdate;
 
 export type UpdateProjectWorkflowResponse = {
   workflow: ProjectWorkflow;
 };
-
-export const WORKFLOW_ROLES: readonly RunRole[] = [
-  "architect",
-  "developer",
-  "reviewer",
-  "qa",
-] as const;
 
 export type RoleTemplateScope = "workspace" | "project";
 
@@ -161,21 +123,3 @@ export type RollbackRoleTemplateRequest = {
 export type RoleTemplateMutationResponse = {
   revision: RoleTemplateRevision;
 };
-
-export function getPresetWorkflowConfig(
-  templateKey: "standard" | "fast",
-): WorkflowConfig {
-  return {
-    autoReviewOnInReview: true,
-    autoQaAfterReview: templateKey === "standard",
-    maxAutoReviewRejections: 2,
-    requireHeterogeneousReview: false,
-    autoReworkOnReject: true,
-    approvalGates: APPROVAL_GATE_TRANSITIONS.map((transition) => ({
-      transition,
-      approverRoles: ["owner", "admin"],
-      approverUserIds: [],
-    })),
-    enforceDependencyLock: true,
-  };
-}

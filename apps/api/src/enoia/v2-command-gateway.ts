@@ -39,6 +39,8 @@ import {
   authorizeProject,
   bad,
   checkRolePermission,
+  rolePermitted,
+  deliveryExecutionPermissions,
   decode,
   defineCommand,
 } from "./v2-command-common";
@@ -53,7 +55,6 @@ import {
 import { projectAccessCondition } from "../project-access/project-access-condition";
 import { isBanActive } from "../utils/user-ban";
 import { parsePermissions } from "../utils/verify-api-key";
-import { roleHasWorkspacePermission } from "../utils/require-workspace-permission";
 import { satisfies, type PermissionMap } from "../utils/role-permissions";
 import { assertProjectVisible, isWorkspaceManager } from "./access";
 import type { EnoiaTransaction as Tx } from "./guards";
@@ -77,7 +78,7 @@ import {
   type AfterCommit,
 } from "./v2-actions";
 import { approvalRole } from "./v2-acceptance";
-import { planStart, planSwitch } from "./v2-delivery-plan";
+import { artifactDependency, dependencyStatus, planStart, planSwitch } from "./v2-delivery-plan";
 import { startInput, switchInput, type Scope } from "./v2-delivery-state";
 import type { WriteScope } from "./v2-command-common";
 
@@ -109,7 +110,7 @@ const draft = z.strictObject({
     .min(1)
     .max(16000)
     .refine((s) => !s.includes("\0")),
-  capabilities: z.array(z.enum(V2_CAPABILITIES)).max(7),
+  capabilities: z.array(z.enum(V2_CAPABILITIES)).max(V2_CAPABILITIES.length),
 });
 const validate = z.strictObject({
   graph: z.unknown().nonoptional(),
@@ -307,8 +308,7 @@ export async function mayReadTasks(
   const required = { project: ["read"], task: ["read"] };
   return (
     (!permissions || satisfies(permissions, required)) &&
-    (isWorkspaceManager(role) ||
-      (await roleHasWorkspacePermission(workspaceId, role, required, tx)))
+    (await rolePermitted(tx, workspaceId, role, required))
   );
 }
 function pending(a: ReturnType<typeof publicAction>) {
@@ -410,6 +410,9 @@ const askRegistry = {
     if (p.upstreamTaskId === p.downstreamTaskId)
       throw bad(409, "DEPENDENCY_CYCLE");
     const target = await dependencyTarget(tx, projectId, p, writer, preview);
+    const upstream = target.found && p.unlockOn === "artifact_accepted"
+      ? await artifactDependency(tx, s, p)
+      : undefined;
     return {
       ...target,
       preview: { command: "dependency.contract.create", ...p },
@@ -451,7 +454,7 @@ const askRegistry = {
             unlockOn: p.unlockOn,
             repoId: p.repoId,
             targetRef: p.targetRef,
-            status: "active",
+            ...dependencyStatus(upstream?.satisfiedRevisionId ?? null),
             createdBy: userId,
           })
           .returning({ id: contracts.id });
@@ -504,6 +507,18 @@ const askRegistry = {
 } satisfies Record<string, Prepare>;
 function isAskCommand(id: string): id is keyof typeof askRegistry {
   return Object.hasOwn(askRegistry, id);
+}
+function initiatorPermission(command: keyof typeof deliveryCommands): PermissionMap {
+  if (command === "task.delivery.resume") return deliveryExecutionPermissions;
+  if (isAskCommand(command))
+    return command === "dependency.contract.create"
+      ? { task: ["update"] }
+      : deliveryExecutionPermissions;
+  if (Object.hasOwn(phaseBCommands, command) || command.startsWith("task.acceptance."))
+    return {};
+  if (command === "attempt.reconcile_release") return { project: ["update"] };
+  if (Object.hasOwn(b2Commands, command)) return { task: ["update"] };
+  return { project: [deliveryCommands[command].tier === "allow" ? "read" : "update"] };
 }
 async function saveRoleDraft(
   tx: Tx,
@@ -565,19 +580,6 @@ export async function invokePhaseACommand(
   const request = spec.parse(payload);
   const userId = principal.chain.initiatorUserId!;
   const isB = Object.hasOwn(phaseBCommands, command);
-  const permission: PermissionMap = Object.hasOwn(b2Commands, command)
-    ? command.startsWith("task.acceptance.")
-      ? {}
-      : command === "attempt.reconcile_release"
-        ? { project: ["update"] }
-        : { task: ["update"] }
-    : isB
-      ? {}
-      : spec.tier === "allow"
-        ? { project: ["read"] }
-        : spec.tier === "ask"
-          ? { task: ["update"] }
-          : { project: ["update"] };
   const after: AfterCommit[] = [];
   const response = await committed(async (tx) => {
     const memberRole = await authorized(
@@ -586,7 +588,7 @@ export async function invokePhaseACommand(
       workspaceId,
       spec.scope === "document" ? undefined : projectId,
       principal.keyPermissions,
-      permission,
+      initiatorPermission(command),
       spec.tier === "allow",
     );
     const effectiveProject =
@@ -1000,6 +1002,9 @@ async function prepareDecisionTx(
       },
     };
   }
+  // The confirmer authorizes the execution turn, independently of the requester.
+  if (a.command !== "dependency.contract.create")
+    await checkRolePermission(tx, workspaceId, role, deliveryExecutionPermissions, !preview);
   const credentialId = a.initiatorCredentialId;
   const revoked = () => bad(403, "INITIATOR_CREDENTIAL_REVOKED");
   if (!credentialId || !a.initiatorUserId) throw revoked();
@@ -1046,11 +1051,11 @@ async function prepareDecisionTx(
     )
       throw revoked();
   }
-  const permission = { task: ["update"] };
+  const permission = initiatorPermission(a.command);
   if (permissions && !satisfies(permissions, permission))
     throw bad(403, "FORBIDDEN");
   await assertProjectVisible(a.initiatorUserId, projectId, tx);
-  await checkRolePermission(tx, workspaceId, initiator.role, permission);
+  await checkRolePermission(tx, workspaceId, initiator.role, permission, !preview);
   const sessionAuthKind = decode(
     z.enum([
       "human_interactive",
@@ -1170,6 +1175,7 @@ export async function listPhaseAActions(
       undefined,
       principal.keyPermissions,
       { project: ["read"] },
+      true,
     );
     const taskRead = await mayReadTasks(
       tx,

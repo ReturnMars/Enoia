@@ -2,6 +2,23 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { defaultStagingColumnId, evaluateTaskTransition, preset, resolveRoleTemplate, roleToolConstraints, stages, workflowConfigSchema,
   workflowFingerprint, workflowProposalSchema, workflowUpdateSchema, type WorkflowActor } from "../src/index.ts";
+import * as shared from "../src/shared.ts";
+
+test("browser presets match the engine, isolate edits and keep stage models separate", () => {
+  for (const key of ["standard", "fast"] as const) {
+    const config = shared.preset(key);
+    assert.deepEqual(workflowConfigSchema.parse(config), preset(key));
+    config.approvalGates[0].approverRoles.pop();
+    config.approvalGates[0].approverUserIds.push("override");
+    assert.deepEqual(config.approvalGates[1].approverRoles, ["owner", "admin"]);
+    assert.deepEqual(preset(key).approvalGates[0], {
+      transition: "backlog_to_ready", approverRoles: ["owner", "admin"], approverUserIds: [],
+    });
+  }
+  assert.deepEqual(stages.slice(4), ["human_acceptance", "done", "blocked"]);
+  assert.deepEqual(shared.V2_STAGES.slice(4), ["waiting_acceptance", "done"]);
+  assert.deepEqual(shared.V2_DISPOSITIONS, ["normal", "blocked", "cancelled"]);
+});
 
 const owner = { kind: "human", userId: "owner", workspaceRoles: ["owner"] } as const;
 const member = { kind: "human", userId: "member", workspaceRoles: ["member"] } as const;

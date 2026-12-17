@@ -1,5 +1,9 @@
 import { and, eq } from "drizzle-orm";
-import { artifactUploadSchema, type NonRepoWorkspace } from "@enoia/protocol";
+import {
+  artifactUploadSchema,
+  containsArtifactCredential,
+  type NonRepoWorkspace,
+} from "@enoia/protocol";
 import type { NodeSession } from "@enoia/runtime-scheduler";
 import { sha256Hex } from "@enoia/workflow-engine";
 import { z } from "zod";
@@ -29,7 +33,7 @@ export function outputSpecs(node: Node): NonRepoWorkspace["expectedOutputs"] {
       }))
     : [];
 }
-export const runtimeSnapshot = z.object({
+const runtimeSnapshot = z.object({
   kind: z.literal("acp_runtime"),
   runtimeNodeId: z.string(),
   sessionEpoch: z.int().positive(),
@@ -43,14 +47,22 @@ export const sessionEvidence = z.object({
   acpSessionId: z.string().optional(),
   cancelRequested: z.boolean().optional(),
 });
-export function attemptRuntime(a: typeof attempts.$inferSelect) {
-  const snapshot = runtimeSnapshot.parse(a.actualBackendSnapshot),
-    evidence = sessionEvidence.parse(a.releaseEvidence ?? {});
+export function tryAttemptRuntime(a: typeof attempts.$inferSelect) {
+  const parsed = runtimeSnapshot.safeParse(a.actualBackendSnapshot);
+  if (!parsed.success) return null;
+  const snapshot = parsed.data;
+  const evidence = sessionEvidence.parse(a.releaseEvidence ?? {});
   return {
     ...snapshot,
     ...evidence,
     sessionEpoch: evidence.sessionEpoch ?? snapshot.sessionEpoch,
   };
+}
+
+export function attemptRuntime(a: typeof attempts.$inferSelect) {
+  const runtime = tryAttemptRuntime(a);
+  if (!runtime) throw bad(403, "ATTEMPT_AUTHORITY_DENIED");
+  return runtime;
 }
 
 export async function lockRuntimeSession(
@@ -76,8 +88,6 @@ export function assertRuntimeOwner(
   a: typeof attempts.$inferSelect,
   fence: number,
 ) {
-  if (!runtimeSnapshot.safeParse(a.actualBackendSnapshot).success)
-    throw bad(403, "ATTEMPT_AUTHORITY_DENIED");
   const snap = attemptRuntime(a);
   if (
     snap.runtimeNodeId !== s.nodeId ||
@@ -85,6 +95,8 @@ export function assertRuntimeOwner(
     a.fence !== fence
   )
     throw bad(403, "ATTEMPT_AUTHORITY_DENIED");
+  // An OFFER reserves a fence. Only START authorizes events and uploads.
+  if (!a.executionRef) throw bad(409, "ATTEMPT_NOT_ACTIVE");
   return snap;
 }
 export async function uploadRuntimeArtifact(
@@ -134,6 +146,8 @@ export async function uploadRuntimeArtifact(
       throw bad(400, "OUTPUT_INVALID");
     if (sha256Hex(u.contentText) !== u.sha256)
       throw bad(400, "ARTIFACT_SHA256_MISMATCH");
+    if (containsArtifactCredential(u.contentText))
+      throw bad(400, "ARTIFACT_SECRET_DETECTED");
     const [existing] = await tx
       .select({ v: revisions })
       .from(ports)

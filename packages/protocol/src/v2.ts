@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { V2_CAPABILITIES, V2_DATA_BOUNDARIES } from "./capabilities.ts";
 import { isSafeRunEventData, terminalDeliveryFields } from "./step4-events.ts";
 import { MAX_FRAME_BYTES, ProtocolFrameError } from "./index.ts";
 
@@ -18,17 +19,9 @@ const uint = z.int().min(0).max(2147483647),
 const sha = z.string().regex(/^[a-f0-9]{64}$/);
 const filename = z.string().regex(/^[a-zA-Z0-9_-][a-zA-Z0-9._-]{0,199}$/);
 const timestamp = z.iso.datetime({ offset: true });
-const boundary = z.enum(["local_only", "org_approved_cloud", "personal_cloud"]);
+const boundary = z.enum(V2_DATA_BOUNDARIES);
 const mode = z.enum(["non_repo_task", "repo_worktree", "candidate_readonly"]);
-const capability = z.enum([
-  "doc_read",
-  "doc_write_draft",
-  "repo_read",
-  "repo_write_worktree",
-  "exec_test",
-  "review_structured",
-  "platform_cli",
-]);
+const capability = z.enum(V2_CAPABILITIES);
 const models = z.array(
   z.strictObject({ modelId: id, agent: id, dataBoundary: boundary }),
 );

@@ -18,9 +18,10 @@ async function storedRolePermissions(
   workspaceId: string,
   roles: string[],
   database: Pick<typeof db, "select">,
+  lockDefinitions = false,
 ): Promise<StoredRolePermission[]> {
   if (roles.length === 0) return [];
-  return database
+  const query = database
     .select({
       role: schema.workspaceRoleTable.role,
       permission: schema.workspaceRoleTable.permission,
@@ -32,6 +33,9 @@ async function storedRolePermissions(
         inArray(schema.workspaceRoleTable.role, roles),
       ),
     );
+  return lockDefinitions
+    ? query.orderBy(schema.workspaceRoleTable.id).for("share")
+    : query;
 }
 
 function apiKeyPermissions(c: Context) {
@@ -57,11 +61,12 @@ export async function roleHasWorkspacePermission(
   role: string,
   permissions: PermissionMap,
   database: Pick<typeof db, "select"> = db,
+  lockDefinitions = false,
 ) {
   const roles = splitRoles(role);
   return rolesAllow(
     roles,
-    await storedRolePermissions(workspaceId, roles, database),
+    await storedRolePermissions(workspaceId, roles, database, lockDefinitions),
     permissions,
   );
 }

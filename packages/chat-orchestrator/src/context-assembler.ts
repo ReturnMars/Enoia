@@ -112,6 +112,8 @@ export interface ExecutionPlaneSnapshot {
 }
 
 export interface RepositoryIndexSnapshot {
+  // Provenance for history authorization. Never include it in model-facing rules.
+  readonly sourceProjectId?: string;
   readonly entries: readonly {
     readonly kind: "agents" | "skill";
     readonly repoId: string;

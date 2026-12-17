@@ -15,12 +15,11 @@ import {
   liveAttempt,
   transition,
   recordEvent,
-  blockedDependency,
   countsSchema,
   type Scope,
   type Node,
 } from "./v2-delivery-state";
-import { prdNodes } from "./v2-delivery-plan";
+import { acceptedPrdPorts, blockedDependency, dependencyStatus, pinnedPrdNodes } from "./v2-delivery-plan";
 import { isWorkspaceManager } from "./access";
 import { splitRoles } from "../utils/split-roles";
 export function approvalRole(role: string, gate: Node) {
@@ -58,7 +57,7 @@ export async function decideAcceptance(
   assertHumanInteractiveChain(s.chain);
   const state = await lockedState(tx, s, p.taskId, p.instanceId),
     i = state.instance,
-    { gate } = prdNodes(state.graph);
+    { gate } = pinnedPrdNodes(state.graph);
   if (!approvalRole(s.memberRole, gate)) throw bad(403, "APPROVAL_REQUIRED");
   if (await liveAttempt(tx, p.taskId)) throw bad(409, "ACTIVE_ATTEMPT_EXISTS");
   if (i.statusRevision !== p.expectedStatusRevision)
@@ -114,30 +113,14 @@ export async function decideAcceptance(
     });
     await tx
       .update(deps)
-      .set({
-        status: "satisfied",
-        satisfiedRevisionId: p.candidateRevisionId,
-        satisfiedAt: new Date(),
-      })
+      .set(dependencyStatus(p.candidateRevisionId))
       .where(
         and(
           eq(deps.projectId, s.projectId),
           eq(deps.upstreamTaskId, p.taskId),
           eq(deps.status, "active"),
           eq(deps.unlockOn, "artifact_accepted"),
-          inArray(
-            deps.outputPort,
-            state.graph.edges
-              .filter(
-                (e) =>
-                  e.from.node === gate.key &&
-                  e.to.node === "$workflow" &&
-                  gate.outputs.some(
-                    (p) => p.key === e.from.port && p.artifactKind === "prd",
-                  ),
-              )
-              .map((e) => e.to.port),
-          ),
+          inArray(deps.outputPort, acceptedPrdPorts(state.graph, gate)),
         ),
       );
   } else {

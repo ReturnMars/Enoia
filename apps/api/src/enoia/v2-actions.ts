@@ -33,12 +33,11 @@ import {
   liveAttempt,
   recordEvent,
   transition,
-  blockedDependency,
   appendArtifact,
   columnFor,
   type Scope,
 } from "./v2-delivery-state";
-import { planStart, planSwitch } from "./v2-delivery-plan";
+import { blockedDependency, dependencyStatus, planStart, planSwitch } from "./v2-delivery-plan";
 import { decideAcceptance } from "./v2-acceptance";
 import { dispatchCurrent } from "./v2-workflow-runner";
 import { executionBackend } from "./v2-backend-registry";
@@ -154,8 +153,7 @@ export async function confirmStart(
       projectId: s.projectId,
       downstreamTaskId: t!.id,
       createdBy: s.userId,
-      status: d.satisfiedRevisionId ? "satisfied" : "active",
-      satisfiedAt: d.satisfiedRevisionId ? new Date() : null,
+      ...dependencyStatus(d.satisfiedRevisionId),
     });
   await recordEvent(
     tx,

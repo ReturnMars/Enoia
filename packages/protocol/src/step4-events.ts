@@ -2,7 +2,7 @@ import { z } from "zod";
 
 const sha = z.string().regex(/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/i);
 const uint = z.int().nonnegative();
-const credential = /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)|\b(?:gh[pousr]_[\w-]+|github_pat_[\w-]+|orb_rt_[\w-]+\.[\w-]+|sk-[\w-]{8,}|eyJ[\w-]+\.eyJ[\w-]+\.[\w-]+|(?:bearer|basic)[ \t]+[\w.+/=~-]+)|\b(?:[\w.-]*(?:token|api[_-]?key|password|secret)|authorization)[ \t]*[:=][ \t]*(?:(?:bearer|basic)[ \t]+)?(?:"[^"]*"|'[^']*'|[^\s,;]+)|\bhttps?:\/\/[^\s/@]+@/gi;
+const credential = /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)|\b(?:gh[pousr]_[\w-]+|github_pat_[\w-]+|orb_rt_[\w-]+\.[\w-]+|sk-[\w-]{8,}|eyJ[\w-]+\.eyJ[\w-]+\.[\w-]+|(?:bearer|basic)[ \t]+[\w.+/=~-]+)|"(?:[\w.-]*(?:token|api[_-]?key|password|secret|private[_-]?key)|authorization)"\s*:\s*"(?:[^"\\]|\\.)+"|\b(?:[\w.-]*(?:token|api[_-]?key|password|secret)|authorization)[ \t]*[:=][ \t]*(?:(?:bearer|basic)[ \t]+)?(?:"[^"]*"|'[^']*'|[^\s,;]+)|\bhttps?:\/\/[^\s/@]+@/gi;
 const absolutePath = /(?:\bfile:\/\/[^\s"'<>]+|\\\\[^\s"'<>]+|\b[a-z]:[\\/][^\s"'<>]*|(?<![\w./:\\-])\/+[^\s"'<>/][^\s"'<>]*)/gi;
 const sensitiveKey = /^(?:.*(?:api[_-]?key|token|password|secret|private[_-]?key|authorization))$/i;
 

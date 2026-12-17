@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>历史讨论稿 · 一念 Enoia · 研发全流程全景图</title>
+<style>
+:root{--ink:#142f3b;--muted:#536b73;--rule:#d7e2e2;--paper:#f4f7f6;--sea:#087965;--aqua:#e4f5ef;--blue:#315fba;--gold:#ae6018;--purple:#7954ac;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.62 -apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;-webkit-font-smoothing:antialiased}
+button,select{color:inherit;font:inherit;cursor:pointer;background:none;border:0;padding:0}
+button{touch-action:manipulation}
+button:focus-visible,a:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid #3971cf;outline-offset:4px}
+button:disabled{cursor:default;opacity:.33}
+button:hover:not(:disabled){color:var(--sea)}
+h1,h2,h3,p{margin:0}
+h1{font-size:clamp(27px,2.35vw,39px);line-height:1.24;letter-spacing:-.035em;font-weight:700}
+h2{font-size:22px;letter-spacing:-.025em;line-height:1.4}
+h3{font-size:17px}
+small{font-size:13px}
+a{color:var(--sea)}
+[hidden]{display:none!important}
+header{border-bottom:1px solid var(--rule);background:white}
+.wrap{width:min(1580px,94%);margin:auto}
+.bar,.row,.head,.tabs,.actions,.brand,.btn,.toggle,.legend,.paging,.align{display:flex;align-items:center}
+.row,.head,.bar{justify-content:space-between;gap:15px}
+.bar{height:70px}
+.brand{gap:9px;white-space:nowrap;font-size:21px;font-weight:700;letter-spacing:-.03em}
+.brand em{font-size:19px;font-style:normal;font-weight:570;letter-spacing:-.04em}
+.tabs{height:100%;gap:clamp(15px,3.1vw,50px)}
+.tabs button{height:100%;position:relative;display:flex;align-items:center;gap:8px;color:var(--muted);font-size:15px;font-weight:550;white-space:nowrap}
+.tabs [aria-pressed=true]{color:var(--sea);font-weight:680}
+.tabs [aria-pressed=true]:after{content:"";height:3px;border-radius:3px;background:var(--sea);position:absolute;bottom:0;left:0;right:0}
+.ico{display:inline-block;flex:none;vertical-align:middle;width:18px;height:18px}
+.actions,.paging,.align{gap:10px}
+.btn{justify-content:center;gap:7px;background:white;border:1px solid #d0dddc;border-radius:9px;padding:7px 13px;font-size:14px;font-weight:550;white-space:nowrap;min-height:38px}
+.btn.icon{padding:8px;width:38px}
+.btn:hover:not(:disabled){border-color:#85b4a7;background:#f2faf8}
+.btn.primary{color:white;background:#116956;border-color:#116956}
+.btn.primary:hover:not(:disabled){background:#085646;color:white}
+.head{padding:30px 0 23px;align-items:flex-end}
+.head p{margin-top:8px;color:var(--muted);font-size:15px}
+.align{gap:14px}
+.draft{font-size:12px;font-weight:600;letter-spacing:0;color:#736244;background:#f9f1df;border:1px solid #ecdfc0;border-radius:6px;padding:3px 8px;white-space:nowrap}
+.toggle{flex:none;gap:4px;padding:4px;background:#e6edeb;border:1px solid #d9e4e0;border-radius:11px}
+.toggle button{font-weight:550;font-size:14px;border-radius:7px;padding:7px 17px;color:var(--muted);white-space:nowrap}
+.toggle button[aria-pressed=true]{background:white;color:var(--sea);box-shadow:0 1px 4px #0a342a1c}
+.paper{background:white;border:1px solid var(--rule);border-radius:var(--radius);overflow:hidden;box-shadow:0 3px 9px #12372e03}
+.overbar{padding:14px 23px;border-bottom:1px solid #e2ebe9;flex-wrap:wrap;gap:10px}
+.legend{flex-wrap:wrap;gap:20px;font-size:13px;color:var(--muted)}
+.legend span{display:flex;align-items:center;gap:7px}
+.legend i{width:21px;height:4px;border-radius:8px;background:var(--c)}
+.legend span:last-child i{width:11px;height:11px;transform:rotate(45deg);border:2px solid var(--gold);border-radius:3px;background:#fff4d9}
+.rolefilter{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:13px}
+select{padding:4px 24px 4px 9px;background:white;border-radius:7px;border:1px solid var(--rule);font-size:13px}
+.map{background-image:radial-gradient(circle,#dfe9e7 .72px,transparent .94px);background-size:15px 15px;background-position:0 5px}
+.map svg.network{width:100%;height:auto;display:block;min-height:286px;max-height:545px}
+.network text{font-family:inherit;pointer-events:none}
+.network .station{cursor:pointer;outline:none;transition:opacity .14s}
+.station .halo{opacity:0}
+.station:is(.on,:hover,:focus-visible) .halo{opacity:1}
+.station:focus-visible .hit{stroke:var(--blue);stroke-width:1.7}
+.station.dim{opacity:.33}
+.station.dim:hover,.station.dim:focus-visible{opacity:1}
+.station.on .caption{fill:var(--c);font-weight:750}
+.caption,.subcap{paint-order:stroke;stroke:white;stroke-width:5px;stroke-linejoin:round}
+.caption{font-size:16px;fill:var(--ink);font-weight:600}
+.subcap{font-size:13px;fill:#526b75}
+.network .section{font-weight:650;font-size:16px;fill:#405962}
+.network .index{font-size:13px;fill:#72858b;letter-spacing:.04em}
+.tracks{fill:none;stroke-linecap:round;stroke-linejoin:round;stroke-width:5}
+.under{display:flex;gap:16px;align-items:center;justify-content:space-between;background:#f9fbfa;padding:12px 23px;border-top:1px solid #e0eae7;font-size:14px}
+.under .align{gap:9px}
+.under .ico{color:var(--sea)}
+.under button,.textlink{font-size:14px;color:var(--sea);font-weight:600;white-space:nowrap}
+.under button:hover,.textlink:hover{text-decoration:underline}
+.inspector{margin-top:16px;padding:21px 25px 24px;position:relative;--c:var(--sea)}
+.inspector .row{justify-content:flex-start}
+.inspector h2{font-size:22px}
+.leadicon{display:grid;place-items:center;border-radius:12px;width:40px;height:40px;background:color-mix(in srgb,var(--c) 10%,white);color:var(--c)}
+.leadicon .ico{width:23px;height:23px}
+.inspector .heading{display:flex;align-items:center;gap:13px}
+.eyeline{font-size:13px;color:var(--c);font-weight:550;line-height:1.65}
+.paging{margin-left:auto;gap:7px}
+.count{font-size:13px;font-variant-numeric:tabular-nums;color:var(--muted);margin-right:6px}
+.fields{display:grid;grid-template-columns:1fr 1.25fr 1.2fr;gap:25px;margin-top:22px}
+.fields>div+div{padding-left:23px;border-left:1px solid var(--rule)}
+.fields b,.label{color:var(--muted);display:block;font-size:13px;font-weight:550;margin-bottom:5px}
+.branch{margin-top:19px;display:flex;gap:11px;align-items:center;font-size:14px;background:#fbf6ed;color:#80511a;border-radius:9px;padding:11px 15px}
+.branch button{color:#794512;margin-left:auto;font-weight:620;white-space:nowrap}
+.branch button:hover{color:#794512;text-decoration:underline}
+.narrow{display:none}
+footer{font-size:12.5px;line-height:1.6;color:var(--muted);padding:19px 0 28px}
+.split{display:grid;grid-template-columns:clamp(240px,25%,330px) 1fr;min-height:495px}
+.side{padding:14px 12px;background:#f9fbfa;border-right:1px solid var(--rule)}
+.side button{display:flex;width:100%;text-align:left;padding:14px;align-items:center;gap:12px;color:#375057;border-radius:10px;font-weight:550}
+.side button[aria-pressed=true]{color:#056251;background:#def1eb}
+.side small{display:block;color:var(--muted);font-weight:400}
+.side .ico{height:20px;width:20px}
+.content{padding:clamp(22px,3vw,44px);min-width:0}
+.content h2{font-size:25px;margin:7px 0 8px}
+.content .intro{font-size:16px;color:#48616b;max-width:52em}
+.content h3{margin:26px 0 10px}
+.content .btn{margin-top:25px}
+.entries{margin-top:25px}
+.entry{padding:15px 0;border-top:1px solid var(--rule);display:grid;grid-template-columns:120px 1fr;gap:18px}
+.entry b{font-weight:600;color:#245a59}
+.entry p{max-width:53em}
+.jumps{display:flex;gap:8px;flex-wrap:wrap}
+.jumps button{padding:8px 12px;border:1px solid #cadfd9;border-radius:8px;color:#076651}
+.jumps button:hover{background:#eff8f5}
+.versions{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:24px 0 0;padding:13px 0 22px;border-bottom:1px solid var(--rule)}
+.versions:before{content:"";position:absolute;top:60px;left:12.5%;right:12.5%;height:3px;background:#cddeda}
+.versions button{display:flex;flex-direction:column;align-items:center;gap:10px;position:relative}
+.versions strong{line-height:28px;font-size:19px;color:var(--c)}
+.versions i{background:white;width:20px;height:20px;border:4px solid var(--c);border-radius:50%}
+.versions [aria-pressed=true] i{outline:6px solid color-mix(in srgb,var(--c) 14%,white);background:var(--c)}
+.versions span{font-weight:600}
+.versions small{color:var(--muted)}
+dialog{width:min(640px,92%);padding:25px 30px;border:none;border-radius:17px;color:var(--ink);max-height:87dvh}
+dialog::backdrop{background:#0b253962;backdrop-filter:blur(3px)}
+dialog p{margin:12px 0 18px;color:var(--muted)}
+dialog details{padding:12px 0;border-top:1px solid var(--rule)}
+dialog summary{cursor:pointer;font-weight:600}
+dialog details p{margin-bottom:3px}
+@media(min-width:1550px){.head{padding:36px 0 28px}.fields{font-size:16px}}
+@media(max-width:1080px){.tabs{gap:19px}.tabs .ico{display:none}.legend{gap:13px}.map svg.network{min-height:0}.wrap{width:96%}.head{padding:23px 3px 16px}.inspector{padding:17px}.fields{gap:15px}.fields>div+div{padding-left:17px}.legend{font-size:12.5px}}
+@media screen and (min-width:971px) and (max-height:880px){
+.bar{height:57px}.head{padding:17px 0 15px}.head p{margin-top:5px;font-size:14px}.head h1{font-size:29px}
+.overbar,.under{padding:9px 19px}.inspector{padding:14px 20px;margin-top:12px}.fields{font-size:14px;margin-top:12px}
+.branch{padding:8px 12px;margin-top:13px}.heading h2{font-size:20px}
+}
+.ledger{margin-top:18px;border-top:1px solid var(--rule);padding-top:14px}
+.ledger summary{font-size:15px;font-weight:600;cursor:pointer;color:var(--sea)}
+.ledger .entries{margin-top:13px}.ledger .entry{font-size:14px}
+@media(max-width:970px){
+.wrap{width:93%}.bar{height:auto;flex-wrap:wrap;gap:6px;padding-top:14px}.brand{font-size:19px}.brand em{font-size:17px}
+.tabs{order:3;flex-basis:100%;height:47px;justify-content:space-between;gap:4px}.tabs button{font-size:14px}
+.head{flex-wrap:wrap}.head p{font-size:14px}.map svg.network,.legend{display:none}.narrow{display:block}.overbar,.under{padding:12px 16px}
+.overbar:before{content:'流程节点';font-size:15px;font-weight:600}.under{flex-wrap:wrap}.under .align{align-items:flex-start}
+.mstage{padding:14px 18px 10px}.mstage+.mstage{border-top:1px solid #e4ecea}.mstage h3{font-size:15px}.mstage h3 span{color:var(--muted);font-weight:500;font-size:12px;margin-right:10px}
+.lane{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;padding-left:10px;border-left:3px solid var(--rail)}
+.lane>div{flex-basis:100%;color:var(--rail);font-size:13px;font-weight:600}
+.lane button{display:flex;align-items:center;gap:6px;border-radius:8px;border:1px solid #ccdad8;background:#fff;padding:8px 10px;font-size:14px}
+.lane .ico{color:var(--c);width:16px;height:16px}.lane .dim{opacity:.47}.lane button.on{color:var(--c);border-color:var(--c);box-shadow:0 0 0 1px var(--c)}
+.inspector{scroll-margin-top:10px}.fields{grid-template-columns:1fr}.fields>div+div{padding:10px 0 0;border:0;border-top:1px solid #e2ebe9}
+.paging .count{display:none}.paging .btn{font-size:0;gap:0;padding:8px}.inspector .row{gap:6px;flex-wrap:wrap}.inspector h2{font-size:19px}.branch{flex-wrap:wrap}.branch .ico{display:none}
+.split{display:block}.side{display:flex;gap:5px;flex-wrap:wrap;border:0;border-bottom:1px solid var(--rule);padding:12px}
+.side button{width:auto;font-size:14px;padding:7px 10px;gap:5px;border:1px solid #dbe5e2}.side button small,.side .ico{display:none}
+.entry{grid-template-columns:1fr;gap:5px}.content{padding:20px}.content h2{font-size:22px}.versions{padding-top:4px}.versions:before{top:51px}.versions span{font-size:13px}.versions small{display:none}
+footer.row{flex-wrap:wrap;gap:4px}.toggle{margin-top:0}.toggle button{padding:6px 13px}.rolefilter span{display:none}.roles .btn{display:none}.content .row{flex-wrap:wrap}
+}
+@media(max-width:440px){.tabs button{font-size:13px}.actions .btn{font-size:13px;min-height:34px}.overbar select{max-width:160px}.leadicon{display:none}.draft{padding:2px 5px}.head .align{gap:8px}.side{gap:6px}.content .toggle{flex-wrap:wrap}.side button{font-size:13px}.under button{margin-left:auto}.head .toggle{width:100%}.head .toggle button{flex:1}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+@media print{@page{size:A4 landscape;margin:10mm}body{background:white;print-color-adjust:exact;-webkit-print-color-adjust:exact}.wrap{width:100%}header,.actions,.rolefilter,.paging,.narrow,.toggle,.under button,.branch button,dialog{display:none!important}.head{padding:0 0 6px}.head p{margin-top:3px}.head h1{font-size:24px}.map svg.network,.legend{display:block!important}.legend{display:flex!important}.overbar:before{display:none}.fields{grid-template-columns:1fr 1fr 1fr;margin-top:12px;gap:18px;font-size:12px}.paper{break-inside:avoid}.inspector{padding:12px 16px}.overbar,.under{padding:6px 14px}.branch{margin-top:10px;padding:6px 10px}.branch,.under{font-size:12px}footer{padding:9px 0}.content{padding:12px 20px}.side{padding:5px}.entry{padding:8px 0}}
+</style>
+</head>
+<body>
+<header><div class="wrap bar">
+<div class="brand"><svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true"><path d="M3 19C3 10 9 4 18 4h14v5H18C11 9 8 13 8 19v13H3Z" fill="#087965"/><path d="M33 17C33 26 27 32 18 32h-6v-5h6c7 0 10-4 10-10v-4h5Z" fill="#152f3b"/><path d="M12 23v-5c0-3 2-5 5-5h7v5h-5c-1.5 0-2 .5-2 2v3Z" fill="#239987"/></svg>一念 <em>Enoia</em></div>
+<nav class="tabs" id="tabs" aria-label="全景图视图"></nav>
+<div class="actions"><button class="btn" data-action="review">评审议题</button><button class="btn icon" id="fs" data-action="full" aria-label="全屏" title="全屏"></button></div>
+</div></header>
+<main class="wrap"><div class="head"><div><div class="align"><h1 id="title"></h1><span class="draft">2026-12-14 历史讨论稿</span></div><p id="subtitle"></p></div>
+<div class="toggle" id="types" role="group" aria-label="项目类型"><button data-mode="new">新建项目</button><button data-mode="existing">存量项目</button></div></div>
+<div id="overview">
+<div class="paper">
+<div class="overbar row">
+<div class="legend"><span><i style="--c:#315fba"></i>技术架构</span><span><i style="--c:#087965"></i>产品设计</span><span><i style="--c:#244656"></i>研发与交付</span><span><i style="--c:#7954ac"></i>测试与质量</span><span><i></i>人工决策</span></div>
+<label class="rolefilter"><span>突出显示</span><select id="role" aria-label="突出显示角色参与的节点"></select></label>
+</div>
+<div id="map" class="map"></div>
+<div class="under"><div class="align" id="hint"></div><button data-action="walk" id="walk">从起点走查</button></div>
+</div>
+<section class="paper inspector" id="info" aria-label="节点详情" aria-live="polite"></section>
+</div>
+<div id="other" hidden></div>
+</main>
+<footer class="wrap row"><span>一念研发工作流　/　2026 年 12 月 14 日会后讨论稿</span><span>流程与案例供评审使用，正式权限沿用现行规范。</span></footer>
+<dialog id="review" aria-labelledby="reviewtitle"><div class="row"><h2 id="reviewtitle">待团队确认的议题</h2><button class="btn icon" data-action="close" aria-label="关闭">✕</button></div>
+<p>以下细节仍需团队确认。示意图中的自动放行和计划调整不能代替现行审批。</p>
+<details open><summary>模块技术评审能由 AI 放行到哪一步？</summary><p>常规设计由独立 AI 审阅，涉及架构边界的变化由人确认，这是本轮建议。现行 G1-01 对 T2、T3 仍要求人工 Gate 1 签批。需明确修改范围、例外和授权人。</p></details>
+<details><summary>哪些原始需求是架构启动的必要输入？</summary><p>核对业务需求文档（BRD）中业务规模、性能、安全、客户技术限制等必填项。部分分支尚未细到 L5 时，预检应明确哪些缺口会影响本次决策。</p></details>
+<details><summary>产品任务的交付范围重叠时怎么处理？</summary><p>若父任务已经拆成子任务，父任务汇总进度。仍需确认不同交付范围覆盖同一 L5 时，由谁消除重复或调整边界。</p></details>
+<details><summary>已放行、未开工的需求可以撤回吗？</summary><p>建议由有权限的人撤销放行，重新评审。还需确认审批人、撤回条件和对已生成任务简报的影响。</p></details>
+<details><summary>两个迭代同时改同一条 L5 怎么办？</summary><p>建议允许迭代交叉，先做影响分析，由负责人选择变更何时生效。冲突任务的先后顺序、暂停和恢复授权仍需细化。</p></details>
+</dialog>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const paint={t:'#315fba',p:'#087965',r:'#244656',q:'#7954ac',h:'#ad5c0f'};
+const icons={
+ map:'M3 5l6-2 6 2 6-2v16l-6 2-6-2-6 2zM9 3v16M15 5v16',
+ people:'M14 20v-2a5 5 0 0 0-5-5H7a5 5 0 0 0-5 5v2M8 3a3.5 3.5 0 1 1 0 7 3.5 3.5 0 0 1 0-7M16 4a3 3 0 0 1 0 6M17 13q5 1 5 6',
+ hist:'M3 4v6h6M4 9a9 9 0 1 1 .6 8M12 7v5l3 2',
+ fork:'M7 3v14M7 21a2 2 0 1 0 0-4 2 2 0 0 0 0 4M17 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4M7 15c0-5 10-3 10-8',
+ list:'M9 6h12M9 12h12M9 18h12M3 5l1 1 2-2M3 11l1 1 2-2M3 17l1 1 2-2',
+ full:'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
+ shrink:'M4 9h5V4M15 4v5h5M20 15h-5v5M9 20v-5H4',
+ tree:'M9 3h6v5H9zM2 16h6v5H2zM16 16h6v5h-6zM12 8v4M5 16v-4h14v4',
+ doc:'M5 3h10l4 4v14H5zM14 3v5h5M8 12h8M8 16h5',
+ check:'M4 12l5 5L20 6',
+ layers:'M12 3l10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5',
+ box:'M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10',
+ pen:'M4 16L17 3l4 4L8 20l-5 1zM14 6l4 4M3 21h18',
+ code:'M7 7l-5 5 5 5M17 7l5 5-5 5M14 4l-4 16',
+ test:'M8 3h8M10 3v7l-6 9q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8',
+ search:'M10 3a7 7 0 1 1 0 14 7 7 0 0 1 0-14M15 15l6 6',
+ merge:'M3 12h18M15 6l6 6-6 6M3 4c5 0 4 8 10 8M3 20c5 0 4-8 10-8',
+ review:'M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM8 11l3 3 5-6',
+ up:'M12 16V3m-6 6 6-6 6 6M4 15v6h16v-6',
+ right:'M8 5l7 7-7 7',left:'M16 5l-7 7 7 7',
+ play:'M5 4l14 8-14 8z',info:'M12 2a10 10 0 1 1 0 20 10 10 0 0 1 0-20M12 11v6M12 7v.4',
+ alert:'M12 3l10 18H2zM12 10v4M12 17v.2',
+ db:'M3 6a9 3 0 1 0 18 0 9 3 0 1 0-18 0M3 6v12a9 3 0 0 0 18 0V6M3 12a9 3 0 0 0 18 0',
+ user:'M12 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8M4 21a8 7 0 0 1 16 0',
+ target:'M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8'
+};
+function icon(name){return '<svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="'+icons[name]+'"/></svg>'}
+const roles={
+ lead:['项目负责人','user','控制启动、真人分工和重大计划调整。','确认原始需求与能力矩阵足以支持启动，指定产品经理或调整总体调度器的建议。','决定是否让在途变更立即生效。超出授权的计划与预算必须重新确认。'],
+ biz:['业务架构师','tree','维护项目应用架构，统一多名产品经理的工作范围。','核对原始需求、应用架构树和 AI 提议的功能，判断哪些业务能力归到同一分支。小项目可由产品经理兼任。','L1 至 L4 的结构调整交由业务架构负责人确认。'],
+ pm:['产品经理','pen','定义要实现的业务行为，按产品设计任务验收。','线下调研，维护负责范围内尚未放行的 L5，撰写 PRD、制作原型，确认业务规则和验收标准。','已放行的 L5 走变更流程。跨模块业务决定需相关负责人共同确认。'],
+ ta:['技术架构师','layers','评审项目架构与跨模块的重大变化。','核对服务划分、数据归属、技术栈、部署和公共组件。','修改既有跨模块契约、引入独立服务或未登记的中间件需要人工把关。'],
+ plan:['总体调度器','target','负责智能规划、风险判断和授权范围内的计划调整。','提出产品分工和资源分配建议，分析阻塞、影响与优先级，向负责人呈现需要决策的问题。','真人安排、扩大权限或预算须经人确认。计划内的常规派发无需逐项请求 AI 推理。'],
+ engine:['状态机调度平台','fork','按已授权的工作流推进状态和实际派发。','创建经确认的任务，检查依赖、权限、预算、空闲槽位和执行隔离，接收结果并触发后继。','不替人批准决策。总体调度器暂时离线时，已确定的常规工作仍可继续。'],
+ arch:['架构 Agent','box','把已确认的需求转换为技术设计。','分析项目与存量工程，设计技术栈、表结构、状态机和接口，识别跨模块依赖与公共能力。','不能擅自确定业务规则或批准自己的设计。'],
+ dev:['研发 Agent','code','按任务简报实现 P0 建设及 L5 功能。','在指定工程范围内编码、自测，提交变更和验证结果，按审查意见返工。','未满足前置依赖不得开工。不能合并未经独立审查的结果。'],
+ rev:['审阅 Agent','review','独立复核模块设计和代码。','读取定稿需求、技术契约和候选变更，检查覆盖范围、质量和风险。','写审分离。高风险任务和规定的人工门禁交由具备权限的人处理。'],
+ qa:['测试 Agent','test','提前设计用例，验证业务流程和跨模块集成。','模块技术评审通过后编写用例，执行接口、权限、流程及回归验证，记录缺陷和复测结果。','模拟接口可用于开发自测。最终验收前必须完成所需的真实联调。'],
+ release:['质量与发布负责人','up','检查质量准出条件，执行获授权的发布与回滚。','核对验收、走查、缺陷及目标环境，留存每次发布和回滚记录。','预发布与生产发布遵守人工审批。代码合并、业务验收和生产上线分别记录。']
+};
+
+// 标题、图标、参与角色、启动条件、职责、产出、关联异常、节点注释
+const nodes={
+ tree:['建立能力树','tree','biz pm arch','有原始需求或业务需求文档（BRD），已知项目目标及主要业务范围。','手动梳理、导入已有清单或让 AI 生成初稿。业务架构师或产品经理核对分支和功能，剔除未经确认的推断。','尽可能列到 L5。确认一条 L5 就定义一项业务任务，后续补齐资料时沿用同一标识。','diff','应用架构'],
+ start:['确认启动','check','lead arch engine','初始能力矩阵与 BRD 已有业务全貌。分支可以深浅不同。','AI 预检业务规模、性能、安全和部署约束，说明缺口会影响哪些判断。项目负责人决定是否启动两条线。','平台创建整体架构设计任务，同时启动产品分工。此时仅批准开始设计，架构方案还需单独评审。','scope','项目负责人'],
+ design:['整体设计','layers','arch engine ta','项目负责人已确认启动。此时可以有部分产品需求尚未细化。','按公司规范和项目约束设计技术栈、服务与工程包、数据归属、通信原则、公共能力和部署方案。','形成项目技术架构方案。具体字段、接口入参和业务流转等本模块详设明确后再定。','shared','架构 Agent'],
+ gate:['架构评审','check','ta lead','整体方案已覆盖主要业务边界、复用能力及技术约束。','技术架构师检查边界、数据归属、工程方案与客户要求，重大决定由人确认。','通过后生成项目级 P0 和已明确的公共能力建设任务。退回时先修订方案。','shared','技术架构师'],
+ base:['建设骨架','box','engine dev rev','项目架构获批，平台按依赖调度 P0 建设。','研发 Agent 建立可编译、启动和运行的项目工程，落实基础配置、公共入口与质量检查。','经校验和审查后，使用该骨架的模块可进入下一步。专用组件仅阻塞依赖它的业务。','shared','项目级 P0'],
+ repo:['接入工程','db','lead biz arch','负责人指定已有仓库及允许分析的范围，可补充历史 PRD、原型、架构资料。','复用已有工程，先定位主要应用、模块、技术栈与公共能力。','确定可供分析的工程版本和材料范围。存量接入无需重建全部基础设施。','scope','仓库与资料'],
+ inspect:['只读分析','search','arch biz pm','仓库及可用历史资料已就绪。','AI 梳理工程、能力树、数据与接口关系，并区分代码可证实的行为、业务推断和未知信息。','形成项目现状初稿。不能从现有代码反推历史审批人、业务意图或验收结论。','scope','现状初稿'],
+ verify:['核对现状','check','biz pm lead ta','负责人可查看现状初稿、信息来源与待澄清的问题。','核对业务轮廓与已有技术边界。项目负责人选定本次迭代范围和负责人。','只深入还原本次涉及的模块。其余模块随以后的迭代补齐。','scope','业务与技术'],
+ reuse:['复用工程','layers','ta arch dev','已有项目的技术基线和本次迭代范围已确认。','检查现有骨架、公共能力和工程路径，优先复用。对影响本次变更的缺口列出补充计划。','明确这次能直接沿用的组件、受影响的工程和需要核实的依赖。','shared','已有基础'],
+ deps:['核对依赖','fork','ta arch plan','本次涉及的 L5 和关联工程已定位。','以采购审批为例，核对原审批状态机、权限、数据模型和对入库的影响。识别不确定的历史约定。','得到本次影响清单和可用工程基线。无关的报表资料缺失不影响采购迭代。','contract','接口与数据'],
+ assign:['产品分工','people','lead plan pm engine','项目启动或存量迭代范围已确认。','项目负责人直接指派真人，或调整并确认总体调度器建议。按体量在 L1 至 L4 创建产品设计任务。','平台按确认结果建单。父任务汇总，末级产品设计任务分别提交、评审和验收。同一人可以负责多个范围。','scope','负责人确认'],
+ write:['产品详设','pen','pm biz','产品经理已明确负责的业务范围与对应 L5。','线下调研，写清产品需求文档（PRD）、交互原型、业务规则及验收标准。上传后 AI 对照能力树检查差异。','补齐交付范围内的 L5。尚未放行的本分支 L5 可由产品经理维护，结构变化由业务架构负责人确认。','diff','PRD 与原型'],
+ product:['业务评审','check','pm biz lead','当前产品设计任务的 PRD、交互原型和 L5 清单一致，差异已澄清。','线下人工评审并在平台确认结果。待评审时不启动本分支的下游研发。','评审通过后，与本分支可用的工程基础汇合。无需等待其他模块完成全部 PRD。','diff','人工放行'],
+ spec:['模块详设','tree','arch ta pm','本分支产品设计已通过人工评审，且相关项目工程基础可用。','架构 Agent 为本模块的多个 L5 统一设计业务表、状态机、权限、接口、跨模块契约和代码落点。','得到模块设计和依赖清单。复用已有公共能力，按需提出新增前置任务或发起跨模块协调。','contract','共享技术设计'],
+ audit:['分级评审','review','rev ta pm engine','本次设计已列明影响范围、技术依据和待确认的业务问题。','拟由独立 AI 复核边界内的常规设计，重大架构变化交由技术架构师确认，业务歧义交给业务负责人。','放行后同步启动任务简报装配与测试用例设计。自动放行范围仍待团队确认，现行人工签批继续有效。','shared','按影响范围'],
+ prepare:['装配与解锁','list','engine arch dev plan','技术评审已通过。原有 L5 进入执行准备阶段，沿用原编号。','装配任务简报，关联 PRD 章节、原型、契约、工程路径和验收标准。按需建设项目级、公共能力、模块级 P0。','每个 L5 只等自己实际依赖的前置任务。条件满足后，由平台检查权限、执行端能力和空闲槽位再派发。','shared','P0 依赖'],
+ build:['研发与审查','code','engine dev rev plan','已具备执行条件的 L5 作为 P1 主任务。分仓且异构时可在同一契约下拆分执行。','研发 Agent 隔离编码、自测。编译、静态检查、单测通过后，再交独立只读 Agent 审查。','常规任务按目标流程自动合并。高风险需真人确认，自动返工两次仍未通过则转人工。','fail','L5 / P1'],
+ cases:['设计用例','test','qa','模块技术评审通过后立即开始，无需等待研发完成。','测试 Agent 根据已确认的业务规则、状态机、权限、API 生成用例，覆盖成功、异常与边界行为。','测试用例与相应 L5、设计版本关联，供自动化测试和人工走查使用。','change','测试左移'],
+ integration:['真实联调','merge','qa dev engine','候选代码已合并，用例及所需的真实依赖已准备好。','执行模块流程、权限、接口和回归测试。采购侧可先用模拟接口自测，但库存侧真实联调仍需通过。','测试通过，连同缺陷复测和走查证据提交验收。发现偏差则创建缺陷任务。','contract','回归与复测'],
+ accept:['业务验收','check','pm release','末级产品设计任务覆盖的功能、测试和真实联调已完成。','原则上由原产品经理对照 PRD、原型和验收标准走查整个交付范围。','通过后进入待发布。实现偏差回流缺陷任务，超出既定需求的变化另记迭代。','defect','原产品经理'],
+ ship:['分环境发布','up','release lead engine','交付范围已明确，各目标环境的质量与授权条件分别满足。','合并后进入测试环境。预发布前完成范围内的质量验证并清零 P0、P1 缺陷。生产发布还需业务验收登记与真人审批。','记录各环境实际版本、发布人、结果和回滚历史。开发、验收和线上状态分别保留。','change','审批与留痕']
+};
+// 五列依次对应业务入口、双线并行、模块评审、研发与测试、验收发布
+const routes={
+ new:[['项目启动',['tree','start']],['架构与产品并行',['design','gate','base'],['assign','write','product']],['模块设计',['spec','audit']],['研发与测试并行',['prepare','build'],['cases']],['验收与发布',['integration','accept','ship']]],
+ existing:[['存量接入',['repo','inspect','verify']],['工程与业务核对',['reuse','deps'],['assign','write','product']],['增量设计',['spec','audit']],['研发与测试并行',['prepare','build'],['cases']],['验收与发布',['integration','accept','ship']]]
+};
+const reasons={
+ scope:['资料不全','建树与分工','财务只梳理到 L2，采购已经列到 L5。','用已有材料判断是否能划分工程、确定约束和产品责任。缺失的业务意图单独标记。','项目负责人结合 AI 预检确认能否启动。存量项目优先核对本次变更的资料。','只要缺口不影响本次判断，采购可继续推进。财务的详细设计后续补齐。','start','verify'],
+ diff:['需求与能力树不一致','产品设计','PRD 新增批量导入，却没有再提及删除订单。','AI 列出新增、遗漏、改名和规则变化，不因文档遗漏就停用已有功能。','放行前，产品经理维护本范围的 L5。调整 L1 至 L4 由业务架构负责人确认。已放行的需求进入变更流程。','修改 PRD 或能力树，保留原编号和历史。差异确认后仍要通过业务评审。','write'],
+ contract:['跨模块依赖','契约与联调','采购订单可开发，库存接口还未实现，结算触发规则也未明确。','已有契约可先模拟调用。业务明确但缺接口时，由 AI 补齐契约并送审。业务有歧义时，平台生成协调任务。','双方业务负责人只需确认结算时机、责任和数据关系。架构 Agent 将结果写入共享契约。','先解除设计依赖。库存实现后还要完成真实联调。订单查询等无关 L5 可照常执行。','spec'],
+ shared:['前置能力缺失','工程与公共能力','采购和库存都提出文件导出需求，有一个模块还要求首次引入消息队列。','AI 查询项目目录。已建能力直接复用，建设中的关联同一个 P0。通用性明确的技术组件可主动建设。','首次引入中间件、改变既有契约或公共底座由架构负责人确认。业务特有逻辑保留在所属模块。','组件通过验证并登记后，仅解锁依赖它的 L5。其他模块继续执行。','prepare'],
+ fail:['执行失败或失联','研发与调度','执行节点离线，或提交的实现反复未通过审查。','平台记录失败证据，隔离失联执行并拒绝旧结果。校验或审查失败可自动返工，最多两次。','超限、失联或歧义阻塞转人工。总体调度器分析影响，可以建议调整顺序，由平台核对重派授权。','确认重派条件后，新增一次执行记录，沿用同一变更及 L5。保留此前的失败原因和现场。','build'],
+ defect:['验收发现偏差','缺陷与复测','验收时发现已撤回的采购订单仍无法编辑。','对照本次评审版本，判断是实现未达原要求，还是新提出的业务规则。','原产品经理确认预期。实现偏差回流缺陷任务，涉及跨模块或技术架构变化时按影响重审。','修复后重新校验、独立审查、复测和验收。新增需求单独记录，不改写原验收结果。','accept'],
+ change:['在途需求变更','迭代与版本','采购审批开发中，客户要求将单级审批改为多级。','AI 排查状态机、API、任务和用例，列出影响清单。普通需求可进入后续迭代。','负责人决定生效时机。立即生效时，仅对受影响任务重装简报、受控暂停并保存成果，或追加修改。','按确认的新版本恢复，未受影响的查询继续。交叉迭代的具体授权与撤回规则仍待团队确认。','write']
+};
+const versions=[
+ ['V1.0','历史版本','单级审批','r','最初支持一级审批，作为后续规则调整的参照。','关联最初的需求、交互原型、审批接口和验证结果。','保留首次业务验收和上线记录，升级后仍可查阅。'],
+ ['V1.1','生产运行','多级审批','p','业务方要求支持逐级审批，原 L5 编号保持不变。','更新状态机、审批节点和退回规则，关联实现提交和回归结果。','当前生产环境运行此版。后续版本验收通过不会改变这里的实际记录。'],
+ ['V1.2','验收通过','按金额匹配审批人','t','业务确认按采购金额匹配审批人，记录提出原因和确认结果。','根据审批规则调整接口与权限，关联代码提交、独立评审及金额边界用例。','原产品经理已验收，等待发布。生产仍为 V1.1。'],
+ ['V1.3','研发中','修复撤回后状态异常','q','已确认的规则要求撤回后可编辑，实际状态不符合预期，按缺陷处理。','首次执行未覆盖撤回后的编辑权限，审查退回。第二次执行补充修复和回归用例。','同一次变更有两次执行，保留第一次失败原因。尚未完成业务验收或发布。']
+];
+const views={map:['流程全景','map'],people:['角色分工','people'],history:['L5 变更追溯','hist'],issues:['异常分支','fork']};
+let view='map',mode='new',selected='tree',filter='',who='lead',version=2,issue='contract';
+const all=()=>routes[mode].flatMap(s=>s.slice(1).flat());
+const mobile=()=>matchMedia('(max-width:970px)').matches;
+const isGate=id=>['start','verify','gate','product','accept','ship','assign'].includes(id);
+const laneColor=(stage,lane)=>stage===1?(lane?'p':'t'):stage===3&&lane===1?'q':'r';
+function color(id){
+ if(isGate(id))return 'h';
+ const k=routes[mode].findIndex(g=>g.slice(1).flat().includes(id));
+ const lane=routes[mode][k].slice(1).findIndex(g=>g.includes(id));
+ return id==='integration'?'q':laneColor(k,lane);
+}
+function match(id){return !filter||nodes[id][2].split(' ').includes(filter)}
+function action(cmd,name,cls='btn'){return '<button class="'+cls+'" data-action="'+cmd+'">'+name+'</button>'}
+function station(id,x,y){
+ const [name,ic,,,,,,sub]=nodes[id],c=paint[color(id)],gate=isGate(id);
+ const shape=gate?'<rect x="-19" y="-19" width="38" height="38" rx="8" transform="rotate(45)"/>':'<circle r="21"/>';
+ const active=id===selected;
+ return '<g role="button" tabindex="0" aria-label="'+name+'，'+sub+'" aria-pressed="'+active+'" data-node="'+id+'" class="station '+(active?'on ':'')+(match(id)?'':'dim')+'" transform="translate('+x+' '+y+')" style="--c:'+c+'">'+
+ '<rect class="hit" x="-46" y="-57" width="92" height="114" rx="8" fill="transparent"/>'+
+ '<circle class="halo" r="32" fill="'+c+'" fill-opacity=".115"/>'+
+ '<g fill="'+(active?c:gate?'#fff8eb':'white')+'" stroke="'+c+'" stroke-width="3">'+shape+'</g>'+
+ '<path d="'+icons[ic]+'" transform="translate(-11 -11) scale(.9167)" fill="none" stroke="'+(active?'white':c)+'" stroke-width="2.05" stroke-linecap="round" stroke-linejoin="round"/>'+
+ '<text class="caption" y="-37">'+name+'</text><text class="subcap" y="47">'+sub+'</text></g>'
+}
+function diagram(){
+ const old=mode==='existing', route=routes[mode],cuts=[0,old?315:245,old?660:622,old?874:852,1110,1420];
+ const X=old?[[[54,155,251]],[[400,570],[374,483,592]],[[720,810]],[[939,1046],[993]],[[1173,1268,1361]]]:[[[64,175]],[[314,432,550],[314,432,550]],[[681,788]],[[918,1045],[982]],[[1173,1268,1361]]];
+ const y=233,up=130,down=336;
+ function path(d,k){return '<path class="tracks" stroke="'+paint[k]+'" d="'+d+'"/>'}
+ function arrow(x,Y,k){return '<path d="M-4 -5L3 0 -4 5" fill="none" stroke="'+paint[k]+'" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" transform="translate('+x+' '+Y+')"/>'}
+ function split(a,b,k1,k2){
+  return [[up,k1],[down,k2]].map(([v,k])=>path('M'+a+' '+y+' C'+(a+32)+' '+y+' '+(a+3)+' '+v+' '+(a+39)+' '+v+' H'+(b-39)+' C'+(b-3)+' '+v+' '+(b-32)+' '+y+' '+b+' '+y,k)).join('')+
+  [a,b].map(x=>'<circle cx="'+x+'" cy="'+y+'" r="6.2" fill="white" stroke="#244656" stroke-width="3.5"/>').join('');
+ }
+ let bg='',lines='',dots='',labels='',narrow='';
+ route.forEach(([name,...list],k)=>{
+  const left=cuts[k],right=cuts[k+1],mid=(left+right)/2;
+  if(k)bg+='<path d="M'+left+' 22V396" stroke="#cfdfdd" stroke-dasharray="3 6"/>';
+  bg+='<text x="'+mid+'" y="37" class="section"><tspan class="index">0'+(k+1)+'　</tspan>'+name+'</text>';
+  narrow+='<div class="mstage"><h3><span>0'+(k+1)+'</span>'+name+'</h3>';
+  list.forEach((ids,j)=>{
+   const v=list.length>1?(j?down:up):y,rail=k===4?'r':laneColor(k,j);
+   narrow+='<div class="lane" style="--rail:'+paint[rail]+'">'+(list.length===1?'':'<div>'+(k===1?(j?'产品线':'架构线'):(j?'测试线':'研发线'))+'</div>');
+   ids.forEach((id,i)=>{
+    const x=X[k][j][i];
+    dots+=station(id,x,v);
+    if(i>0)lines+=arrow((x+X[k][j][i-1])/2,v,rail);
+    narrow+='<button data-node="'+id+'" aria-pressed="'+(id===selected)+'" class="'+(id===selected?'on ':'')+(match(id)?'':'dim')+'" style="--c:'+paint[color(id)]+'">'+icon(nodes[id][1])+nodes[id][0]+'</button>';
+   });narrow+='</div>';
+  });narrow+='</div>';
+ });
+ lines=path('M'+X[0][0][0]+' 233H'+cuts[1]+' M'+cuts[2]+' 233H'+cuts[3]+' M1110 233H1361','r')+lines
+ +split(cuts[1],cuts[2],'t','p')+split(cuts[3],1110,'r','q');
+ for(const [x,t,k] of [[(cuts[1]+cuts[2])/2,old?'复用已有工程':'技术架构线','t'],[(cuts[1]+cuts[2])/2,'产品设计线','p'],[(cuts[3]+1110)/2,'按依赖派发','r'],[(cuts[3]+1110)/2,'同步准备测试','q']]){
+  const y0=k==='p'||k==='q'?258:214;
+  labels+='<text x="'+x+'" y="'+y0+'" style="fill:'+paint[k]+';font-size:14px;font-weight:550">'+(y0===214?'↑  ':'↓  ')+t+'</text>'
+ }
+ $('map').innerHTML='<svg class="network" viewBox="0 0 1420 424" text-anchor="middle" role="group" aria-label="沿连线选择节点查看详情">'+bg+lines+labels+dots+'</svg><div class="narrow">'+narrow+'</div>';
+}
+
+function update(){
+ const ids=all().filter(match),i=ids.indexOf(selected), [label,ic,owners,prereq,method,output,risk]=nodes[selected], rs=owners.split(' ');
+ $('walk').textContent=filter?'查看全部节点':'从起点走查';
+ const group=routes[mode].find(g=>g.slice(1).flat().includes(selected))[0];
+ document.querySelectorAll('[data-node]').forEach(b=>{
+  let on=b.dataset.node===selected;
+  b.classList.toggle('on',on);b.classList.toggle('dim',!match(b.dataset.node));b.setAttribute('aria-pressed',on);
+  if(b.tagName.toLowerCase()==='g'){
+   const col=paint[color(b.dataset.node)];
+   b.querySelector('g').setAttribute('fill',on?col:isGate(b.dataset.node)?'#fff8eb':'white');
+   b.querySelector(':scope > path').setAttribute('stroke',on?'white':col);
+  }
+ });
+ $('hint').innerHTML=icon('info')+'<span>'+(filter?roles[filter][0]+'参与 '+ids.filter(match).length+' 个节点，其他环节保留作参考。':(mode==='new'?'工程骨架可用，且本分支产品评审通过，即可开始模块详设。':'复用现有工程，只补齐本次迭代涉及的资料和依赖。'))+'</span>';
+ $('info').style.setProperty('--c',paint[color(selected)]);
+ $('info').innerHTML='<div class="row"><div class="heading"><span class="leadicon">'+icon(ic)+'</span><div><div class="eyeline">'+group+'</div><h2>'+label+'</h2></div></div>'+
+ '<div class="paging"><span class="count">走查 '+(i+1)+' / '+ids.length+'</span><button data-action="prev" class="btn" aria-label="上一个节点" '+(!i?'disabled':'')+'>'+icon('left')+'上一步</button><button data-action="next" class="btn primary" aria-label="'+(i===ids.length-1?'回到起点':'下一个节点')+'">'+(i===ids.length-1?'回到起点':'下一步')+icon('right')+'</button></div></div>'+
+ '<div class="fields"><div><b>开始条件</b>'+prereq+'</div><div><b>'+rs.map(s=>roles[s][0]).join('、')+'</b>'+method+'</div><div><b>交付与放行</b>'+output+'</div></div>'+
+ '<div class="branch">'+icon('fork')+'<span>'+reasons[risk][2]+'</span><button data-issue="'+risk+'">查看处理方式 '+icon('right')+'</button></div>'+(selected==='prepare'||selected==='base'?dependencyDetail():'');
+}
+function roleView(){
+ const r=roles[who],ids=all().filter(id=>nodes[id][2].split(' ').includes(who));
+ const left=Object.entries(roles).map(([id,[name,ic]])=>'<button data-who="'+id+'" aria-pressed="'+(id===who)+'">'+icon(ic)+name+'</button>').join('');
+ return '<div class="paper split"><div class="side">'+left+'</div><section class="content"><div class="row"><h2>'+r[0]+'</h2>'+action('highlight','在全景图中突出显示')+'</div><p class="intro">'+r[2]+'</p>'+
+ entries([['负责的工作',r[3]],['决策边界',r[4]]])+'<h3>参与的流程节点</h3><div class="jumps">'+ids.map(id=>'<button data-jump="'+id+'">'+nodes[id][0]+'</button>').join('')+'</div>'+
+ '<div class="branch">'+icon('info')+'真人分工由项目负责人决定。总体调度器提出计划，状态机调度平台在授权范围内执行。</div></section></div>'
+}
+function entries(rows){return '<div class="entries">'+rows.map(([label,t])=>'<div class="entry"><b>'+label+'</b><p>'+t+'</p></div>').join('')+'</div>'}
+function dependencyDetail(){
+ return '<details class="ledger"><summary>查看采购审批的三类 P0 依赖</summary>'+entries([
+  ['项目级 P0','可运行工程、数据库基础配置与统一认证。各类 P0 代表影响范围，没有固定的三级先后顺序。'],
+  ['公共能力 P0','复用审批引擎和消息通知。若只有生产模块使用 Kafka，采购查询无需等它。'],
+  ['模块级 P0','先建设订单主表、公共枚举和共享类型，多个 L5 可以复用。若没有共享代码，可跳过这一层。'],
+  ['业务级 P1','采购订单的新增、查询、审批分别保留原 L5。审批等待所需前置任务，其他已满足条件的 L5 可先执行。']
+ ])+'</details>';
+}
+function historyView(){
+ const v=versions[version];
+ return '<div class="paper content"><div class="row"><div><div class="eyeline">示例任务　SCM-PO-01-05</div><h2>采购订单审批</h2></div><button class="btn" data-issue="change">'+icon('fork')+'在途变更</button></div>'+
+ '<div class="versions" role="group" aria-label="选择历史版本">'+versions.map(([ver,status,desc,c],i)=>'<button data-version="'+i+'" aria-pressed="'+(i===version)+'" style="--c:'+paint[c]+'"><strong>'+ver+'</strong><i></i><span>'+status+'</span><small>'+desc+'</small></button>').join('')+'</div>'+
+ '<section aria-live="polite"><h3>'+v[0]+'　'+v[2]+'</h3>'+entries([['业务变更',v[4]],['技术与执行',v[5]],['验收与发布',v[6]]])+'</section><div class="branch">'+icon('hist')+'<span>同一 L5 沿用稳定编号。一次变更可以多次执行，重试只追加执行记录。发布或回滚按实际环境记录。</span></div>'+
+ '<details class="ledger"><summary>从一条 L5 查到完整的交付依据</summary>'+entries([
+  ['业务任务','应用架构确认时定义 L5。单纯改名保留编号，不能因一次文档遗漏就删除旧任务。'],
+  ['变更记录','关联提出人、原因、PRD 和原型差异、技术契约、影响范围、批准人和生效安排。'],
+  ['执行记录','每次派发保留执行人或 Agent、任务简报版本、代码提交、合并记录、审查结果和返工原因。'],
+  ['验收与发布','关联测试用例和缺陷、产品经理的验收结论，以及各环境的发布与回滚记录。存量项目缺失的历史证据明确标注。']
+ ])+'</details></div>';
+}
+function issueView(){
+ const r=reasons[issue],ret=mode==='existing'&&r[7]?r[7]:r[6];
+ const side=Object.entries(reasons).map(([id,rs])=>'<button data-issue="'+id+'" aria-pressed="'+(id===issue)+'">'+icon('fork')+'<span>'+rs[0]+'<small>'+rs[1]+'</small></span></button>').join('');
+ return '<div class="paper split"><div class="side">'+side+'</div><section class="content"><div class="eyeline">采购业务示例</div><h2>'+r[0]+'</h2><p class="intro">'+r[2]+'</p>'+
+ entries([['识别影响',r[3]],['协调与决定',r[4]],['恢复条件',r[5]]])+'<button class="btn primary" data-jump="'+ret+'">查看主流程中的「'+nodes[ret][0]+'」'+icon('right')+'</button></section></div>'
+}
+function render(){
+ $('tabs').innerHTML=Object.entries(views).map(([id,[name,ic]])=>'<button data-view="'+id+'" aria-pressed="'+(id===view)+'">'+icon(ic)+name+'</button>').join('');
+ const old=mode==='existing';
+ const headings={
+ map:['研发全流程全景图',old?'从已有工程出发，沿本次变更补齐项目资料，复用已确认的能力与契约。':'从原始需求到生产发布，架构与产品并行推进，按模块独立交付。'],
+ people:['角色分工','按角色查看谁负责、谁确认，以及工作如何交给下一环节。'],
+ history:['L5 变更追溯','以同一项采购审批为例，分别查看研发中、已验收和生产运行的版本。'],
+ issues:['异常分支','只暂停受影响的工作，确认问题解决后再恢复对应任务。']
+ };
+ [$('title').textContent,$('subtitle').textContent]=headings[view];
+ $('types').hidden=view==='history';
+ document.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.mode===mode));
+ $('overview').hidden=view!=='map';$('other').hidden=view==='map';
+ if(view==='map'){$('other').innerHTML='';$('role').value=filter;diagram();update()}
+ else $('other').innerHTML=view==='people'?roleView():view==='history'?historyView():issueView();
+}
+function go(id,focus=false){
+ selected=id;
+ if(view!=='map'){view='map';render()}else update();
+ if(mobile()){$('info').scrollIntoView({block:'start'})}
+ else{
+  if(focus)document.querySelector('svg [data-node="'+selected+'"]').focus({preventScroll:true});
+  const panel=$('info').getBoundingClientRect();
+  if(panel.bottom>innerHeight||panel.top<0)$('info').scrollIntoView({block:'nearest'});
+ }
+}
+function navigate(dir){
+ const ids=all().filter(match), idx=ids.indexOf(selected)+dir;
+ if(idx>=0)go(ids[idx%ids.length]);
+}
+function drawFull(){
+ let el=$('fs');const full=!!document.fullscreenElement;
+ el.title=full?'退出全屏':'全屏';el.setAttribute('aria-label',el.title);el.innerHTML=icon(full?'shrink':'full');
+ el.hidden=!document.fullscreenEnabled;
+}
+document.addEventListener('fullscreenchange',drawFull);
+document.addEventListener('click',async e=>{
+ const target=e.target.closest('button,[data-node]');if(!target)return;
+ const d=target.dataset;
+ if(d.view){view=d.view;render();window.scrollTo(0,0)}
+ if(d.mode&&d.mode!==mode){mode=d.mode;filter='';selected=all()[0];render()}
+ if(d.node){if(!match(d.node)){filter='';$('role').value=''} go(d.node)}
+ if(d.who){who=d.who;render()}
+ if(d.version!==undefined){version=+d.version;render()}
+ if(d.issue){issue=d.issue;const from=view;view='issues';render();if(from!==view)window.scrollTo(0,0)}
+ if(d.jump){filter='';go(d.jump,true)}
+ switch(d.action){
+ case 'prev':case 'next':navigate(d.action==='prev'?-1:1);$('info').querySelector('[data-action="'+d.action+'"]:not(:disabled)')?.focus({preventScroll:true});break;
+ case 'walk':filter='';$('role').value='';go(all()[0],true);break;
+ case 'highlight':filter=who;go(all().find(match));window.scrollTo(0,0);break;
+ case 'full':try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{target.hidden=true}break;
+ case 'review':$('review').showModal();break;
+ case 'close':$('review').close();break;
+ }
+ if(e.detail===0&&d.node===undefined&&!target.isConnected){
+  const key=['view','who','issue','version'].find(k=>d[k]!==undefined);
+  if(key)document.querySelector('button[data-'+key+'="'+d[key]+'"]')?.focus({preventScroll:true});
+ }
+});
+document.addEventListener('keydown',e=>{
+ if($('review').open||e.target.matches('select,input')||e.metaKey||e.ctrlKey||e.altKey)return;
+ if(e.target.dataset.node&&e.target.tagName.toLowerCase()==='g'&&['Enter',' '].includes(e.key)){e.preventDefault();e.target.dispatchEvent(new MouseEvent('click',{bubbles:true}));return}
+ if(view==='map'&&['ArrowLeft','ArrowRight'].includes(e.key)){
+   e.preventDefault();navigate(e.key==='ArrowLeft'?-1:1);
+   if(!mobile())document.querySelector('svg [data-node="'+selected+'"]').focus({preventScroll:true});
+ }
+});
+$('role').innerHTML='<option value="">全部角色</option>'+Object.entries(roles).map(([k,r])=>'<option value="'+k+'">'+r[0]+'</option>').join('');
+$('role').onchange=()=>{filter=$('role').value;selected=all().find(match);update()};
+drawFull();render();
+</script>
+</body></html>

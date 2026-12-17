@@ -455,10 +455,12 @@ async function ownedProposal(
 
 export async function getProposal(actor: ChatActor, id: string) {
   const row = await ownedProposal(actor, id, db, false);
-  const { projectId } = payloadOf(row);
-  await assertChatWorkspace(actor);
-  await assertChatProject(actor, projectId);
-  return proposalSummary(row);
+  const proposal = proposalSummary(row);
+  const { role } = await assertChatWorkspace(actor);
+  await assertChatProject(actor, proposal.projectId);
+  if (!(await chatReadAllowed(actor, role, proposal.payload.name !== "propose_update_workflow")))
+    throw forbidden();
+  return proposal;
 }
 
 export async function listProposals(actor: ChatActor, messageIds?: string[]) {

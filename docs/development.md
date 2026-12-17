@@ -1,5 +1,5 @@
 ---
-verified: 2026-12-11
+verified: 2026-12-17
 ---
 
 # 开发与运行环境说明
@@ -27,11 +27,11 @@ verified: 2026-12-11
 
 ## 二、当前验证环境（已部署并实测）
 
-当前仓库内运行两套相互独立的本地评估/参考实例，均通过本机 `frpc` 经加密 WSS 隧道穿透至团队公网中转主机的 Nginx 443 入口（真实中转主机地址与隧道路径存于本地被忽略的 `nocobase/frp/frpc.toml`）：
+两套独立评估环境通过本机 `frpc` 与中转主机提供 HTTPS 访问。下表保留历次测试结果。2026-12-17 核对本机 Docker 时，Kaneo 容器在运行，NocoBase Studio 容器已停止，后者的宿主端口绑定为 `15000`。公网连通性未在本次复测。
 
-| 实例 | 角色定位 | 公网 HTTPS 入口 | 本机回环端口 | 目录与编排 | 最近核验结果（2026-12-04） |
+| 实例 | 角色定位 | 公网 HTTPS 入口 | 本机回环端口 | 目录与编排 | 历次核验结果 |
 | --- | --- | --- | --- | --- | --- |
-| **Kaneo（MIT）** | **已确认控制面底座（验证实例）** | `https://kaneo.sneezio.com` <br>（MCP：`https://kaneo.sneezio.com/api/mcp`） | `127.0.0.1:14000`（容器内 `5173`，已释放 `5173` 给 Vite 开发） | [kaneo/docker-compose.yml](../kaneo/docker-compose.yml) · [kaneo/README.md](../kaneo/README.md) · [kaneo/.env.example](../kaneo/.env.example) | `GET /api/health` 返回 `HTTP/2 200`（`{"status":"ok"}`），已开 `KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS=true` |
+| **Kaneo（MIT）** | **已确认控制面底座（验证实例）** | `https://kaneo.sneezio.com` <br>（MCP：`https://kaneo.sneezio.com/api/mcp`） | `127.0.0.1:14000`（容器内 `5173`，已释放 `5173` 给 Vite 开发） | [kaneo/docker-compose.yml](../kaneo/docker-compose.yml) · [kaneo/README.md](../kaneo/README.md) · [kaneo/.env.example](../kaneo/.env.example) | 2026-12-04 实测 `GET /api/health` 返回 `HTTP/2 200`（`{"status":"ok"}`），已开 `KANEO_ALLOW_PRIVATE_WEBHOOK_DESTINATIONS=true` |
 | **NocoBase 3 Studio CE** | AI Runtime 与验收交互参考样板（**非底座**） | `https://nocobase.sneezio.com/main/` | `127.0.0.1:15000`（容器内 `13000`，避让 Enoia `13000`） | [nocobase/docker-compose.yml](../nocobase/docker-compose.yml) · [nocobase/README.md](../nocobase/README.md) · [nocobase/config.example.yml](../nocobase/config.example.yml) | 2026-12-07 实测通过：`GET https://nocobase.sneezio.com/main/api/healthz` 返回 `HTTP/2 200`（`{"ok":true}`）、`/` 302 至 `/main/`（`HTTP/2 200`），与当时的 Enoia 公网试跑入口（`13000`）及 `kaneo.sneezio.com`（`14000`）三者并行在线；已开 `STUDIO_MY_AGENT_ENABLED=true` |
 
 ### 公网中转入口现状
@@ -47,9 +47,8 @@ verified: 2026-12-11
 
 `pnpm run verify:phase-b` 复用 `scripts/isolated-verification-db.mjs` 在 `enoia-dev-postgres`（`127.0.0.1:15432`）创建隔离临时库与角色、迁移 `0000`–`0088`（Phase B 为 **0 新迁移**），结束后清理临时库与角色至 `0|0`。脚本使用本地回环模拟 LLM 端点与真实已编译无头 `codeg-server` + `scripts/fixtures/phase-b-non-repo-acp.mjs`，不读根 `.env`、不访问外网：
 
-- 覆盖 B1（无仓 `v2` 项目原子创建与 6 列投影、内置角色与默认 `non_repo_prd_v1` 种子、岗位收窄、后端配置隔离、三库与上下文编译器/`context_reads`）、B2（大管家 v2 起草与混合工具批次、撤权回放脱敏、Direct LLM API 完整无仓 PRD 验收/打回换版旧审阅失效、`artifact_accepted` 依赖解锁、已发请求取消进 `reconcile_required`、截断拒交稿、个人模型隔离）及 B3（`/api/runtime/v2/ws` 先协商后首帧、`non_repo_task` 独占私有 `.task` 与纯文稿 `permissions: "reads"` `enoia-artifact-json` 原文保真/凭据拦截 `ARTIFACT_SECRET_DETECTED`、受控按端口 SHA-256 上传、真实 ACP 跨会话隔离、WS 瞬断重连上传、`OFFER` 超时迟到 `ACCEPT` 保活、离线暂停不转云、手动换后端仅携带 `fixedStandards ∪ carriedRevisionIds`）。
+- 覆盖 B1（无仓 `v2` 项目原子创建与 6 列投影、内置角色与默认 `non_repo_prd_v1` 种子、岗位收窄、后端配置隔离、三库与上下文编译器/`context_reads`）、B2（大管家 v2 起草与混合工具批次、独立数据库连接验证角色共享锁及释放、三种会话的撤权脱敏、历史过滤与回放、验收后补建依赖与历史阻塞修复、Direct LLM API 完整无仓 PRD 验收/打回换版旧审阅失效、`artifact_accepted` 依赖解锁、已发请求取消进 `reconcile_required`、截断拒交稿、个人模型隔离）及 B3（`/api/runtime/v2/ws` 先协商后首帧、发送 START 后事务回滚与重连重放隔离、`non_repo_task` 独占私有 `.task` 与纯文稿 `permissions: "reads"` `enoia-artifact-json` 原文保真/凭据拦截 `ARTIFACT_SECRET_DETECTED`、受控按端口 SHA-256 上传、真实 ACP 跨会话隔离、WS 瞬断重连上传、`OFFER` 超时迟到 `ACCEPT` 保活、离线暂停不转云、手动换后端仅携带 `fixedStandards ∪ carriedRevisionIds`）。
 - Direct LLM API 使用 `dataBoundary: "local_only"` 时，除 `ENOIA_MODEL_SSRF_ALLOWLIST` 放行的私网/回环字面 IP 外，还须在独立环境变量 **`ENOIA_LOCAL_ONLY_MODEL_ENDPOINTS`**（逗号分隔的 `<origin>|<model>` 条目，默认空 = fail-closed `DATA_BOUNDARY_DENIED`）中显式核准本地推理端点与模型（且仅限工作区管理员配置 `billingKind: "workspace"`）。
-- 2026-12-09/10 Pass 2A 后后端全量回归：`typecheck:ts`、`build:ts`、`test:ts`、`runtime:check`、`runtime:test`、`verify:phase-b`（B1 70 + B2 251 + B3 511 次 HTTP 响应）、`verify:phase-a-db`、`verify:phase-a` 及全部 7 组 `verify:step2-db`～`verify:step7-acceptance`（Step 3 共 643 项断言）均退出 `0`，临时库/角色残留 `0|0`；Pass 2B 后 `typecheck:ts`、`build:ts`、`test:ts`（`@kaneo/web` `432/432` 文件、`2,335` 项单测）均退出 `0`。第 3 轮独立复审余留的 6 项后端 P0 与真实浏览器手测挂入 [backlog `R-14`](backlog.md#待办已确认方向待进入实施)。
 
 ### Phase A 单写主与切换演练
 
@@ -69,6 +68,8 @@ python3 docs/_tools/check_docs.py
 ```
 
 ### Enoia Monorepo 本地开发与验证（Phase 1 Step 1 已实测）
+
+[运行协议的纯常量入口](../packages/protocol/src/capabilities.ts)统一提供 v2 能力和数据边界。数据库的角色能力类型也引用此处。Web 从 [`@enoia/workflow-engine/shared`](../packages/workflow-engine/src/shared.ts) 引用工作流预设、阶段、能力列表和类型。浏览器运行时只加载常量与预设。API 使用包根入口的校验、归约和指纹逻辑。首次独立启动 Web 或改动引擎源码后，先运行 `pnpm -r --filter @enoia/workflow-engine... run build` 更新 `dist`。全仓 TypeScript 校验会先构建该包。
 
 应用过改名前 `0079`–`0088` 迁移的本地与测试库需重建。按根目录 `.env.example` 更新本机环境，使用 `ENOIA_*` 与 `CODEG_ENOIA_MANAGED`，默认开发数据库和角色均为 `enoia`。控制面 REST/SSE 使用 `/api/enoia/v1` 与 `/api/enoia/v2`。[ADR 0021](decisions/0021-英文名与全仓工程代号统一更名为Enoia并取代0020及0019英文名条款.md)
 ```bash
@@ -189,10 +190,10 @@ pnpm run verify:step3-chat
 ### 验证环境启停
 ```bash
 # Kaneo 验证环境（端口 14000；首次运行前先按 kaneo/.env.example 准备 .env）
-cd kaneo && docker compose up -d
+(cd kaneo && docker compose up -d)
 
 # NocoBase Studio 参考环境（端口 15000；首次运行前先按 nocobase/config.example.yml 准备 config.yml 与 .env）
-cd nocobase && docker compose up -d
+(cd nocobase && docker compose up -d)
 
 # 查看本机 FRP 隧道日志
 tail -f nocobase/frp/frpc.log
@@ -202,6 +203,6 @@ tail -f nocobase/frp/frpc.log
 
 ## 四、已知环境约束
 
-1. **非 7×24 生产环境**：两套验证实例运行在个人 MacBook Pro 本机；本机合盖休眠、关机或断网时公网域名会暂时返回 `502`，恢复联网后 `frpc` 自动重连。
+1. **非 7×24 生产环境**：评估环境依赖个人 MacBook Pro；本机合盖休眠、关机或断网时公网域名会暂时返回 `502`，恢复联网后 `frpc` 自动重连。
 2. **公网访问安全项**：NocoBase Studio CE 参考实例对外暴露前须完成强密码与访问控制加固（[backlog Q-03](backlog.md#已知问题与现实约束)）；Kaneo 完成管理员注册后视需要开启 `DISABLE_REGISTRATION=true`（[backlog D-06](backlog.md#待决定阻塞或影响后续范围设计)）。
 3. **正式部署节点待定**：现有公网中转云机内存仅 2G，另一台现有 2C 8G 云机混跑其他生产业务服务；Enoia 自研版本正式上线需独立干净节点（见 [backlog D-05](backlog.md#待决定阻塞或影响后续范围设计)）。

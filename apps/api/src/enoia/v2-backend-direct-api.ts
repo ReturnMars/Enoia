@@ -13,30 +13,17 @@ import {
 } from "../database/enoia-v2-schema";
 import db from "../database";
 import { modelAdapters, exactDeliveryModel } from "./chat-models";
-import { authorized, bad } from "./v2-command-common";
+import { authorized, bad, deliveryExecutionPermissions } from "./v2-command-common";
 import { activeProfile } from "./v2-backend-directory";
-import type {
-  AttemptRef,
-  ExecutionRequest,
-  ExecutionResult,
-  RoleExecutionBackend,
+import { hasPrdCapabilities } from "./v2-default-workflow";
+import {
+  backendResult,
+  type AttemptRef,
+  type ExecutionRequest,
+  type ExecutionResult,
+  type RoleExecutionBackend,
 } from "./v2-backend-contract";
 
-function terminal(
-  ref: AttemptRef,
-  status: ExecutionResult["status"],
-  errorCode?: string,
-): ExecutionResult {
-  return {
-    attemptId: ref.attemptId,
-    fence: ref.fence,
-    status,
-    outputs: {},
-    evidenceIds: [],
-    usage: {},
-    ...(errorCode ? { errorCode } : {}),
-  };
-}
 type Job = {
   fence: number;
   controller: AbortController;
@@ -48,13 +35,10 @@ type Job = {
 export class DirectApiBackend implements RoleExecutionBackend {
   readonly kind = "direct_llm_api";
   private jobs = new Map<string, Job>();
-  constructor(
-    private readonly settle: (
-      r: ExecutionRequest,
-      result: ExecutionResult,
-    ) => Promise<void>,
-  ) {}
-  async start(request: ExecutionRequest) {
+  async start(
+    request: ExecutionRequest,
+    onResult: (result: ExecutionResult) => Promise<void>,
+  ) {
     const existing = this.jobs.get(request.attemptId);
     if (existing) {
       if (existing.fence !== request.fence) throw bad(409, "STALE_FENCE");
@@ -87,7 +71,7 @@ export class DirectApiBackend implements RoleExecutionBackend {
           request.workspaceId,
           request.projectId,
           null,
-          { project: ["read"], task: ["update"] },
+          deliveryExecutionPermissions,
           "share",
         );
         const profile = await activeProfile(
@@ -147,7 +131,7 @@ export class DirectApiBackend implements RoleExecutionBackend {
               : bad(409, result.errorCode ?? "DIRECT_MODEL_UNAVAILABLE"),
           );
           await committed;
-          await this.settle(request, result);
+          await onResult(result);
         })
         .catch(() =>
           console.warn("Direct delivery settlement failed", request.attemptId),
@@ -213,8 +197,8 @@ export class DirectApiBackend implements RoleExecutionBackend {
       row.state === "queued" ||
       row.state === "stopping"
     )
-      return terminal(ref, "reconcile_required", "EXECUTION_NOT_TRACKED");
-    const result = terminal(ref, row.state, row.errorCode ?? undefined);
+      return backendResult(ref, "reconcile_required", "EXECUTION_NOT_TRACKED");
+    const result = backendResult(ref, row.state, row.errorCode ?? undefined);
     if (row.usage) {
       const { inputTokens, outputTokens } = z
         .object({
@@ -245,17 +229,17 @@ export class DirectApiBackend implements RoleExecutionBackend {
   }
   async cancel(ref: AttemptRef) {
     const j = this.jobs.get(ref.attemptId);
-    if (j?.fence !== ref.fence) return terminal(ref, "reconcile_required");
+    if (j?.fence !== ref.fence) return backendResult(ref, "reconcile_required");
     j.controller.abort();
     return j.dispatchedToProvider
       ? {
-          ...terminal(ref, "reconcile_required", "PROVIDER_CANCEL_UNCONFIRMED"),
+          ...backendResult(ref, "reconcile_required", "PROVIDER_CANCEL_UNCONFIRMED"),
           providerAbort: {
             localStreamAbortedAt: new Date().toISOString(),
             providerTerminationConfirmed: false as const,
           },
         }
-      : terminal(ref, "cancelled");
+      : backendResult(ref, "cancelled");
   }
   private async complete(
     r: ExecutionRequest,
@@ -282,7 +266,7 @@ export class DirectApiBackend implements RoleExecutionBackend {
         text.includes(selected.model.apiKey)
       )
         return {
-          ...terminal(
+          ...backendResult(
             r,
             "failed",
             outputTruncated ? "MODEL_OUTPUT_TRUNCATED" : "OUTPUT_INVALID",
@@ -290,7 +274,7 @@ export class DirectApiBackend implements RoleExecutionBackend {
           usage,
         };
       return {
-        ...terminal(r, "succeeded"),
+        ...backendResult(r, "succeeded"),
         usage,
         document: {
           portKey: r.outputPortKey,
@@ -299,7 +283,7 @@ export class DirectApiBackend implements RoleExecutionBackend {
           truncated: false,
         },
         ...(r.nodeKind === "review" &&
-        r.granted.every((c) => c === "doc_read" || c === "review_structured")
+        hasPrdCapabilities(r.nodeKind, r.granted)
           ? {
               isolationProof: {
                 mode: "direct_llm_api",
@@ -317,13 +301,13 @@ export class DirectApiBackend implements RoleExecutionBackend {
       };
     } catch (error) {
       if (signal.aborted)
-        return terminal(r, "reconcile_required", "PROVIDER_CANCEL_UNCONFIRMED");
+        return backendResult(r, "reconcile_required", "PROVIDER_CANCEL_UNCONFIRMED");
       if (
         error instanceof ChatError &&
         (error.code === "MODEL_TIMEOUT" || error.detailCode === "network_error")
       )
-        return terminal(r, "reconcile_required", error.code);
-      return terminal(
+        return backendResult(r, "reconcile_required", error.code);
+      return backendResult(
         r,
         "failed",
         error instanceof ChatError ? error.code : "DIRECT_MODEL_UNAVAILABLE",

@@ -1,3 +1,4 @@
+import { V2_CAPABILITIES as roleCapabilities } from "@enoia/protocol/capabilities";
 import { createId } from "@paralleldrive/cuid2";
 import { sql } from "drizzle-orm";
 import {
@@ -31,15 +32,7 @@ import {
 } from "./enoia-schema";
 import { utcNow } from "./utc-now";
 
-export const roleCapabilities = [
-  "doc_read",
-  "doc_write_draft",
-  "repo_read",
-  "repo_write_worktree",
-  "exec_test",
-  "review_structured",
-  "platform_cli",
-] as const;
+export { roleCapabilities };
 export type RoleCapability = (typeof roleCapabilities)[number];
 
 // Metadata only. A role's effective permissions come from its workspace ceiling and binding.

@@ -1,5 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { and, asc, desc, eq, exists, gt, lt, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, exists, gt, inArray, lt, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import { z } from "zod";
 import db from "../database";
@@ -15,6 +15,8 @@ import {
 } from "../database/schema";
 import {
   assertChatScope,
+  assertChatWorkspace,
+  chatReadAllowed,
   badRequest,
   ChatRouteError,
   scopeOf,
@@ -62,7 +64,15 @@ const historyWhitespace =
   "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff";
 const emptyAssistantHistory =
   "[Assistant completed tool calls or created proposals.]";
+const resourceScope = z.object({
+  workspaceId: z.string(),
+  projectId: z.string(),
+  taskId: z.string().optional(),
+  requiresTaskRead: z.boolean().optional(),
+});
+type ResourceScope = z.infer<typeof resourceScope>;
 const messageMeta = z.object({
+  contextScopes: z.array(resourceScope).optional(),
   source: z.enum(["team", "personal"]).nullable(),
   events: z.array(
     z.object({
@@ -81,12 +91,6 @@ function readMetadata(row: ChatMessage) {
   return row.toolResults === null ? null : messageMeta.parse(row.toolResults);
 }
 
-const resourceScope = z.object({
-  workspaceId: z.string(),
-  projectId: z.string(),
-  taskId: z.string().optional(),
-  requiresTaskRead: z.boolean().optional(),
-});
 const toolRecord = z.object({
   name: z.string(),
   data: z.unknown(),
@@ -164,11 +168,41 @@ async function visibleMetadata(
   projectId?: string,
 ) {
   const metadata = readMetadata(row);
-  if (!metadata) return null;
+  if (!metadata && (row.role !== "assistant" || !projectId)) return null;
+  // The initial prompt can include many projects even when the model never calls a tool.
+  // Recheck their visibility together so history reads don't query once per project.
+  // Older scoped turns did not say whether their prompt included tasks.
+  // An explicit empty array on new turns means the snapshot contained no project data.
+  const contextScopes: ResourceScope[] = metadata?.contextScopes
+    ? [...metadata.contextScopes]
+    : projectId
+      ? [{ workspaceId: actor.workspaceId, projectId, requiresTaskRead: true }]
+      : [];
   let contentRedacted = false;
-  for (const event of metadata.events) {
+  if (contextScopes.length) {
+    const { role } = await assertChatWorkspace(actor, tx);
+    const taskRead = contextScopes.some(
+      (scope) => scope.requiresTaskRead || scope.taskId,
+    );
+    const ids = new Set(contextScopes.map((scope) => scope.projectId));
+    if (
+      contextScopes.some((scope) => scope.workspaceId !== actor.workspaceId) ||
+      !(await chatReadAllowed(actor, role, taskRead, tx))
+    ) {
+      contentRedacted = true;
+    } else {
+      const visible = await tx
+        .select({ id: projects.id })
+        .from(projects)
+        .where(and(visibleProjects(actor), inArray(projects.id, [...ids])));
+      contentRedacted = visible.length !== ids.size;
+    }
+  }
+  const events = metadata?.events ?? [];
+  for (const event of events) {
     const tool = toolRecord.parse(event.result);
     const scopes = await toolScopes(tx, actor.workspaceId, tool, projectId);
+    contextScopes.push(...scopes);
     let denied =
       !scopes.length &&
       (tool.name.startsWith("v2_") || tool.name === "get_run_diff_summary");
@@ -213,7 +247,7 @@ async function visibleMetadata(
       };
     }
   }
-  return { ...metadata, contentRedacted };
+  return { ...metadata, events, contextScopes, contentRedacted };
 }
 function failureMetadata(
   metadata: {
@@ -441,18 +475,16 @@ export async function reserveTurn(
         .limit(6),
     ]);
     const visibleHistory: ChatHistoryMessage[] = [];
+    const historyScopes: ResourceScope[] = [];
     for (const pair of history.reverse()) {
-      if (
-        (
-          await visibleMetadata(
-            actor,
-            pair.assistant,
-            tx,
-            session.projectId ?? undefined,
-          )
-        )?.contentRedacted
-      )
-        continue;
+      const metadata = await visibleMetadata(
+        actor,
+        pair.assistant,
+        tx,
+        session.projectId ?? undefined,
+      );
+      if (metadata?.contentRedacted) continue;
+      if (metadata) historyScopes.push(...metadata.contextScopes);
       visibleHistory.push(
         { role: "user", content: pair.user.slice(0, historyContentLimit) },
         {
@@ -470,6 +502,7 @@ export async function reserveTurn(
       kind: "turn" as const,
       assistant,
       history: visibleHistory,
+      historyScopes,
       session,
       selectedModel,
     };
@@ -613,6 +646,7 @@ export async function executeTurn(
   const models = modelAdapters();
   const redactor = streamKeyRedactor();
   const tools: z.infer<typeof messageMeta>["events"] = [];
+  const contextScopes = new Map<string, ResourceScope>();
   let content = "";
   let outputBytes = 0;
   let contextTruncation: unknown = null;
@@ -643,6 +677,21 @@ export async function executeTurn(
       { ...reader, scope },
       signal,
     );
+    // Project, task and global conversations share the same read policy.
+    // Never downgrade a task read inherited from a prior turn.
+    const rememberProject = (projectId: string, requiresTaskRead: boolean) => {
+      if (!contextScopes.get(projectId)?.requiresTaskRead)
+        contextScopes.set(projectId, {
+          workspaceId: actor.workspaceId,
+          projectId,
+          requiresTaskRead,
+        });
+    };
+    const taskProjects = new Set(controlPlane.tasks.map((task) => task.projectId));
+    for (const { id } of controlPlane.projects)
+      rememberProject(id, taskProjects.has(id));
+    for (const prior of reservation.historyScopes)
+      rememberProject(prior.projectId, Boolean(prior.requiresTaskRead || prior.taskId));
     const toolConfig =
       principal &&
       (await stewardTools(
@@ -679,6 +728,13 @@ export async function executeTurn(
         contextProvider: {
           ...chatContext,
           loadControlPlane: async () => controlPlane,
+          async loadRepositoryIndex(request, signal) {
+            // The binding query is independent of the 100-project snapshot.
+            const index = await chatContext.loadRepositoryIndex(request, signal);
+            if (index.sourceProjectId && index.entries.length)
+              rememberProject(index.sourceProjectId, false);
+            return index;
+          },
         },
         readOnlyTools: chatReadOnlyTools,
         proposalCreator: {
@@ -783,6 +839,7 @@ export async function executeTurn(
       toolResults: {
         source: chosen.source,
         events: tools,
+        contextScopes: [...contextScopes.values()],
         ...failureMetadata(failure),
         ...(terminal.type === "done" && terminal.outputTruncated
           ? { outputTruncated: true }

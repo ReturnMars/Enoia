@@ -83,6 +83,11 @@ export class DeliveryService {
     this.#directory = resolve(options.directory ?? process.env.ENOIA_BUNDLE_DIRECTORY ?? join(tmpdir(), `enoia-bundles-${process.getuid?.() ?? "local"}`));
   }
 
+  async resolveRemoteBase(binding: ProjectEnoiaBinding) {
+    await assertExecutionScope(binding.workspaceId, binding.projectId);
+    return this.adapter.resolveBaseCommit(gitTarget(binding));
+  }
+
   async #prepareDirectory() {
     await mkdir(this.#directory, { recursive: true, mode: 0o700 });
     const info = await lstat(this.#directory);

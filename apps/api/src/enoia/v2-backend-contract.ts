@@ -44,6 +44,7 @@ export interface RoleExecutionBackend {
   readonly kind: BackendKind;
   start(
     request: ExecutionRequest,
+    onResult: (result: ExecutionResult) => Promise<void>,
   ): Promise<{ executionRef: string; afterCommit?: () => void }>;
   inspect(ref: AttemptRef): Promise<"running" | ExecutionResult>;
   cancel(ref: AttemptRef): Promise<"stopping" | ExecutionResult>;
@@ -96,3 +97,19 @@ export type ExecutionRequest = BackendRequest & {
   systemPrompt: string;
   contextMessage: string;
 };
+
+export function backendResult(
+  ref: AttemptRef,
+  status: ExecutionResult["status"],
+  errorCode?: string,
+): ExecutionResult {
+  return {
+    attemptId: ref.attemptId,
+    fence: ref.fence,
+    status,
+    outputs: {},
+    evidenceIds: [],
+    usage: {},
+    ...(errorCode ? { errorCode } : {}),
+  };
+}

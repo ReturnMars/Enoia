@@ -40,6 +40,12 @@ export async function readProjectWorkflow(database: Reader, workspaceId: string,
   return workflow ? { ...workflow, config: workflowConfigSchema.parse(workflow.config) } : null;
 }
 
+// A bound project without a configured workflow never starts automatic review or rework.
+export const defaultRouting = { ...preset("fast"), autoReviewOnInReview: false, autoReworkOnReject: false };
+export async function routingConfig(database: Reader, scope: { workspaceId: string; projectId: string }) {
+  return (await readProjectWorkflow(database, scope.workspaceId, scope.projectId))?.config ?? defaultRouting;
+}
+
 export async function readWorkflowView(database: Reader, workspaceId: string, projectId: string) {
   const workflow = await readProjectWorkflow(database, workspaceId, projectId);
   const [binding] = await database.select(workflowColumns).from(bindings)

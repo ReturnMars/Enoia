@@ -394,13 +394,16 @@ export const chatContext: ChatContextProvider = {
     const repoId = process.env.ENOIA_CHAT_REPO_ID;
     if (!repoId) return { entries: [] };
     const [binding] = await db
-      .select({ repoId: bindings.repoId })
+      .select({ repoId: bindings.repoId, projectId: bindings.projectId })
       .from(bindings)
       .innerJoin(projects, eq(projects.id, bindings.projectId))
       .where(and(projectScope(request), eq(bindings.repoId, repoId)))
+      .orderBy(bindings.projectId)
       .limit(1);
+    if (!binding) return { entries: [] };
     return {
-      entries: binding ? await repositoryEntries(binding.repoId, signal) : [],
+      sourceProjectId: binding.projectId,
+      entries: await repositoryEntries(binding.repoId, signal),
     };
   },
 };

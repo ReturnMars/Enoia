@@ -9,6 +9,8 @@ import {
   projectStageToColumn,
   hasDependencyCycle,
   evaluateCandidateEvidenceQualification as qualify,
+  V2_CAPABILITIES,
+  V2_DIRECT_API_CAPABILITIES,
   type WorkflowGraphV2,
   type BackendMatchInput,
 } from "../src/index.ts";
@@ -366,23 +368,22 @@ test("matcher fails closed for each dispatch boundary", () => {
       code: "BILLING_OWNER_MISMATCH",
     },
   );
-  for (const capability of ["repo_read", "platform_cli"] as const) {
+  const direct = ["doc_read", "doc_write_draft", "review_structured"];
+  assert.deepEqual(V2_DIRECT_API_CAPABILITIES, direct);
+  for (const capability of V2_CAPABILITIES) {
     const grants = [capability];
-    assert.deepEqual(
-      match(
-        {
-          ...base,
-          backendKind: "direct_llm_api",
-          requiredCapabilities: [],
-          nodeGrantedCapabilities: grants,
-          workspaceHardCeiling: grants,
-          projectNarrowedCapabilities: grants,
-          backendVerifiedCapabilities: grants,
-        },
-        0,
-      ),
-      { ok: false, code: "CAPABILITY_MISSING" },
-    );
+    const allowed = direct.includes(capability);
+    const result = match({
+      ...base,
+      backendKind: "direct_llm_api",
+      requiredCapabilities: allowed ? grants : [],
+      nodeGrantedCapabilities: grants,
+      workspaceHardCeiling: grants,
+      projectNarrowedCapabilities: grants,
+      backendVerifiedCapabilities: grants,
+    }, 0);
+    if (allowed) assert.ok(result.ok, capability);
+    else assert.deepEqual(result, { ok: false, code: "CAPABILITY_MISSING" }, capability);
   }
   for (const [change, code] of [
     [{ profileDisabled: true }, "BACKEND_DISABLED"],

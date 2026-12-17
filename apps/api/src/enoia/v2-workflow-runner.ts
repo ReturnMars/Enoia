@@ -1,6 +1,5 @@
-import { selectRuntime } from "./v2-backend-acp";
 import { lockRuntimeSession, outputSpecs } from "./v2-runtime-artifacts";
-import { ProtocolFrameError } from "@enoia/protocol";
+import { mayUseTaskAllow, ProtocolFrameError } from "@enoia/protocol";
 import { and, desc, eq, inArray, isNull, or, sql, ne } from "drizzle-orm";
 import { z } from "zod";
 import {
@@ -28,7 +27,7 @@ import { SchedulerError } from "@enoia/runtime-scheduler";
 import { ExecutionError } from "./access";
 import { ApiError } from "../errors/api-error";
 import type { EnoiaTransaction as Tx } from "./guards";
-import { authorized, bad } from "./v2-command-common";
+import { authorized, bad, deliveryExecutionPermissions } from "./v2-command-common";
 import {
   compileContextManifestTx,
   preflightContextRevisionTx,
@@ -43,18 +42,18 @@ import {
   nodeAuthorization,
   liveAttempt,
   personalOwnerDenied,
-  blockedDependency,
   appendArtifact,
   countsSchema,
   type Scope,
   type Node,
 } from "./v2-delivery-state";
 import {
+  blockedDependency,
   assertPrdCapabilities,
   roleFor,
   requiredStandards,
 } from "./v2-delivery-plan";
-import { executionBackend, verifyAcpIsolation } from "./v2-backend-registry";
+import { executionBackend, selectRuntime, verifyAcpIsolation } from "./v2-backend-registry";
 import type {
   ExecutionRequest,
   ExecutionResult,
@@ -111,6 +110,7 @@ async function bindPorts(
   values: Record<string, RevisionRef[]>,
 ) {
   validatePorts(defs, values);
+  let firstRevision: typeof revs.$inferSelect | undefined;
   for (const p of defs)
     for (const [ordinal, ref] of (values[p.key] ?? []).entries()) {
       const [r] = await tx
@@ -138,6 +138,7 @@ async function bindPorts(
         (direction === "out" && v.producerAttemptId !== attemptId)
       )
         throw bad(409, "PORT_REVISION_INVALID");
+      firstRevision ??= v;
       const [bound] = await tx
         .select({ id: ports.artifactRevisionId })
         .from(ports)
@@ -162,6 +163,7 @@ async function bindPorts(
         artifactRevisionId: v.id,
       });
     }
+  return firstRevision;
 }
 async function prepare(tx: Tx, state: State): Promise<ExecutionRequest> {
   const i = state.instance,
@@ -176,10 +178,7 @@ async function prepare(tx: Tx, state: State): Promise<ExecutionRequest> {
   if (!node || (node.kind !== "produce" && node.kind !== "review"))
     throw bad(409, "NODE_NOT_EXECUTABLE");
   assertPrdCapabilities(node);
-  await authorized(tx, userId, workspaceId, projectId, null, {
-    project: ["read"],
-    task: ["update"],
-  });
+  await authorized(tx, userId, workspaceId, projectId, null, deliveryExecutionPermissions);
   const { role, revision, binding, profile } = await roleFor(
     tx,
     { ...s, userId },
@@ -225,10 +224,8 @@ async function prepare(tx: Tx, state: State): Promise<ExecutionRequest> {
     .orderBy(desc(attempts.fence));
   const target =
     profile.kind === "acp_runtime" ? await selectRuntime(tx, profile) : null;
-  if (target && !("nodeId" in target)) throw bad(409, target.reason);
-  const permissionMode = node.requiredCapabilities.some(
-    (c) => c === "repo_write_worktree" || c === "exec_test",
-  )
+  if (target?.reason !== undefined) throw bad(409, target.reason);
+  const permissionMode = mayUseTaskAllow(node.requiredCapabilities)
     ? "allow"
     : "reads";
   const [a] = await tx
@@ -651,7 +648,7 @@ export function recheckQueuedStart(
       d.workspaceId,
       d.projectId,
       null,
-      { project: ["read"], task: ["update"] },
+      deliveryExecutionPermissions,
     );
     const auth = nodeAuthorization(
       await nodeHistory(tx, request.instanceId),
@@ -788,7 +785,9 @@ async function startQueuedAttempt(d: Dispatch, request: ExecutionRequest) {
   if (!reads) return;
   let started;
   try {
-    started = await executionBackend(kind).start(request);
+    started = await executionBackend(kind).start(request, async (result) => {
+      await settleNodeAttempt(request, result);
+    });
   } catch (e) {
     const code =
       e instanceof SchedulerError
@@ -907,6 +906,8 @@ export async function settleNodeAttempt(
         ))
     )
       return;
+    if (result.exitProof !== undefined && !a.executionRef)
+      throw bad(409, "ATTEMPT_NOT_ACTIVE");
     const actor = engine(a.initiatedBy);
     const release = async (
       status: "succeeded" | "failed" | "timed_out" | "cancelled",
@@ -917,13 +918,12 @@ export async function settleNodeAttempt(
         .set({
           state: status,
           usage: result.usage,
-          ...(result.exitProof ? { executionRef: a.executionRef ?? a.id } : {}),
           releasedAt: new Date(),
           releaseEvidence: {
             ...z.record(z.string(), z.unknown()).parse(a.releaseEvidence ?? {}),
             kind: "backend_terminal",
             ...(result.exitProof ? { exitProof: result.exitProof } : {}),
-            executionRef: a.executionRef ?? (result.exitProof ? a.id : null),
+            executionRef: a.executionRef,
             fence: a.fence,
           },
           errorCode: code ?? null,
@@ -1004,19 +1004,15 @@ export async function settleNodeAttempt(
           );
           outputs[p.key] = [{ artifactRevisionId: v.id, sha256: v.sha256 }];
         }
-        await bindPorts(inner, state, a.id, "out", node.outputs, outputs);
-        const [v] = await inner
-          .select()
-          .from(revs)
-          .where(
-            eq(revs.id, outputs[node.outputs[0]!.key]![0]!.artifactRevisionId),
-          );
+        const v = await bindPorts(inner, state, a.id, "out", node.outputs, outputs);
+        // Older pinned graphs may declare their PRD output optional.
+        if (!v) throw bad(409, "PORT_CARDINALITY_INVALID");
         const step = resolveNextDeterministicStep(state.graph, node.key);
         if (step.kind !== "next") throw bad(409, "NO_DETERMINISTIC_SUCCESSOR");
         if (node.kind === "produce")
           return transition(inner, state, {
-            currentCandidateArtifactId: v!.artifactId,
-            currentCandidateRevisionId: v!.id,
+            currentCandidateArtifactId: v.artifactId,
+            currentCandidateRevisionId: v.id,
             currentNodeKey: step.nodeKey,
             stage: "in_review",
             disposition: "normal",
@@ -1035,7 +1031,7 @@ export async function settleNodeAttempt(
         const subject = i.currentCandidateRevisionId;
         if (!subject || subject !== subjectPort?.revisionId)
           throw bad(409, "STALE_CANDIDATE");
-        const parsed = parseStructuredReviewOutput(v!.contentText!),
+        const parsed = parseStructuredReviewOutput(v.contentText!),
           proof = result.isolationProof;
         const [manifest] = await inner
           .select()
@@ -1052,9 +1048,6 @@ export async function settleNodeAttempt(
           proof.mode === snapshot.kind &&
           proof.manifestId === manifest?.id &&
           proof.manifestDigest === manifest.manifestDigest &&
-          a.grantedCapabilities.every(
-            (c) => c === "doc_read" || c === "review_structured",
-          ) &&
           proof.manifestId === r.manifestId &&
           proof.manifestDigest === r.manifestDigest &&
           proof.readOnlyCapabilities &&
@@ -1080,7 +1073,7 @@ export async function settleNodeAttempt(
           p2Count: "p2" in parsed ? parsed.p2.length : 0,
           findings: parsed,
           isolationProof: proof ?? {},
-          evidenceRefs: [v!.id],
+          evidenceRefs: [v.id],
           isIndependent: independent,
         });
         if (verdict === "approve")

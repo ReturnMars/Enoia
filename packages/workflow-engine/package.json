@@ -3,11 +3,18 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "exports": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./shared": { "types": "./dist/shared.d.ts", "default": "./dist/shared.js" }
+  },
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "node --test test/*.test.ts"
   },
-  "dependencies": { "@noble/hashes": "2.2.0", "zod": "4.6.7" }
+  "dependencies": {
+    "@enoia/protocol": "workspace:*",
+    "@noble/hashes": "2.2.0",
+    "zod": "4.6.7"
+  }
 }

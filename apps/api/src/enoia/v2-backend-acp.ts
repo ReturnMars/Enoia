@@ -35,18 +35,17 @@ import { bad } from "./v2-command-common";
 import {
   assertRuntimeOwner,
   lockRuntimeSession,
-  runtimeSnapshot,
+  tryAttemptRuntime,
   attemptRuntime,
   sessionEvidence,
 } from "./v2-runtime-artifacts";
-import type {
-  ExecutionResult,
-  ExecutionRequest,
-  AcpIsolationProof,
+import {
+  backendResult,
+  type ExecutionRequest,
+  type AcpIsolationProof,
 } from "./v2-backend-contract";
 import type { EnoiaTransaction as Tx } from "./guards";
 
-let scheduler: RuntimeV2Scheduler | undefined;
 const belongs = (nodeId: string) =>
   sql`${attempts.actualBackendSnapshot}->>'runtimeNodeId'=${nodeId}`;
 const epochIs = (epoch: number) =>
@@ -60,8 +59,7 @@ const actor = (initiatorUserId: string | null) => ({
   delegationId: null,
   approverUserId: null,
 });
-export async function selectRuntime(tx: Tx, p: Profile) {
-  if (!scheduler) return { reason: "RUNNER_V2_UNAVAILABLE" };
+async function selectRuntime(scheduler: RuntimeV2Scheduler, tx: Tx, p: Profile) {
   const candidates = await tx
     .select({
       nodeId: nodes.nodeId,
@@ -83,7 +81,7 @@ export async function selectRuntime(tx: Tx, p: Profile) {
       ),
     )
     .orderBy(nodes.nodeId);
-  let reason = "RUNNER_OFFLINE";
+  let reason: ReturnType<RuntimeV2Scheduler["select"]>["reason"] = "RUNNER_OFFLINE";
   for (const node of candidates) {
     const result = scheduler.select(node, p);
     if (!result.reason) return result;
@@ -192,17 +190,6 @@ async function observeSession(
       key,
     );
 }
-const baseResult = (
-  ref: AttemptRefV2,
-  status: ExecutionResult["status"],
-): ExecutionResult => ({
-  attemptId: ref.attemptId,
-  fence: ref.fence,
-  status,
-  outputs: {},
-  evidenceIds: [],
-  usage: {},
-});
 async function ingest(s: NodeSession, event: AttemptEvent) {
   await waitStartBarrier(event.attemptId, event.fence);
   const [a] = await db
@@ -213,8 +200,14 @@ async function ingest(s: NodeSession, event: AttemptEvent) {
   const result = await db.transaction(async (tx) => {
     await lockRuntimeSession(tx, s, a.workspaceId);
     // Serialize with both allocation and human decisions, including the event ACK watermark.
-    const [row] = await tx.select().from(attempts).where(eq(attempts.id, a.id));
-    if (!row!.releasedAt) await lockedState(tx, a, a.taskId, a.instanceId);
+    const [row] = await tx
+      .select({ releasedAt: attempts.releasedAt })
+      .from(attempts)
+      .where(eq(attempts.id, a.id));
+    if (!row) throw bad(404, "ATTEMPT_NOT_FOUND");
+    const state = row.releasedAt
+      ? null
+      : await lockedState(tx, a, a.taskId, a.instanceId);
     const [current] = await tx
       .select()
       .from(attempts)
@@ -230,7 +223,7 @@ async function ingest(s: NodeSession, event: AttemptEvent) {
         cleanupWorkspace: current!.state === "succeeded",
       };
     }
-    if (current!.releasedAt || event.seq !== snap.lastSeq + 1)
+    if (!state || current!.releasedAt || event.seq !== snap.lastSeq + 1)
       throw bad(409, "ATTEMPT_EVENT_SEQUENCE");
     const t = event.kind === "terminal" ? event.data : undefined;
     const observed =
@@ -249,7 +242,6 @@ async function ingest(s: NodeSession, event: AttemptEvent) {
       })
       .where(eq(attempts.id, a.id));
     if (!t) {
-      const state = await lockedState(tx, a, a.taskId, a.instanceId);
       await recordEvent(
         tx,
         state.instance,
@@ -277,22 +269,19 @@ async function ingest(s: NodeSession, event: AttemptEvent) {
       manifestId: manifest!.id,
       manifestDigest: manifest!.manifestDigest,
     };
-    const out = baseResult(r, t.status);
+    const out = backendResult(r, t.status, t.errorCode);
     out.exitProof = t.exitProof;
     out.usage = t.usage
       ? Object.fromEntries(
           Object.entries(t.usage).filter(([, v]) => v !== undefined),
         )
       : {};
-    if (t.errorCode) out.errorCode = t.errorCode;
     if (t.status === "succeeded") {
       const fail = (code: string) => {
         out.status = "failed";
         out.errorCode = code;
       };
-      const node = (
-        await lockedState(tx, a, a.taskId, a.instanceId)
-      ).graph.nodes.find((n) => n.key === a.nodeKey);
+      const node = state.graph.nodes.find((n) => n.key === a.nodeKey);
       if (!t.acpSessionId || t.resolvedAgent !== snap.agent)
         fail("ACP_SESSION_UNCONFIRMED");
       else if (node?.kind === "review") {
@@ -495,6 +484,7 @@ export const attemptStore: AttemptSessionStore = {
   async reconcile(s, local) {
     await interruptAttempts(s, true);
     const resolved: PayloadV2<"RESUME_ACK_V2">["resolvedAttempts"] = [];
+    const unconfirmedStarts: AttemptRefV2[] = [];
     for (const item of local)
       try {
         const [a] = await db
@@ -508,12 +498,18 @@ export const attemptStore: AttemptSessionStore = {
             ),
           );
         if (!a) continue;
-        if (a.releasedAt && !item.acpSessionId) {
+        if (a.releasedAt && (!item.acpSessionId || !a.executionRef)) {
           resolved.push({
             attemptId: a.id,
             fence: a.fence,
             cleanupWorkspace: a.state === "succeeded",
           });
+          continue;
+        }
+        if (!a.executionRef) {
+          // The offer or a lost START commit is still under reconciliation.
+          // Only a human release can resolve it. Preserve the daemon's ledger.
+          unconfirmedStarts.push({ attemptId: a.id, fence: a.fence });
           continue;
         }
         await db.transaction(async (tx) => {
@@ -578,14 +574,15 @@ export const attemptStore: AttemptSessionStore = {
       } catch {
         console.warn("Runtime attempt reconciliation failed", item.attemptId);
       }
-    return resolved;
+    return { resolvedAttempts: resolved, unconfirmedStarts };
   },
 };
 export function installAcpRuntime(gateway: RuntimeV2Scheduler) {
-  scheduler = gateway;
   registerAcpRuntime(
     {
       kind: "acp_runtime",
+      select: (tx, profile) => selectRuntime(gateway, tx, profile),
+      verifyIsolation,
       async start(r: ExecutionRequest) {
         const rt = r.runtime;
         if (!rt) throw bad(409, "RUNNER_V2_UNAVAILABLE");
@@ -644,9 +641,9 @@ export function installAcpRuntime(gateway: RuntimeV2Scheduler) {
             if (gateway.isSessionActive(snap.runtimeNodeId, snap.sessionEpoch))
               return "running";
           }
-          return baseResult(ref, "reconcile_required");
+          return backendResult(ref, "reconcile_required");
         }
-        const result = baseResult(
+        const result = backendResult(
           ref,
           z
             .enum(["succeeded", "failed", "cancelled", "timed_out"])
@@ -697,16 +694,12 @@ export function installAcpRuntime(gateway: RuntimeV2Scheduler) {
               isNull(attempts.releasedAt),
             ),
           );
-        if (!a || !runtimeSnapshot.safeParse(a.actualBackendSnapshot).success)
-          return baseResult(ref, "reconcile_required");
-        const snap = attemptRuntime(a);
-        if (!gateway.isSessionActive(snap.runtimeNodeId, snap.sessionEpoch))
-          return baseResult(ref, "reconcile_required");
+        const snap = a && tryAttemptRuntime(a);
+        if (!snap || !gateway.isSessionActive(snap.runtimeNodeId, snap.sessionEpoch))
+          return backendResult(ref, "reconcile_required");
         await gateway.cancel(snap.runtimeNodeId, snap.sessionEpoch, ref);
         return "stopping";
       },
     },
-    async (tx, p) => (await selectRuntime(tx, p)).reason ?? null,
-    verifyIsolation,
   );
 }

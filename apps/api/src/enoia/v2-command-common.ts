@@ -8,6 +8,7 @@ import {
 import { ApiError } from "../errors/api-error";
 import { roleHasWorkspacePermission } from "../utils/require-workspace-permission";
 import { satisfies, type PermissionMap } from "../utils/role-permissions";
+import { splitRoles } from "../utils/split-roles";
 import {
   assertProjectActive,
   assertProjectVisible,
@@ -61,6 +62,23 @@ export function decode<T>(schema: z.ZodType<T>, raw: unknown): T {
   return value.data;
 }
 
+export const deliveryExecutionPermissions = {
+  project: ["read"],
+  task: ["read", "update"],
+};
+
+export async function rolePermitted(
+  tx: Tx,
+  workspaceId: string,
+  role: string,
+  permission: PermissionMap,
+  lockDefinitions = false,
+) {
+  // Only owner is static. The seeded admin definition can be edited.
+  return splitRoles(role).includes("owner") ||
+    roleHasWorkspacePermission(workspaceId, role, permission, tx, lockDefinitions);
+}
+
 export async function authorized(
   tx: Tx,
   userId: string,
@@ -89,7 +107,13 @@ export async function authorized(
     await authorizeProject(tx, userId, workspaceId, projectId, readOnly);
   assertWorkspaceActive(workspace.archived);
   if (Object.keys(permission).length)
-    await checkRolePermission(tx, workspaceId, member.role, permission);
+    await checkRolePermission(
+      tx,
+      workspaceId,
+      member.role,
+      permission,
+      readOnly === false || readOnly === "share",
+    );
   return member.role;
 }
 export async function checkRolePermission(
@@ -97,11 +121,10 @@ export async function checkRolePermission(
   workspaceId: string,
   role: string,
   permission: PermissionMap,
+  lockDefinitions = false,
 ) {
-  if (
-    !isWorkspaceManager(role) &&
-    !(await roleHasWorkspacePermission(workspaceId, role, permission, tx))
-  )
+  // A membership lock alone cannot prevent a role edit during ATTEMPT_START.
+  if (!(await rolePermitted(tx, workspaceId, role, permission, lockDefinitions)))
     throw bad(403, "FORBIDDEN");
 }
 

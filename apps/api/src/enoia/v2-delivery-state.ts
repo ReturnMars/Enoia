@@ -14,7 +14,6 @@ import {
   workflowEventsTable as events,
   deliveryProjectsTable as delivery,
   nodeAttemptsTable as attempts,
-  dependencyContractsTable as deps,
   artifactsTable as artifacts,
   artifactRevisionsTable as revisions,
 } from "../database/enoia-v2-schema";
@@ -33,9 +32,10 @@ export const reason = z
   .min(1)
   .max(4000)
   .regex(/^[^\0]+$/);
+const maxRevisionIds = 128;
 export const revisionIds = z
   .array(id)
-  .max(128)
+  .max(maxRevisionIds)
   .refine((ids) => new Set(ids).size === ids.length);
 export const planFields = {
   title: id,
@@ -49,7 +49,18 @@ export const draftInput = z.strictObject({
   referenceDocumentIds: revisionIds.optional(),
   notes: reason.optional(),
 });
-export const startInput = z.strictObject({
+export function startRevisionIds({
+  inputRevisionIds = [],
+  draftRevisionId,
+}: {
+  inputRevisionIds?: string[] | undefined;
+  draftRevisionId?: string | undefined;
+}) {
+  return draftRevisionId && !inputRevisionIds.includes(draftRevisionId)
+    ? [...inputRevisionIds, draftRevisionId]
+    : inputRevisionIds;
+}
+export const stewardStartInput = z.strictObject({
   ...planFields,
   workflowRevisionId: id.optional(),
   draftRevisionId: id.optional(),
@@ -66,8 +77,8 @@ export const startInput = z.strictObject({
     .max(128)
     .optional(),
   estimatedMaxTokens: z.int().min(1).max(1000000).optional(),
-  sessionId: id.optional(),
-});
+}).refine((p) => startRevisionIds(p).length <= maxRevisionIds);
+export const startInput = stewardStartInput.safeExtend({ sessionId: id.optional() });
 export const switchInput = z.strictObject({
   taskId: id,
   instanceId: id,
@@ -231,14 +242,6 @@ export async function liveAttempt(tx: Tx, taskId: string, preview = false) {
     .where(and(eq(attempts.taskId, taskId), isNull(attempts.releasedAt)));
   const [a] = await (preview ? query : query.for("update"));
   return a;
-}
-export async function blockedDependency(tx: Tx, taskId: string) {
-  const [edge] = await tx
-    .select({ id: deps.id })
-    .from(deps)
-    .where(and(eq(deps.downstreamTaskId, taskId), eq(deps.status, "active")))
-    .limit(1);
-  return !!edge;
 }
 export async function recordEvent(
   tx: Tx,

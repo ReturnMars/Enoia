@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   parseStructuredReviewOutput,
   resolveNextDeterministicStep,
+  validateWorkflowGraphV2,
 } from "@enoia/workflow-engine";
 import { assertPrdCapabilities, prdNodes } from "./v2-delivery-plan";
 import { lineDiff, publicIsolationProof } from "./v2-delivery-report";
@@ -37,6 +38,28 @@ describe("fixed revision PRD delivery", () => {
       node.requiredCapabilities = ["doc_read"];
       expect(() => prdNodes(altered)).toThrow("CAPABILITY_MISSING");
     }
+  });
+  it("keeps the reviewer read-only in both the graph and the attempt", () => {
+    const altered = structuredClone(graph);
+    const { review } = prdNodes(altered);
+    expect(() => assertPrdCapabilities(review, [...review.requiredCapabilities, "doc_write_draft"]))
+      .toThrow("CAPABILITY_MISSING");
+    review.requiredCapabilities.push("exec_test");
+    expect(() => prdNodes(altered)).toThrow("CAPABILITY_MISSING");
+    expect(prdNodes(defaultPrdWorkflow("pm", "reviewer")).review.requiredCapabilities)
+      .toEqual(["doc_read", "review_structured"]);
+  });
+  it("rejects an optional producer output even in a structurally valid graph", () => {
+    const altered = structuredClone(graph);
+    const { produce, review, gate } = prdNodes(altered);
+    for (const node of [produce, review, gate]) {
+      for (const port of [...node.inputs, ...node.outputs]) {
+        if (port.artifactKind === "prd") port.required = false;
+      }
+    }
+    altered.outputs[0]!.required = false;
+    expect(validateWorkflowGraphV2(altered).ok).toBe(true);
+    expect(() => prdNodes(altered)).toThrow("UNSUPPORTED_DELIVERY_GRAPH");
   });
   it("projects the producer and reviewer session identifiers separately", () => {
     const common = {

@@ -25,7 +25,10 @@ export interface AttemptSessionStore {
   reconcile(
     s: NodeSession,
     local: Resume,
-  ): Promise<PayloadV2<"RESUME_ACK_V2">["resolvedAttempts"]>;
+  ): Promise<{
+    resolvedAttempts: PayloadV2<"RESUME_ACK_V2">["resolvedAttempts"];
+    unconfirmedStarts: AttemptRefV2[];
+  }>;
   ingest(
     s: NodeSession,
     event: AttemptEvent,
@@ -42,6 +45,9 @@ type Session = NodeSession & {
   active: Set<string>;
   inbound: Promise<void>;
   timedOutOffers: Set<string>;
+  // A delivered START may outlive a rolled-back transaction. Never ACK its
+  // events as durable, or let them poison the inbound queue for other jobs.
+  unconfirmedStarts: Map<string, number>;
 };
 type Pending = {
   session: Session;
@@ -135,6 +141,7 @@ export class RuntimeV2Scheduler {
       active: new Set(),
       inbound: Promise.resolve(),
       timedOutOffers: new Set(),
+      unconfirmedStarts: new Map(),
     };
     this.sessions.set(nodeId, s);
     try {
@@ -244,7 +251,7 @@ export class RuntimeV2Scheduler {
         selection?.reason ?? "CONFLICT_STALE_EPOCH",
       );
     const serialized = encode(s, "ATTEMPT_START", start); // Refuse oversized inputs before offering any work.
-    if (s.active.has(start.attemptId))
+    if (s.active.has(start.attemptId) || s.unconfirmedStarts.has(start.attemptId))
       throw new SchedulerError("OFFER_REJECTED", "DUPLICATE_ATTEMPT");
     s.active.add(start.attemptId);
     let accepted = false,
@@ -302,7 +309,8 @@ export class RuntimeV2Scheduler {
       if (beforeStart) await beforeStart(sendStart);
       else await sendStart();
     } catch (e) {
-      if (accepted && !startSent)
+      if (startSent) s.unconfirmedStarts.set(start.attemptId, start.fence);
+      if (accepted)
         await this.cancel(nodeId, epoch, {
           attemptId: start.attemptId,
           fence: start.fence,
@@ -362,19 +370,22 @@ export class RuntimeV2Scheduler {
       }
       if (!s.hello || s.syncing) throw new SchedulerError("INVALID_STATE");
       if (frame.type === "RESUME_V2" && !s.resumed) {
-        const resolvedAttempts = await this.attempts.reconcile(
+        const { resolvedAttempts, unconfirmedStarts } = await this.attempts.reconcile(
           s,
           frame.payload.attempts,
         );
+        for (const ref of unconfirmedStarts)
+          s.unconfirmedStarts.set(ref.attemptId, ref.fence);
+        const resolved = new Set(resolvedAttempts.map((ref) => ref.attemptId));
         s.active = new Set(
           frame.payload.attempts
-            .filter(
-              (a) => !resolvedAttempts.some((r) => r.attemptId === a.attemptId),
-            )
+            .filter((a) => !resolved.has(a.attemptId) && !s.unconfirmedStarts.has(a.attemptId))
             .map((a) => a.attemptId),
         );
         await s.socket.send(encode(s, "RESUME_ACK_V2", { resolvedAttempts }));
         s.resumed = true;
+        for (const ref of unconfirmedStarts)
+          await this.cancel(nodeId, epoch, ref);
         return;
       }
       if (!s.resumed) throw new SchedulerError("INVALID_STATE");
@@ -423,6 +434,7 @@ export class RuntimeV2Scheduler {
         }
         case "ATTEMPT_EVENT": {
           const { attemptId, fence, kind } = frame.payload;
+          if (s.unconfirmedStarts.get(attemptId) === fence) return;
           const ack = await this.attempts.ingest(s, frame.payload);
           if (kind === "terminal" && ack.ackedSeq === frame.payload.seq) {
             s.active.delete(attemptId);

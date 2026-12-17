@@ -111,9 +111,7 @@ export function V2BackendsGovernancePage({
   const [managedPoolKey, setManagedPoolKey] = useState("");
   const [model, setModel] = useState("");
   const [capabilities, setCapabilities] = useState<V2Capability[]>([
-    "doc_read",
-    "doc_write_draft",
-    "review_structured",
+    ...V2_DIRECT_API_CAPABILITIES,
   ]);
   const [strengthTagsInput, setStrengthTagsInput] = useState("");
 
@@ -170,7 +168,7 @@ export function V2BackendsGovernancePage({
     setRuntimeNodeId("");
     setManagedPoolKey("");
     setModel("");
-    setCapabilities(["doc_read", "doc_write_draft", "review_structured"]);
+    setCapabilities([...V2_DIRECT_API_CAPABILITIES]);
     setStrengthTagsInput("");
     setCreateOpen(true);
   };

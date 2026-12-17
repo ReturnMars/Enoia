@@ -14,7 +14,7 @@ export const text = z
 const prose = text.refine((v) => !!v.trim());
 export const capabilities = z
   .array(z.enum(V2_CAPABILITIES))
-  .max(7)
+  .max(V2_CAPABILITIES.length)
   .refine((v) => new Set(v).size === v.length);
 export const metadata = z
   .object({

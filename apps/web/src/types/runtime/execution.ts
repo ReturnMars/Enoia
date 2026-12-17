@@ -1,4 +1,6 @@
-export type RunRole = "architect" | "developer" | "reviewer" | "qa";
+import type { WorkflowRole as RunRole } from "@enoia/workflow-engine/shared";
+
+export type { RunRole };
 
 export type RunStatus =
   | "queued"

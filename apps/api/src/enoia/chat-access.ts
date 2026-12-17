@@ -1,5 +1,5 @@
 import { satisfies, type PermissionMap } from "../utils/role-permissions";
-import { isWorkspaceManager } from "./access";
+import { splitRoles } from "../utils/split-roles";
 import { ChatError, parseChatMasterKey, type ChatScope } from "./chat-core";
 import { and, eq, inArray, or, isNull } from "drizzle-orm";
 import db from "../database";
@@ -50,7 +50,7 @@ export async function chatReadAllowed(
     : { project: ["read"] };
   return (
     (!actor.keyPermissions || satisfies(actor.keyPermissions, permission)) &&
-    (isWorkspaceManager(role) ||
+    (splitRoles(role).includes("owner") ||
       (await roleHasWorkspacePermission(
         actor.workspaceId,
         role,

@@ -20,7 +20,7 @@ services:
       - ./config.yml:/app/config.yml:ro
       - ./storage:/app/storage
     ports:
-      - "127.0.0.1:13000:13000"
+      - "127.0.0.1:15000:13000"
 
   postgres:
     image: registry.cn-shanghai.aliyuncs.com/nocobase/postgres:16

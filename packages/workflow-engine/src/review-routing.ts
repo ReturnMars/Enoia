@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { WorkflowConfig, WorkflowRole, WorkflowStage } from "./index.js";
+import type { WorkflowConfig, WorkflowRole, WorkflowStage } from "./v1-workflow.ts";
 
 const text = z.string().trim().min(1).max(8192).refine(value => !value.includes("\0"));
 const p0 = z.strictObject({ location: text, scenario: text, impact: text, evidence: text });

@@ -1,23 +1,27 @@
 ---
-verified: 2026-12-11
+verified: 2026-12-17
 ---
 
 # 工作流引擎、角色契约与对话编排设计
 
-> **文档性质**：已确认现状（2026-12-07 核验）：Phase 1 Step 1–4（`R-01`–`R-06`）与 **Phase 2 Step 5–7（`R-07`–`R-09`）**均已完成全栈实现、自动化隔离实库 + 真实无头 Codeg 安全回归与双端独立只读异构复审（全部 P0 清零）：Step 5 落地任务全写入口守卫、人工审批门控、5–7 列绑定、三层版本化角色模板、对话 `propose_update_workflow` 与设置页 UI；Step 6 落地候选交付、跨节点只读 Bundle 检出、ACP 会话隔离与异构优先路由、Fail-Closed 审阅/QA 解析、2 轮 P0 熔断与前端审阅视图；Step 7 落地不可变人工验收决策、专用 approve/reject 命令、全链路时间线、统一界面「交付验收台」与全量 21 份 i18n（公网真实模型/真仓浏览器手测挂入 [backlog `V-05`](../backlog.md#待验证已落地但缺完整验证证据)）。
+本文说明 Phase 1–2 有仓项目的 `legacy` 工作流与对话提案，接口以 `/api/enoia/v1` 为准。v2 无仓 PRD 交付走[独立的交付与验收路径](run-execution-api.md#phase-b-无仓交付接口r-14-后端)。
+
+[ADR 0022](../decisions/0022-以需求成果接入并经产品与技术联合评审后调度研发任务.md) 确认的标准研发流程是 v3 目标。交接、并行设计、人工联合评审及调度分工见[产品规范](../product/requirements-to-dispatch.md)。下文的 `Backlog → Ready` 审批、`architect` Run 和候选验收均不承担 Gate 1 放行职责。
 
 ---
 
-## 一、双轨研发工作流设计（0→1 串行 + 1→100 并行）
+## 一、既有项目的工作流模板
 
-为兼顾 0→1 新项目建骨架的严谨性与 1→100 存量迭代的敏捷性，Enoia 内置两条默认工作流（Phase 2 支持自定义扩展）：
+[工作流引擎](../../packages/workflow-engine/src/shared.ts)为 Web 和 API 提供同一套预设工厂。每次调用都生成独立的审批配置。两种预设均开启依赖锁、人工审批、自动审阅与自动返工，区别在于是否自动执行 QA。
 
-| 工作流模板 | 适用场景 | 阶段流转与卡点 |
+| 模板 | 典型用法 | 独立审阅通过后 |
 | --- | --- | --- |
-| **`Standard`（0→1 架构优先流）** | 新项目立项、跨模块重构、大需求 | `Backlog` → **【人工批准】`Ready`** → **架构师单（串行高优，阻塞下游研发子单）** → 骨架/契约合入基线解锁依赖 → **研发单（多模块独立 Worktree 并行）** → **独立审阅单（全新空白只读）** → **测试验收单** → **【人工拍板】`Human Acceptance` → `Done`** |
-| **`Fast`（1→100 快速迭代流）** | 已有清晰架构下的小需求、常规 Bug 修复 | `Backlog` → **【人工批准】`Ready`** → **研发单（单路 Worktree）** → **独立审阅单** → **【人工拍板】`Human Acceptance` → `Done`** |
+| `Standard` | 新项目或较大改动，可用 `blocks` 让研发单等待架构单完成 | 自动派发 QA，通过后待人工验收 |
+| `Fast` | 既有架构下的小需求和缺陷 | 直接待人工验收 |
 
-### 四条不可绕过的后端状态机硬规则（Phase 1 在共享写入口落地基础前置依赖校验，Phase 2 在 `workflow-engine` 开放完整可配置引擎）
+模板不会自动创建架构单或合并 PR。`Fast` 也没有 v3 `SHORTCUT` 的建单或授权语义。
+
+### 后端守卫与默认配置
 1. **0→1 依赖锁（`DEPENDENCY_BLOCKED`）**：只检查 `blocks` 关系。启用依赖锁时，绑定了 `backlogColumnId` 的项目允许把依赖未满足的任务放入 `Backlog`，但禁止进入 `Ready`；未绑定 `backlogColumnId` 的项目用 `Ready`（默认 `to-do`）作为执行前等待池，允许建单、导入或移入等待池，包括只绑定 `humanAcceptanceColumnId` 的 6 列项目。无论是否绑定 `backlogColumnId`，只要有前置任务未进入 `Done`，进入 `In Progress`、`In Review`、`Human Acceptance` 或 `Done` 及所有 Runtime 派发仍返回 `409` 和阻塞任务列表。
 2. **人工审批门控**：受保护的状态跃迁（默认 `Backlog → Ready`、`Human Acceptance → Done`）必须由具备审批权限的人类账号触发，无权成员或 AI 触发返回 `403`。
 3. **强制写审分离**：自动和手动 `reviewer`/`qa` 均使用新的只读 ACP 会话。审阅运行和候选来源必须有不同的真实 ACP 会话 ID；自动派发优先选择与候选来源不同的 Agent 标识。
@@ -48,9 +52,11 @@ verified: 2026-12-11
 4. **拉取仓库规范索引（Git / Skills）**：按固定 commit 读取适用目录的 `AGENTS.md` 与对应角色 `SKILL.md` 摘要；
 5. **Token 预算裁剪**：优先保留当前任务描述、依赖约束与实时 Runtime 槽位；按序截断历史长评论与长执行日志并标记省略。
 
+[历史消息与撤权处理](run-execution-api.md#phase-b-无仓交付接口r-14-后端)适用于消息列表、回放及下一轮上下文。全局、项目及任务会话即使未调用工具，也要复核已记录的资料来源。旧消息的处理边界见同一节。
+
 ### 2. 对话写操作提案确认机制（ASK / ALLOW）
-- **只读工具（`ALLOW`）**：`list_projects`、`query_tasks`、`get_runtime_status`、`get_run_diff_summary` 等直接执行并返回结构化数据（在线节点数与槽位在 UI 中直接渲染结构化视图，防止模型口头转述失真）。
-- **写操作与调度工具（`ASK`）**：Phase 1 涵盖 `propose_create_tasks`、`propose_transition_task`、`propose_dispatch_run`；Phase 2（`R-07`/`R-08`）扩展 `propose_update_workflow`。所有写工具**绝不直接落库**，而是创建一条带 `proposalId`、目标对象版本指纹与过期时间（默认 15 分钟）的 `chat_proposals` 记录，前端渲染可交互确认卡片。
+- **v1 只读工具（`ALLOW`）**：`list_projects`、`query_tasks`、`get_runtime_status`、`get_run_diff_summary` 等直接执行并返回结构化数据（在线节点数与槽位在 UI 中直接渲染结构化视图，防止模型口头转述失真）。
+- **v1 写操作与调度工具（`ASK`）**：Phase 1 涵盖 `propose_create_tasks`、`propose_transition_task`、`propose_dispatch_run`；Phase 2（`R-07`/`R-08`）扩展 `propose_update_workflow`。所有写工具**绝不直接落库**，而是创建一条带 `proposalId`、目标对象版本指纹与过期时间（默认 15 分钟）的 `chat_proposals` 记录，前端渲染可交互确认卡片。
 - **建单默认列**：模型上下文提供每个项目的 `defaultStagingColumnId` 和已绑定列的 `workflowStage`。`propose_create_tasks` 在生成提案时，仅当 `status` 和 `columnId` 都省略才按 `Backlog` → `Ready` → 原有 `to-do` 规则选列；能解析的默认列以既有 `columnId` 字段写入提案载荷，同步用于实时事件、回放和确认。确认时以已持久化的 `payload.action` 为准，不重新选列；旧提案若两项均未指定，仍落到预览中的 `to-do`。任务和 `dependsOnTempIds` / `dependsOnTaskIds` 建立的关系在同一事务内提交或回滚。
 - **确认执行事务**：
   1. 用户点击「确认执行」→ 后端锁 `chat_proposals` 行（`SELECT ... FOR UPDATE`），校验操作人匹配、提案未过期（超 15 分钟持久化 `expired` 并返 `410 PROPOSAL_EXPIRED`）、未执行过（重复点击返回同一历史回执，保证严格幂等）；
@@ -76,7 +82,7 @@ verified: 2026-12-11
 
 | 方法与路径 | 请求和响应 |
 | --- | --- |
-| `GET/PUT /projects/:projectId/binding` | `{ binding }`，GET 未设置时为 `null`。PUT 保留原契约（`repoId`、必填 `readyColumnId/inProgressColumnId/inReviewColumnId/doneColumnId/blockedColumnId` 以及原有 Git 字段）；新增 `backlogColumnId?: string \| null`、`humanAcceptanceColumnId?: string \| null`。省略保留旧值；`null` 解绑；响应两字段始终为 `string \| null`。只返回 Git 凭据掩码和 `hasGitCredential`，不返回凭据。 |
+| `GET/PUT /projects/:projectId/binding` | 列绑定、Git 配置与活动 Run 限制见[项目绑定](run-execution-api.md#项目绑定)。 |
 | `GET /projects/:projectId/workflow` | `{ workflow, columns }`，两者各自可为 `null`。`columns` 使用七阶段 ID 作键，值为列 ID 或 `null`。`workflow` 包含 `{ projectId, workspaceId, templateKey, version, config, updatedBy, createdAt, updatedAt }`；首版 `version: 1`。 |
 | `PUT /projects/:projectId/workflow` | `{templateKey: 'standard' \| 'fast', expectedVersion?}` 或 `{templateKey: 'custom', expectedVersion?, config}` → `{ workflow }`。初建用 `expectedVersion: 0`；冲突时重新 GET，返回 `409 WORKFLOW_VERSION_CONFLICT`。 |
 | `GET /role-templates`、`GET /projects/:projectId/role-templates` | `{ templates: [{ role, active, effective, history }] }`。`active` 为该作用域的完整活动修订或 `null`；`effective` 含 `templateSource`、`templateVersion`、`templateRevisionId`、`content`、`contentSha256`、`constraints`。`history` 只列当前作用域的版本元信息（不含历史原文），按版本倒序。 |
@@ -91,17 +97,10 @@ verified: 2026-12-11
 - `ALLOW get_project_workflow({projectId})` 返回 `{projectId, columns, templateKey, version, config}`，受项目可见性和对话作用域限制；紧凑上下文只给审批人数 `approverUserCount`，不给用户 ID。
 - `ASK propose_update_workflow({projectId, workflow?, roleTemplates?})` 至少带工作流更新或一个角色的更新；JSON 结构与项目 REST PUT 相同。点击确认向 `/chat/proposals/:proposalId/confirm` POST 空对象；成功返回 `{proposal, receipt:{type:'update_workflow', projectId, workflowVersion:number|null, roleTemplateRevisions:[{role, revisionId, version}]}}`。绑定、工作流或模板指纹已变返回 `409 PROPOSAL_STALE`；超过 15 分钟返回 `410 PROPOSAL_EXPIRED`；版本冲突、无权审批者沿用 REST 错误。确认只允许提案发起人的交互会话，重新校验 `project:update`（只有 `task:update` 不够）；并发重复确认返回同一回执。
 
-#### Step 5 文件清单
-
-下列花括号表示逐个文件，Kaneo 既有文件的完整清单见 [UPSTREAM.md](../../UPSTREAM.md#kaneo) 的 Step 5 记录（包含 `apps/api/package.json`、`apps/api/drizzle/meta/_journal.json`）：
-
-- 新增：`apps/api/drizzle/0082_enoia_step5_workflow_and_templates.sql`、`apps/api/drizzle/meta/0082_snapshot.json`、`apps/api/src/enoia/{workflow-actor,workflow-settings}.ts`、`apps/api/src/utils/interactive-auth.ts`、`packages/workflow-engine/{package.json,tsconfig.json,src/index.ts,test/workflow.test.ts}`、`scripts/verify-step5-workflow.mjs`。
-- 修改 Enoia 后端：`apps/api/src/database/enoia-schema.ts`、`apps/api/src/enoia/{chat-context,chat-proposals,chat-routes,commands,delivery-service,guards,pg-store,project-binding,routes,routes.test,run-dispatch,run-snapshot,run-snapshot.test}.ts`、`packages/protocol/src/index.ts`、`packages/chat-orchestrator/{package.json,src/context-assembler.ts,src/orchestrator.ts,src/proposals.ts,src/tools.ts,test/orchestrator.test.ts,test/proposals.test.ts,test/providers.test.ts}`、`packages/runtime-daemon/{src/codeg-adapter.ts,src/git-artifacts.ts,test/agent-home.test.ts,test/fixtures/codeg-server.mjs}`。
-- 修改构建、验证与文档：`package.json`、`pnpm-lock.yaml`、`scripts/{local-db-target,verify-step4-execution}.mjs`、`UPSTREAM.md`、`docs/{backlog,development,architecture/README,architecture/workflow-and-orchestration}.md`。
-
 ### 5. Step 6 候选审阅、验收与自动派发
 
 - `Ready` 仅派发 `architect`、`developer`，接单后进入 `In Progress`。`In Review` 仅在有可审阅的当前候选时派发 `reviewer`、`qa`；接单不移列。`changes_requested`、`blocked`、`human_rejected` 候选不能重新审阅或被标记为已验收。产出 Run 按 `(sourceRunId, sourceFence)` 登记候选；启用交付时等 PR 成功才登记，否则须有已验证的新提交。同一 SHA（不区分大小写）不构成新候选。登记与移列在同一事务，提交后再派发。自动派发要求最近一次 Run 干净成功：有进程树退出证明、锁已释放、未经过异常断线重新对账或人工释放。候选 ID 与下一角色组成幂等键，在入队事务写入 `lastAutoDispatchKey`；已归档的任务、项目或工作空间不参与自动派发。
+- [自动派发](../../apps/api/src/enoia/workflow-router.ts)在选节点前和认领时核对当前候选与项目绑定的仓库。换仓后停止旧候选自动返工。等待队列按任务 ID 每批扫描至多 100 项，下一轮接着上次的位置扫描，到末尾后再从头开始。
 - 选节点仅考虑在线、非排空、未吊销、映射仓库且有空闲槽位的可见节点。优先不同 Agent；只有同 Agent（或来源 Agent 未知）时，允许降级则显式记录 `heterogeneousFallback=true`，严格模式等待 `HETEROGENEOUS_NODE_REQUIRED`，手动选同 Agent 返回 `409`。没有合格节点时等待 `NO_ELIGIBLE_REVIEWER_NODE`。REST 与对话确认均使用候选基准，未指定 Agent 时从目标节点优先选不同 Agent。这是 Agent 标识的异构性，不代表已验证实际供应商或模型。
 - 只读角色的系统契约强制要求 fenced JSON：`enoia-review-json` 为 `{ verdict: 'approve' | 'request_changes', summary, p0: [{ location, scenario, impact, evidence }], p1: [{ location, impact, evidence }], p2: [{ location, note }] }`；`enoia-qa-json` 为 `{ verdict: 'pass' | 'fail', summary, positiveChecks: [{ name, passed, detail }], negativeChecks: [{ name, passed, detail }], evidence: string[] }`。缺失、格式错误或多个目标块一律不通过；反引号和波浪号围栏都参与检查。审阅通过必须零 P0，打回必须至少一个 P0；QA 通过需要证据、至少一项通过的正向检查和两项名称不同（忽略大小写）的通过负向检查，且不得有失败检查。模板不能替换输出契约。候选交接、差异和测试摘要及结构化返工信息是非可信数据，不进入系统契约。
 - 同一任务历史 Run 或候选审阅中使用过的 ACP 会话不能再次用于审阅/QA。会话不隔离、解析失败或 QA 未通过会阻塞任务，不触发自动返工。有效自动审阅 P0 在阈值内返回 `Ready`，保持 `pendingReworkContext` 并按配置派发研发；超过阈值记录 `AUTO_REVIEW_P0_LIMIT_EXCEEDED`。返工无新候选时保留上下文，以 `REWORK_NO_NEW_CANDIDATE` 阻塞，不进入 `In Review`。写角色终态带错误不会晋级；只读角色带错误但有退出证明时释放锁、将候选标记为 `review_failed` / `qa_failed` 并记录错误，不触发自动派发。Fast 审阅通过即到 `Human Acceptance`；Standard 先留在 `In Review` 派发 QA，审阅与 QA 都通过才进人工验收；未映射验收列时仍留在 `In Review`。`Done` 始终由人类审批，任何路径均不自动合并 PR。
@@ -114,14 +113,6 @@ verified: 2026-12-11
 - `currentCandidate` 为 `null` 或候选；`candidates` 是按创建时间倒序的历史，含 `candidateId, workspaceId, projectId, taskId, sourceRunId, sourceFence, sourceRole, sourceAgent, sourceSessionId, repoId, baseCommit, headCommit, branchName, bundleSha256, bundleBytes, deliveryId, handoffSummary, diffSummary, testSummary, status, isCurrent, createdAt, updatedAt`。`status` 为 `pending_review / in_review / review_failed / changes_requested / pending_qa / in_qa / qa_failed / ready_for_acceptance / accepted / human_rejected / superseded / blocked`。
 - `reviews` 按创建时间倒序，含 `reviewId, workspaceId, projectId, taskId, candidateId, runId, role, reviewRound, developerSessionId, reviewerSessionId, sessionIsolated, sourceAgent, reviewerAgent, heterogeneous, heterogeneousFallback, verdict, p0Count, p1Count, p2Count, findings, createdAt`。`verdict` 为 `approve / request_changes / pass / fail / parse_failed / failed`；`findings` 为结构化判定，不是原始输出。
 - `availableDispatchRoles` 是当前阶段可派发的角色数组（持锁或任务归档时为空）；`eligibleReviewNodes` 项为 `{nodeId, agent, heterogeneous, heterogeneousFallback}`，已按异构优先排列，严格模式排除降级项。时间为 ISO 字符串。Run/Snapshot 新字段和仅供节点读取的 Bundle 接口见 [Run 执行与交付接口](run-execution-api.md)。
-
-#### Step 6 文件清单
-
-- 数据库：`apps/api/drizzle/0083_enoia_step6_candidates_and_routing.sql`、`apps/api/drizzle/meta/{0083_snapshot,_journal}.json`、`apps/api/src/database/enoia-schema.ts`。
-- 后端：`apps/api/src/enoia/{bounded-text,chat-proposals,commands,delivery-service,delivery-service.test,guards,pg-store,routes,run-dispatch,run-snapshot,run-snapshot.test,service,workflow-router}.ts`。
-- 包：`packages/workflow-engine/{src/index.ts,src/review-routing.ts,test/review-routing.test.ts}`、`packages/protocol/src/{index,step4-events}.ts`、`packages/runtime-daemon/src/{codeg-adapter,daemon-client,index,run-ledger,worktree}.ts`、`packages/runtime-daemon/test/worktree.test.ts`、`packages/runtime-scheduler/src/{scheduler,types}.ts`。
-- 验证：`package.json`、`apps/api/scripts/verify-step2-db.mjs`、`scripts/{isolated-verification-db,local-db-target,verify-step3-chat,verify-step4-execution,verify-step5-workflow,verify-step6-review-routing}.mjs`、`scripts/fixtures/{step4-execution-acp,step6-review-acp}.mjs`。
-- 文档：`UPSTREAM.md`、`docs/{backlog,development,architecture/run-execution-api,architecture/workflow-and-orchestration}.md`。
 
 ### 6. Step 7 结构化交付与人工验收（R-09）
 
@@ -142,12 +133,7 @@ verified: 2026-12-11
 - **时间线与脱敏**：`timeline` 按 `at` 正序；每项有 `kind, at, id`。`run / run_released` 追踪执行与释放；`delivery / candidate / review` 通过 Run、交付、候选及审阅 ID 串起 PR、提交、P0/P1/P2、ACP 会话隔离与异构或降级；`auto_rework_requested / circuit_breaker` 保存审阅时的路由结论；`rework_run` 链接返工 Run、来源候选及人工决定；`human_decision` 包含操作者和备注。早期审阅没有持久化路由结论，不追补推测事件。验收 DTO 不含 `promptBundle`、`testCommand`、Bundle 哈希、原始 `finalOutput`、原始补丁或测试输出、Git 或模型凭据。
 - **派发保护**：`POST /runs/dispatch` 的 `reviewer / qa` 支持 `expectedCandidateId`，准备和事务入队时均校验；不匹配返回 `409 STALE_CANDIDATE`。验收详情和工作流状态均在仓库换绑后标记 `repoMismatch: true`，不再给出 `reviewer / qa` 或审阅节点。
 
-#### Step 7 文件清单
-
-- 数据库：`apps/api/drizzle/0084_enoia_step7_human_acceptance.sql`、`apps/api/drizzle/meta/{0084_snapshot,_journal}.json`、`apps/api/src/database/enoia-schema.ts`。
-- 后端：`apps/api/src/enoia/{acceptance-service,acceptance-view,guards,pg-store,routes,run-dispatch,run-snapshot,service,workflow-router}.ts`、`apps/api/src/task/controllers/{duplicate-task,move-task,reorder-tasks,resolve-task-status-column,update-task}.ts`、`apps/api/src/utils/authenticated-api-middleware.ts`、`packages/{runtime-scheduler/src/types,workflow-engine/src/review-routing}.ts`。
-- 回归：`package.json`、`scripts/{verify-step4-execution,verify-step5-workflow,verify-step6-review-routing,verify-step7-acceptance}.mjs`、`scripts/fixtures/step6-review-acp.mjs`。`pnpm run verify:step7-acceptance` 在 `enoia-dev-postgres` 隔离数据库、真实无头 Codeg 和回环 GitHub PR 模拟服务下运行，由 `scripts/isolated-verification-db.mjs` 清理数据库和角色。
-- 前端与国际化：`apps/web/src/types/runtime/{acceptance,execution,workflow-state}.ts`、`apps/web/src/fetchers/runtime/{get,approve,reject}-task-acceptance.ts`、`apps/web/src/hooks/queries/runtime/{use-get-task-acceptance,run-cache,use-run-stream}.ts`、`apps/web/src/hooks/mutations/runtime/{use-acceptance-mutations,runtime-error}.ts`、`apps/web/src/lib/task-workflow-error.ts`、`apps/web/src/components/runtime/execution/{task-acceptance-console,acceptance-decision-dialogs,acceptance-timeline,task-execution-panel,dispatch-run-dialog,candidate-reviews-section,step7-acceptance-console.test}.tsx` 及 `i18n/schema.json` + 21 份 `i18n/*.json`（新增 120 项叶子键）。
+实现入口见[工作流路由](../../apps/api/src/enoia/workflow-router.ts)、[验收命令](../../apps/api/src/enoia/acceptance-service.ts)和[验收视图](../../apps/api/src/enoia/acceptance-view.ts)。上游接线记录见 [UPSTREAM.md](../../UPSTREAM.md#kaneo)。
 
 ## 四、双层模型解析与安全隔离（`chat_model_configs`）
 

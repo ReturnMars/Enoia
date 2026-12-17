@@ -755,7 +755,17 @@ async function verify(url, pool) {
             return;
           }
         }
-        if (body.tools) {
+        const lastMessage = body.messages.at(-1);
+        if (
+          body.tools &&
+          lastMessage.role === "user" &&
+          typeof lastMessage.content === "string" &&
+          lastMessage.content.endsWith("\n\nGLOBAL_NO_TOOL")
+        ) {
+          frames.push({
+            choices: [{ delta: { content: "GLOBAL_CONTEXT_ECHO" }, finish_reason: "stop" }],
+          });
+        } else if (body.tools) {
           assert.ok(
             body.tools.some(
               (t) => t.function.name === "v2_draft_delivery_plan",
@@ -1136,6 +1146,21 @@ async function verify(url, pool) {
       );
       const unreadable = await ask("task.delivery.start", plan);
       await setMemberRole("project_reader");
+      const { authorized } = await import("../apps/api/src/enoia/v2-command-common.ts");
+      const lockRoleFromOtherSession = () => query(
+        "select id from workspace_role where workspace_id=$1 and role='project_reader' for update nowait",
+        [w],
+      );
+      for (const mode of ["preview", "share"]) {
+        await db.transaction(async (tx) => {
+          await authorized(tx, member.user.id, w, project, null, { project: ["read"] }, mode);
+          if (mode === "preview")
+            assert.equal((await lockRoleFromOtherSession()).length, 1);
+          else
+            await assert.rejects(lockRoleFromOtherSession, { code: "55P03" });
+        });
+      }
+      assert.equal((await lockRoleFromOtherSession()).length, 1);
       await http(
         prefix + "/actions/" + unreadable.actionId,
         fail(403, "FORBIDDEN", other),
@@ -1170,6 +1195,58 @@ async function verify(url, pool) {
         status: 201,
         body: { scope: { kind: "global" } },
       });
+      const openPlainTurn = async (scope) => {
+        const { session } = await http(chatBase + "/sessions", {
+          ...other, status: 201, body: { scope },
+        });
+        const path = `${chatBase}/sessions/${session.sessionId}/messages`;
+        const result = await http(path, {
+          ...other,
+          body: { clientMessageId: randomUUID(), scene: "delivery-chat", text: "GLOBAL_NO_TOOL" },
+        });
+        assert.equal(result.type, "done", result.code);
+        const reply = (await http(path, other)).messages[1];
+        assert.equal(reply.content, "GLOBAL_CONTEXT_ECHO");
+        assert.deepEqual(reply.toolResults, []);
+        return { session, path };
+      };
+      const { session: plainThread, path: plainPath } = await openPlainTurn({ kind: "global" });
+      const { listMessages } = await import("../apps/api/src/enoia/chat-messages.ts");
+      const limited = await listMessages(
+        { ...actor, keyPermissions: { project: ["read"] } },
+        plainThread.sessionId, 0, 10,
+      );
+      assert.equal(limited.messages[1].contentRedacted, true);
+      assert.equal(limited.messages[1].content, "");
+      const { replayTurn, reserveTurn } = await import("../apps/api/src/enoia/chat-messages.ts");
+      const { loadChatMasterKey } = await import("../apps/api/src/enoia/chat-access.ts");
+      const checkRevocation = async (thread, path) => {
+        const hidden = (await http(path, other)).messages[1];
+        assert.equal(hidden.contentRedacted, true);
+        assert.equal(hidden.content, "");
+        const events = [];
+        await replayTurn(actor, thread.sessionId, 2, AbortSignal.timeout(2000), async (name, data) => {
+          assert.notEqual(name, "delta");
+          if (name === "done") events.push(data.contentRedacted);
+        });
+        assert.deepEqual(events, [true]);
+        const next = await reserveTurn(
+          actor, thread.sessionId,
+          { clientMessageId: randomUUID(), text: "next", scene: "delivery-chat" },
+          loadChatMasterKey(),
+        );
+        assert.equal(next.kind, "turn");
+        assert.deepEqual(next.history, []);
+      };
+      for (const scope of [
+        { kind: "project", projectId: project },
+        { kind: "task", projectId: project, taskId: job.taskId },
+      ]) {
+        const { session, path } = await openPlainTurn(scope);
+        await setMemberRole("project_reader");
+        await checkRevocation(session, path);
+        await setMemberRole("member");
+      }
       const { stewardTools, actionCard } =
         await import("../apps/api/src/enoia/v2-steward.ts");
       const runtime = await stewardTools(
@@ -1272,8 +1349,7 @@ async function verify(url, pool) {
       assert.equal(hidden.contentRedacted, true);
       assert.equal(hidden.content, "");
       assert.deepEqual(hidden.toolResults[1].result.data, redacted);
-      const { replayTurn, reserveTurn } =
-        await import("../apps/api/src/enoia/chat-messages.ts");
+      await checkRevocation(plainThread, plainPath);
       const replay = [];
       await replayTurn(
         actor,
@@ -1290,8 +1366,6 @@ async function verify(url, pool) {
         "insert into chat_messages(message_id,session_id,seq,role,content) values($1,$2,1,'user','PRIVATE_HISTORY_USER')",
         [randomUUID(), globalThread.sessionId],
       );
-      const { loadChatMasterKey } =
-        await import("../apps/api/src/enoia/chat-access.ts");
       const reserved = await reserveTurn(
         actor,
         globalThread.sessionId,
@@ -1507,6 +1581,35 @@ async function verify(url, pool) {
           (b) => b.profileId === direct && b.online,
         ),
       );
+      // Adding a dependency after approval must not wait for a second approval.
+      const lateEdge = await ask("dependency.contract.create", {
+        upstreamTaskId: job.taskId,
+        downstreamTaskId: offline.taskId,
+        outputPort: "prd",
+        unlockOn: "artifact_accepted",
+      });
+      await confirm(lateEdge.actionId);
+      const [attached] = (await report(offline.taskId)).dependencies;
+      assert.equal(attached.status, "satisfied");
+      assert.equal(attached.satisfiedRevisionId, done.currentCandidate.revisionId);
+      // Recreate the older writer's still-active edge against an already accepted PRD.
+      const oldChild = await start({ roleBackendOverrides: { produce_prd: offlineProfile } });
+      const oldId = randomUUID();
+      await query(
+        `insert into dependency_contracts(id, workspace_id, project_id, upstream_task_id, downstream_task_id,
+          output_port, unlock_on, status, created_by) values ($1,$2,$3,$4,$5,'prd','artifact_accepted','active',$6)`,
+        [oldId, w, project, job.taskId, oldChild.taskId, owner.user.id],
+      );
+      const canRetry = await report(oldChild.taskId);
+      assert.equal(canRetry.acceptance.canResume, true);
+      const oldEdge = async () => (await query(
+        "select status, satisfied_revision_id from dependency_contracts where id=$1", [oldId],
+      ))[0];
+      assert.equal((await oldEdge()).status, "active", "a report must not repair the ledger");
+      await act("task.delivery.resume", { taskId: oldChild.taskId });
+      assert.deepEqual(await oldEdge(), {
+        status: "satisfied", satisfied_revision_id: done.currentCandidate.revisionId,
+      });
       const switching = {
         taskId: offline.taskId,
         instanceId: offline.instanceId,
@@ -2027,6 +2130,8 @@ async function verify(url, pool) {
       let heldCancel,
         delayCancel = false;
       const starts = [];
+      const terminalEpochs = new Map();
+      const acknowledged = new Set();
       // Exercise the real Node HTTP adapter for every upload. Additional requests at this
       // boundary probe auth, session fencing and idempotency before the daemon sees its receipt.
       const server = createServer(async (req, res) => {
@@ -2151,12 +2256,20 @@ async function verify(url, pool) {
           }),
           websocketFactory: (url, options) => {
             ws = new Ws(url, options);
+            const sendFrame = ws.send.bind(ws);
+            ws.send = (raw, ...args) => {
+              const frame = JSON.parse(String(raw));
+              if (frame.type === "ATTEMPT_EVENT" && frame.payload.kind === "terminal")
+                terminalEpochs.set(frame.payload.attemptId, frame.sessionEpoch);
+              return sendFrame(raw, ...args);
+            };
             const emit = ws.emit.bind(ws);
             ws.emit = (name, ...args) => {
               if (name === "message") {
                 const frame = JSON.parse(String(args[0]));
                 if (frame.type === "WELCOME_V2") epoch = frame.sessionEpoch;
                 if (frame.type === "RESUME_ACK_V2") ready = true;
+                if (frame.type === "ATTEMPT_EVENT_ACK") acknowledged.add(frame.payload.attemptId);
                 if (frame.type === "ATTEMPT_OFFER" && onOffer) {
                   const run = onOffer;
                   onOffer = undefined;
@@ -2624,8 +2737,38 @@ async function verify(url, pool) {
           { taskId: live.job.taskId },
           fail(409, "INSTANCE_CLOSED"),
         );
+        stage = "B3 delivered START followed by a rolled-back commit";
+        // Fault injection is confined to the disposable verification database.
+        await query(`create function fixture_rollback_start() returns trigger language plpgsql as $$ begin
+          raise exception 'Fixture rolled back START'; end $$;
+          create constraint trigger fixture_rollback_start after update on node_attempts
+          deferrable initially deferred for each row
+          when (old.execution_ref is null and new.execution_ref is not null)
+          execute function fixture_rollback_start()`);
+        const uncertain = await runAcp({ title: "B3_HOLD" });
+        await query("drop trigger fixture_rollback_start on node_attempts");
+        const rolledBack = await until(
+          () => starts.find((s) => s.taskId === uncertain.taskId), "START sent before rollback",
+        );
+        const uncertainId = rolledBack.attemptId;
+        const firstEpoch = await until(() => terminalEpochs.get(uncertainId), "cancelled local job");
+        assert.ok(await adapter.isProcessTreeExited({ runId: uncertainId, fence: rolledBack.fence }));
+        ws.terminate();
+        await until(() => ready && terminalEpochs.get(uncertainId) > firstEpoch, "unconfirmed terminal replay");
+        const replayEpoch = epoch;
+        const [pending] = await query(
+          "select state,execution_ref,released_at from node_attempts where id=$1", [uncertainId],
+        );
+        assert.deepEqual(pending, { state: "reconcile_required", execution_ref: null, released_at: null });
+        assert.equal(acknowledged.has(uncertainId), false);
+        assert.equal((await report(uncertain.taskId)).task.disposition, "blocked");
+        await act("attempt.reconcile_release", {
+          taskId: uncertain.taskId, attemptId: uncertainId, reason: "已核实测试执行进程退出",
+        });
         stage = "B3 offline lock and switch";
         const lost = await hold();
+        assert.equal(epoch, replayEpoch, "replay must not disconnect the next job");
+        assert.equal(acknowledged.has(uncertainId), false);
         await until(
           async () =>
             (
