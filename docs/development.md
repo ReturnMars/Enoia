@@ -77,6 +77,23 @@ python3 docs/_tools/check_docs.py --self-test
 python3 docs/_tools/check_docs.py
 ```
 
+### M1 控制面基础
+
+首次运行或更新依赖时执行 `pnpm install --frozen-lockfile`。单独加载 API 源码前可用 `pnpm run build:api-deps` 构建工作区依赖。需要 Runtime 的隔离验证使用 `pnpm run build:verification-deps`。相应根脚本已接入预构建。
+
+API 在启动迁移及监听端口前校验监听地址、端口、显式配置的 API 和 Web 地址以及 PostgreSQL 连接地址。非空 `DATABASE_URL` 优先，否则校验 `POSTGRES_HOST`、`POSTGRES_PORT`，其余连接参数和本地默认值沿用 Kaneo。校验失败只报告字段名并以非零状态退出。
+
+探针应直连 API 监听端口（默认 1337）。`dev:public` 网关可能将非 `/api` 路径回退到 Web 页面，单看 HTTP 200 无法证明 API 就绪。
+
+| 探针 | 检查范围 | 响应 |
+| --- | --- | --- |
+| `GET /healthz` | 仅检查 API 存活，不访问数据库 | `200 {"status":"ok"}` |
+| `GET /readyz` | 使用现有 PostgreSQL 连接池执行 `SELECT 1`。查询超时 2 秒，获取连接另受连接池超时限制 | 成功同上，失败返回 `503 {"status":"unavailable"}` |
+
+两个探针免登录且禁用缓存，透传合法的 UUIDv7 `X-Trace-Id`，缺失或不合法时生成新值。结构化日志只输出追踪 ID、探针和状态等固定字段。原 `/api/health` 不变。跨 Outbox 和 Runtime 的全链路追踪仍属目标。
+
+`P0-SCAF-01` 在本地通过[架构门禁](engineering/enoia-engineering-implementation-v2.md#71-dependency-cruisercjs-必配门禁pnpm-run-checkarch)、规则回归、TypeScript 类型检查、构建与测试，以及 Phase A/B 隔离实库回归。两个探针的成功响应和追踪 ID 已用本机 API 和隔离 PostgreSQL 验证，依赖异常的 503 由自动化测试覆盖。
+
 ### Enoia Monorepo 本地开发与验证（Phase 1 Step 1 已实测）
 
 [运行协议的纯常量入口](../packages/protocol/src/capabilities.ts)统一提供 v2 能力和数据边界。数据库的角色能力类型也引用此处。Web 从 [`@enoia/workflow-engine/shared`](../packages/workflow-engine/src/shared.ts) 引用工作流预设、阶段、能力列表和类型。浏览器运行时只加载常量与预设。API 使用包根入口的校验、归约和指纹逻辑。首次独立启动 Web 或改动引擎源码后，先运行 `pnpm -r --filter @enoia/workflow-engine... run build` 更新 `dist`。全仓 TypeScript 校验会先构建该包。
@@ -85,6 +102,8 @@ python3 docs/_tools/check_docs.py
 ```bash
 # 1. 安装依赖与纯 TS 构建/类型检查/单测（无需 Rust 工具链）
 pnpm install --frozen-lockfile
+pnpm run check:arch
+pnpm run test:arch
 pnpm run typecheck:ts
 pnpm run build:ts
 pnpm run test:ts

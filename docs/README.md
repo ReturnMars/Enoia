@@ -38,7 +38,7 @@ verified: 2026-12-17
 | 0→1 / 1→100 自定义工作流、4 角色契约与对话提案确认机制 | [工作流与对话编排](architecture/workflow-and-orchestration.md) |
 | Enoia v3 目标总体技术架构（对齐产品 5 列 / 16 份规范、分层任务池、测试左移与 `S3-03` 自动合并） | [Enoia 目标总体技术架构（v3）](architecture/enoia-target-architecture-v3.md) |
 | 目标架构的 `0089+` 数据模型 DDL（`0089`–`0091` 向前兼容迁移）与权威状态机（`FSM-01`–`03`） | [Enoia `0089+` 数据模型与状态机](architecture/enoia-0089-data-model-and-fsm.md) |
-| 规划中的 REST / SSE / Outbox / WSS 契约与 `@enoia/contracts` 包 | [Enoia v2 全量接口与事件契约](architecture/enoia-v2-api-and-event-contracts.md) |
+| 已实现的 `@enoia/contracts` 公共契约与规划中的 REST / SSE / Outbox / WSS 接口 | [Enoia v2 全量接口与事件契约](architecture/enoia-v2-api-and-event-contracts.md) |
 | 工程规范、外部参考标准与安全/质量红线 | [工程规范总入口](engineering/README.md) |
 | **公司级通用技术架构设计规范（`S2-01`–`S2-04`、`G1-01` + 四大技术栈附表，可挂载 Enoia 技能库）** | [公司级通用技术架构规范](engineering/standards/README.md) |
 | Enoia 目标架构的 C4 L3 工程实施规范（绞杀者模块、0 环 DAG、`.dependency-cruiser.cjs` 与 8 条不变量红线） | [Enoia 工程实施规范（v2）](engineering/enoia-engineering-implementation-v2.md) |

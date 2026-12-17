@@ -1,8 +1,9 @@
 import { createHash, randomUUID } from "node:crypto";
 import { link, mkdir, open, readdir, readFile, rename, unlink } from "node:fs/promises";
 import { join } from "node:path";
-import { terminalDeliveryFields, terminalOutcomeSchema, type TerminalOutcome } from "@enoia/protocol";
-import type { LocalRunIdentity } from "./index.ts";
+import { terminalDeliveryFields, terminalOutcomeSchema, type RunSnapshot, type TerminalOutcome } from "@enoia/protocol";
+
+export type LocalRunIdentity = Pick<RunSnapshot, "runId" | "fence">;
 
 const states = ["claimed", "reserved", "starting", "running", "stopping", "stopped", "reconcile_required"] as const;
 

@@ -21,7 +21,7 @@ import {
 } from "./daemon-client.ts";
 import { EventBufferStore } from "./event-buffer.ts";
 import { ManagedCodegAdapter } from "./codeg-adapter.ts";
-import type { LocalRunState } from "./index.ts";
+import type { LocalRunState } from "./runtime-types.ts";
 import {
   materializeTaskReply,
   createTaskWorkspace,

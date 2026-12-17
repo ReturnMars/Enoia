@@ -7,8 +7,8 @@ import { isAbsolute, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { limitFinalOutput, redactRunEventText, terminalDeliveryFields, type AttemptStart, type RunSnapshot, type TerminalOutcome } from "@enoia/protocol";
-import type { CodegAdapter, LocalRunEvent, LocalRunIdentity, LocalRunState } from "./index.ts";
-import { RunLedger, hasCode, isPid, object, type RunLedgerRecord } from "./run-ledger.ts";
+import type { CodegAdapter, LocalRunEvent, LocalRunState } from "./runtime-types.ts";
+import { RunLedger, hasCode, isPid, object, type LocalRunIdentity, type RunLedgerRecord } from "./run-ledger.ts";
 import { CandidateCommitUnavailable, prepareRunWorktree, removeCandidateWorktree } from "./worktree.ts";
 import { agentEnvironment, validateAgentHome, validateAgentPath, type RunWorkspace } from "./git-artifacts.ts";
 

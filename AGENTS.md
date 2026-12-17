@@ -7,7 +7,7 @@ verified: 2026-12-17
 一念（Enoia）使用 Kaneo 控制面和 Codeg 无头 Runtime。主仓为 `ReturnMars/Enoia`，工程标识依据 [ADR 0021](docs/decisions/0021-英文名与全仓工程代号统一更名为Enoia并取代0020及0019英文名条款.md)。
 
 - **现有实现**包含 v1 有仓工作流和 v2 无仓 PRD 交付。数据库迁移截至 `0088`。核对行为见[架构概览](docs/architecture/README.md)，验证状态与遗留事项统一见 [backlog](docs/backlog.md)。
-- **已确认目标**见[需求接入与研发任务派发规范](docs/product/requirements-to-dispatch.md)及 [ADR 0022](docs/decisions/0022-以需求成果接入并经产品与技术联合评审后调度研发任务.md)。区分需求方评审、Gate 1 联合评审与现有交付验收。v3 模块、`0089+` 迁移和调度能力仍待实施。
+- **已确认目标**见[需求接入与研发任务派发规范](docs/product/requirements-to-dispatch.md)及 [ADR 0022](docs/decisions/0022-以需求成果接入并经产品与技术联合评审后调度研发任务.md)。区分需求方评审、Gate 1 联合评审与现有交付验收。M1 已建立共享契约、控制面基础模块和架构依赖检查。`0089+` 迁移和标准研发调度仍待实施。
 
 ---
 
@@ -69,6 +69,9 @@ verified: 2026-12-17
 # 文档链接、锚点与元信息自动检查（纯文档变更必跑）
 python3 docs/_tools/check_docs.py --self-test
 python3 docs/_tools/check_docs.py
+
+# 架构依赖检查和规则回归
+pnpm run check:arch && pnpm run test:arch
 
 # 纯 TS 控制面与 Enoia 增量包校验（不依赖 Rust 工具链）
 pnpm run typecheck:ts && pnpm run build:ts && pnpm run test:ts

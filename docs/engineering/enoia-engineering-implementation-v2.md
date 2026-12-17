@@ -4,7 +4,7 @@ verified: 2026-12-17
 
 # Enoia 架构工程与实施规范（v2 · C4 L3 编码防跑偏硬契约）
 
-本文按 [S2-03 工程包目录与脚手架设计规范](standards/S2-03-ta-scaffold-spec.md) 和[四大技术栈附表](standards/tech-stack-profiles.md)规定 [v3 目标架构](../architecture/enoia-target-architecture-v3.md)的模块边界和验收条件。`enoia-modules`、`@enoia/contracts`、`@enoia/workspace-adapter` 和 `check:arch` 均为分期建设目标。当前实现见[架构概览](../architecture/README.md)，实施进度见 [R-17](../backlog.md)。
+本文按 [S2-03 工程包目录与脚手架设计规范](standards/S2-03-ta-scaffold-spec.md) 和[四大技术栈附表](standards/tech-stack-profiles.md)规定 [v3 目标架构](../architecture/enoia-target-architecture-v3.md)的模块边界和验收条件。M1 已落地 `enoia-modules/platform`、`@enoia/contracts` 与 `check:arch`。业务模块和 `@enoia/workspace-adapter` 仍按阶段建设。当前实现见[架构概览](../architecture/README.md)，实施进度见 [R-17](../backlog.md)。
 
 - [ADR 0018](../decisions/0018-冻结0000至0088迁移并以0089起增量表与绞杀者模块承载v3底座.md) 确定增量边界，迁移与工程标识按 [ADR 0021](../decisions/0021-英文名与全仓工程代号统一更名为Enoia并取代0020及0019英文名条款.md) 执行。
 - 按 [ADR 0022](../decisions/0022-以需求成果接入并经产品与技术联合评审后调度研发任务.md)，标准流程的 Gate 1 是人工联合评审。交接、并行设计、回退及调度职责以[产品规范](../product/requirements-to-dispatch.md)为准。分级、快捷通道及拆单规则见 [G1-01](standards/G1-01-task-split-brief-spec.md)。
@@ -220,6 +220,10 @@ apps/web/src/
 ## 7. 自动化防跑偏架构护栏、8 条不变量红线与派发契约卡
 
 ### 7.1 `.dependency-cruiser.cjs` 必配门禁（`pnpm run check:arch`）
+
+`pnpm run check:arch` 在真实源码上执行[依赖规则](../../.dependency-cruiser.cjs)及[补充检查](../../scripts/check-arch.mjs)。`pnpm run test:arch` 用[正反例](../../scripts/check-arch.test.mjs)核对规则。工具单独使用 TypeScript 6.0.3 解析 TS/TSX，仓库构建仍使用 7.0.2。
+
+冻结的 `packages/mcp/src/tools/` 保留 `register.ts` 引入 `get-current-user.ts` 并由后者仅引回 `ToolClient` 类型的既有依赖。反向运行时导入、自引用、加入第三个文件均会失败。`read-models` 的写依赖检查覆盖直接导入的写模块与平台导出，不分析 SQL 语义或间接调用。
 
 | 规则 ID | 机器强制拦截内容（对应 [tech-stack-profiles.md](standards/tech-stack-profiles.md) Profile A） |
 | --- | --- |

@@ -10,7 +10,8 @@ verified: 2026-12-17
 | --- | --- | --- |
 | 有仓项目（Phase 1–2，`legacy` 写主） | 看板、提案、Runtime Run、候选审阅、人工验收。验收通过后仍需人工合入 PR。 | [工作流与对话编排](workflow-and-orchestration.md) · [执行接口](run-execution-api.md) |
 | AI-Native（Phase A/B） | v2 命令网关和固定版本工作流已用于无仓 PRD 交付。可选 Direct API 或 Runtime v2。Web 提供「待我决定 / 我的交付」与交付报告。 | [Phase B 无仓交付接口](run-execution-api.md#phase-b-无仓交付接口r-14-后端) · [R-14 验收状态](../backlog.md) |
-| v3（`R-17`，已确认目标） | [标准研发流程](../product/requirements-to-dispatch.md)的 Gate 1 为人工联合评审。分层任务池、测试左移和受门禁约束的自动合并均属目标。 | [ADR 0022](../decisions/0022-以需求成果接入并经产品与技术联合评审后调度研发任务.md) · [目标架构](enoia-target-architecture-v3.md) |
+| M1 工程基础（`P0-SCAF-01`） | 共享契约、控制面启动配置校验、存活与就绪探针、命令网关入口及架构依赖检查已实现。 | [本地验证](../development.md#m1-控制面基础) · [架构门禁](../engineering/enoia-engineering-implementation-v2.md#71-dependency-cruisercjs-必配门禁pnpm-run-checkarch) |
+| v3 业务流程（`R-17`，已确认目标） | [标准研发流程](../product/requirements-to-dispatch.md)的 Gate 1 为人工联合评审。分层任务池、测试左移和受门禁约束的自动合并均属目标。 | [ADR 0022](../decisions/0022-以需求成果接入并经产品与技术联合评审后调度研发任务.md) · [目标架构](enoia-target-architecture-v3.md) |
 
 同一项目按 `delivery_projects` 选择写主，切换守卫见 [v2-project-writer.ts](../../apps/api/src/enoia/v2-project-writer.ts)。保留两条路径是为了兼容存量项目，不能同时写两本账。后续切换与退役见 [ADR 0014](../decisions/0014-以0085起增量迁移收敛单账本单写主并退役旧写分支.md) 和 [R-16](../backlog.md)。
 
@@ -60,9 +61,10 @@ flowchart TB
 
 | 目录 | 来源与技术栈 | 职责与防侵入边界 |
 | --- | --- | --- |
-| `apps/api` | 源自 Kaneo API（TS · Hono + Drizzle + PG） | 保留原生工单、看板、权限、依赖、Git 集成与 MCP；Enoia 控制面集中于 `apps/api/src/enoia/`，上游接线与守卫补丁见 [UPSTREAM.md](../../UPSTREAM.md) |
+| `apps/api` | 源自 Kaneo API（TS · Hono + Drizzle + PG） | 保留原生工单、看板、权限、依赖、Git 集成与 MCP；原有业务在 `apps/api/src/enoia/`，M1 基础模块在 [`enoia-modules/platform/`](../../apps/api/src/enoia-modules/platform/)，上游接线与守卫补丁见 [UPSTREAM.md](../../UPSTREAM.md) |
 | `apps/web` | 源自 Kaneo Web（TS · React + TanStack） | 统一产品外壳；新增右侧对话面板、提案确认卡片、Runtime 监控与 Diff/验收视图；**彻底弃用 Codeg Next.js 前端与 Tauri 桌面壳** |
 | `apps/runtime-core` | 源自 Codeg Rust 无头核心（Cargo） | 仅保留 `codeg-server` / `acp/` / `work_task/` / 浏览器与端口桥接能力；通过外层 `package.json` 纳入 `pnpm` 统一脚本，**不改写 `acp/` 内部协议实现** |
+| `packages/contracts` | Enoia 自研（TS） | [公共契约](../../packages/contracts/src/index.ts)定义 Zod 校验、响应信封、业务错误、游标和基础枚举。当前仅探针复用追踪标识，既有业务响应不变。 |
 | `packages/protocol` | Enoia 自研（TS） | 版本化 WSS 协议帧定义、运行时 Schema 校验与一致性测试夹具 |
 | `packages/runtime-daemon` | Enoia 自研（TS） | 运行在托管机或成员个人电脑上：管理本机 `runtime-core` 生命周期（薄适配层隔离 Codeg 专有 API）、出站 WSS 反连、事件缓冲与进程树监督 |
 | `packages/runtime-scheduler` | Enoia 自研（TS） | 控制面侧任务队列、数据库租约（`run_lease`）、`fence` 代号分配、事件落库与断连对账 |

@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { MAX_FRAME_BYTES, ProtocolFrameError } from "./frame-base.ts";
 import { diffDataSchema, isSafeRunEventData, terminalDeliveryFields, testResultDataSchema, usageDataSchema } from "./step4-events.ts";
 
+export { MAX_FRAME_BYTES, ProtocolFrameError };
 export * from "./step4-events.ts";
 
-export const MAX_FRAME_BYTES = 262_144;
 export const MAX_EVENT_DATA_BYTES = MAX_FRAME_BYTES - 4096;
 export const MAX_PROTOCOL_INTEGER = 2_147_483_647;
 export const PROTOCOL_VERSION = 1;
@@ -129,15 +130,6 @@ export type RunEvent = z.infer<typeof runEventSchema>;
 export type TerminalOutcome = z.infer<typeof terminalOutcomeSchema>;
 export type CancelReason = z.infer<typeof cancelReasonSchema>;
 export type RejectReason = z.infer<typeof rejectReasonSchema>;
-
-export class ProtocolFrameError extends Error {
-  readonly code: "FRAME_TOO_LARGE" | "INVALID_JSON" | "INVALID_FRAME";
-  constructor(code: ProtocolFrameError["code"]) {
-    super(code);
-    this.code = code;
-    this.name = "ProtocolFrameError";
-  }
-}
 
 function validateFrame(value: unknown): RuntimeMessage {
   try {

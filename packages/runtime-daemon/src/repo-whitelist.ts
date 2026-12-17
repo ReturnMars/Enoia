@@ -1,6 +1,6 @@
 import { realpath, stat } from "node:fs/promises";
 import { isAbsolute, relative, sep } from "node:path";
-import type { RuntimeNodeConfig } from "./index.ts";
+import type { RuntimeNodeConfig } from "./runtime-types.ts";
 import { hasCode } from "./run-ledger.ts";
 
 export class RepositoryResolutionError extends Error {

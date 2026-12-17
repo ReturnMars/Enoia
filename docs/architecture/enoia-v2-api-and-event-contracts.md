@@ -4,7 +4,7 @@ verified: 2026-12-17
 
 # Enoia v3 目标架构的 v2 接口与事件契约（REST / SSE / Outbox / WSS）
 
-本文按 [S2-02](../engineering/standards/S2-02-aa-api-contract-spec.md) 描述 [M1–M3 目标](enoia-target-architecture-v3.md)。路径、统一信封、错误码、权限 ID 和事件是设计约定，`@enoia/contracts` 为计划新增的包。现有 Phase A/B 已使用 `/api/enoia/v2`，可用端点见[交付接口](run-execution-api.md#phase-b-无仓交付接口r-14-后端)和[现有路由](../../apps/api/src/enoia/v2-routes.ts)。当前节点协议见 [Runtime 与通信协议](runtime-and-protocol.md)。
+本文按 [S2-02](../engineering/standards/S2-02-aa-api-contract-spec.md) 描述 [M1–M3 目标](enoia-target-architecture-v3.md)。[`@enoia/contracts`](../../packages/contracts/src/index.ts) 已提供本节的统一信封、13 类错误码、UUIDv7 追踪标识、分页与基础枚举。业务端点与事件仍按阶段实现。现有 Phase A/B 已使用 `/api/enoia/v2`，可用端点见[交付接口](run-execution-api.md#phase-b-无仓交付接口r-14-后端)和[现有路由](../../apps/api/src/enoia/v2-routes.ts)。当前节点协议见 [Runtime 与通信协议](runtime-and-protocol.md)。
 
 标准流程按 [ADR 0022](../decisions/0022-以需求成果接入并经产品与技术联合评审后调度研发任务.md) 和[产品规范](../product/requirements-to-dispatch.md)执行。下表沿用已有目标契约，未定义需求交接、评审回退等新增接口。具体签批人和调度授权细则见 [D-08、D-09](../backlog.md)。
 
@@ -25,6 +25,8 @@ api_contract_lock:
 ```
 
 ### 1.2 统一响应信封与 Enoia 核心业务错误码
+
+[公共校验](../../packages/contracts/src/api.ts)区分成功、异步受理和失败响应，核对错误码与 `retryable` 的组合。分页省略 `pageSize` 时取 20，提供时仅接受 1 至 100 的整数或其十进制字符串。可派发的[任务分层](../../packages/contracts/src/domain.ts)包含 `P0_ARCH`、`P1_BIZ` 和 `SHORTCUT`，不含数据模型示例中预留的 `GATE`。
 
 - **成功信封**：`{ ok: true, data, meta: { traceId, nextPageToken? } }`（LRO 异步任务返 `202 Accepted`，`data` 为 `{ operationId, status: "accepted", resourceId? }`）。
 - **失败信封**：`{ ok: false, error: { code, message, retryable, traceId, details? } }`。

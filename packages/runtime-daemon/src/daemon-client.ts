@@ -8,7 +8,8 @@ import { DEFAULT_OFFLINE_TIMEOUT_MS, DEFAULT_RECONNECT_MAX_DELAY_MS, MAX_FRAME_B
   type TerminalDelivery, type TerminalOutcome } from "@enoia/protocol";
 import { EventBufferStore } from "./event-buffer.ts";
 import { RepositoryResolutionError, resolveRepositoryRootRealpath } from "./repo-whitelist.ts";
-import type { CodegAdapter, LocalRunIdentity, LocalRunState, RepositoryMapping } from "./index.ts";
+import type { CodegAdapter, LocalRunState, RepositoryMapping } from "./runtime-types.ts";
+import type { LocalRunIdentity } from "./run-ledger.ts";
 import { bundleDigest, collectGitArtifacts, runWorkspaceTest } from "./git-artifacts.ts";
 import { MAX_CANDIDATE_BUNDLE_BYTES } from "./worktree.ts";
 

@@ -45,6 +45,7 @@
     "@modelcontextprotocol/server": "2.4.0",
     "@octokit/webhooks": "^14.2.0",
     "@enoia/chat-orchestrator": "workspace:*",
+    "@enoia/contracts": "workspace:*",
     "@enoia/git-adapter": "workspace:*",
     "@enoia/protocol": "workspace:*",
     "@enoia/runtime-scheduler": "workspace:*",
@@ -66,6 +67,7 @@
     "pg": "^8.23.1",
     "semver": "^7.8.5",
     "undici": "^8.12.3",
+    "uuid": "14.0.1",
     "valibot": "^1.5.0",
     "zod": "^4.6.7"
   },

@@ -249,7 +249,7 @@ verified: 2026-12-17
 | R-14 | AI-Native Phase B（Slice 1） | P0 | [无仓 PRD 交付](../architecture/run-execution-api.md#phase-b-无仓交付接口r-14-后端)已实现，验收未关闭 | `apps/api`、`apps/web`、`packages/{workflow-engine,chat-orchestrator,protocol,runtime-daemon}` | [2026-12-09 实施方案](../proposals/2026-12-09-Orbyt-AI-Native演进架构与分阶段实施方案.md#五分阶段路线图包边界与验收门禁) |
 | R-15 | AI-Native Phase C | P1 | 未实现 | `apps/api/drizzle`（遥测纳入 `0090` 规划，其他扩展 `0092+`）、`packages/{protocol,runtime-scheduler,runtime-daemon}`、`apps/api`、`apps/web`、`enoia` CLI | [ADR 0010](../decisions/0010-统一平台命令策略网关委托链与不可委托人工决定.md)、[ADR 0013](../decisions/0013-通过Runtime-v2协议协商支持无仓工作区与交互会话.md) |
 | R-16 | AI-Native Phase D | P1 | 未实现 | `apps/api/drizzle`（合并取证基础纳入 `0090` 规划，其他扩展 `0092+`）、`packages/git-adapter`、控制面 | [ADR 0011](../decisions/0011-采用固定版本工作流单任务串行与双语义依赖解锁.md)、[ADR 0014](../decisions/0014-以0085起增量迁移收敛单账本单写主并退役旧写分支.md) |
-| R-17 | v3 M1–M3 | 见阶段计划 | 已确认目标，尚未实施 | `0089`–`0091`、`@enoia/contracts`、`enoia-modules`、Web、`@enoia/workspace-adapter` | [产品规范](requirements-to-dispatch.md)、[总体技术架构 v3](../architecture/enoia-target-architecture-v3.md)、[ADR 0018](../decisions/0018-冻结0000至0088迁移并以0089起增量表与绞杀者模块承载v3底座.md) |
+| R-17 | v3 M1–M3 | 见阶段计划 | M1 共享契约、控制面基础模块与架构门禁已实现，业务流程待实施 | `0089`–`0091`、`@enoia/contracts`、`enoia-modules`、Web、`@enoia/workspace-adapter` | [产品规范](requirements-to-dispatch.md)、[总体技术架构 v3](../architecture/enoia-target-architecture-v3.md)、[ADR 0018](../decisions/0018-冻结0000至0088迁移并以0089起增量表与绞杀者模块承载v3底座.md) |
 
 **R-14 执行后端配置（已实现）**　按 [ADR 0028](../decisions/0028-允许工作区付费的执行后端选择个人云.md)，管理员可以在工作区付费时显式选择个人云。选择后仍须遵守项目权限和资料传输限制，不能借用员工的个人模型配置。适用范围见[交付接口](../architecture/run-execution-api.md#phase-b-无仓交付接口r-14-后端)。
 

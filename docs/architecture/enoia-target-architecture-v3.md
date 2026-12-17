@@ -314,6 +314,6 @@ flowchart LR
 
 ## 8. 分期演进路线（目标）
 
-- **M1｜极简壳 + 能力矩阵 + MinIO 分块 + Gate 1 双驱动拆单**　[前置核验](../development.md#t-m1-00-前置核验)已覆盖 R-14 的六项后端 P0。新模块实施条件见 [R-17](../backlog.md)。本阶段目标包括极简壳、L1–L5 能力矩阵、`ProjectWorkspace`、自建 MinIO 拆章、16 份规范库骨架、Gate 1 人工联合评审、P0/P1/快捷分层任务池和 `gate1.approved` 事件契约。
+- **M1｜极简壳 + 能力矩阵 + MinIO 分块 + Gate 1 双驱动拆单**　[前置核验](../development.md#t-m1-00-前置核验)已覆盖 R-14 的六项后端 P0。[M1 控制面基础](../development.md#m1-控制面基础)已实现，后续实施条件见 [R-17](../backlog.md)。本阶段目标包括极简壳、L1–L5 能力矩阵、`ProjectWorkspace`、自建 MinIO 拆章、16 份规范库骨架、Gate 1 人工联合评审、P0/P1/快捷分层任务池和 `gate1.approved` 事件契约。
 - **M2｜本地 `worktree` 执行 + 调度监控与预警 + 代码审查 Agent 自动合并**：落地 `@enoia/workspace-adapter`、`AgentRegistry` 能力路由与人工接管、30s 心跳 / 2m 超时 / `STOP` 三层防冲突、确定性校验前置 + 独立只读代码审查 Agent（`S3-03`）自动合并与子任务门禁、`TaskAlert` 异常预警与 `waiting_human` 槽位释放。
 - **M3｜测试左移自动化回归 + 分环境发布闭环 + 弹性增强**：全面启用 Gate 1 并行 `S4-01` 用例初稿、合并后自动化回归与人工页面走查（`S4-02`–`S4-04`）、`Test → Staging → Prod` 精准发布与回滚台账（`S4-05`）、按需接入托管 Docker Worker 池（`R-12`）、可扩展 Agent 槽位（安全/压测/文档）。正式生产拓扑见 `D-05`。

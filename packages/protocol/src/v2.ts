@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { V2_CAPABILITIES, V2_DATA_BOUNDARIES } from "./capabilities.ts";
 import { isSafeRunEventData, terminalDeliveryFields } from "./step4-events.ts";
-import { MAX_FRAME_BYTES, ProtocolFrameError } from "./index.ts";
+import { MAX_FRAME_BYTES, ProtocolFrameError } from "./frame-base.ts";
 
 export const PROTOCOL_VERSION_V2 = 2;
 const id = z

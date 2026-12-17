@@ -2,6 +2,11 @@ packages:
   - packages/*
   - apps/*
   - plugins/gantt
+packageExtensions:
+  # dependency-cruiser cannot parse TS/TSX with the workspace compiler (7.0).
+  "dependency-cruiser@18.9.1":
+    dependencies:
+      typescript: 6.0.3
 overrides:
   "@isaacs/brace-expansion": 5.0.1
   "@hono/node-server": ">=2.1.5 <3"

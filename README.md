@@ -14,6 +14,7 @@ verified: 2026-12-17
 | --- | --- |
 | 已实现的有仓流程 | v1 支持项目与仓库绑定、工作流模板、独立工作区执行、审阅、QA 与人工验收。真实项目复盘和公网验收见 [V-04、V-05](docs/backlog.md)。 |
 | 已实现的无仓流程 | v2 以固定版本工作流交付 PRD，支持 Direct API 和 Runtime 两种后端。剩余边界及验收见 [R-14、V-06](docs/backlog.md)。 |
+| M1 控制面基础 | 已提供共享契约、启动配置校验、健康探针与架构依赖检查。见[开发说明](docs/development.md#m1-控制面基础)。 |
 | 已确认的标准研发流程 | [ADR 0022](docs/decisions/0022-以需求成果接入并经产品与技术联合评审后调度研发任务.md) 和[工作流规范](docs/product/requirements-to-dispatch.md)规定成果接入、产品和技术并行设计、人工联合评审与派发。平台支持仍待实施，见 [R-17](docs/backlog.md)。 |
 | 数据与环境 | [迁移](apps/api/drizzle/)截至 `0088`。用过改名前 `0079`–`0088` 的本地和测试库需按[开发说明](docs/development.md#enoia-monorepo-本地开发与验证phase-1-step-1-已实测)重建。独立评估环境见 [Kaneo](kaneo/README.md) 和 [NocoBase](nocobase/README.md)。 |
 

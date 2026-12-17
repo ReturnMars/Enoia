@@ -63,9 +63,11 @@ import { registerWebSocketRoutes } from "./ws/routes";
 import { createEnoiaService } from "./enoia/service";
 import { createRuntimeBundleRoutes, createRuntimeArtifactRoutes } from "./enoia/routes";
 import { registerRuntimeWebSocket } from "./enoia/ws-gateway";
+import { platformRoutes, readPlatformConfig } from "./enoia-modules/platform";
 
 export function createApp(enoiaOptions?: Parameters<typeof createEnoiaService>[0]) {
   const app = new Hono<AppEnvironment>();
+  app.route("/", platformRoutes);
   app.use("/api/enoia/v2/*", async (c, next) => {
     await next();
     c.header("Cache-Control", "no-store");
@@ -454,8 +456,16 @@ export async function runStartupTasks() {
 
 export async function startServer(
   injectWebSocket: ReturnType<typeof createNodeWebSocket>["injectWebSocket"],
-  port = 1337,
+  port?: number,
 ) {
+  let config;
+  try {
+    config = readPlatformConfig(process.env);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : "Invalid API configuration");
+    process.exit(1);
+  }
+
   try {
     await runStartupTasks();
   } catch (error) {
@@ -472,8 +482,8 @@ export async function startServer(
   const server = serve(
     {
       fetch: app.fetch,
-      port,
-      hostname: process.env.KANEO_HOST,
+      port: port ?? config.port,
+      hostname: config.hostname,
     },
     () => {
       console.log(
@@ -533,13 +543,7 @@ const isMainModule =
   import.meta.url === pathToFileURL(entrypoint).href;
 
 if (isMainModule) {
-  const port = process.env.KANEO_PORT ?? "1337";
-  if (!/^\d{1,5}$/.test(port) || Number(port) < 1 || Number(port) > 65535) {
-    console.error("KANEO_PORT must be an integer from 1 to 65535");
-    process.exitCode = 1;
-  } else {
-    void startServer(injectWebSocket, Number(port));
-  }
+  void startServer(injectWebSocket);
 }
 
 type ClientRoutes = Omit<
