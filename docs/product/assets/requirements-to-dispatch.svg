@@ -1,80 +1,214 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="920" height="914" viewBox="0 0 920 914" role="img" aria-labelledby="title desc" lang="zh-CN">
-  <title id="title">一念需求接入与研发任务派发流程</title>
-  <desc id="desc">前期接收需求方已评审的外部成果，也为在一念内从想法开始调研预留入口。两条路径都形成 BRD 和应用架构表。产品与技术并行设计，人工联合评审通过后任务入池。需求变化返回需求方，设计问题退回修订。P1 仅等待其依赖的 P0。</desc>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1380" height="1371" viewBox="0 0 1380 1371" role="img" aria-labelledby="title desc" lang="zh-CN">
+  <title id="title">一念需求接入与研发任务派发流程及产出物</title>
+  <desc id="desc">团队边调研边编写 BRD 和 L1–L5 应用架构表，按业主意见反复修订，评审通过后移交确认版。业务或产品人员和技术架构 Agent 并行设计，技术架构 Agent 规划工程并提出任务拆分建议。业主、业务或产品人员、技术人员反复核对方案，业务架构负责人参与。三方有分歧时修改方案再沟通。设计问题退回修改，需求变化请业主重新确认。三方评审（Gate 1）通过后，由有权人员放行。Agent 根据方案创建研发任务并将其加入任务池，测试质检 Agent 同步起草用例。任务调度 Agent 调用平台工具，按实际依赖派发任务。</desc>
   <defs>
-    <marker id="arrow" markerWidth="9" markerHeight="9" refX="7.6" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 9 4.5 0 9Z" fill="#375573"/></marker>
-    <marker id="return" markerWidth="9" markerHeight="9" refX="7.6" refY="4.5" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0 9 4.5 0 9Z" fill="#a64a1c"/></marker>
     <style>
-      text{font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC",sans-serif;font-size:19px;text-anchor:middle;fill:#263f57}
-      .title{font-size:23px;font-weight:600;fill:#102f49}
-      .label{font-size:18px;font-weight:600;fill:#046b62}
-      .minor{font-size:17px;fill:#425e70}
-      .rev{font-size:18px;font-weight:500;fill:#8d401a}
-      .forward{fill:none;stroke:#375573;stroke-width:2.3;marker-end:url(#arrow)}
-      .rework{fill:none;stroke:#a64a1c;stroke-dasharray:6 5;stroke-width:2.1;marker-end:url(#return)}
+      text { font-family:"PingFang SC","Microsoft YaHei","Noto Sans CJK SC","Hiragino Sans GB",sans-serif; font-size:24px; fill:#19374e; text-anchor:middle }
+      .left { text-anchor:start }
+      .title { font-size:37px; font-weight:700; letter-spacing:1px }
+      .action { font-size:30px; font-weight:600 }
+      .note { font-size:23px; fill:#415d71 }
+      .paper-title { font-size:25px; fill:#06675f; font-weight:600 }
+      .paper-text { font-size:23px; fill:#175f5a }
+      .yes { fill:#08756a; font-size:23px; font-weight:600 }
+      .no { fill:#aa431c; font-size:23px; font-weight:500 }
+      .step { fill:#f0f5fb; stroke:#6787a3; stroke-width:2.3 }
+      .review { fill:#fff6df; stroke:#bf8731; stroke-width:2.8; stroke-linejoin:round }
+      .line,.flow,.rev,.link { fill:none; stroke:#304f68; stroke-width:3; stroke-linejoin:round }
+      .flow { marker-end:url(#arrow) }
+      .rev { stroke:#c45b32; stroke-dasharray:9 7; marker-end:url(#back) }
+      .link { stroke:#488f89; stroke-width:2.7; stroke-dasharray:2 7; stroke-linecap:round }
+      .paper { fill:#ecf9f5; stroke:#44958a; stroke-width:2; stroke-linejoin:round }
+      .fold { fill:#bde5d9; stroke:#44958a; stroke-width:2; stroke-linejoin:round }
     </style>
+    <marker id="arrow" markerWidth="13" markerHeight="14" refX="12" refY="7" orient="auto" markerUnits="userSpaceOnUse">
+      <path fill="#304f68" d="M0 0 13 7 0 14Z"/>
+    </marker>
+    <marker id="back" markerWidth="13" markerHeight="14" refX="12" refY="7" orient="auto" markerUnits="userSpaceOnUse">
+      <path fill="#c45b32" d="M0 0 13 7 0 14Z"/>
+    </marker>
+    <g id="sheet">
+      <path class="paper" d="M0 0H348L376 28V98H0Z"/>
+      <path class="fold" d="M348 0V28H376Z"/>
+    </g>
+    <g id="requirements-sheet">
+      <path class="paper" d="M0 0H348L376 28V114H0Z"/>
+      <path class="fold" d="M348 0V28H376Z"/>
+      <text class="paper-text left" x="21" y="69">业务需求说明书（BRD）</text>
+      <text class="paper-text left" x="21" y="99">L1–L5 应用架构表</text>
+    </g>
+    <g id="design-sheet">
+      <path class="paper" d="M0 0H264L290 26V132H0Z"/>
+      <path class="fold" d="M264 0V26H290Z"/>
+    </g>
   </defs>
-  <rect width="920" height="914" fill="#fff"/>
-  <g stroke-width="2">
-    <rect x="98" y="5" width="348" height="148" rx="14" fill="#edf8f5" stroke="#298477"/>
-    <rect x="474" y="5" width="348" height="148" rx="14" fill="#f7f9fb" stroke="#768999" stroke-dasharray="7 5"/>
-    <rect x="186" y="198" width="548" height="86" rx="13" fill="#143d5c"/>
-    <rect x="98" y="351" width="348" height="111" rx="12" fill="#edf8f5" stroke="#298477"/>
-    <rect x="474" y="351" width="348" height="111" rx="12" fill="#f0f5fe" stroke="#4a73a3"/>
-    <path d="M209 507H711L756 553 711 599H209L164 553Z" fill="#fff7e8" stroke="#b97c2f"/>
-    <rect x="199" y="652" width="522" height="81" rx="12" fill="#f3f6f8" stroke="#6b879c"/>
-    <rect x="54" y="776" width="335" height="85" rx="12" fill="#f3f6f8" stroke="#6b879c"/>
-    <rect x="531" y="776" width="335" height="85" rx="12" fill="#edf8f5" stroke="#298477"/>
+
+  <rect width="1380" height="1371" fill="#fff"/>
+  <g id="legend">
+    <path stroke="#118075" stroke-width="8" d="M22 16V55"/>
+    <text class="title left" x="46" y="49">需求接入与研发任务派发</text>
+    <rect class="step" x="642" y="22" width="48" height="29" rx="6"/>
+    <text class="note left" x="705" y="45">流程节点</text>
+    <path class="review" d="M872 17 905 36 872 55 839 36Z"/>
+    <text class="note left" x="917" y="45">评审</text>
+    <path class="paper" d="M1006 17H1029L1040 28V55H1006Z"/>
+    <path class="fold" d="M1029 17V28H1040Z"/>
+    <text class="note left" x="1053" y="45">产出物</text>
+    <path class="rev" d="M1169 36H1231"/>
+    <text class="note left" x="1245" y="45">退回修订</text>
+    <path d="M20 78H1360" stroke="#d8e2e8" stroke-width="2"/>
   </g>
-  <g fill="none" stroke="#375573" stroke-width="2.3">
-    <path d="M272 153v13q0 9 9 9h179"/>
-    <path d="M648 153v13q0 9-9 9H460" stroke-dasharray="6 4"/>
-    <path class="forward" d="M460 175v21"/>
-    <path class="forward" d="M460 284v18H282q-10 0-10 10v37"/>
-    <path class="forward" d="M460 302H638q10 0 10 10v37"/>
-    <path d="M272 462v13q0 9 9 9h358q9 0 9-9v-13"/>
-    <path class="forward" d="M460 484v21"/>
-    <path class="forward" d="M460 599v51"/>
-    <path class="forward" d="M460 733v9q0 10-10 10H231q-10 0-10 10v12"/>
-    <path class="forward" d="M460 733v19h229q10 0 10 10v12"/>
-    <path class="forward" d="M389 818h140"/>
+
+  <!-- 调研中逐步形成草稿，只有确认版才移交设计。 -->
+  <g id="requirements">
+    <rect class="step" x="455" y="97" width="470" height="114" rx="12"/>
+    <text class="action" x="690" y="135">调研业务需求，逐步完善草稿</text>
+    <text class="note" x="690" y="169">团队自行编写，预留 AI 引导调研能力</text>
+    <text class="note" x="690" y="198">不确定的内容可先留空，后续补齐</text>
+    <path class="link" d="M929 154H961"/>
+    <g transform="translate(966 97)">
+      <use xlink:href="#requirements-sheet"/>
+      <text class="paper-title left" x="21" y="36">需求草稿</text>
+    </g>
+    <path class="flow" d="M690 212V240"/>
+    <path class="review" d="M690 243 942 320 690 397 438 320Z"/>
+    <text class="action" x="690" y="312">业主评审</text>
+    <text x="690" y="347">确认需求、范围与规则</text>
+    <path class="rev" d="M436 320H242Q225 320 225 303V206"/>
+    <text class="no" x="330" y="302">需补充或修改</text>
+    <rect x="38" y="105" width="374" height="98" rx="12" fill="#fff8f4" stroke="#ca805c" stroke-width="2.3"/>
+    <text class="action" x="225" y="145">按业主意见修订</text>
+    <text class="note" x="225" y="181">补齐遗漏，澄清分歧后再评审</text>
+    <path class="rev" d="M414 154H452"/>
+    <path class="flow" d="M690 399V463"/>
+    <text class="yes" x="639" y="439">通过</text>
   </g>
-  <path class="rework" d="M164 553H55q-12 0-12-12V253q0-12 12-12h129"/>
-  <path class="rework" d="M756 553H865q12 0 12-12V314q0-12-12-12H650"/>
-  <rect x="8" y="340" width="70" height="109" fill="#fff"/>
-  <rect x="842" y="392" width="70" height="73" fill="#fff"/>
-  <g>
-    <text class="label" x="272" y="33">前期主线</text>
-    <text class="title" x="272" y="66">从已有成果接入</text>
-    <text x="272" y="102">在一念外调研和规划</text>
-    <text x="272" y="130">需求方评审通过后上传</text>
-    <text class="minor" x="648" y="33">预留路径</text>
-    <text class="title" x="648" y="66">从最初想法接入</text>
-    <text x="648" y="102">AI 引导调研、起草和检查</text>
-    <text x="648" y="130">需求方评审通过后沿用成果</text>
-    <text x="460" y="234" style="fill:#fff;font-size:23px;font-weight:600">业务需求说明书（BRD）＋ L1–L5 应用架构表</text>
-    <text x="460" y="264" style="fill:#e0f3fc">业务交接与模块分工</text>
-    <text class="minor" x="460" y="331">并行设计</text>
-    <text class="label" x="272" y="379">产品经理</text>
-    <text class="title" x="272" y="413">分模块细化产品设计</text>
-    <text x="272" y="443">PRD 与交互原型</text>
-    <text class="label" x="648" y="379" style="fill:#285786">技术架构 Agent</text>
-    <text class="title" x="648" y="413">规划工程与任务</text>
-    <text x="648" y="443">工程分包、L5 归属与公共能力</text>
-    <text class="title" x="460" y="544">人工联合评审（Gate 1）</text>
-    <text x="460" y="576">业务架构负责人参与，核对产品与技术方案</text>
-    <text class="rev" x="43" y="364">需求<tspan x="43" dy="23">变化</tspan><tspan x="43" dy="26">重新</tspan><tspan x="43" dy="23">确认</tspan></text>
-    <text class="rev" x="877" y="423">调整<tspan x="877" dy="24">设计</tspan></text>
-    <text class="minor" x="491" y="631">通过</text>
-    <text class="title" x="460" y="684">研发任务入池</text>
-    <text x="460" y="714">任务调度 Agent 调用平台调度工具</text>
-    <rect x="489" y="738" width="177" height="29" fill="#fff"/>
-    <text class="minor" x="577" y="758">无 P0 依赖</text>
-    <text class="title" x="221" y="810">P0　前置建设</text>
-    <text x="221" y="841">按需搭建工程框架与公共能力</text>
-    <text class="title" x="699" y="810">P1　业务实现</text>
-    <text x="699" y="841">按应用 L5 派发研发任务</text>
-    <text class="minor" x="460" y="807">相关 P0 完成</text>
-    <text class="minor" x="460" y="900">执行资源可选用已注册的 AI Runtime 或模型 API</text>
+
+  <g id="handover">
+    <path class="link" d="M702 429H961"/>
+    <g transform="translate(966 364)">
+      <use xlink:href="#requirements-sheet"/>
+      <text class="paper-title left" x="21" y="36">业主确认版</text>
+    </g>
+    <rect class="step" x="455" y="466" width="470" height="85" rx="12"/>
+    <text class="action" x="690" y="501">组织业务交接</text>
+    <text class="note" x="690" y="534">负责人明确各模块分工</text>
+    <path class="link" d="M929 518H961"/>
+    <g transform="translate(966 496)">
+      <path class="paper" d="M0 0H350L376 26V85H0Z"/>
+      <path class="fold" d="M350 0V26H376Z"/>
+      <text class="paper-title left" x="21" y="35">模块分工</text>
+      <text class="paper-text left" x="21" y="68">各模块负责人及对应需求版本</text>
+    </g>
+  </g>
+
+  <!-- 产品与技术并行设计，正式创建研发任务须等 Gate 1 放行。 -->
+  <g id="parallel-design">
+    <path class="line" d="M690 552V577"/>
+    <rect x="479" y="573" width="422" height="8" rx="4" fill="#304f68"/>
+    <path class="flow" d="M517 581V610"/>
+    <path class="flow" d="M863 581V610"/>
+    <text class="note" x="690" y="607">并行设计</text>
+    <rect class="step" x="370" y="613" width="294" height="116" rx="12"/>
+    <text class="note" x="517" y="645">业务或产品人员</text>
+    <text class="action" x="517" y="683">细化产品设计</text>
+    <text class="note" x="517" y="715">明确交互与业务方案</text>
+    <rect class="step" x="716" y="613" width="294" height="116" rx="12"/>
+    <text class="note" x="863" y="645">技术架构 Agent</text>
+    <text class="action" x="863" y="683">设计技术架构</text>
+    <text class="note" x="863" y="715">规划工程与研发任务</text>
+    <path class="link" d="M332 671H366M1014 671H1048"/>
+    <g transform="translate(38 605)">
+      <use xlink:href="#design-sheet"/>
+      <text class="paper-title left" x="20" y="39">PRD 与交互原型</text>
+      <text class="paper-text left" x="20" y="75">应用 L5、业务依据</text>
+      <text class="paper-text left" x="20" y="110">与验收条件</text>
+    </g>
+    <g transform="translate(1052 605)">
+      <use xlink:href="#design-sheet"/>
+      <text class="paper-title left" x="20" y="39">技术方案</text>
+      <text class="paper-text left" x="20" y="75">L5 工程归属、依赖关系</text>
+      <text class="paper-text left" x="20" y="110">和任务拆分建议</text>
+    </g>
+    <path class="line" d="M517 730V754M863 730V754"/>
+    <rect x="479" y="750" width="422" height="8" rx="4" fill="#304f68"/>
+    <path class="flow" d="M690 758V780"/>
+  </g>
+
+  <g id="gate-1">
+    <rect class="step" x="415" y="783" width="550" height="87" rx="12"/>
+    <text class="action" x="690" y="819">三方沟通，完善设计方案</text>
+    <text class="note" x="690" y="852">核对 PRD、原型与技术方案是否符合需求</text>
+    <g id="review-roles">
+      <path d="M38 849V918" stroke="#b7812a" stroke-width="4"/>
+      <text class="left" x="57" y="870" style="fill:#875914;font-weight:600">参评方</text>
+      <path class="link" style="stroke:#b7812a" d="M154 862H362Q377 862 377 847V845Q377 830 392 830H410"/>
+      <text class="left" x="57" y="909">业主、业务或产品人员、技术人员</text>
+    </g>
+    <path class="flow" d="M690 871V892"/>
+    <path class="review" d="M690 895 984 979 690 1063 396 979Z"/>
+    <text class="note" x="690" y="954">业务架构负责人参与</text>
+    <text class="action" x="690" y="989">三方评审（Gate 1）</text>
+    <text x="690" y="1023">能否启动研发？</text>
+    <path class="rev" d="M394 979H31Q14 979 14 962V594Q14 577 31 577H475"/>
+    <path class="rev" d="M413 800H18"/>
+    <text class="no" x="215" y="785">有分歧，修改后再沟通</text>
+    <text class="no" x="215" y="559">返回相应设计环节</text>
+    <text class="no" x="244" y="962">设计需调整</text>
+    <path class="rev" d="M986 979H1349Q1366 979 1366 962V337Q1366 320 1349 320H945"/>
+    <text class="no" x="1151" y="301">需求变化，请业主重新确认</text>
+    <path class="line" d="M690 1064V1091"/>
+    <text class="yes left" x="716" y="1083">有权人员放行</text>
+    <path class="link" d="M699 1091H915Q928 1091 928 1078V1047Q928 1034 941 1034H961"/>
+    <g transform="translate(966 992)">
+      <path class="paper" d="M0 0H350L376 26V84H0Z"/>
+      <path class="fold" d="M350 0V26H376Z"/>
+      <text class="paper-title left" x="20" y="35">三方评审结论</text>
+      <text class="paper-text left" x="20" y="68">确认的研发范围与方案版本</text>
+    </g>
+  </g>
+
+  <!-- 测试与任务创建同时开始，测试初稿不阻塞研发派发。 -->
+  <g id="task-pool">
+    <path class="flow" d="M690 1091V1114"/>
+    <path class="flow" d="M690 1091H223Q208 1091 208 1106V1119"/>
+    <circle cx="690" cy="1091" r="5" fill="#304f68"/>
+    <rect class="step" x="38" y="1122" width="340" height="101" rx="12"/>
+    <text class="action" x="208" y="1163">并行编写测试用例</text>
+    <text class="note" x="208" y="1200">测试质检 Agent 设计场景</text>
+    <path class="link" d="M208 1227V1251"/>
+    <g transform="translate(38 1255)">
+      <path class="paper" d="M0 0H312L340 28V98H0Z"/>
+      <path class="fold" d="M312 0V28H340Z"/>
+      <text class="paper-title left" x="21" y="40">测试用例初稿</text>
+      <text class="paper-text left" x="21" y="77">自动化用例与人工走查场景</text>
+    </g>
+    <rect class="step" x="432" y="1117" width="516" height="109" rx="12"/>
+    <text class="action" x="690" y="1153">Agent 根据方案创建研发任务</text>
+    <text class="note" x="690" y="1185">P0 和 P1 任务可同时加入任务池</text>
+    <text class="note" x="690" y="1214">无需前置建设时，只创建 P1 业务任务</text>
+    <path class="link" d="M952 1172H983"/>
+    <g transform="translate(988 1117)">
+      <path class="paper" d="M0 0H326L354 28V109H0Z"/>
+      <path class="fold" d="M326 0V28H354Z"/>
+      <text class="paper-title left" x="20" y="34">研发任务与任务简报</text>
+      <text class="paper-text left" x="20" y="67">P0 前置建设、P1 业务实现</text>
+      <text class="paper-text left" x="20" y="96">及各任务的依赖关系</text>
+    </g>
+  </g>
+
+  <g id="dispatch">
+    <path class="flow" d="M690 1227V1246"/>
+    <rect x="432" y="1249" width="516" height="112" rx="12" fill="#173c56"/>
+    <text class="action" x="690" y="1285" style="fill:white">任务调度 Agent 派发任务</text>
+    <text class="note" x="690" y="1318" style="fill:#edf5ff">调用平台工具核验权限、依赖与可用资源</text>
+    <text class="note" x="690" y="1347" style="fill:#edf5ff">P0 就绪后优先派发，P1 按实际依赖执行</text>
+    <path class="link" d="M952 1305H983"/>
+    <g transform="translate(988 1255)">
+      <path class="paper" d="M0 0H326L354 28V98H0Z"/>
+      <path class="fold" d="M326 0V28H354Z"/>
+      <text class="paper-title left" x="19" y="40">任务派发记录</text>
+      <text class="paper-text left" x="19" y="77">任务、执行单元与派发状态</text>
+    </g>
   </g>
 </svg>
