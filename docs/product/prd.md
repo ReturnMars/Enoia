@@ -1,5 +1,5 @@
 ---
-verified: 2026-12-11
+verified: 2026-12-17
 ---
 
 # 产品需求文档（PRD）：一念（Enoia）首期至三期开发范围
@@ -262,3 +262,14 @@ verified: 2026-12-11
 | R-14 | AI-Native Phase B（Slice 1） | P0 | 已确认目标 | 未实现 | `apps/api`、`apps/web`、`packages/{workflow-engine,chat-orchestrator,protocol,runtime-daemon}` | [2026-12-09 实施方案](../proposals/2026-12-09-Orbyt-AI-Native演进架构与分阶段实施方案.md#五分阶段路线图包边界与验收门禁) |
 | R-15 | AI-Native Phase C | P1 | 已确认目标 | 未实现 | `apps/api/drizzle`（`0089`）、`packages/{protocol,runtime-scheduler,runtime-daemon}`、`apps/api`、`apps/web`、`enoia` CLI | [ADR 0010](../decisions/0010-统一平台命令策略网关委托链与不可委托人工决定.md)、[ADR 0013](../decisions/0013-通过Runtime-v2协议协商支持无仓工作区与交互会话.md) |
 | R-16 | AI-Native Phase D | P1 | 已确认目标 | 未实现 | `apps/api/drizzle`（`0090`）、`packages/git-adapter`、`apps/api/src/enoia` | [ADR 0011](../decisions/0011-采用固定版本工作流单任务串行与双语义依赖解锁.md)、[ADR 0014](../decisions/0014-以0085起增量迁移收敛单账本单写主并退役旧写分支.md) |
+
+## 六、个人 Runtime 自动调度
+
+**R-17 已确认目标，尚未实施。** 按 [ADR 0027](../decisions/0027-允许员工按项目授权个人Runtime参与自动调度.md)，员工可以让个人 Runtime 为指定项目自动接单，无需开启团队共享。
+
+| 验收场景 | 预期行为 |
+| --- | --- |
+| 员工已注册个人 Runtime，尚未授权任何项目 | 即使设备在线且有空闲容量，平台也不向它自动派单。 |
+| 员工只授权项目甲 | 任务调度 Agent 可将甲中符合条件的研发任务自动派给该 Runtime，执行时可消耗员工自购订阅额度。项目乙不能借用甲的授权。 |
+| 员工暂停接单 | 暂停期间，该 Runtime 不再接收新的自动派单。 |
+| 项目成员尝试直接操作该 Runtime 或查看凭据 | 自动调度授权不授予成员直接操作权，也不公开个人凭据。 |

@@ -1,5 +1,5 @@
 ---
-verified: 2026-12-11
+verified: 2026-12-17
 ---
 
 # 文档地图
@@ -27,6 +27,7 @@ verified: 2026-12-11
 | AI 代理启动规则与三方协作分工 | [AGENTS.md](../AGENTS.md) |
 | 唯一未关闭事项总表（待决定 / 待验证 / 待办 / 已知约束） | [未关闭事项（Backlog）](backlog.md) |
 | 目标用户、核心价值、非目标与指标口径 | [产品愿景](product/vision.md) |
+| 个人 Runtime 按项目授权自动调度与暂停接单 | [ADR 0027](decisions/0027-允许员工按项目授权个人Runtime参与自动调度.md) |
 | Phase 1–3 功能需求、角色流与验收标准 | [产品需求文档（PRD）](product/prd.md) |
 | 融合架构总览（当前实况 vs 目标架构、三侧上下文、安全边界） | [架构概览](architecture/README.md) |
 | 一步到位多机 AI Runtime 与出站 WS 通信协议 | [Runtime 与通信协议](architecture/runtime-and-protocol.md) |
