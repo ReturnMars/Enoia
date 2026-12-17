@@ -50,6 +50,16 @@ verified: 2026-12-17
 - 覆盖 B1（无仓 `v2` 项目原子创建与 6 列投影、内置角色与默认 `non_repo_prd_v1` 种子、岗位收窄、后端配置隔离、三库与上下文编译器/`context_reads`）、B2（大管家 v2 起草与混合工具批次、独立数据库连接验证角色共享锁及释放、三种会话的撤权脱敏、历史过滤与回放、验收后补建依赖与历史阻塞修复、Direct LLM API 完整无仓 PRD 验收/打回换版旧审阅失效、`artifact_accepted` 依赖解锁、已发请求取消进 `reconcile_required`、截断拒交稿、个人模型隔离）及 B3（`/api/runtime/v2/ws` 先协商后首帧、发送 START 后事务回滚与重连重放隔离、`non_repo_task` 独占私有 `.task` 与纯文稿 `permissions: "reads"` `enoia-artifact-json` 原文保真/凭据拦截 `ARTIFACT_SECRET_DETECTED`、受控按端口 SHA-256 上传、真实 ACP 跨会话隔离、WS 瞬断重连上传、`OFFER` 超时迟到 `ACCEPT` 保活、离线暂停不转云、手动换后端仅携带 `fixedStandards ∪ carriedRevisionIds`）。
 - Direct LLM API 使用 `dataBoundary: "local_only"` 时，除 `ENOIA_MODEL_SSRF_ALLOWLIST` 放行的私网/回环字面 IP 外，还须在独立环境变量 **`ENOIA_LOCAL_ONLY_MODEL_ENDPOINTS`**（逗号分隔的 `<origin>|<model>` 条目，默认空 = fail-closed `DATA_BOUNDARY_DENIED`）中显式核准本地推理端点与模型（且仅限工作区管理员配置 `billingKind: "workspace"`）。
 
+#### T-M1-00 前置核验
+
+2026-12-17 对照 `95f0743` 的 R-14 清单和当前实现核验了六项后端 P0。无工具调用的回复也记录并复核资料来源，交付提案在发起和确认时复核权限，执行前锁定自定义角色定义。ACP 未收到 START 时拒绝提前交卷，PRD 输出端口必填且须有正文，服务端独立检查上传产物中的凭据。验收范围见[执行接口](architecture/run-execution-api.md#phase-b-无仓交付接口r-14-后端)。
+
+- `verify:phase-b` 在隔离库覆盖 [ADR 0025](decisions/0025-隐藏来源不可追溯的旧全局回复并保留原始记录.md) 的无元数据、缺少来源快照和明确记录空范围三种情况，核对列表、SSE 回放、后续模型历史、原始记录及旧项目和任务的权限复核。
+- [ADR 0028](decisions/0028-允许工作区付费的执行后端选择个人云.md) 的回归覆盖两类后端的工作区付费配置、普通成员越权、私有模型引用、上下文编译、仅限本地资料和跨项目读取限制。
+- TypeScript 类型检查、构建和测试通过。`verify:step3-chat`、`verify:phase-b`、`verify:phase-a` 通过。另在本机 Chrome 里用隔离库和合成数据核对了旧全局回复显示、个人云选择和切换付费主体时的默认值。
+
+上述自动回归使用模拟模型，Runner 路径使用真实 Codeg 和测试用 ACP 程序。真实模型的双路径交付验收及对话诊断见 [R-14、V-06](backlog.md)。
+
 ### Phase A 单写主与切换演练
 
 `pnpm run verify:phase-a-db` 在隔离库校验历史迁移、最终快照、作用域约束及真实父级删除。`pnpm run verify:phase-a` 演练原生 REST、MCP、Webhook、人工确认、图校验和项目写入模式的切换。

@@ -5489,7 +5489,7 @@
 				"continuePrompt": "Please continue from where your previous reply stopped without repeating what you already wrote."
 			},
 			"redacted": {
-				"assistantContentHidden": "This response references project data you no longer have access to; its content is hidden."
+				"assistantContentHidden": "This response is hidden because we could not verify your access to all of its sources."
 			}
 		},
 		"v2": {

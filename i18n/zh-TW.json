@@ -5337,7 +5337,7 @@
 				"continuePrompt": "請從剛才中斷的地方繼續輸出，不要重複前面已經寫完的內容。"
 			},
 			"redacted": {
-				"assistantContentHidden": "該回覆引用了您已無權存取的專案資料，正文已隱藏。"
+				"assistantContentHidden": "無法確認您有權查看這則回覆引用的全部資料，已隱藏內文。"
 			}
 		},
 		"v2": {

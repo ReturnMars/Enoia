@@ -168,17 +168,22 @@ async function visibleMetadata(
   projectId?: string,
 ) {
   const metadata = readMetadata(row);
-  if (!metadata && (row.role !== "assistant" || !projectId)) return null;
+  if (!metadata && row.role !== "assistant") return null;
   // The initial prompt can include many projects even when the model never calls a tool.
   // Recheck their visibility together so history reads don't query once per project.
   // Older scoped turns did not say whether their prompt included tasks.
-  // An explicit empty array on new turns means the snapshot contained no project data.
+  // Global turns without a snapshot cannot be reconstructed from tool calls.
+  // A recorded [] is a known empty snapshot. Streaming rows are still being built.
   const contextScopes: ResourceScope[] = metadata?.contextScopes
     ? [...metadata.contextScopes]
     : projectId
       ? [{ workspaceId: actor.workspaceId, projectId, requiresTaskRead: true }]
       : [];
-  let contentRedacted = false;
+  let contentRedacted =
+    row.role === "assistant" &&
+    row.status !== "streaming" &&
+    projectId === undefined &&
+    metadata?.contextScopes === undefined;
   if (contextScopes.length) {
     const { role } = await assertChatWorkspace(actor, tx);
     const taskRead = contextScopes.some(

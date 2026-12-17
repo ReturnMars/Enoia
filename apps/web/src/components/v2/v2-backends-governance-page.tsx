@@ -58,14 +58,14 @@ import {
 export function getAllowedDataBoundaries(
   kind: V2BackendKind,
   billingKind: V2BillingKind,
-): readonly V2DataBoundary[] {
+): readonly [V2DataBoundary, ...V2DataBoundary[]] {
   if (billingKind === "personal") {
     return ["personal_cloud"];
   }
   if (kind === "acp_runtime") {
-    return ["org_approved_cloud"];
+    return ["org_approved_cloud", "personal_cloud"];
   }
-  return ["org_approved_cloud", "local_only"];
+  return ["org_approved_cloud", "local_only", "personal_cloud"];
 }
 import {
   backendKindLabel,
@@ -178,13 +178,13 @@ export function V2BackendsGovernancePage({
     nextBilling: V2BillingKind,
   ) => {
     const allowed = getAllowedDataBoundaries(nextKind, nextBilling);
-    setDataBoundary((current) => {
-      const next = allowed.includes(current) ? current : allowed[0]!;
-      if (next !== "local_only") {
-        setLocalOnlyPolicy(false);
-      }
-      return next;
-    });
+    // A personal profile's only destination isn't an explicit workspace choice.
+    const next =
+      nextBilling === billingKind && allowed.includes(dataBoundary)
+        ? dataBoundary
+        : allowed[0];
+    setDataBoundary(next);
+    if (next !== "local_only") setLocalOnlyPolicy(false);
   };
 
   const handleKindChange = (nextKind: V2BackendKind) => {
@@ -615,7 +615,9 @@ export function V2BackendsGovernancePage({
                       size="sm"
                       data-testid="v2-backend-billing-select"
                     >
-                      <SelectValue />
+                      <SelectValue>
+                        {billingKindLabel(billingKind, t)}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       {V2_BILLING_KINDS.map((b) => (
@@ -648,7 +650,9 @@ export function V2BackendsGovernancePage({
                       size="sm"
                       data-testid="v2-backend-boundary-select"
                     >
-                      <SelectValue />
+                      <SelectValue>
+                        {dataBoundaryLabel(dataBoundary, t)}
+                      </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
                       {allowedDataBoundaries.map((db) => (

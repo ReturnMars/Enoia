@@ -29,6 +29,7 @@ verified: 2026-12-17
 | 目标用户、核心价值、非目标与指标口径 | [产品愿景](product/vision.md) |
 | 员工使用自购 AI 模型处理公司项目资料和代码 | [ADR 0026](decisions/0026-允许员工使用自购AI模型处理公司项目资料和代码.md) |
 | 个人 Runtime 按项目授权自动调度与暂停接单 | [ADR 0027](decisions/0027-允许员工按项目授权个人Runtime参与自动调度.md) |
+| 工作区付费与个人云的使用范围 | [ADR 0028](decisions/0028-允许工作区付费的执行后端选择个人云.md) |
 | 功能需求、角色流、目标与验收标准 | [产品需求文档（PRD）](product/prd.md) |
 | 已确认的标准研发流程，含两种接入路径、人工联合评审、变更回退与 P0/P1 派发 | [需求接入与研发任务派发规范](product/requirements-to-dispatch.md)（[流程图](product/assets/requirements-to-dispatch.svg)） |
 | 融合架构总览（当前实况 vs 目标架构、三侧上下文、安全边界） | [架构概览](architecture/README.md) |

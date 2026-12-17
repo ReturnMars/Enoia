@@ -184,7 +184,7 @@ export function ChatMessageItem({
             <span>
               {t("workspace:chat.redacted.assistantContentHidden", {
                 defaultValue:
-                  "This response references project data you no longer have access to; its content is hidden.",
+                  "This response is hidden because we could not verify your access to all of its sources.",
               })}
             </span>
           </div>

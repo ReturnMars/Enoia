@@ -105,7 +105,7 @@ verified: 2026-12-17
   2. 使用无权访问项目 B 的账号在全局对话中询问项目 B 信息，工具调用被权限层拦截，回答中不泄露项目 B 任何数据；
   3. 切换「全局 / 指定项目 / 指定任务」三级视图时，装配的上下文范围随之切换；当历史评论或日志超出 Token 预算时，后端按优先级裁剪并在界面明确提示已折叠过长内容。
 
-**旧全局回复的补充验收条件（已确认，待实施）**　按 [ADR 0025](../decisions/0025-隐藏来源不可追溯的旧全局回复并保留原始记录.md)，原会话创建者在列表和回放中均看不到来源无法追溯的旧回复正文。后续模型请求不含该轮问答。原始记录保持不变，来源明确的其他轮次仍按权限复核。
+**旧全局回复（已实现）**　按 [ADR 0025](../decisions/0025-隐藏来源不可追溯的旧全局回复并保留原始记录.md)，原会话创建者在列表和回放中均看不到来源无法追溯的旧回复正文。后续模型请求不含该轮问答。原始记录保持不变，来源明确的其他轮次仍按权限复核。
 
 #### R-04 双层模型配置（团队统一与成员自配）
 
@@ -250,6 +250,8 @@ verified: 2026-12-17
 | R-15 | AI-Native Phase C | P1 | 未实现 | `apps/api/drizzle`（遥测纳入 `0090` 规划，其他扩展 `0092+`）、`packages/{protocol,runtime-scheduler,runtime-daemon}`、`apps/api`、`apps/web`、`enoia` CLI | [ADR 0010](../decisions/0010-统一平台命令策略网关委托链与不可委托人工决定.md)、[ADR 0013](../decisions/0013-通过Runtime-v2协议协商支持无仓工作区与交互会话.md) |
 | R-16 | AI-Native Phase D | P1 | 未实现 | `apps/api/drizzle`（合并取证基础纳入 `0090` 规划，其他扩展 `0092+`）、`packages/git-adapter`、控制面 | [ADR 0011](../decisions/0011-采用固定版本工作流单任务串行与双语义依赖解锁.md)、[ADR 0014](../decisions/0014-以0085起增量迁移收敛单账本单写主并退役旧写分支.md) |
 | R-17 | v3 M1–M3 | 见阶段计划 | 已确认目标，尚未实施 | `0089`–`0091`、`@enoia/contracts`、`enoia-modules`、Web、`@enoia/workspace-adapter` | [产品规范](requirements-to-dispatch.md)、[总体技术架构 v3](../architecture/enoia-target-architecture-v3.md)、[ADR 0018](../decisions/0018-冻结0000至0088迁移并以0089起增量表与绞杀者模块承载v3底座.md) |
+
+**R-14 执行后端配置（已实现）**　按 [ADR 0028](../decisions/0028-允许工作区付费的执行后端选择个人云.md)，管理员可以在工作区付费时显式选择个人云。选择后仍须遵守项目权限和资料传输限制，不能借用员工的个人模型配置。适用范围见[交付接口](../architecture/run-execution-api.md#phase-b-无仓交付接口r-14-后端)。
 
 ## 六、个人 Runtime 自动调度
 

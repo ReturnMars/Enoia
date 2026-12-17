@@ -432,6 +432,9 @@ describe("Pass 2B regressions", () => {
       screen.getByTestId("chat-message-content-redacted"),
     ).toBeInTheDocument();
     expect(
+      screen.getByTestId("chat-message-content-redacted"),
+    ).toHaveTextContent(/could not verify your access/i);
+    expect(
       screen.queryByText(/SECRET REVENUE NUMBERS/),
     ).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /continue/i })).toBeNull();
@@ -1350,10 +1353,12 @@ describe("Pass 2B regressions", () => {
     ]);
     expect(getAllowedDataBoundaries("acp_runtime", "workspace")).toEqual([
       "org_approved_cloud",
+      "personal_cloud",
     ]);
     expect(getAllowedDataBoundaries("direct_llm_api", "workspace")).toEqual([
       "org_approved_cloud",
       "local_only",
+      "personal_cloud",
     ]);
 
     vi.stubGlobal(
@@ -1377,6 +1382,19 @@ describe("Pass 2B regressions", () => {
     expect(
       screen.getByText(/ENOIA_LOCAL_ONLY_MODEL_ENDPOINTS/),
     ).toBeInTheDocument();
+    await chooseSelectOption(
+      screen.getByTestId("v2-backend-boundary-select"),
+      /personal/i,
+    );
+    expect(screen.getByTestId("v2-backend-boundary-select")).toHaveTextContent(
+      /personal/i,
+    );
+    expect(screen.getByTestId("v2-backend-billing-select")).toHaveTextContent(
+      /workspace/i,
+    );
+    expect(
+      screen.queryByTestId("v2-backend-local-only-checkbox"),
+    ).not.toBeInTheDocument();
     cleanup();
 
     // #13c: no production QueryClient bypass remains
@@ -1391,5 +1409,20 @@ describe("Pass 2B regressions", () => {
       ),
     ).toThrow(/QueryClient/i);
     errSpy.mockRestore();
+  });
+
+  it("does not carry the personal cloud default over to workspace billing", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(makeJsonResponse({ profiles: [] })),
+    );
+    renderWithQuery(<V2BackendsGovernancePage workspaceId="ws-1" />);
+    fireEvent.click(await screen.findByTestId("v2-backends-create-btn"));
+    const billing = await screen.findByTestId("v2-backend-billing-select");
+    const boundary = screen.getByTestId("v2-backend-boundary-select");
+    await chooseSelectOption(billing, /personal/i);
+    expect(boundary).toHaveTextContent(/personal cloud/i);
+    await chooseSelectOption(billing, /workspace/i);
+    expect(boundary).toHaveTextContent(/org-approved cloud/i);
   });
 });

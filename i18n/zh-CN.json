@@ -5337,7 +5337,7 @@
 				"continuePrompt": "请从刚才中断的地方继续输出，不要重复前面已经写完的内容。"
 			},
 			"redacted": {
-				"assistantContentHidden": "该回复引用了您已无权访问的项目数据，正文已隐藏。"
+				"assistantContentHidden": "无法确认你有权查看这条回复引用的全部资料，已隐藏正文。"
 			}
 		},
 		"v2": {

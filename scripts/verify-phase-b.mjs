@@ -318,6 +318,18 @@ async function verify(url, pool) {
         chatModelConfigId: "private-model",
         billingKind: "personal",
       });
+    const workspaceCloud = {
+      ...profile,
+      profileKey: "team_personal_cloud",
+      dataBoundary: "personal_cloud",
+    };
+    await cmd("backend.profile.create", workspaceCloud, fail(403, "FORBIDDEN", other));
+    await cmd(
+      "backend.profile.create",
+      { ...workspaceCloud, chatModelConfigId: "private-model" },
+      fail(403, "MODEL_CONFIG_DENIED"),
+    );
+    const cloud = await cmd("backend.profile.create", workspaceCloud);
     await cmd(
       "backend.profile.create",
       {
@@ -609,6 +621,24 @@ async function verify(url, pool) {
     await denied(
       () => compile({ optionalKnowledge: [ref(local)] }),
       "DATA_BOUNDARY_DENIED",
+    );
+    const workspaceCloudTarget = {
+      backendProfileId: cloud.backendProfileId,
+      dataDestination: "personal_cloud",
+    };
+    const cloudContext = await compile({
+      ...workspaceCloudTarget,
+      target: { ...base.target, turnNo: 2 },
+    });
+    assert.equal(cloudContext.manifest.dataDestination, "personal_cloud");
+    assert.ok(cloudContext.manifest.permittedRevisionIds.includes(knowledge.revisionId));
+    await denied(
+      () => compile({ ...workspaceCloudTarget, requiredKnowledge: [ref(local)] }),
+      "DATA_BOUNDARY_DENIED",
+    );
+    await denied(
+      () => compile({ ...workspaceCloudTarget, requiredKnowledge: [ref(privateDoc)] }),
+      "CONTEXT_SOURCE_DENIED",
     );
     await denied(
       () =>
@@ -1220,6 +1250,55 @@ async function verify(url, pool) {
       assert.equal(limited.messages[1].content, "");
       const { replayTurn, reserveTurn } = await import("../apps/api/src/enoia/chat-messages.ts");
       const { loadChatMasterKey } = await import("../apps/api/src/enoia/chat-access.ts");
+      stage = "B2 legacy global replies and recorded empty scopes";
+      const { session: legacyThread } = await http(chatBase + "/sessions", {
+        ...other, status: 201, body: { scope: { kind: "global" } },
+      });
+      const legacyId = legacyThread.sessionId;
+      const legacyRows = () => query(
+        "select seq,content,tool_results from chat_messages where session_id=$1 and seq<=6 order by seq",
+        [legacyId],
+      );
+      for (const [seq, metadata] of [
+        [2, null],
+        [4, { source: "team", events: [] }],
+        [6, { source: "team", events: [], contextScopes: [] }],
+      ]) {
+        await query(
+          `insert into chat_messages(message_id,session_id,seq,role,content,tool_results)
+           values($1,$2,$3,'user',$4,null),($5,$2,$6,'assistant',$7,$8)`,
+          [randomUUID(), legacyId, seq - 1, `question-${seq}`, randomUUID(), seq,
+            `answer-${seq}`, metadata],
+        );
+      }
+      const originals = await legacyRows();
+      const legacyPage = await http(`${chatBase}/sessions/${legacyId}/messages`, other);
+      for (const seq of [2, 4, 6]) {
+        const reply = legacyPage.messages[seq - 1];
+        const hidden = seq !== 6;
+        assert.equal(legacyPage.messages[seq - 2].content, `question-${seq}`);
+        assert.equal(reply.content, hidden ? "" : `answer-${seq}`);
+        assert.equal(reply.contentRedacted, hidden ? true : undefined);
+        const deltas = [], completed = [];
+        await replayTurn(actor, legacyId, seq, AbortSignal.timeout(2000), async (name, data) => {
+          if (name === "delta") deltas.push(data.text);
+          if (name === "done") completed.push(data.contentRedacted);
+        });
+        assert.deepEqual(deltas, hidden ? [] : [`answer-${seq}`]);
+        assert.deepEqual(completed, [hidden ? true : undefined]);
+      }
+      const nextTurn = await reserveTurn(
+        actor, legacyId,
+        { clientMessageId: randomUUID(), text: "next", scene: "delivery-chat" },
+        loadChatMasterKey(),
+      );
+      assert.equal(nextTurn.kind, "turn");
+      assert.deepEqual(nextTurn.history, [
+        { role: "user", content: "question-6" },
+        { role: "assistant", content: "answer-6" },
+      ]);
+      assert.deepEqual(await legacyRows(), originals);
+      stage = "B2 chat scope and tool revocation";
       const checkRevocation = async (thread, path) => {
         const hidden = (await http(path, other)).messages[1];
         assert.equal(hidden.contentRedacted, true);
@@ -1243,8 +1322,16 @@ async function verify(url, pool) {
         { kind: "task", projectId: project, taskId: job.taskId },
       ]) {
         const { session, path } = await openPlainTurn(scope);
+        // Older scoped replies still have a project to check even without a snapshot.
+        const legacy = await openPlainTurn(scope);
+        await query(
+          "update chat_messages set tool_results=tool_results-'contextScopes' where session_id=$1 and seq=2",
+          [legacy.session.sessionId],
+        );
+        assert.equal((await http(legacy.path, other)).messages[1].content, "GLOBAL_CONTEXT_ECHO");
         await setMemberRole("project_reader");
         await checkRevocation(session, path);
+        await checkRevocation(legacy.session, legacy.path);
         await setMemberRole("member");
       }
       const { stewardTools, actionCard } =
@@ -1326,11 +1413,11 @@ async function verify(url, pool) {
         ],
       );
       const messagesPath = `${chatBase}/sessions/${globalThread.sessionId}/messages`;
-      assert.equal(
-        (await http(messagesPath, other)).messages[0].toolResults[0].result.data
-          .taskId,
-        job.taskId,
-      );
+      const [legacyToolReply] = (await http(messagesPath, other)).messages;
+      assert.equal(legacyToolReply.toolResults[0].result.data.taskId, job.taskId);
+      // A visible tool result cannot account for the initial model context.
+      assert.equal(legacyToolReply.contentRedacted, true);
+      assert.equal(legacyToolReply.content, "");
       await query(
         "insert into workspace_member_access(id,workspace_id,user_id,project_access) values($1,$2,$3,'selected')",
         [randomUUID(), w, actor.userId],
@@ -2072,6 +2159,7 @@ async function verify(url, pool) {
         ).backendProfileId;
       const prod = await mkAcp("acp_product", pmCaps),
         rev = await mkAcp("acp_review", reviewCaps);
+      assert.ok(await mkAcp("acp_workspace_cloud", pmCaps, "personal_cloud"));
       const overrides = { produce_prd: prod, review_prd: rev };
       await cmd(
         "backend.profile.create",

@@ -84,9 +84,9 @@ PR 成功后在短事务内关联原生外链、写 Run 摘要并移动仍处在
 
 **对话的读取范围**　[消息服务](../../apps/api/src/enoia/chat-messages.ts)为全局、项目和任务会话的新回复保存 `contextScopes`，即使模型没有调用工具。记录包括控制面快照中的项目、任务读取要求、实际提供仓库规则的绑定项目和送入模型的历史轮次来源。仓库来源单独记录，不受控制面前 100 个项目的限制。同一项目继承较严格的读取要求。
 
-消息列表、回放和下一轮对话按当前成员权限与项目可见范围复核。控制面按裁剪前的快照记录，未在答复中提及的项目撤权也会触发整段隐藏。旧项目和任务会话缺少来源记录时，按所属项目同时复核项目和任务读取权。旧全局回复目前只能复核可还原的工具来源。尚未统一隐藏来源不可追溯的回复，相关内容仍可能出现在历史记录和后续模型输入中。
+消息列表、回放和下一轮对话按当前成员权限与项目可见范围复核。控制面按裁剪前的快照记录，未在答复中提及的项目撤权也会触发整段隐藏。旧项目和任务会话缺少来源记录时，按所属项目同时复核项目和任务读取权。
 
-**已确认，待实施**　[ADR 0025](../decisions/0025-隐藏来源不可追溯的旧全局回复并保留原始记录.md) 要求隐藏来源不可追溯的旧全局回复，回放不发送正文，后续模型上下文排除该轮问答，原始记录保持不变。明确的 `contextScopes: []` 表示已记录空范围，仅凭空列表不触发这条规则。
+**旧全局回复**　按 [ADR 0025](../decisions/0025-隐藏来源不可追溯的旧全局回复并保留原始记录.md)，已结束的全局回复若缺少 `contextScopes`，即使工具结果可见，也无法据此还原最初提供给模型的资料。列表对所有人隐藏助手正文，保留用户原问题。SSE 回放不发送正文 `delta`，成功结束时返回 `contentRedacted: true`。后续模型上下文排除整轮问答。原始记录保持不变。明确记录的 `contextScopes: []` 表示空范围，仍按工具结果的实际来源复核。
 
 **交付授权**　启动交付和切换后端的 `ASK` 命令在发起、确认时核对发起人和适用的密钥权限。确认人还要具备管理资格及本次交付所需的执行权限。执行授权与恢复均要求同一角色具备 `project:read` 和 `task:read/update`，交付报告按此判断能否恢复。仅 `owner` 是静态角色。管理员资格不豁免可编辑 `admin` 角色的交付授权检查。写入和启动前的事务按需对角色定义加 `FOR SHARE` 锁，普通预览不加该锁。见[命令网关](../../apps/api/src/enoia/v2-command-gateway.ts)和[角色权限查询](../../apps/api/src/utils/require-workspace-permission.ts)。
 
@@ -101,6 +101,8 @@ ACP 收到 `ATTEMPT_ACCEPT` 后复核授权、绑定、强制规范和每份修�
 新启动的 PRD 工作流要求 `produce` 声明必填输出端口。已固定旧版本的实例仍可对有效候选执行[通过或打回](../../apps/api/src/enoia/v2-acceptance.ts)，通过仍需独立审阅证据。任一版本均不能以空产出完成。
 
 无仓 PRD 的 [Runtime 工作区](../../packages/runtime-daemon/src/task-workspace.ts)在采集时检查凭据模式，覆盖带引号的 JSON 凭据字段。命中返回 `ARTIFACT_SECRET_DETECTED`。[控制面上传入口](../../apps/api/src/enoia/v2-runtime-artifacts.ts)校验尝试归属、声明的端口和文件名、正文、UTF-8 字节数与 SHA-256，并独立复查凭据模式。
+
+**执行后端的付费与目的地**　按 [ADR 0028](../decisions/0028-允许工作区付费的执行后端选择个人云.md)，管理员可以为工作区付费的 Direct API 和 ACP Runtime 选择 `org_approved_cloud`（默认）或 `personal_cloud`。个人付费只允许 `personal_cloud`。工作区付费的 Direct API 绑定团队模型配置，ACP 使用非个人节点或托管池。选择个人云不会改变凭据归属。[上下文编译器](../../apps/api/src/enoia/v2-context-compiler.ts)复核项目访问权、资料可见范围和允许的数据目的地。传输限制不符时拒绝发送（`403 DATA_BOUNDARY_DENIED`）。
 
 Direct API 的 `local_only` 仅允许管理员配置的工作区后端。除 `endpointPolicy.localOnly: true` 外，目标须为 `ENOIA_MODEL_SSRF_ALLOWLIST` 允许的私网或回环字面 IP，且规范化的 `<origin>|<model>` 须命中服务端 `ENOIA_LOCAL_ONLY_MODEL_ENDPOINTS`（逗号分隔）。清单默认为空，创建及派发均返回 `DATA_BOUNDARY_DENIED`。端点漂移要求重新绑定。ACP 当前拒绝 `local_only`。
 
