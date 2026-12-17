@@ -8,7 +8,7 @@ verified: 2026-12-17
 
 本文保留 Phase 1–3 和 Runtime 产品化专题的需求与验收标准。下文的 `Standard`、`Fast` 和人工验收属于既有项目流程。`R-13`–`R-17` 的范围及依据见[需求追踪矩阵](#五需求追踪矩阵)，未关闭事项以 [backlog](../backlog.md) 为准。
 
-- AI-Native 的单写主、无仓交付与后续扩展见 [2026-12-09 实施方案](../proposals/2026-12-09-Orbyt-AI-Native演进架构与分阶段实施方案.md)。
+- 创建项目时，用户可选「AI-Native 项目」（推荐）或「传统项目」。前者支持团队与 AI Agent 协作完成 PRD 设计、评审和交付，后者使用经典看板管理任务与进度。「无仓」只描述当前 PRD 流程无需绑定 Git 仓库。项目写入与交付机制见 [2026-12-09 实施方案](../proposals/2026-12-09-Orbyt-AI-Native演进架构与分阶段实施方案.md)。
 - v3 的技术目标见[总体技术架构 v3](../architecture/enoia-target-architecture-v3.md)和[工程实施规范 v2](../engineering/enoia-engineering-implementation-v2.md)。[M1 实战任务池包](../proposals/2026-12-11-Orbyt-M1实战任务池与简报样例.md)是实施计划。标准流程的放行依据为 [ADR 0022](../decisions/0022-以需求成果接入并经产品与技术联合评审后调度研发任务.md)。
 
 ---

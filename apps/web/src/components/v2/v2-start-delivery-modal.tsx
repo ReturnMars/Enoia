@@ -579,7 +579,7 @@ export function V2StartDeliveryModal({
                     className="text-xs font-medium"
                   >
                     {t("workspace:v2.startDelivery.projectLabel", {
-                      defaultValue: "Target v2 project",
+                      defaultValue: "Target AI-Native project",
                     })}
                   </Label>
                   {v2ProjectsQuery.isError ? (
@@ -593,7 +593,7 @@ export function V2StartDeliveryModal({
                           {resolveV2ErrorMessage(
                             v2ProjectsQuery.error,
                             "workspace:v2.startDelivery.projectsLoadFailed",
-                            "Could not load AI-Native delivery projects.",
+                            "Could not load AI-Native projects.",
                             t,
                           )}
                         </span>
@@ -618,7 +618,7 @@ export function V2StartDeliveryModal({
                     >
                       {t("workspace:v2.startDelivery.noV2Projects", {
                         defaultValue:
-                          "No active AI-Native (v2) delivery projects found. Create a repo-less AI-Native project first.",
+                          "No active AI-Native projects in this workspace. Create one to continue.",
                       })}
                     </p>
                   ) : (
@@ -633,7 +633,7 @@ export function V2StartDeliveryModal({
                         <SelectValue
                           placeholder={t(
                             "workspace:v2.startDelivery.projectPlaceholder",
-                            { defaultValue: "Select a v2 project" },
+                            { defaultValue: "Select a project" },
                           )}
                         />
                       </SelectTrigger>

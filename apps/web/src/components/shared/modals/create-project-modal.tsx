@@ -103,7 +103,7 @@ function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
         });
         toast.success(
           t("workspace:v2.createProject.v2CreatedToast", {
-            defaultValue: "AI-Native delivery project created",
+            defaultValue: "AI-Native project created",
           }),
           { icon: SquarePlusIcon },
         );
@@ -252,7 +252,7 @@ function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
             <fieldset className="space-y-1.5">
               <legend className="text-xs font-medium text-muted-foreground">
                 {t("workspace:v2.createProject.modeLabel", {
-                  defaultValue: "Project mode",
+                  defaultValue: "Project type",
                 })}
               </legend>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -272,7 +272,7 @@ function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
                     <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
                       <Sparkles className="size-3.5" aria-hidden="true" />
                       {t("workspace:v2.createProject.v2Title", {
-                        defaultValue: "Repo-less AI-Native",
+                        defaultValue: "AI-Native project",
                       })}
                     </span>
                     <Badge variant="info" size="sm">
@@ -284,7 +284,7 @@ function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
                   <span className="text-[11px] leading-snug text-muted-foreground">
                     {t("workspace:v2.createProject.v2Description", {
                       defaultValue:
-                        "No Git repo required. Ships with built-in roles and the PRD delivery loop.",
+                        "Work with AI agents to define requirements, review drafts, and deliver results.",
                     })}
                   </span>
                 </button>
@@ -304,13 +304,13 @@ function CreateProjectModal({ open, onClose }: CreateProjectModalProps) {
                   <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-foreground">
                     <FolderKanban className="size-3.5" aria-hidden="true" />
                     {t("workspace:v2.createProject.legacyTitle", {
-                      defaultValue: "Traditional (Legacy)",
+                      defaultValue: "Traditional project",
                     })}
                   </span>
                   <span className="text-[11px] leading-snug text-muted-foreground">
                     {t("workspace:v2.createProject.legacyDescription", {
                       defaultValue:
-                        "Standard board with optional legacy Runtime & Git repository bindings.",
+                        "Track tasks and development progress on a classic board.",
                     })}
                   </span>
                 </button>

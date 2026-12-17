@@ -5530,7 +5530,7 @@
 				"PROJECT_MANAGED_BY_V2": "该项目由 AI-Native v2 引擎托管，请通过 v2 命令执行变更。",
 				"PROJECT_NOT_DRAINING": "执行项目切主前，项目必须先进入排空（draining）状态。",
 				"PROJECT_NOT_LEGACY": "此操作仅适用于传统（Legacy）项目。",
-				"PROJECT_NOT_V2": "所选项目不是 AI-Native（v2）交付项目。",
+				"PROJECT_NOT_V2": "请选择 AI-Native 项目。",
 				"PROJECT_SCOPE_DENIED": "您无权在该项目中执行此操作。",
 				"PROJECT_WRITER_DRAINING": "项目正在排空切主，写入操作暂时暂停。",
 				"READONLY_ATTEMPT": "当前只读审阅尝试不允许写入主交付产物变更。",
@@ -5573,17 +5573,17 @@
 				"timeoutSec": "超时 {{sec}} 秒"
 			},
 			"createProject": {
-				"modeLabel": "项目交付模式",
-				"v2Title": "无仓 AI-Native 交付项目",
+				"modeLabel": "项目类型",
+				"v2Title": "AI-Native 项目",
 				"recommendedBadge": "推荐",
-				"v2Description": "无需绑定 Git 仓库，开箱即用内置角色与无仓 PRD 交付闭环。",
-				"legacyTitle": "传统项目（Legacy）",
-				"legacyDescription": "经典看板模式，可选配置传统 Runtime 与 Git 仓库绑定。",
-				"v2CreatedToast": "已创建无仓 AI-Native 交付项目"
+				"v2Description": "支持 AI Agent 与团队成员协同完成需求设计、评审与交付。",
+				"legacyTitle": "传统项目",
+				"legacyDescription": "使用经典看板管理任务与研发进度。",
+				"v2CreatedToast": "已创建 AI-Native 项目"
 			},
 			"projectNav": {
-				"ariaLabel": "v2 项目视图",
-				"repoLessBadge": "AI-Native v2",
+				"ariaLabel": "AI-Native 项目视图",
+				"repoLessBadge": "AI-Native 项目",
 				"deliveries": "项目交付",
 				"workflow": "项目工作流",
 				"bindings": "角色与三库绑定",
@@ -5685,7 +5685,7 @@
 			},
 			"deliveries": {
 				"listTitle": "我的交付",
-				"allProjects": "全部 v2 项目",
+				"allProjects": "全部 AI-Native 项目",
 				"allStages": "全部 6 阶段",
 				"allDispositions": "全部状态",
 				"onlyMine": "仅看我的",
@@ -5697,7 +5697,7 @@
 			"startDelivery": {
 				"title": "发起无仓 PRD 交付",
 				"description": "填写目标与验收条款，一念会生成有界交付计划供你确认后再派发执行。",
-				"projectLabel": "目标 v2 项目",
+				"projectLabel": "目标 AI-Native 项目",
 				"projectPlaceholder": "选择项目",
 				"titleLabel": "交付标题",
 				"titlePlaceholder": "例如：自助引导流程 PRD",
@@ -5711,8 +5711,8 @@
 				"submitFailed": "生成交付计划失败。",
 				"pendingTitle": "交付计划已就绪，待确认执行",
 				"pendingBody": "确认后将创建交付任务并自动推进「产出 → 独立审阅 → 人工验收」闭环。",
-				"noV2Projects": "当前工作区暂无活跃的无仓 AI-Native（v2）交付项目，请先新建一个。",
-				"projectsLoadFailed": "无法加载 AI-Native 交付项目列表。",
+				"noV2Projects": "当前工作区暂无可用的 AI-Native 项目，请先创建一个。",
+				"projectsLoadFailed": "无法加载 AI-Native 项目列表。",
 				"confirmedTitle": "交付已确认并进入派发"
 			},
 			"report": {

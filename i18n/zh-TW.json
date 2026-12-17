@@ -5530,7 +5530,7 @@
 				"PROJECT_MANAGED_BY_V2": "該專案由 AI-Native v2 引擎託管，請透過 v2 命令執行變更。",
 				"PROJECT_NOT_DRAINING": "執行專案切主前，專案必須先進入排空（draining）狀態。",
 				"PROJECT_NOT_LEGACY": "此操作僅適用於傳統（Legacy）專案。",
-				"PROJECT_NOT_V2": "所選專案不是 AI-Native（v2）交付專案。",
+				"PROJECT_NOT_V2": "請選擇 AI-Native 專案。",
 				"PROJECT_SCOPE_DENIED": "您無權在該專案中執行此操作。",
 				"PROJECT_WRITER_DRAINING": "專案正在排空切主，寫入操作暫時暫停。",
 				"READONLY_ATTEMPT": "目前唯讀審閱嘗試不允許寫入主交付產物變更。",
@@ -5573,17 +5573,17 @@
 				"timeoutSec": "逾時 {{sec}} 秒"
 			},
 			"createProject": {
-				"modeLabel": "專案交付模式",
-				"v2Title": "無倉 AI-Native 交付專案",
+				"modeLabel": "專案類型",
+				"v2Title": "AI-Native 專案",
 				"recommendedBadge": "推薦",
-				"v2Description": "無需綁定 Git 儲存庫，開箱即用內建角色與無倉 PRD 交付閉環。",
-				"legacyTitle": "傳統專案（Legacy）",
-				"legacyDescription": "經典看板模式，可選設定傳統 Runtime 與 Git 儲存庫綁定。",
-				"v2CreatedToast": "已建立無倉 AI-Native 交付專案"
+				"v2Description": "支援 AI Agent 與團隊成員協同完成需求設計、評審與交付。",
+				"legacyTitle": "傳統專案",
+				"legacyDescription": "使用經典看板管理任務與研發進度。",
+				"v2CreatedToast": "已建立 AI-Native 專案"
 			},
 			"projectNav": {
-				"ariaLabel": "v2 專案檢視",
-				"repoLessBadge": "AI-Native v2",
+				"ariaLabel": "AI-Native 專案檢視",
+				"repoLessBadge": "AI-Native 專案",
 				"deliveries": "專案交付",
 				"workflow": "專案工作流",
 				"bindings": "角色與三庫綁定",
@@ -5685,7 +5685,7 @@
 			},
 			"deliveries": {
 				"listTitle": "我的交付",
-				"allProjects": "全部 v2 專案",
+				"allProjects": "全部 AI-Native 專案",
 				"allStages": "全部 6 階段",
 				"allDispositions": "全部狀態",
 				"onlyMine": "僅看我的",
@@ -5697,7 +5697,7 @@
 			"startDelivery": {
 				"title": "發起無倉 PRD 交付",
 				"description": "填寫目標與驗收條款，一念會產生有界交付計畫供你確認後再派發執行。",
-				"projectLabel": "目標 v2 專案",
+				"projectLabel": "目標 AI-Native 專案",
 				"projectPlaceholder": "選擇專案",
 				"titleLabel": "交付標題",
 				"titlePlaceholder": "例如：自助引導流程 PRD",
@@ -5711,8 +5711,8 @@
 				"submitFailed": "產生交付計畫失敗。",
 				"pendingTitle": "交付計畫已就緒，待確認執行",
 				"pendingBody": "確認後將建立交付任務並自動推進「產出 → 獨立審閱 → 人工驗收」閉環。",
-				"noV2Projects": "目前工作區暫無活躍的無倉 AI-Native（v2）交付專案，請先新建一個。",
-				"projectsLoadFailed": "無法載入 AI-Native 交付專案清單。",
+				"noV2Projects": "目前工作區沒有可用的 AI-Native 專案，請先建立一個。",
+				"projectsLoadFailed": "無法載入 AI-Native 專案清單。",
 				"confirmedTitle": "交付已確認並進入派發"
 			},
 			"report": {

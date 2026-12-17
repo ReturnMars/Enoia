@@ -5806,11 +5806,11 @@
 				"PORT_CARDINALITY_INVALID": "Artifact count does not satisfy the workflow port cardinality.",
 				"PORT_REVISION_INVALID": "Referenced artifact revision is invalid for this workflow port.",
 				"PROFILE_KEY_IN_USE": "This backend profile key is already in use.",
-				"PROJECTION_COLUMN_MISSING": "Required board stage column is missing for this v2 project.",
+				"PROJECTION_COLUMN_MISSING": "Required board stage column is missing for this AI-Native project.",
 				"PROJECT_MANAGED_BY_V2": "This project is managed by the AI-Native v2 engine; use v2 commands to update it.",
 				"PROJECT_NOT_DRAINING": "Project writer switch requires the project to be in draining state first.",
 				"PROJECT_NOT_LEGACY": "This action is only valid for legacy projects.",
-				"PROJECT_NOT_V2": "Selected project is not enabled as an AI-Native (v2) delivery project.",
+				"PROJECT_NOT_V2": "Select an AI-Native project.",
 				"PROJECT_SCOPE_DENIED": "You do not have permission to act in this project.",
 				"PROJECT_WRITER_DRAINING": "Project writes are temporarily paused while switching writer ownership.",
 				"READONLY_ATTEMPT": "This read-only review attempt cannot publish primary delivery mutations.",
@@ -5853,17 +5853,17 @@
 				"timeoutSec": "{{sec}}s timeout"
 			},
 			"createProject": {
-				"modeLabel": "Project delivery mode",
-				"v2Title": "Repo-less AI-Native",
+				"modeLabel": "Project type",
+				"v2Title": "AI-Native project",
 				"recommendedBadge": "Recommended",
-				"v2Description": "No Git repo required. Ships with built-in roles and the PRD delivery loop.",
-				"legacyTitle": "Traditional (Legacy)",
-				"legacyDescription": "Standard board with optional legacy Runtime & Git repository bindings.",
-				"v2CreatedToast": "AI-Native delivery project created"
+				"v2Description": "Work with AI agents to define requirements, review drafts, and deliver results.",
+				"legacyTitle": "Traditional project",
+				"legacyDescription": "Track tasks and development progress on a classic board.",
+				"v2CreatedToast": "AI-Native project created"
 			},
 			"projectNav": {
-				"ariaLabel": "v2 project views",
-				"repoLessBadge": "AI-Native v2",
+				"ariaLabel": "AI-Native project views",
+				"repoLessBadge": "AI-Native project",
 				"deliveries": "Deliveries",
 				"workflow": "Workflow",
 				"bindings": "Roles & Libraries",
@@ -5965,7 +5965,7 @@
 			},
 			"deliveries": {
 				"listTitle": "Deliveries",
-				"allProjects": "All v2 projects",
+				"allProjects": "All AI-Native projects",
 				"allStages": "All stages",
 				"allDispositions": "All states",
 				"onlyMine": "Only my deliveries",
@@ -5977,7 +5977,7 @@
 			"startDelivery": {
 				"title": "Start repo-less PRD delivery",
 				"description": "Define the goal and acceptance criteria. Enoia generates a bounded delivery plan for your confirmation before dispatching.",
-				"projectLabel": "Target v2 project",
+				"projectLabel": "Target AI-Native project",
 				"projectPlaceholder": "Select a project",
 				"titleLabel": "Delivery title",
 				"titlePlaceholder": "e.g. Self-serve workspace onboarding PRD",
@@ -5991,8 +5991,8 @@
 				"submitFailed": "Could not start delivery plan.",
 				"pendingTitle": "Delivery plan ready for confirmation",
 				"pendingBody": "Confirm to create the delivery task and dispatch the produce → independent review → human gate workflow.",
-				"noV2Projects": "No active AI-Native (v2) delivery projects found. Create a repo-less AI-Native project first.",
-				"projectsLoadFailed": "Could not load AI-Native delivery projects.",
+				"noV2Projects": "No active AI-Native projects in this workspace. Create one to continue.",
+				"projectsLoadFailed": "Could not load AI-Native projects.",
 				"confirmedTitle": "Delivery confirmed and dispatched"
 			},
 			"report": {

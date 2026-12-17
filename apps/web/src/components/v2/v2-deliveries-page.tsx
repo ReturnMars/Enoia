@@ -236,7 +236,7 @@ export function V2DeliveriesPage({
                 <SelectContent>
                   <SelectItem value="all">
                     {t("workspace:v2.deliveries.allProjects", {
-                      defaultValue: "All v2 projects",
+                      defaultValue: "All AI-Native projects",
                     })}
                   </SelectItem>
                   {v2Projects.map((p) => (

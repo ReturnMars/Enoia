@@ -11,6 +11,7 @@
 
 以下补丁路径和调用标识使用 [ADR 0021](docs/decisions/0021-英文名与全仓工程代号统一更名为Enoia并取代0020及0019英文名条款.md) 确定的现名。历史实测和改名对照保留原名。
 
+- **2026-12-17 项目类型名称**。[创建项目弹窗](apps/web/src/components/shared/modals/create-project-modal.tsx)和 `i18n/*.json` 统一使用「AI-Native 项目」和「传统项目」。[项目导航](apps/web/src/components/v2/v2-project-nav-strip.tsx)、[交付列表](apps/web/src/components/v2/v2-deliveries-page.tsx)和[发起交付弹窗](apps/web/src/components/v2/v2-start-delivery-modal.tsx)同步显示新名称。沿用已有翻译键、项目模式和默认流程。
 - **2026-12-17 M1 控制面基础**。[API 入口](apps/api/src/index.ts)注册独立的存活、就绪探针，启动前调用[配置校验](apps/api/src/enoia-modules/platform/config.ts)。[API 清单](apps/api/package.json)增加 `@enoia/contracts` 与 `uuid`。原 `/api/health`、鉴权及业务路由继续沿用原有实现。根工作区脚本补齐契约构建和架构检查，Kaneo 原生包与 Codeg 内核未改动。
 - **2026-12-17 对话提示**。在 21 份 `i18n/*.json` 中更新已有的 `workspace.chat.redacted.assistantContentHidden`，同时适用于来源不全和已撤权的回复。未新增翻译键。读取规则和后端配置变更位于一念增量模块。
 - **2026-12-17 工作流维护**。Web 通过 [工作流引擎的浏览器入口](packages/workflow-engine/src/shared.ts)复用预设、阶段、类型和 Direct API 能力范围。`apps/web/package.json` 与 `pnpm-lock.yaml` 增加已有工作区包的引用。API、[Drizzle 角色能力类型](apps/api/src/database/enoia-v2-schema.ts)、工作流引擎与 Runtime 复用 [协议能力定义](packages/protocol/src/capabilities.ts)。该子路径只导出常量，不改变线上帧格式、数据库约束和已有迁移。

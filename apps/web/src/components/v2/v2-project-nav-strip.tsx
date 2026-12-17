@@ -81,12 +81,12 @@ function V2ProjectNavStripInner({
     >
       <Badge variant="secondary" size="sm" className="shrink-0">
         {t("workspace:v2.projectNav.repoLessBadge", {
-          defaultValue: "AI-Native v2",
+          defaultValue: "AI-Native project",
         })}
       </Badge>
       <nav
         aria-label={t("workspace:v2.projectNav.ariaLabel", {
-          defaultValue: "v2 project views",
+          defaultValue: "AI-Native project views",
         })}
         className="flex items-center gap-1"
       >

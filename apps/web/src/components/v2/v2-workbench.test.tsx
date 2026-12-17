@@ -896,7 +896,16 @@ describe("CreateProjectModal (v2 repo-less vs legacy)", () => {
     const onClose = vi.fn();
     renderWithQuery(<CreateProjectModal open onClose={onClose} />);
 
-    // Defaults to v2 repo-less mode
+    expect(
+      within(screen.getByTestId("project-mode-v2")).getByText(
+        "AI-Native project",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByTestId("project-mode-legacy")).getByText(
+        "Traditional project",
+      ),
+    ).toBeInTheDocument();
     expect(screen.getByTestId("project-mode-v2")).toHaveAttribute(
       "aria-pressed",
       "true",
